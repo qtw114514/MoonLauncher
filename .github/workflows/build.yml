@@ -54,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-wpf
-          path: dist/windows-x64-wpf
+          path: dist/MoonLauncher-windows-x64-wpf.exe
 
   avalonia-windows:
     runs-on: windows-latest
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-avalonia
-          path: dist/windows-x64-avalonia
+          path: dist/MoonLauncher-windows-x64-avalonia.zip
 
   avalonia-macos:
     runs-on: macos-latest
@@ -103,20 +103,23 @@ jobs:
           tools/build.sh macos-arm64-avalonia
           tools/build.sh macos-x64-avalonia
 
-      - name: 签名校验
+      - name: 签名并重新打包
         run: |
           for arch in arm64 x64; do
             app="dist/macos-$arch-avalonia/MoonLauncher.app"
+            package="dist/MoonLauncher-macos-$arch-avalonia.zip"
             codesign --force --deep --sign - "$app"
             codesign --verify --deep --strict "$app"
+            rm -f "$package"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "$package"
           done
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-avalonia
           path: |
-            dist/macos-arm64-avalonia
-            dist/macos-x64-avalonia
+            dist/MoonLauncher-macos-arm64-avalonia.zip
+            dist/MoonLauncher-macos-x64-avalonia.zip
 
   avalonia-linux:
     runs-on: ubuntu-latest
@@ -144,4 +147,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-avalonia
-          path: dist/linux-x64-avalonia
+          path: dist/MoonLauncher-linux-x64-avalonia.tar.gz
