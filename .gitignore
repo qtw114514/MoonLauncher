@@ -2,11 +2,20 @@
 bin/
 obj/
 dist/
+artifacts/
 TestResults/
 *.binlog
+*.nupkg
+*.snupkg
 
-# 测试输出
+# 测试输出与覆盖率
 test-output/
+*.coverage
+*.coveragexml
+coverage.*.xml
+
+# 本地 SDK
+.dotnet/
 
 # IDE 与工具
 .vs/
@@ -15,7 +24,14 @@ test-output/
 .codewhale/
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
 *.DotSettings.user
+
+# 编辑器
+*.swp
+*.swo
+*~
 
 # 签名密钥
 release/private/
@@ -26,5 +42,7 @@ release/private/
 # 系统
 .DS_Store
 ._*
+.AppleDouble
+.LSOverride
 Thumbs.db
 desktop.ini
