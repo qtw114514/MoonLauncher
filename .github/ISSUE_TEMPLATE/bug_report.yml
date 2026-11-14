@@ -1,0 +1,79 @@
+name: 问题反馈
+description: 报告启动器出错、崩溃或行为异常
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前先搜一下已有 issue，同一个问题不必重复开。
+
+        只报告启动器本身的问题。游戏内的崩溃、卡顿、Mod 冲突请先确认移除启动器后是否仍然出现。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 出了什么问题
+      description: 一句话说清现象。例如「点击启动后窗口闪退」。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序写你做了什么。能稳定复现比偶发更容易定位。
+      placeholder: |
+        1. 打开启动器
+        2. 选择版本 xxx
+        3. 点击启动
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望发生什么
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 启动器版本
+      description: 启动器界面上显示的版本号。看不到就填下载的文件名。
+      placeholder: "0.1.0 / MoonLauncher-windows-x64-wpf.exe"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 系统
+      options:
+        - Windows（WPF 版）
+        - Windows（Avalonia 版）
+        - macOS（Apple 芯片）
+        - macOS（Intel 芯片）
+        - Linux
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: |
+        启动器日志文件的内容。日志里可能有账号信息，粘贴前删掉不需要公开的部分。
+        没有日志就留空。
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图
+      description: 直接把图片拖进来。
+    validations:
+      required: false

@@ -1,0 +1,44 @@
+name: 功能建议
+description: 提出新功能或对现有功能的改进
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        描述你想解决的问题，而不是直接指定实现方式。同一件事可能有更简单的做法。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题
+      description: 说清现在的做法哪里不方便。
+      placeholder: 每次切换版本都要手动改一次内存设置
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望启动器怎么做
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 你考虑过的其他做法
+      description: 包括你现在的临时方案。没有就留空。
+    validations:
+      required: false
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 你在哪个系统上需要这个功能
+      options:
+        - 全部系统
+        - 仅 Windows
+        - 仅 macOS
+        - 仅 Linux
+    validations:
+      required: true

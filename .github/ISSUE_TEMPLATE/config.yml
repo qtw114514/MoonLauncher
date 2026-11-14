@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 下载安装
+    url: https://github.com/qtw114514/MoonLauncher/releases
+    about: 获取最新版本，或查看每个版本的改动
