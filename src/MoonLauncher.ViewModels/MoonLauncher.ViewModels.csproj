@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>MoonLauncher.ViewModels</RootNamespace>
+    <AssemblyName>MoonLauncher.ViewModels</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+    <ProjectReference Include="../MoonLauncher.Core/MoonLauncher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

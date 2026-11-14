@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MoonLauncher.Avalonia</RootNamespace>
+    <AssemblyName>MoonLauncher.Avalonia</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
+    <ProjectReference Include="../MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
+  </ItemGroup>
+
+</Project>

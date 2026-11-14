@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>MoonLauncher.Plugins</RootNamespace>
+    <AssemblyName>MoonLauncher.Plugins</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

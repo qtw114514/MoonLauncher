@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MoonLauncher.PluginHost</RootNamespace>
+    <AssemblyName>MoonLauncher.PluginHost</AssemblyName>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

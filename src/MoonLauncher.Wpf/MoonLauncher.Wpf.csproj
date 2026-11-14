@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>MoonLauncher.Wpf</RootNamespace>
+    <AssemblyName>MoonLauncher.Wpf</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <StartupObject>MoonLauncher.Wpf.Bootstrap</StartupObject>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
+    <ProjectReference Include="../MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
+  </ItemGroup>
+
+  <Target Name="EmbedDependencies" DependsOnTargets="ResolveAssemblyReferences" BeforeTargets="SplitResourcesByCulture">
+    <ItemGroup>
+      <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
+                        Condition="'%(Extension)' == '.dll'">
+        <LogicalName>MoonLauncher.Wpf.%(Filename)%(Extension)</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RemovePublishedDependencies" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishedSharedAssembly Include="$(PublishDir)MoonLauncher.*.dll" />
+      <_PublishedSharedSymbols Include="$(PublishDir)MoonLauncher.*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedSharedAssembly)" />
+    <Delete Files="@(_PublishedSharedSymbols)" />
+  </Target>
+
+</Project>
