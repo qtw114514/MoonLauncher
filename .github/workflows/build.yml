@@ -2,11 +2,23 @@ name: build
 
 on:
   push:
+    branches: [main, develop, "feature/**"]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
   shared:
+    name: 共享层与测试
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -27,7 +39,9 @@ jobs:
         run: python3 tools/check-ui.py
 
   wpf:
+    name: Windows WPF
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -44,10 +58,13 @@ jobs:
       - name: 启动自检
         shell: pwsh
         run: |
-          $process = Start-Process "dist/windows-x64-wpf/MoonLauncher.Wpf.exe" -PassThru
+          $exe = "dist/windows-x64-wpf/MoonLauncher.Wpf.exe"
+          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
+
+          $process = Start-Process $exe -PassThru
           Start-Sleep -Seconds 6
           if ($process.HasExited) {
-              throw "WPF 启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
+              throw "启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
           }
           Stop-Process -Id $process.Id
 
@@ -55,9 +72,13 @@ jobs:
         with:
           name: windows-x64-wpf
           path: dist/MoonLauncher-windows-x64-wpf.exe
+          if-no-files-found: error
+          retention-days: 30
 
   avalonia-windows:
+    name: Windows Avalonia
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -74,10 +95,13 @@ jobs:
       - name: 启动自检
         shell: pwsh
         run: |
-          $process = Start-Process "dist/windows-x64-avalonia/MoonLauncher.Avalonia.exe" -PassThru
+          $exe = "dist/windows-x64-avalonia/MoonLauncher.Avalonia.exe"
+          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
+
+          $process = Start-Process $exe -PassThru
           Start-Sleep -Seconds 6
           if ($process.HasExited) {
-              throw "Avalonia 启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
+              throw "启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
           }
           Stop-Process -Id $process.Id
 
@@ -85,9 +109,13 @@ jobs:
         with:
           name: windows-x64-avalonia
           path: dist/MoonLauncher-windows-x64-avalonia.zip
+          if-no-files-found: error
+          retention-days: 30
 
   avalonia-macos:
+    name: macOS Avalonia
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -114,15 +142,54 @@ jobs:
             ditto -c -k --sequesterRsrc --keepParent "$app" "$package"
           done
 
+      - name: 启动自检
+        run: |
+          # runner 只能运行本机架构的产物，另一架构交叉编译出来无法在此执行
+          case "$(uname -m)" in
+            arm64) arch=arm64 ;;
+            x86_64) arch=x64 ;;
+            *) echo "未知架构 $(uname -m)，跳过启动自检"; exit 0 ;;
+          esac
+
+          binary="dist/macos-$arch-avalonia/MoonLauncher.app/Contents/MacOS/MoonLauncher.Avalonia"
+          if [ ! -x "$binary" ]; then
+            echo "未找到可执行文件 $binary"
+            exit 1
+          fi
+
+          "$binary" > self-check.log 2>&1 &
+          pid=$!
+          sleep 8
+
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "启动自检失败：进程提前退出"
+            cat self-check.log
+            exit 1
+          fi
+
+          kill "$pid" 2>/dev/null || true
+          echo "启动自检通过: ${arch}"
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: macos-avalonia
-          path: |
-            dist/MoonLauncher-macos-arm64-avalonia.zip
-            dist/MoonLauncher-macos-x64-avalonia.zip
+          name: macos-arm64-avalonia
+          path: dist/MoonLauncher-macos-arm64-avalonia.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-x64-avalonia
+          path: dist/MoonLauncher-macos-x64-avalonia.zip
+          if-no-files-found: error
+          retention-days: 30
 
   avalonia-linux:
+    name: Linux Avalonia
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -142,9 +209,23 @@ jobs:
 
       - name: 页面自检
         run: |
-          xvfb-run -a timeout 10 dist/linux-x64-avalonia/MoonLauncher.Avalonia || [ $? -eq 124 ]
+          # 超时杀掉进程返回 124 才是通过；提前退出说明启动崩溃
+          set +e
+          xvfb-run -a timeout 10 dist/linux-x64-avalonia/MoonLauncher.Avalonia > self-check.log 2>&1
+          code=$?
+          set -e
+
+          if [ "$code" -eq 124 ]; then
+            echo "启动自检通过"
+          else
+            echo "启动自检失败，退出码 $code"
+            cat self-check.log
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-avalonia
           path: dist/MoonLauncher-linux-x64-avalonia.tar.gz
+          if-no-files-found: error
+          retention-days: 30
