@@ -134,7 +134,12 @@ build_avalonia() {
     write_plist "$app/Contents/Info.plist"
     package="$output/$name.zip"
     rm -f "$package"
-    (cd "$dir" && zip -qry "$package" MoonLauncher.app)
+    # ditto 保留资源叉与权限位，zip 会丢
+    if command -v ditto >/dev/null 2>&1; then
+      ditto -c -k --sequesterRsrc --keepParent "$app" "$package"
+    else
+      (cd "$dir" && zip -qry "$package" MoonLauncher.app)
+    fi
   elif [ "$format" = zip ]; then
     package="$output/$name.zip"
     rm -f "$package"
