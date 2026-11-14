@@ -1,0 +1,87 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{79743A1C-07F6-43D0-BF09-E10921CB1A61}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Abstractions", "src\MoonLauncher.Abstractions\MoonLauncher.Abstractions.csproj", "{53990F27-9F67-4392-ACEB-F6A0B9AA86F1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Core", "src\MoonLauncher.Core\MoonLauncher.Core.csproj", "{11BE1439-6E97-4EF3-9B99-51778357C27F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.ViewModels", "src\MoonLauncher.ViewModels\MoonLauncher.ViewModels.csproj", "{0188C216-A2C9-468B-A492-B9C1F2248698}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Plugins", "src\MoonLauncher.Plugins\MoonLauncher.Plugins.csproj", "{5E98AE6F-3E03-4B64-9A84-986251E338F9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.PluginHost", "src\MoonLauncher.PluginHost\MoonLauncher.PluginHost.csproj", "{28AC86BB-817E-43E0-8F69-B6E88D2AC722}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Wpf", "src\MoonLauncher.Wpf\MoonLauncher.Wpf.csproj", "{63BDA216-66B2-431A-A9F1-A69C659B5B8D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Avalonia", "src\MoonLauncher.Avalonia\MoonLauncher.Avalonia.csproj", "{8148E29E-361C-46D2-81B8-F86D6541886E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A0D40F0C-501A-4E6C-A867-106389620D2E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Tests", "tests\MoonLauncher.Tests\MoonLauncher.Tests.csproj", "{C9BE22BA-4D9C-459C-9FEB-04D65501D300}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{5AA3F056-F30E-49EC-8213-719E298DABCE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Release", "tools\MoonLauncher.Release\MoonLauncher.Release.csproj", "{975B1AB2-76AB-4BED-AA13-663F028F427D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{11BE1439-6E97-4EF3-9B99-51778357C27F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{11BE1439-6E97-4EF3-9B99-51778357C27F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{11BE1439-6E97-4EF3-9B99-51778357C27F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{11BE1439-6E97-4EF3-9B99-51778357C27F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0188C216-A2C9-468B-A492-B9C1F2248698}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0188C216-A2C9-468B-A492-B9C1F2248698}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0188C216-A2C9-468B-A492-B9C1F2248698}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0188C216-A2C9-468B-A492-B9C1F2248698}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5E98AE6F-3E03-4B64-9A84-986251E338F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5E98AE6F-3E03-4B64-9A84-986251E338F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5E98AE6F-3E03-4B64-9A84-986251E338F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5E98AE6F-3E03-4B64-9A84-986251E338F9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{28AC86BB-817E-43E0-8F69-B6E88D2AC722}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{28AC86BB-817E-43E0-8F69-B6E88D2AC722}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{28AC86BB-817E-43E0-8F69-B6E88D2AC722}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{28AC86BB-817E-43E0-8F69-B6E88D2AC722}.Release|Any CPU.Build.0 = Release|Any CPU
+		{63BDA216-66B2-431A-A9F1-A69C659B5B8D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{63BDA216-66B2-431A-A9F1-A69C659B5B8D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{63BDA216-66B2-431A-A9F1-A69C659B5B8D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{63BDA216-66B2-431A-A9F1-A69C659B5B8D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8148E29E-361C-46D2-81B8-F86D6541886E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8148E29E-361C-46D2-81B8-F86D6541886E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8148E29E-361C-46D2-81B8-F86D6541886E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8148E29E-361C-46D2-81B8-F86D6541886E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9BE22BA-4D9C-459C-9FEB-04D65501D300}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9BE22BA-4D9C-459C-9FEB-04D65501D300}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9BE22BA-4D9C-459C-9FEB-04D65501D300}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9BE22BA-4D9C-459C-9FEB-04D65501D300}.Release|Any CPU.Build.0 = Release|Any CPU
+		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{11BE1439-6E97-4EF3-9B99-51778357C27F} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{0188C216-A2C9-468B-A492-B9C1F2248698} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{5E98AE6F-3E03-4B64-9A84-986251E338F9} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{28AC86BB-817E-43E0-8F69-B6E88D2AC722} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{63BDA216-66B2-431A-A9F1-A69C659B5B8D} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{8148E29E-361C-46D2-81B8-F86D6541886E} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
+		{C9BE22BA-4D9C-459C-9FEB-04D65501D300} = {A0D40F0C-501A-4E6C-A867-106389620D2E}
+		{975B1AB2-76AB-4BED-AA13-663F028F427D} = {5AA3F056-F30E-49EC-8213-719E298DABCE}
+	EndGlobalSection
+EndGlobal

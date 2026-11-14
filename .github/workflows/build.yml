@@ -1,0 +1,147 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 共享层编译
+        run: |
+          dotnet build src/MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj -c Release -warnaserror
+          dotnet build src/MoonLauncher.Core/MoonLauncher.Core.csproj -c Release -warnaserror
+          dotnet build src/MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj -c Release -warnaserror
+          dotnet build src/MoonLauncher.Plugins/MoonLauncher.Plugins.csproj -c Release -warnaserror
+
+      - name: 单元测试
+        run: dotnet test tests/MoonLauncher.Tests/MoonLauncher.Tests.csproj -c Release
+
+      - name: XAML 资源键检查
+        run: python3 tools/check-ui.py
+
+  wpf:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 编译
+        run: dotnet build src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -warnaserror
+
+      - name: 打包
+        shell: pwsh
+        run: ./build.ps1 -Target wpf
+
+      - name: 启动自检
+        shell: pwsh
+        run: |
+          $process = Start-Process "dist/windows-x64-wpf/MoonLauncher.Wpf.exe" -PassThru
+          Start-Sleep -Seconds 6
+          if ($process.HasExited) {
+              throw "WPF 启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-wpf
+          path: dist/windows-x64-wpf
+
+  avalonia-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 编译
+        run: dotnet build src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj -c Release -warnaserror
+
+      - name: 打包
+        shell: pwsh
+        run: ./build.ps1 -Target windows-x64-avalonia
+
+      - name: 启动自检
+        shell: pwsh
+        run: |
+          $process = Start-Process "dist/windows-x64-avalonia/MoonLauncher.Avalonia.exe" -PassThru
+          Start-Sleep -Seconds 6
+          if ($process.HasExited) {
+              throw "Avalonia 启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-avalonia
+          path: dist/windows-x64-avalonia
+
+  avalonia-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 编译
+        run: dotnet build src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj -c Release -warnaserror
+
+      - name: 打包
+        run: |
+          chmod +x tools/build.sh
+          tools/build.sh macos-arm64-avalonia
+          tools/build.sh macos-x64-avalonia
+
+      - name: 签名校验
+        run: |
+          for arch in arm64 x64; do
+            app="dist/macos-$arch-avalonia/MoonLauncher.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-avalonia
+          path: |
+            dist/macos-arm64-avalonia
+            dist/macos-x64-avalonia
+
+  avalonia-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 安装 xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: 编译
+        run: dotnet build src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj -c Release -warnaserror
+
+      - name: 打包
+        run: |
+          chmod +x tools/build.sh
+          tools/build.sh linux-x64-avalonia
+
+      - name: 页面自检
+        run: |
+          xvfb-run -a timeout 10 dist/linux-x64-avalonia/MoonLauncher.Avalonia || [ $? -eq 124 ]
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-avalonia
+          path: dist/linux-x64-avalonia
