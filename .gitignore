@@ -1,0 +1,30 @@
+# 构建产物
+bin/
+obj/
+dist/
+TestResults/
+*.binlog
+
+# 测试输出
+test-output/
+
+# IDE 与工具
+.vs/
+.idea/
+.vscode/
+.codewhale/
+*.user
+*.suo
+*.DotSettings.user
+
+# 签名密钥
+release/private/
+*.pfx
+*.snk
+*.key
+
+# 系统
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
