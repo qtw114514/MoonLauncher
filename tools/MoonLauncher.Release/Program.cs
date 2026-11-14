@@ -1,0 +1,10 @@
+namespace MoonLauncher.Release
+{
+    internal static class Program
+    {
+        private static int Main()
+        {
+            return 0;
+        }
+    }
+}
