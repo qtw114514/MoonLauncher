@@ -164,12 +164,23 @@ namespace MoonLauncher.Avalonia
             return r;
         }
 
-        private static void AddBrush(ResourceDictionary r, string key, string token)
+        public static void ApplyAccent(IResourceDictionary r)
+        {
+            AddBrush(r, "Brush.Accent", ThemeTokens.ColorAccent);
+            AddBrush(r, "Brush.AccentHover", ThemeTokens.ColorAccentHover);
+            AddBrush(r, "Brush.AccentPressed", ThemeTokens.ColorAccentPressed);
+            AddBrush(r, "Brush.AccentSoft", ThemeTokens.ColorAccentSoft);
+            AddBrush(r, "Brush.AccentSoft2", ThemeTokens.ColorAccentSoft2);
+            AddBrush(r, "Brush.AccentForeground", ThemeTokens.ColorAccentForeground);
+            AddGradient(r, "Brush.AccentButton", ThemeTokens.ColorAccentHover, ThemeTokens.ColorAccent, ThemeTokens.ColorAccentPressed, 0.52, 0, 0, 1, 0);
+        }
+
+        private static void AddBrush(IResourceDictionary r, string key, string token)
         {
             r[key] = new SolidColorBrush(Color.Parse(token));
         }
 
-        private static void AddGradient(ResourceDictionary r, string key, string start, string middle, string end,
+        private static void AddGradient(IResourceDictionary r, string key, string start, string middle, string end,
             double middleOffset, double sx, double sy, double ex, double ey)
         {
             var brush = new LinearGradientBrush
@@ -183,7 +194,7 @@ namespace MoonLauncher.Avalonia
             r[key] = brush;
         }
 
-        private static void AddThickness(ResourceDictionary r, string key, double left, double top, double right, double bottom)
+        private static void AddThickness(IResourceDictionary r, string key, double left, double top, double right, double bottom)
         {
             r[key] = new Thickness(left, top, right, bottom);
         }

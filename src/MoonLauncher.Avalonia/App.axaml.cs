@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Avalonia.Services;
 using MoonLauncher.Avalonia.Views;
@@ -38,6 +39,19 @@ namespace MoonLauncher.Avalonia
             {
                 Resources[pair.Key] = pair.Value;
             }
+
+            MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeChanged += OnThemeChanged;
+        }
+
+        private static void OnThemeChanged(object sender, System.EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (Current != null)
+                {
+                    ThemeResources.ApplyAccent(Current.Resources);
+                }
+            });
         }
 
         public override void OnFrameworkInitializationCompleted()
