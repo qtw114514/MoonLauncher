@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+
+namespace MoonLauncher.Core.Game
+{
+    public enum VersionLoader
+    {
+        Vanilla,
+        Forge,
+        NeoForge,
+        Fabric,
+        Quilt,
+        OptiFine,
+    }
+
+    public sealed class InstalledVersion
+    {
+        public string Id { get; internal set; }
+        public string Type { get; internal set; }
+        public VersionLoader Loader { get; internal set; }
+        public string VersionJsonPath { get; internal set; }
+        public bool IsComplete { get; internal set; }
+    }
+
+    // .minecraft 目录的纯文件视图；扫描失败单个目录不拖垮整个列表
+    public sealed class GameRepo
+    {
+        public GameRepo()
+            : this(AppPaths.GameDir)
+        {
+        }
+
+        public GameRepo(string gameDir)
+        {
+            GameDir = Path.GetFullPath(gameDir);
+        }
+
+        public string GameDir { get; private set; }
+
+        public string VersionsDir
+        {
+            get { return Path.Combine(GameDir, "versions"); }
+        }
+
+        public string LibrariesDir
+        {
+            get { return Path.Combine(GameDir, "libraries"); }
+        }
+
+        public string AssetsDir
+        {
+            get { return Path.Combine(GameDir, "assets"); }
+        }
+
+        public string VersionDir(string id)
+        {
+            return Path.Combine(VersionsDir, id);
+        }
+
+        public string VersionJsonPath(string id)
+        {
+            return Path.Combine(VersionsDir, id, id + ".json");
+        }
+
+        public string VersionJarPath(string id)
+        {
+            return Path.Combine(VersionsDir, id, id + ".jar");
+        }
+
+        public string NativesDir(string id)
+        {
+            return Path.Combine(VersionsDir, id, "natives-" + LaunchRules.CurrentOsName);
+        }
+
+        public bool IsInstalled(string id)
+        {
+            return !string.IsNullOrEmpty(id) && File.Exists(VersionJsonPath(id));
+        }
+
+        public List<InstalledVersion> ListInstalled()
+        {
+            var list = new List<InstalledVersion>();
+            string[] dirs;
+            try
+            {
+                dirs = Directory.Exists(VersionsDir) ? Directory.GetDirectories(VersionsDir) : new string[0];
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("list versions failed: " + ex.Message);
+                return list;
+            }
+
+            foreach (string dir in dirs)
+            {
+                string id = Path.GetFileName(dir);
+                string jsonPath = VersionJsonPath(id);
+                if (!File.Exists(jsonPath))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    JNode json = JNode.Parse(File.ReadAllText(jsonPath));
+                    list.Add(new InstalledVersion
+                    {
+                        Id = id,
+                        Type = JsonFields.String(json, "type") ?? "release",
+                        Loader = DetectLoader(json, VersionsDir),
+                        VersionJsonPath = jsonPath,
+                        IsComplete = HasInheritedClientJar(VersionsDir, json, id),
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("read version " + id + " failed: " + ex.Message);
+                }
+            }
+
+            return list;
+        }
+
+        private static bool HasInheritedClientJar(string versionsDir, JNode json, string id)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string current = id;
+            for (int depth = 0; current != null && depth < 8 && seen.Add(current); depth++)
+            {
+                if (File.Exists(Path.Combine(versionsDir, current, current + ".jar")))
+                {
+                    return true;
+                }
+
+                if (current != id)
+                {
+                    string path = Path.Combine(versionsDir, current, current + ".json");
+                    if (!File.Exists(path))
+                    {
+                        return false;
+                    }
+
+                    try
+                    {
+                        json = JNode.Parse(File.ReadAllText(path));
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("read parent version " + current + " failed: " + ex.Message);
+                        return false;
+                    }
+                }
+
+                current = JsonFields.String(json, "inheritsFrom");
+            }
+
+            return false;
+        }
+
+        // 沿 inheritsFrom 链找加载器特征库；链上都没有才是原版
+        internal static VersionLoader DetectLoader(JNode json, string versionsDir)
+        {
+            string current = null;
+            for (int depth = 0; json != null && depth < 8; depth++)
+            {
+                VersionLoader loader = DetectLoaderInOwnLibraries(json);
+                if (loader != VersionLoader.Vanilla)
+                {
+                    return loader;
+                }
+
+                current = JsonFields.String(json, "inheritsFrom");
+                if (current == null)
+                {
+                    break;
+                }
+
+                json = null;
+                try
+                {
+                    string path = Path.Combine(versionsDir, current, current + ".json");
+                    if (File.Exists(path))
+                    {
+                        json = JNode.Parse(File.ReadAllText(path));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("read parent version " + current + " failed: " + ex.Message);
+                    break;
+                }
+            }
+
+            return VersionLoader.Vanilla;
+        }
+
+        private static VersionLoader DetectLoaderInOwnLibraries(JNode json)
+        {
+            JNode libs = JsonFields.Nav(json, "libraries");
+            if (libs == null || libs.Type != JNodeType.Array)
+            {
+                return VersionLoader.Vanilla;
+            }
+
+            bool forge = false;
+            for (int i = 0; i < libs.Count; i++)
+            {
+                MavenName maven = MavenName.Parse(JsonFields.String(libs.Get(i), "name"));
+                if (maven == null)
+                {
+                    continue;
+                }
+
+                if (maven.Group == "net.neoforged" && (maven.Artifact == "neoforge" || maven.Artifact == "forge" || maven.Artifact == "fmlloader"))
+                {
+                    return VersionLoader.NeoForge;
+                }
+
+                if (maven.Group == "net.minecraftforge" && (maven.Artifact == "forge" || maven.Artifact == "fmlloader" || maven.Artifact == "minecraftforge"))
+                {
+                    forge = true;
+                }
+                else if (maven.Group == "net.fabricmc" && maven.Artifact == "fabric-loader")
+                {
+                    return VersionLoader.Fabric;
+                }
+                else if (maven.Group == "org.quiltmc" && maven.Artifact == "quilt-loader")
+                {
+                    return VersionLoader.Quilt;
+                }
+                else if (maven.Group == "optifine")
+                {
+                    return VersionLoader.OptiFine;
+                }
+            }
+
+            return forge ? VersionLoader.Forge : VersionLoader.Vanilla;
+        }
+    }
+}

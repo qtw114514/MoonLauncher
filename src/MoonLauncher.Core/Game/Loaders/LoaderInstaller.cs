@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+
+namespace MoonLauncher.Core.Game.Loaders
+{
+    // 加载器统一入口：原版缺失先补原版，再写 inheritsFrom 指向原版的加载器版本 json
+    public sealed class LoaderInstaller
+    {
+        private readonly IHttpClient _http;
+        private readonly RacingDownloader _downloader;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
+        private readonly string _gameDir;
+        private readonly IProcessorRunner _processorRunner;
+
+        public LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir)
+            : this(http, downloader, gameDir, null)
+        {
+        }
+
+        public LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
+            : this(http, downloader, gameDir, settings, null)
+        {
+        }
+
+        internal LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings, IProcessorRunner processorRunner)
+        {
+            if (http == null)
+            {
+                throw new ArgumentNullException("http");
+            }
+
+            if (downloader == null)
+            {
+                throw new ArgumentNullException("downloader");
+            }
+
+            if (string.IsNullOrEmpty(gameDir))
+            {
+                throw new ArgumentNullException("gameDir");
+            }
+
+            _http = http;
+            _downloader = downloader;
+            _settings = settings;
+            _gameDir = System.IO.Path.GetFullPath(gameDir);
+            _processorRunner = processorRunner;
+        }
+
+        public async Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(mcVersion))
+            {
+                throw new ArgumentNullException("mcVersion");
+            }
+
+            var repo = new GameRepo(_gameDir);
+            if (!repo.IsInstalled(mcVersion))
+            {
+                var vanillaInstaller = new GameInstaller(_http, _downloader, _gameDir, _settings);
+                await vanillaInstaller.InstallAsync(mcVersion, progress, cancellationToken).ConfigureAwait(false);
+            }
+
+            ILoaderInstaller installer = CreateInstaller(loader);
+            var context = new LoaderInstallContext(
+                _http,
+                _downloader,
+                _settings,
+                repo,
+                mcVersion,
+                loaderVersion,
+                progress,
+                cancellationToken);
+            if (_processorRunner != null)
+            {
+                context.ProcessorRunner = _processorRunner;
+            }
+
+            await installer.InstallAsync(context).ConfigureAwait(false);
+        }
+
+        public Task<List<string>> ListVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(mcVersion))
+            {
+                throw new ArgumentNullException("mcVersion");
+            }
+
+            ILoaderInstaller installer = CreateInstaller(loader);
+            var context = new LoaderInstallContext(
+                _http,
+                _downloader,
+                _settings,
+                new GameRepo(_gameDir),
+                mcVersion,
+                null,
+                null,
+                cancellationToken);
+            return installer.ListVersionsAsync(context);
+        }
+
+        private static ILoaderInstaller CreateInstaller(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Forge:
+                    return new ForgeInstaller();
+                case VersionLoader.NeoForge:
+                    return new NeoForgeInstaller();
+                case VersionLoader.Fabric:
+                    return new FabricInstaller();
+                case VersionLoader.Quilt:
+                    return new QuiltInstaller();
+                case VersionLoader.OptiFine:
+                    return new OptiFineInstaller();
+                default:
+                    throw new NotSupportedException(L.Loaders.NotSupported + " (" + loader + ")");
+            }
+        }
+    }
+}

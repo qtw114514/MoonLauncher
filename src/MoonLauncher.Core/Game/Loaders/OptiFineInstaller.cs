@@ -1,0 +1,370 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+
+namespace MoonLauncher.Core.Game.Loaders
+{
+    internal sealed class OptiFineVersion
+    {
+        // 形如 HD_U_I5
+        public string Name { get; internal set; }
+
+        // 官网文件名，如 OptiFine_1.12.2_HD_U_I5.jar
+        public string FileName { get; internal set; }
+
+        // 兼容的 Forge 版本；null 表示官网标注 N/A
+        public string ForgeCompat { get; internal set; }
+
+        public bool Preview { get; internal set; }
+    }
+
+    // 官网 downloads 页是 HTML，没有稳定接口；解析抽成纯函数便于离线测试，页面改版时换正则即可
+    internal sealed class OptiFineInstaller : ILoaderInstaller
+    {
+        private const string DownloadsPageUrl = "https://optifine.net/downloads";
+
+        public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
+        {
+            string html = await context.GetStringFirstWorkingAsync(new List<string> { DownloadsPageUrl }).ConfigureAwait(false);
+            List<OptiFineVersion> all = ParseDownloadsPage(html);
+            if (all.Count == 0)
+            {
+                throw new InvalidDataException(L.Loaders.DownloadsPageChanged);
+            }
+
+            var result = new List<string>();
+            foreach (OptiFineVersion entry in all)
+            {
+                if (ExtractOptiFineName(entry.FileName, context.McVersion) != null)
+                {
+                    result.Add(entry.Name);
+                }
+            }
+
+            if (result.Count == 0)
+            {
+                throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
+            }
+
+            return result;
+        }
+
+        public async Task InstallAsync(LoaderInstallContext context)
+        {
+            string html = await context.GetStringFirstWorkingAsync(new List<string> { DownloadsPageUrl }).ConfigureAwait(false);
+            List<OptiFineVersion> all = ParseDownloadsPage(html);
+            if (all.Count == 0)
+            {
+                throw new InvalidDataException(L.Loaders.DownloadsPageChanged);
+            }
+
+            OptiFineVersion entry = null;
+            var forMc = new List<OptiFineVersion>();
+            foreach (OptiFineVersion candidate in all)
+            {
+                if (ExtractOptiFineName(candidate.FileName, context.McVersion) != null)
+                {
+                    forMc.Add(candidate);
+                }
+            }
+
+            if (context.LoaderVersion != null)
+            {
+                for (int i = 0; i < forMc.Count; i++)
+                {
+                    if (string.Equals(forMc[i].Name, context.LoaderVersion, StringComparison.OrdinalIgnoreCase))
+                    {
+                        entry = forMc[i];
+                        break;
+                    }
+                }
+
+                if (entry == null)
+                {
+                    throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + context.LoaderVersion + ")");
+                }
+            }
+            else if (forMc.Count > 0)
+            {
+                entry = forMc[0];
+            }
+            else
+            {
+                throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
+            }
+
+            context.NewVersionId = context.McVersion + "-optifine-" + entry.Name;
+
+            string libraryName = "optifine:OptiFine:" + context.McVersion + "_" + entry.Name;
+            var maven = MavenName.Parse(libraryName);
+            string localPath = RemoteFile.CombineLibrariesPath(context.Repo.LibrariesDir, maven.RelativePath);
+            string tempDir = Path.Combine(Path.GetTempPath(), "moonlauncher-optifine-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                context.Report(L.Loaders.StageInstaller, 0.2);
+                List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
+                string installerPath = Path.Combine(tempDir, entry.FileName);
+                await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+
+                string launchwrapperName = ExtractLaunchWrapper(context, installerPath) ?? "net.minecraft:launchwrapper:1.12";
+                Directory.CreateDirectory(Path.GetDirectoryName(localPath));
+                var request = new ProcessorRequest
+                {
+                    JavaVersion = VersionInfo.Load(context.Repo.VersionsDir, context.McVersion),
+                    Classpath = new List<string> { installerPath },
+                    MainClass = "optifine.Patcher",
+                    Arguments = new List<string> { context.Repo.VersionJarPath(context.McVersion), installerPath, localPath },
+                    WorkingDirectory = tempDir,
+                    Name = entry.FileName,
+                };
+                await context.ProcessorRunner.RunAsync(context, request).ConfigureAwait(false);
+                if (!File.Exists(localPath) || new FileInfo(localPath).Length == 0)
+                {
+                    throw new IOException(L.Game.ProcessorOutputInvalid + " (" + entry.FileName + ")");
+                }
+
+                await WritePatchedVersionJson(context, libraryName, localPath, launchwrapperName).ConfigureAwait(false);
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static async Task WritePatchedVersionJson(LoaderInstallContext context, string libraryName, string localPath, string launchwrapperName)
+        {
+            // 适用 1.6-1.12：原版 mainClass 换 launchwrapper，靠 --tweakClass 注入 OptiFine
+            var json = JNode.CreateObject();
+            json["type"] = JNode.CreateString("release");
+            json["mainClass"] = JNode.CreateString("net.minecraft.launchwrapper.Launch");
+            JNode libraries = JNode.CreateArray();
+            libraries.Add(EmbeddedLibraryNode(libraryName, localPath));
+            libraries.Add(LaunchWrapperNode(launchwrapperName, context.Repo.LibrariesDir));
+            json["libraries"] = libraries;
+            AppendTweakClass(json, context.Repo, context.McVersion);
+
+            await context.WriteVersionJsonAsync(json).ConfigureAwait(false);
+        }
+
+        private static async Task<List<string>> ResolveDownloadUrlsAsync(LoaderInstallContext context, OptiFineVersion entry)
+        {
+            var urls = new List<string>();
+
+            // 官网直链藏在一跳 adloadx 页面里（带防直链参数），拿不到就退回 BMCLAPI 的镜像路径
+            try
+            {
+                string page = await context.GetStringFirstWorkingAsync(
+                    new List<string> { "https://optifine.net/adloadx?f=" + Uri.EscapeDataString(entry.FileName) }).ConfigureAwait(false);
+                string link = ParseDownloadLinkPage(page);
+                if (link != null)
+                {
+                    urls.Add("https://optifine.net/" + link);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("optifine download page failed: " + ex.Message);
+            }
+
+            string[] parts = entry.Name.Split('_');
+            if (parts.Length >= 2)
+            {
+                string type = string.Join("_", parts, 0, parts.Length - 1);
+                urls.Add("https://bmclapi2.bangbang93.com/optifine/" + context.McVersion + "/" + type + "/" + parts[parts.Length - 1]);
+            }
+
+            if (urls.Count == 0)
+            {
+                throw new IOException(L.Game.NoDownloadSource + " (" + entry.FileName + ")");
+            }
+
+            return urls;
+        }
+
+        // 返回 launchwrapper-of 的坐标并把内嵌 jar 解到 libraries；老版本 jar 没有该文件
+        private static string ExtractLaunchWrapper(LoaderInstallContext context, string optiFineJarPath)
+        {
+            using (var stream = new FileStream(optiFineJarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                ZipArchiveEntry versionEntry = zip.GetEntry("launchwrapper-of.txt");
+                if (versionEntry == null)
+                {
+                    return null;
+                }
+
+                string version;
+                using (var reader = new StreamReader(versionEntry.Open()))
+                {
+                    version = reader.ReadToEnd().Trim();
+                }
+
+                ZipArchiveEntry jarEntry = zip.GetEntry("launchwrapper-of-" + version + ".jar");
+                if (jarEntry == null || version.Length == 0)
+                {
+                    return null;
+                }
+
+                string name = "optifine:launchwrapper-of:" + version;
+                string target = RemoteFile.CombineLibrariesPath(
+                    context.Repo.LibrariesDir,
+                    MavenName.Parse(name).RelativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                jarEntry.ExtractToFile(target, true);
+                return name;
+            }
+        }
+
+        private static JNode EmbeddedLibraryNode(string name, string localPath)
+        {
+            var maven = MavenName.Parse(name);
+            var artifact = JNode.CreateObject();
+            artifact["path"] = JNode.CreateString(maven.RelativePath);
+            artifact["url"] = JNode.CreateString(string.Empty);
+            artifact["size"] = JNode.CreateNumber(new FileInfo(localPath).Length);
+
+            var downloads = JNode.CreateObject();
+            downloads["artifact"] = artifact;
+
+            var node = JNode.CreateObject();
+            node["name"] = JNode.CreateString(name);
+            node["downloads"] = downloads;
+            return node;
+        }
+
+        private static JNode LaunchWrapperNode(string name, string librariesDir)
+        {
+            if (name.StartsWith("optifine:", StringComparison.Ordinal))
+            {
+                string localPath = RemoteFile.CombineLibrariesPath(librariesDir, MavenName.Parse(name).RelativePath);
+                return EmbeddedLibraryNode(name, localPath);
+            }
+
+            var node = JNode.CreateObject();
+            node["name"] = JNode.CreateString(name);
+            node["url"] = JNode.CreateString("https://libraries.minecraft.net/");
+            return node;
+        }
+
+        // 子 json 的 minecraftArguments 会整体覆盖原版，得拿原版的完整串再追加 tweakClass
+        private static void AppendTweakClass(JNode json, GameRepo repo, string mcVersion)
+        {
+            const string tweak = "--tweakClass optifine.OptiFineTweaker";
+            JNode parent = JNode.Parse(File.ReadAllText(repo.VersionJsonPath(mcVersion)));
+            JNode parentArguments = JsonFields.Nav(parent, "arguments");
+            if (parentArguments != null && parentArguments.Type == JNodeType.Object)
+            {
+                JNode game = JNode.CreateArray();
+                game.Add(JNode.CreateString("--tweakClass"));
+                game.Add(JNode.CreateString("optifine.OptiFineTweaker"));
+                JNode arguments = JNode.CreateObject();
+                arguments["game"] = game;
+                json["arguments"] = arguments;
+                return;
+            }
+
+            string legacy = JsonFields.String(parent, "minecraftArguments");
+            json["minecraftArguments"] = JNode.CreateString(
+                string.IsNullOrEmpty(legacy) ? tweak : legacy + " " + tweak);
+        }
+
+        internal static List<OptiFineVersion> ParseDownloadsPage(string html)
+        {
+            var result = new List<OptiFineVersion>();
+            if (string.IsNullOrEmpty(html))
+            {
+                return result;
+            }
+
+            // 按 <h2>Minecraft x.y.z</h2> 切段；行内字段官网改过排版就会失配
+            string[] sections = Regex.Split(html, "<h2>Minecraft ");
+            for (int i = 1; i < sections.Length; i++)
+            {
+                string section = sections[i];
+                int headerEnd = section.IndexOf('<');
+                if (headerEnd <= 0)
+                {
+                    continue;
+                }
+
+                string mc = section.Substring(0, headerEnd).Trim();
+                MatchCollection rows = Regex.Matches(
+                    section,
+                    "<tr class='downloadLine[^']*'>(.*?)</tr>",
+                    RegexOptions.Singleline);
+                foreach (Match row in rows)
+                {
+                    string body = row.Groups[1].Value;
+                    Match fileMatch = Regex.Match(body, "adloadx\\?f=([^\"'&]+)");
+                    if (!fileMatch.Success)
+                    {
+                        continue;
+                    }
+
+                    string fileName = WebUtility.HtmlDecode(fileMatch.Groups[1].Value);
+                    string name = ExtractOptiFineName(fileName, mc);
+                    if (name == null)
+                    {
+                        continue;
+                    }
+
+                    string forge = Regex.Match(body, "<td class='colForge'>([^<]*)</td>").Groups[1].Value.Trim();
+                    if (forge.StartsWith("Forge ", StringComparison.Ordinal))
+                    {
+                        forge = forge.Substring("Forge ".Length).Trim();
+                    }
+
+                    if (forge.Length == 0 || forge == "N/A")
+                    {
+                        forge = null;
+                    }
+
+                    result.Add(new OptiFineVersion
+                    {
+                        Name = name,
+                        FileName = fileName,
+                        ForgeCompat = forge,
+                        Preview = fileName.StartsWith("preview_", StringComparison.OrdinalIgnoreCase),
+                    });
+                }
+            }
+
+            return result;
+        }
+
+        internal static string ParseDownloadLinkPage(string html)
+        {
+            if (string.IsNullOrEmpty(html))
+            {
+                return null;
+            }
+
+            Match match = Regex.Match(html, "downloadx\\?f=[^\"']+");
+            return match.Success ? WebUtility.HtmlDecode(match.Value) : null;
+        }
+
+        private static string ExtractOptiFineName(string fileName, string mcVersion)
+        {
+            const string prefix = "OptiFine_";
+            const string suffix = ".jar";
+            if (!fileName.StartsWith(prefix, StringComparison.Ordinal) || !fileName.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string middle = fileName.Substring(prefix.Length, fileName.Length - prefix.Length - suffix.Length);
+            string mcPrefix = mcVersion + "_";
+            return middle.StartsWith(mcPrefix, StringComparison.Ordinal)
+                ? middle.Substring(mcPrefix.Length)
+                : null;
+        }
+    }
+}

@@ -1,0 +1,719 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+
+namespace MoonLauncher.Core.Game
+{
+    public sealed class LaunchOptions
+    {
+        // 0 表示用默认值 4096
+        public int MemoryMb { get; set; }
+
+        // 0 表示不指定窗口分辨率
+        public int WindowWidth { get; set; }
+
+        public int WindowHeight { get; set; }
+
+        public bool Fullscreen { get; set; }
+
+        public string ExtraJvmArgs { get; set; }
+
+        public string ExtraGameArgs { get; set; }
+
+        public string LauncherName { get; set; }
+
+        public string LauncherVersion { get; set; }
+    }
+
+    // 已启动的游戏进程；ExitCode 在进程退出后完成
+    public sealed class RunningGame
+    {
+        private readonly Process _process;
+
+        internal RunningGame(Process process, Task<int> exitCode, DateTime startTime, string logPath)
+        {
+            _process = process;
+            ExitCode = exitCode;
+            StartTime = startTime;
+            LogPath = logPath;
+        }
+
+        public string LogPath { get; private set; }
+
+        public Process Process
+        {
+            get { return _process; }
+        }
+
+        public DateTime StartTime { get; private set; }
+
+        public Task<int> ExitCode { get; private set; }
+
+        public event Action<string> OutputLine;
+
+        public void Kill()
+        {
+            try
+            {
+                if (!_process.HasExited)
+                {
+                    _process.Kill();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("kill game failed: " + ex.Message);
+            }
+        }
+
+        internal void RaiseOutputLine(string line)
+        {
+            var handler = OutputLine;
+            if (handler != null)
+            {
+                handler(line);
+            }
+        }
+    }
+
+    // version json 的 arguments / minecraftArguments 到完整命令行的拼装；natives 解压由安装阶段负责
+    public sealed class LaunchService
+    {
+        private const int DefaultMemoryMb = 4096;
+
+        public LaunchService(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir))
+            {
+                throw new ArgumentNullException("gameDir");
+            }
+
+            GameDir = Path.GetFullPath(gameDir);
+        }
+
+        public string GameDir { get; private set; }
+
+        // jvm 参数 + mainClass + 游戏参数，按最终顺序排列
+        public List<string> BuildArguments(VersionInfo info, IGameSession session, LaunchOptions options)
+        {
+            if (info == null)
+            {
+                throw new ArgumentNullException("info");
+            }
+
+            if (session == null)
+            {
+                throw new ArgumentNullException("session");
+            }
+
+            if (options == null)
+            {
+                options = new LaunchOptions();
+            }
+
+            var repo = new GameRepo(GameDir);
+            string nativesDir = repo.NativesDir(info.Id);
+            string classpath = BuildClasspath(repo, info);
+            var vars = BuildVariables(repo, info, session, options, nativesDir, classpath);
+            var features = new Dictionary<string, bool>
+            {
+                { "has_custom_resolution", !options.Fullscreen && options.WindowWidth > 0 && options.WindowHeight > 0 },
+                { "is_demo_user", false },
+            };
+
+            var arguments = new List<string>();
+            int memoryMb = options.MemoryMb > 0 ? options.MemoryMb : DefaultMemoryMb;
+            arguments.Add("-Xmx" + memoryMb + "m");
+            arguments.Add("-XX:+UnlockExperimentalVMOptions");
+            arguments.Add("-XX:+UseG1GC");
+            arguments.Add("-Dfile.encoding=UTF-8");
+            AddSplitArguments(arguments, options.ExtraJvmArgs);
+
+            if (info.UsesLegacyArguments)
+            {
+                arguments.Add(Substitute("-Djava.library.path=${natives_directory}", vars));
+                arguments.Add(Substitute("-Dminecraft.launcher.brand=${launcher_name}", vars));
+                arguments.Add(Substitute("-Dminecraft.launcher.version=${launcher_version}", vars));
+                arguments.Add("-cp");
+                arguments.Add(classpath);
+            }
+            else
+            {
+                ExpandArgumentArray(arguments, JsonFields.Nav(info.Arguments, "jvm"), features, vars);
+            }
+
+            var gameArguments = new List<string>();
+            if (info.UsesLegacyArguments)
+            {
+                AddSplitArguments(gameArguments, Substitute(info.LegacyArguments ?? string.Empty, vars));
+            }
+            else
+            {
+                ExpandArgumentArray(gameArguments, JsonFields.Nav(info.Arguments, "game"), features, vars);
+            }
+
+            AddSplitArguments(gameArguments, options.ExtraGameArgs);
+            if (options.Fullscreen)
+            {
+                gameArguments.Add("--fullscreen");
+            }
+            else if (options.WindowWidth > 0 && options.WindowHeight > 0 && !gameArguments.Contains("--width"))
+            {
+                gameArguments.Add("--width");
+                gameArguments.Add(options.WindowWidth.ToString());
+                gameArguments.Add("--height");
+                gameArguments.Add(options.WindowHeight.ToString());
+            }
+
+            arguments.Add(info.MainClass);
+            arguments.AddRange(gameArguments);
+            return arguments;
+        }
+
+        // 组装 ProcessStartInfo；单测只测到这一层，不真正启动进程
+        public ProcessStartInfo BuildStartInfo(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
+        {
+            if (string.IsNullOrEmpty(javaPath))
+            {
+                throw new ArgumentNullException("javaPath");
+            }
+
+            List<string> arguments = BuildArguments(info, session, options);
+            var quoted = new List<string>(arguments.Count);
+            for (int i = 0; i < arguments.Count; i++)
+            {
+                quoted.Add(QuoteArg(arguments[i]));
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = javaPath,
+                WorkingDirectory = GameDir,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            startInfo.Arguments = string.Join(" ", quoted);
+
+            // 这些环境变量会注入 JVM 参数，干扰启动参数的唯一来源
+            startInfo.EnvironmentVariables.Remove("JAVA_TOOL_OPTIONS");
+            startInfo.EnvironmentVariables.Remove("_JAVA_OPTIONS");
+            startInfo.EnvironmentVariables.Remove("JDK_JAVA_OPTIONS");
+            return startInfo;
+        }
+
+        public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
+        {
+            ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options);
+            List<string> arguments = BuildArguments(info, session, options);
+            string logPath = Path.Combine(GameDir, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+
+            var completion = new TaskCompletionSource<int>();
+            var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+            var running = new RunningGame(process, completion.Task, DateTime.Now, logPath);
+            var writer = new StreamWriter(new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.Read), new UTF8Encoding(false));
+
+            process.OutputDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data);
+            process.ErrorDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data);
+            process.Exited += (sender, args) =>
+            {
+                int code = 0;
+                try
+                {
+                    process.WaitForExit();
+                    code = process.ExitCode;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("read exit code failed: " + ex.Message);
+                }
+
+                try
+                {
+                    writer.Flush();
+                    writer.Dispose();
+                }
+                catch (Exception)
+                {
+                }
+
+                if (code == 0)
+                {
+                    Log.Info("game exited normally, log: " + logPath);
+                }
+                else
+                {
+                    Log.Warn("game exited with code " + code + ", log: " + logPath);
+                }
+
+                completion.TrySetResult(code);
+            };
+
+            try
+            {
+                if (!process.Start())
+                {
+                    throw new InvalidOperationException(L.Launch.StartFailed);
+                }
+            }
+            catch
+            {
+                writer.Dispose();
+                process.Dispose();
+                throw;
+            }
+
+            Log.Info("launch command: " + MaskCommandLine(string.Join(" ", arguments), session.AccessToken));
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            return running;
+        }
+
+        public Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
+        {
+            return Task.Run(() => Launch(info, session, javaPath, options));
+        }
+
+        public string BuildScriptText(ProcessStartInfo startInfo, bool windowsStyle)
+        {
+            if (startInfo == null)
+            {
+                throw new ArgumentNullException("startInfo");
+            }
+
+            var builder = new StringBuilder();
+            List<string> arguments = SplitWindowsCommandLine(startInfo.Arguments);
+            string logPath = "ml-script-" + Guid.NewGuid().ToString("N") + ".log";
+            if (windowsStyle)
+            {
+                var command = new StringBuilder(QuoteCmd(startInfo.FileName));
+                for (int i = 0; i < arguments.Count; i++)
+                {
+                    command.Append(' ').Append(QuoteCmd(arguments[i]));
+                }
+
+                builder.AppendLine("@echo off");
+                builder.AppendLine("setlocal DisableDelayedExpansion");
+                builder.AppendLine("rem " + L.Launch.ScriptTokenWarning);
+                builder.AppendLine("cd /d " + QuoteCmd(startInfo.WorkingDirectory));
+                builder.AppendLine("if not exist " + QuoteCmd("logs") + " mkdir " + QuoteCmd("logs"));
+                builder.AppendLine(command + " > " + QuoteCmd(Path.Combine("logs", logPath)) + " 2>&1");
+                builder.AppendLine("pause");
+            }
+            else
+            {
+                var command = new StringBuilder(QuotePosix(startInfo.FileName));
+                for (int i = 0; i < arguments.Count; i++)
+                {
+                    command.Append(' ').Append(QuotePosix(arguments[i]));
+                }
+
+                builder.AppendLine("#!/bin/sh");
+                builder.AppendLine("# " + L.Launch.ScriptTokenWarning);
+                builder.AppendLine("cd " + QuotePosix(startInfo.WorkingDirectory));
+                builder.AppendLine("mkdir -p " + QuotePosix("logs"));
+                builder.AppendLine("exec " + command + " > " + QuotePosix(Path.Combine("logs", logPath)) + " 2>&1");
+            }
+
+            return builder.ToString();
+        }
+
+        private static string QuoteCmd(string value)
+        {
+            return QuoteWindows(value == null ? string.Empty : value, true).Replace("%", "%%");
+        }
+
+        private static string QuotePosix(string value)
+        {
+            return "'" + (value ?? string.Empty).Replace("'", "'\\''") + "'";
+        }
+
+        public void ExportScript(ProcessStartInfo startInfo, string path, bool windowsStyle)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                throw new ArgumentNullException("path");
+            }
+
+            // sh 用 LF；bat 用 CRLF，避免记事本类工具折行异常
+            string newline = windowsStyle ? "\r\n" : "\n";
+            string text = BuildScriptText(startInfo, windowsStyle).Replace("\r\n", "\n").Replace("\n", newline);
+            File.WriteAllText(path, text, new UTF8Encoding(false));
+        }
+
+        private static void WriteOutputLine(StreamWriter writer, RunningGame running, string line)
+        {
+            if (line == null)
+            {
+                return;
+            }
+
+            lock (writer)
+            {
+                writer.WriteLine(line);
+            }
+
+            running.RaiseOutputLine(line);
+        }
+
+        private string BuildClasspath(GameRepo repo, VersionInfo info)
+        {
+            var entries = new List<string>();
+            var seen = new HashSet<string>(PlatformInfo.PathComparer);
+            for (int i = 0; i < info.Libraries.Count; i++)
+            {
+                Library lib = info.Libraries[i];
+                if (lib.IsNative)
+                {
+                    continue;
+                }
+
+                RemoteFile artifact = lib.MainArtifact(repo.LibrariesDir);
+                if (artifact != null && seen.Add(artifact.LocalPath))
+                {
+                    entries.Add(artifact.LocalPath);
+                }
+            }
+
+            // 客户端 jar 取继承链最底层的原版；加载器 json 自己没有 downloads
+            string baseId = info.Chain[info.Chain.Count - 1];
+            string versionJar = repo.VersionJarPath(baseId);
+            if (File.Exists(versionJar))
+            {
+                seen.Add(versionJar);
+                entries.Add(versionJar);
+            }
+
+            return string.Join(Path.PathSeparator.ToString(), entries);
+        }
+
+        private static Dictionary<string, string> BuildVariables(GameRepo repo, VersionInfo info, IGameSession session, LaunchOptions options, string nativesDir, string classpath)
+        {
+            string launcherVersion = options.LauncherVersion;
+            if (string.IsNullOrEmpty(launcherVersion))
+            {
+                launcherVersion = typeof(LaunchService).Assembly.GetName().Version.ToString();
+            }
+
+            string launcherName = string.IsNullOrEmpty(options.LauncherName) ? "MoonLauncher" : options.LauncherName;
+            return new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                { "auth_player_name", session.PlayerName },
+                { "version_name", info.Id },
+                { "game_directory", repo.GameDir },
+                { "assets_root", repo.AssetsDir },
+                { "assets_index_name", info.AssetsId },
+                { "auth_uuid", session.Uuid },
+                { "auth_access_token", session.AccessToken },
+                { "auth_xuid", session.Xuid ?? string.Empty },
+                { "user_type", session.UserType },
+                { "user_properties", "{}" },
+                { "version_type", info.Type },
+                { "natives_directory", nativesDir },
+                { "launcher_name", launcherName },
+                { "launcher_version", launcherVersion },
+                { "classpath", classpath },
+                { "classpath_separator", Path.PathSeparator.ToString() },
+                { "library_directory", repo.LibrariesDir },
+                { "resolution_width", options.WindowWidth > 0 ? options.WindowWidth.ToString() : "854" },
+                { "resolution_height", options.WindowHeight > 0 ? options.WindowHeight.ToString() : "480" },
+            };
+        }
+
+        private static void ExpandArgumentArray(List<string> output, JNode array, Dictionary<string, bool> features, Dictionary<string, string> vars)
+        {
+            if (array == null || array.Type != JNodeType.Array)
+            {
+                return;
+            }
+
+            for (int i = 0; i < array.Count; i++)
+            {
+                JNode item = array.Get(i);
+                if (item.Type == JNodeType.String)
+                {
+                    output.Add(Substitute(item.AsString(), vars));
+                    continue;
+                }
+
+                if (item.Type != JNodeType.Object || !RulesAllow(JsonFields.Nav(item, "rules"), features))
+                {
+                    continue;
+                }
+
+                JNode value = JsonFields.Nav(item, "value");
+                if (value == null)
+                {
+                    continue;
+                }
+
+                if (value.Type == JNodeType.String)
+                {
+                    output.Add(Substitute(value.AsString(), vars));
+                }
+                else if (value.Type == JNodeType.Array)
+                {
+                    for (int j = 0; j < value.Count; j++)
+                    {
+                        JNode part = value.Get(j);
+                        if (part.Type == JNodeType.String)
+                        {
+                            output.Add(Substitute(part.AsString(), vars));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 启动期 rules 要带 feature 状态（has_custom_resolution 等）；安装期的 LaunchRules 一律按未开启处理
+        private static bool RulesAllow(JNode rules, Dictionary<string, bool> features)
+        {
+            if (rules == null || rules.Type != JNodeType.Array || rules.Count == 0)
+            {
+                return true;
+            }
+
+            bool allowed = false;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                JNode rule = rules.Get(i);
+                if (RuleMatches(rule, features))
+                {
+                    allowed = string.Equals(JsonFields.String(rule, "action"), "allow", StringComparison.Ordinal);
+                }
+            }
+
+            return allowed;
+        }
+
+        private static bool RuleMatches(JNode rule, Dictionary<string, bool> features)
+        {
+            JNode os = JsonFields.Nav(rule, "os");
+            if (os != null)
+            {
+                string name = JsonFields.String(os, "name");
+                if (name != null && !name.Equals(LaunchRules.CurrentOsName, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            JNode ruleFeatures = JsonFields.Nav(rule, "features");
+            if (ruleFeatures != null && ruleFeatures.Type == JNodeType.Object)
+            {
+                foreach (var pair in ruleFeatures.Properties())
+                {
+                    bool required = pair.Value != null && pair.Value.Type == JNodeType.Bool && pair.Value.AsBool();
+                    bool enabled;
+                    if (required && (!features.TryGetValue(pair.Key, out enabled) || !enabled))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private static string Substitute(string text, Dictionary<string, string> vars)
+        {
+            int start = text.IndexOf("${", StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return text;
+            }
+
+            var builder = new StringBuilder(text.Length);
+            int cursor = 0;
+            while (start >= 0)
+            {
+                int end = text.IndexOf('}', start + 2);
+                if (end < 0)
+                {
+                    break;
+                }
+
+                builder.Append(text, cursor, start - cursor);
+                string name = text.Substring(start + 2, end - start - 2);
+                string value;
+                builder.Append(vars.TryGetValue(name, out value) ? value : text.Substring(start, end - start + 1));
+                cursor = end + 1;
+                start = text.IndexOf("${", cursor, StringComparison.Ordinal);
+            }
+
+            builder.Append(text, cursor, text.Length - cursor);
+            return builder.ToString();
+        }
+
+        // 按空格切分并支持双引号成组；旧版 minecraftArguments 与设置里的附加参数共用
+        internal static List<string> SplitArguments(string text)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return result;
+            }
+
+            var current = new StringBuilder();
+            bool quoted = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (c == '"')
+                {
+                    quoted = !quoted;
+                    continue;
+                }
+
+                if (!quoted && char.IsWhiteSpace(c))
+                {
+                    if (current.Length > 0)
+                    {
+                        result.Add(current.ToString());
+                        current.Length = 0;
+                    }
+
+                    continue;
+                }
+
+                current.Append(c);
+            }
+
+            if (current.Length > 0)
+            {
+                result.Add(current.ToString());
+            }
+
+            return result;
+        }
+
+        private static void AddSplitArguments(List<string> output, string text)
+        {
+            output.AddRange(SplitArguments(text));
+        }
+
+        private static string QuoteArg(string arg)
+        {
+            return QuoteWindows(arg, false);
+        }
+
+        private static string QuoteWindows(string argument, bool always)
+        {
+            if (!always && argument.Length > 0 && argument.IndexOfAny(SpaceOrQuote) < 0)
+            {
+                return argument;
+            }
+
+            var result = new StringBuilder("\"");
+            int slashes = 0;
+            for (int i = 0; i < argument.Length; i++)
+            {
+                char c = argument[i];
+                if (c == '\\')
+                {
+                    slashes++;
+                    continue;
+                }
+
+                if (c == '"')
+                {
+                    result.Append('\\', slashes * 2 + 1);
+                    result.Append('"');
+                }
+                else
+                {
+                    result.Append('\\', slashes);
+                    result.Append(c);
+                }
+
+                slashes = 0;
+            }
+
+            result.Append('\\', slashes * 2);
+            result.Append('"');
+            return result.ToString();
+        }
+
+        private static List<string> SplitWindowsCommandLine(string command)
+        {
+            var result = new List<string>();
+            var current = new StringBuilder();
+            bool quoted = false;
+            bool occupied = false;
+            int slashes = 0;
+            for (int i = 0; i < (command ?? string.Empty).Length; i++)
+            {
+                char c = command[i];
+                if (c == '\\')
+                {
+                    slashes++;
+                    occupied = true;
+                    continue;
+                }
+
+                if (c == '"')
+                {
+                    current.Append('\\', slashes / 2);
+                    if (slashes % 2 == 0)
+                    {
+                        quoted = !quoted;
+                    }
+                    else
+                    {
+                        current.Append('"');
+                    }
+
+                    slashes = 0;
+                    occupied = true;
+                    continue;
+                }
+
+                current.Append('\\', slashes);
+                slashes = 0;
+                if (char.IsWhiteSpace(c) && !quoted)
+                {
+                    if (occupied)
+                    {
+                        result.Add(current.ToString());
+                        current.Length = 0;
+                        occupied = false;
+                    }
+
+                    continue;
+                }
+
+                current.Append(c);
+                occupied = true;
+            }
+
+            current.Append('\\', slashes);
+            if (occupied)
+            {
+                result.Add(current.ToString());
+            }
+
+            return result;
+        }
+
+        private static readonly char[] SpaceOrQuote = { ' ', '\t', '"' };
+
+        // 命令行进日志前遮掉访问令牌
+        internal static string MaskCommandLine(string command, string accessToken)
+        {
+            if (string.IsNullOrEmpty(accessToken) || accessToken == "0")
+            {
+                return command;
+            }
+
+            return command.Replace(accessToken, "********");
+        }
+    }
+}
