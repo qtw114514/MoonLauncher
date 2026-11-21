@@ -164,6 +164,7 @@
                 <Border Background="{DynamicResource Brush.NewsGlowPrimary}" IsHitTestVisible="False" />
                 <Border Background="{DynamicResource Brush.NewsGlowSecondary}" IsHitTestVisible="False" />
                 <Border Background="{DynamicResource Brush.NewsGrid}" IsHitTestVisible="False" />
+                <Border Background="{DynamicResource Brush.NewsGridFade}" IsHitTestVisible="False" />
                 <Border Background="{DynamicResource Brush.NewsHeroTopShade}" IsHitTestVisible="False" />
                 <Border Background="{DynamicResource Brush.NewsHeroBottomShade}" IsHitTestVisible="False" />
                 <Grid Margin="24,22" ColumnDefinitions="*,320" VerticalAlignment="Bottom">

@@ -299,7 +299,20 @@
     "countFormat": "共 {0} 个版本",
     "noSearchResults": "没有匹配的版本",
     "noSearchResultsHint": "试试其他版本号，或切换上方的版本类型。",
-    "searchHint": "搜索版本号"
+    "searchHint": "搜索版本号",
+    "loaderVanilla": "原版",
+    "dialogTitle": "安装 Minecraft {0}",
+    "dialogLoader": "加载器",
+    "dialogLoaderVersion": "加载器版本",
+    "dialogFabricApi": "同时安装 Fabric API",
+    "dialogFabricApiHint": "绝大多数 Fabric Mod 都需要它。",
+    "dialogOptiFineHint": "仅原版可选，安装前会检查兼容版本。",
+    "dialogVersionName": "版本名",
+    "dialogVersionNameHint": "会在 versions 文件夹里创建同名文件夹，默认开启版本隔离。",
+    "dialogTarget": "目标位置",
+    "dialogStart": "开始安装",
+    "dialogOptiFineLabel": "同时安装 OptiFine",
+    "installStarted": "已开始安装：{0}"
   },
   "accountsUi": {
     "title": "账户",
@@ -697,7 +710,9 @@
       "active": "没有进行中的任务",
       "activeDrawer": "没有进行中的任务",
       "all": "没有任务",
-      "history": "没有历史任务"
+      "history": "没有历史任务",
+      "drawerTitle": "还没有下载任务",
+      "drawerDesc": "从版本列表或社区资源开始安装，进度会实时显示在这里。"
     },
     "filter": {
       "active": "进行中",
@@ -718,7 +733,9 @@
       "paused": "已暂停",
       "running": "进行中"
     },
-    "title": "任务"
+    "title": "任务",
+    "installGameFormat": "安装 Minecraft {0}",
+    "installContentFormat": "安装 {0}"
   },
   "widgets": {
     "clock": {

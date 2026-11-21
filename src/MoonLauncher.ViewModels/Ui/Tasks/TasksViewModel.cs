@@ -80,6 +80,16 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             get { return L.Tasks.ClearEnded; }
         }
 
+        public string EmptyDrawerTitle
+        {
+            get { return L.Tasks.EmptyDrawerTitle; }
+        }
+
+        public string EmptyDrawerDesc
+        {
+            get { return L.Tasks.EmptyDrawerDesc; }
+        }
+
         public string EmptyText
         {
             get
@@ -291,6 +301,8 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             RaisePropertyChanged("IsEmpty");
             RaisePropertyChanged("IsActiveEmpty");
             RaisePropertyChanged("EmptyText");
+            RaisePropertyChanged("EmptyDrawerTitle");
+            RaisePropertyChanged("EmptyDrawerDesc");
             ClearEndedCommand.RaiseCanExecuteChanged();
         }
 

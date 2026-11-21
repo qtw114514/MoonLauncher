@@ -6,6 +6,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels.Ui;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
@@ -15,6 +16,7 @@ namespace MoonLauncher.ViewModels.Content
     {
         private readonly List<IContentProvider> _providers;
         private readonly IContentQueryTranslator _translator;
+        private readonly ITaskService _tasks;
         private readonly IContentTargetService _targetService;
         private readonly IContentInstaller _installer;
         private readonly IContentLocalService _localService;
@@ -74,7 +76,8 @@ namespace MoonLauncher.ViewModels.Content
             IFilePickerService filePicker,
             IDialogService dialogs,
             IShellService shell = null,
-            IContentQueryTranslator translator = null)
+            IContentQueryTranslator translator = null,
+            ITaskService tasks = null)
             : base(dispatcher)
         {
             if (providers == null)
@@ -127,6 +130,7 @@ namespace MoonLauncher.ViewModels.Content
             _dialogs = dialogs;
             _shell = shell;
             _translator = translator ?? new ZhContentQueryTranslator();
+            _tasks = tasks;
 
             _sections = new List<ContentFilterOption>
             {
@@ -205,7 +209,8 @@ namespace MoonLauncher.ViewModels.Content
             McmodIntro mcmod,
             IFilePickerService filePicker,
             IDialogService dialogs,
-            IShellService shell = null)
+            IShellService shell = null,
+            ITaskService tasks = null)
             : this(
                 dispatcher,
                 providers,
@@ -216,7 +221,9 @@ namespace MoonLauncher.ViewModels.Content
                 new CoreMcmodIntroService(mcmod),
                 filePicker,
                 dialogs,
-                shell)
+                shell,
+                null,
+                tasks)
         {
         }
 
@@ -230,6 +237,67 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand OpenProjectWebsiteCommand { get; private set; }
         public RelayCommand OpenMcmodWebsiteCommand { get; private set; }
         public AsyncRelayCommand ImportModpackCommand { get; private set; }
+        public RelayCommand OpenImportDialogCommand { get; private set; }
+        public RelayCommand CloseImportDialogCommand { get; private set; }
+        public AsyncRelayCommand ConfirmImportCommand { get; private set; }
+
+        public Action<string> ToastRequested { get; set; }
+
+        public Action OpenTaskDrawerRequested { get; set; }
+
+        public bool IsImportDialogOpen
+        {
+            get { return _isImportDialogOpen; }
+            private set
+            {
+                if (_isImportDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isImportDialogOpen = value;
+                RaisePropertyChanged("IsImportDialogOpen");
+            }
+        }
+
+        public string ImportPackPath
+        {
+            get { return _importPackPath; }
+            set
+            {
+                if (string.Equals(_importPackPath, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _importPackPath = value ?? string.Empty;
+                HasImportPathError = false;
+                RaisePropertyChanged("ImportPackPath");
+            }
+        }
+
+        public bool HasImportPathError
+        {
+            get { return _hasImportPathError; }
+            private set
+            {
+                if (_hasImportPathError == value)
+                {
+                    return;
+                }
+
+                _hasImportPathError = value;
+                RaisePropertyChanged("HasImportPathError");
+            }
+        }
+
+        public string ImportDialogTitle { get { return L.ContentUi.ImportDialogTitle; } }
+        public string ImportPathLabel { get { return L.ContentUi.ImportPathLabel; } }
+        public string ImportPathHint { get { return L.ContentUi.ImportPathHint; } }
+        public string ImportPathPlaceholder { get { return L.ContentUi.ImportPathPlaceholder; } }
+        public string ImportPathRequired { get { return L.ContentUi.ImportPathRequired; } }
+        public string ImportCancelLabel { get { return L.ContentUi.ImportCancel; } }
+        public string ImportConfirmLabel { get { return L.ContentUi.ImportConfirm; } }
         public AsyncRelayCommand ExportModpackCommand { get; private set; }
         public AsyncRelayCommand RefreshTargetsCommand { get; private set; }
         public AsyncRelayCommand RefreshLocalCommand { get; private set; }
@@ -891,6 +959,55 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 cts.Dispose();
+            }
+        }
+
+        public void OpenDetailDialog(SearchHit hit)
+        {
+            if (hit == null)
+            {
+                return;
+            }
+
+            SelectedResult = hit;
+            IsDetailDialogOpen = true;
+            RaisePropertyChanged("DetailTargetSummary");
+            RaisePropertyChanged("DetailNoteText");
+            Task prefetch = OpenDetailsAsync(hit);
+        }
+
+        public void CloseDetailDialog()
+        {
+            IsDetailDialogOpen = false;
+        }
+
+        private async Task InstallFromDetailAsync()
+        {
+            SearchHit hit = SelectedResult;
+            if (hit == null)
+            {
+                return;
+            }
+
+            IsDetailDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
+            if (SelectedFile == null)
+            {
+                await OpenDetailsAsync(hit).ConfigureAwait(false);
+            }
+
+            if (SelectedFile != null)
+            {
+                await InstallSelectedAsync().ConfigureAwait(false);
             }
         }
 

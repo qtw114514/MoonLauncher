@@ -22,6 +22,23 @@ namespace MoonLauncher.ViewModels
 
         protected abstract void RefreshLocalized();
 
+        protected void RunOnUi(Action action)
+        {
+            if (action == null)
+            {
+                return;
+            }
+
+            if (_dispatcher.IsUiThread)
+            {
+                action();
+            }
+            else
+            {
+                _dispatcher.Post(action);
+            }
+        }
+
         private void OnCultureChanged()
         {
             if (_dispatcher.IsUiThread)

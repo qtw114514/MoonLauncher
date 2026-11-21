@@ -8,6 +8,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels.Game;
 using Xunit;
@@ -36,6 +37,46 @@ namespace MoonLauncher.Tests.ViewModels
             catch
             {
             }
+        }
+
+        [Fact]
+        public async Task InstallThroughTasksRegistersCompletedTask()
+        {
+            var tasks = new TaskService();
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                {
+                    progress.Report(new InstallProgressInfo { Stage = "stage-a", Ratio = 0.5 });
+                    WriteVersionJson(mcVersion);
+                    return Task.CompletedTask;
+                },
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService, null, tasks);
+            viewModel.SelectedAvailableVersion = new VersionEntry { Id = McVersion, Type = "release" };
+
+            await viewModel.InstallAsync();
+
+            TaskSnapshot snapshot = null;
+            for (int i = 0; i < 200; i++)
+            {
+                IReadOnlyList<TaskSnapshot> all = tasks.GetTasks();
+                if (all.Count > 0)
+                {
+                    snapshot = all[0];
+                    if (snapshot.State == TaskState.Completed || snapshot.State == TaskState.Failed)
+                    {
+                        break;
+                    }
+                }
+
+                await Task.Delay(10);
+            }
+
+            Assert.NotNull(snapshot);
+            Assert.Equal(TaskState.Completed, snapshot.State);
+            Assert.Contains(McVersion, snapshot.Title);
+            Assert.Single(installService.InstallCalls);
         }
 
         [Fact]
@@ -278,7 +319,128 @@ namespace MoonLauncher.Tests.ViewModels
             File.WriteAllText(Path.Combine(versionDir, versionId + ".jar"), string.Empty);
         }
 
-        private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService, FakeShellService shell = null)
+
+        [Fact]
+        public void OpenInstallDialogSelectsVersionAndPrefillsName()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            var entry = new VersionEntry { Id = McVersion, Type = "release" };
+
+            viewModel.OpenInstallDialog(entry);
+
+            Assert.True(viewModel.IsInstallDialogOpen);
+            Assert.Same(entry, viewModel.SelectedAvailableVersion);
+            Assert.Equal(McVersion, viewModel.InstallDialogVersionName);
+            Assert.Contains(McVersion, viewModel.InstallDialogTitle);
+
+            viewModel.CloseInstallDialogCommand.Execute(null);
+
+            Assert.False(viewModel.IsInstallDialogOpen);
+        }
+
+        [Fact]
+        public void InstallLoaderChoicesFollowDesignOrderWithoutOptifine()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+
+            List<VersionLoader> loaders = new List<VersionLoader>();
+            for (int i = 0; i < viewModel.InstallLoaderChoices.Count; i++)
+            {
+                loaders.Add(viewModel.InstallLoaderChoices[i].Loader);
+            }
+
+            Assert.Equal(new[] { VersionLoader.Vanilla, VersionLoader.Fabric, VersionLoader.Forge, VersionLoader.NeoForge, VersionLoader.Quilt }, loaders);
+        }
+
+        [Fact]
+        public void LoaderSelectionDrivesDialogSections()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+
+            Assert.True(viewModel.ShowOptifine);
+            Assert.False(viewModel.ShowFabricApi);
+            Assert.False(viewModel.ShowLoaderVersion);
+
+            VersionsViewModel.LoaderOption fabric = null;
+            for (int i = 0; i < viewModel.InstallLoaderChoices.Count; i++)
+            {
+                if (viewModel.InstallLoaderChoices[i].Loader == VersionLoader.Fabric)
+                {
+                    fabric = viewModel.InstallLoaderChoices[i];
+                }
+            }
+
+            Assert.NotNull(fabric);
+            viewModel.SelectedLoader = fabric;
+
+            Assert.False(viewModel.ShowOptifine);
+            Assert.True(viewModel.ShowFabricApi);
+            Assert.True(viewModel.ShowLoaderVersion);
+            Assert.True(fabric.IsSelected);
+        }
+
+
+        [Fact]
+        public async Task StartInstallNotifiesToastAndOpensDrawer()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            var entry = new VersionEntry { Id = McVersion, Type = "release" };
+            string toast = null;
+            bool drawerOpened = false;
+            viewModel.ToastRequested = message => toast = message;
+            viewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
+            viewModel.OpenInstallDialog(entry);
+
+            viewModel.StartInstallCommand.Execute(null);
+            await Task.Delay(100);
+
+            Assert.True(drawerOpened);
+            Assert.NotNull(toast);
+            Assert.Contains(McVersion, toast);
+            Assert.False(viewModel.IsInstallDialogOpen);
+        }
+
+
+        [Fact]
+        public void SwitchingLoaderRenamesInstallVersion()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            var entry = new VersionEntry { Id = McVersion, Type = "release" };
+            viewModel.OpenInstallDialog(entry);
+
+            VersionsViewModel.LoaderOption fabric = null;
+            for (int i = 0; i < viewModel.InstallLoaderChoices.Count; i++)
+            {
+                if (viewModel.InstallLoaderChoices[i].Loader == VersionLoader.Fabric)
+                {
+                    fabric = viewModel.InstallLoaderChoices[i];
+                }
+            }
+
+            viewModel.SelectLoaderCommand.Execute(fabric);
+
+            Assert.Equal(McVersion + " Fabric", viewModel.InstallDialogVersionName);
+        }
+
+
+        [Fact]
+        public void ReopeningInstallDialogResetsToggles()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            var entry = new VersionEntry { Id = McVersion, Type = "release" };
+            viewModel.OpenInstallDialog(entry);
+            viewModel.WithFabricApi = false;
+            viewModel.WithOptiFine = true;
+            viewModel.CloseInstallDialog();
+
+            viewModel.OpenInstallDialog(entry);
+
+            Assert.True(viewModel.WithFabricApi);
+            Assert.False(viewModel.WithOptiFine);
+        }
+
+        private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService,
+            FakeShellService shell = null, ITaskService tasks = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
@@ -288,7 +450,8 @@ namespace MoonLauncher.Tests.ViewModels
                 new VersionList(new FakeHttpClient(), null, null),
                 installService,
                 shell ?? new FakeShellService(),
-                dialogs);
+                dialogs,
+                tasks);
         }
 
         private sealed class InlineDispatcher : IUiDispatcher

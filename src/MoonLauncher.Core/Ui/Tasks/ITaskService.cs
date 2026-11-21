@@ -14,7 +14,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         IReadOnlyList<TaskSnapshot> GetHistory();
 
-        string Start(string title, Func<TaskWorkContext, Task> work, string detail = null);
+        string Start(string title, Func<TaskWorkContext, Task> work, string detail = null, bool pausable = true);
 
         bool Pause(string taskId);
 

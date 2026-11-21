@@ -139,6 +139,11 @@ namespace MoonLauncher.ViewModels.Ui
             get { return L.App.StatusReady; }
         }
 
+        public bool HasSearchText
+        {
+            get { return !string.IsNullOrEmpty(_globalSearchText); }
+        }
+
         public string GlobalSearchText
         {
             get { return _globalSearchText; }
@@ -151,6 +156,7 @@ namespace MoonLauncher.ViewModels.Ui
 
                 _globalSearchText = value ?? string.Empty;
                 RaisePropertyChanged("GlobalSearchText");
+                RaisePropertyChanged("HasSearchText");
                 IsSearchOpen = true;
                 RefreshSearchResults();
             }

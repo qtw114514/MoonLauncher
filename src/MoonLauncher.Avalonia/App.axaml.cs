@@ -106,7 +106,19 @@ namespace MoonLauncher.Avalonia
             var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
+            var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService();
             var mainViewModel = new MainViewModel(dispatcher, navigation);
+            var accounts = new AccountsViewModel(
+                dispatcher,
+                accountService,
+                microsoftAuth,
+                yggdrasilAuth,
+                avatarService,
+                imageDecoder,
+                shell,
+                dialogs);
+            mainViewModel.AttachAccounts(accounts);
+            mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -130,7 +142,7 @@ namespace MoonLauncher.Avalonia
             home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 
-            var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs);
+            var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs, taskService);
             var content = new ContentViewModel(
                 dispatcher,
                 new List<IContentProvider>
@@ -146,8 +158,14 @@ namespace MoonLauncher.Avalonia
                 new McmodIntro(http),
                 filePicker,
                 dialogs,
-                shell);
+                shell,
+                taskService);
             versions.AttachContent(content);
+            versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
+            versions.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
+            mainViewModel.AttachContent(content);
             versions.SelectSection("game");
             mainViewModel.RegisterPage(PageKeys.Download, () => versions);
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);

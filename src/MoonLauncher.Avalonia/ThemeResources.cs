@@ -124,6 +124,13 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.DlBadgePopBackground", ThemeTokens.ColorDlBadgePopBackground);
             AddBrush(r, "Brush.DlBadgePopBorder", ThemeTokens.ColorDlBadgePopBorder);
             AddBrush(r, "Brush.DlBadgePopText", ThemeTokens.ColorDlBadgePopText);
+            AddBrush(r, "Brush.DrawerBackground", ThemeTokens.ColorDrawerBackground);
+            AddBrush(r, "Brush.DrawerBorder", ThemeTokens.ColorDrawerBorder);
+            AddBrush(r, "Brush.DrawerScrim", ThemeTokens.ColorDrawerScrim);
+            AddBrush(r, "Brush.TaskBackground", ThemeTokens.ColorTaskBackground);
+            AddBrush(r, "Brush.TaskTrack", ThemeTokens.ColorTaskTrack);
+            AddBrush(r, "Brush.ToastBackground", ThemeTokens.ColorToastBackground);
+            AddBrush(r, "Brush.ToastBorder", ThemeTokens.ColorToastBorder);
             AddBrush(r, "Brush.NoteBackground", ThemeTokens.ColorNoteBackground);
             AddBrush(r, "Brush.NoteBorder", ThemeTokens.ColorNoteBorder);
             AddBrush(r, "Brush.NoteText", ThemeTokens.ColorNoteText);
@@ -443,6 +450,8 @@ namespace MoonLauncher.Avalonia
                 new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeMiddle), 0.76),
                 new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeEnd), 1));
             r["Brush.NewsGrid"] = CreateGridBrush(64, ThemeTokens.ColorNewsGridLine);
+            r["Brush.NewsGridFade"] = CreateRadialFade(ThemeTokens.ColorNewsGridFade);
+            r["Brush.TaskProgress"] = CreateHorizontalGradient(ThemeTokens.ColorTaskProgressStart, ThemeTokens.ColorTaskProgressEnd);
             r["Brush.DlRail"] = CreateVerticalGradient(ThemeTokens.ColorDlRailTop, ThemeTokens.ColorDlRailBottom);
             r["Brush.DlListbox"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlListbox));
             r["Brush.DlBadge"] = CreateDiagonalGradient(ThemeTokens.ColorDlBadgeTop, ThemeTokens.ColorDlBadgeBottom, 160);
@@ -458,6 +467,7 @@ namespace MoonLauncher.Avalonia
                 Child(0, 2, 7, 0, "#3D000000", false));
             r["Shadow.DlFilter"] = Shadows(Child(0, 1, 0, 0, "#09FFFFFF", true));
             r["Shadow.DlPillActive"] = Shadows(Child(0, 1, 0, 0, "#0DFFFFFF", true));
+            r["Shadow.Drawer"] = Shadows(Child(-24, 0, 60, 0, "#80000000", false));
             r["Shadow.Dialog"] = Shadows(
                 Child(0, 24, 64, 0, "#9E000000", false),
                 Child(0, 4, 14, 0, "#66000000", false),
@@ -624,6 +634,18 @@ namespace MoonLauncher.Avalonia
             };
         }
 
+        private static LinearGradientBrush CreateHorizontalGradient(string start, string end)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            return brush;
+        }
+
         private static LinearGradientBrush CreateVerticalGradient(string start, string end)
         {
             var brush = new LinearGradientBrush
@@ -648,6 +670,22 @@ namespace MoonLauncher.Avalonia
             };
             brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
             brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            return brush;
+        }
+
+        private static RadialGradientBrush CreateRadialFade(string edgeColor)
+        {
+            var brush = new RadialGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                RadiusX = new RelativeScalar(1.1, RelativeUnit.Relative),
+                RadiusY = new RelativeScalar(0.88, RelativeUnit.Relative),
+            };
+            Color edge = Color.Parse(edgeColor);
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, edge.R, edge.G, edge.B), 0.3));
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(edge.A * 0.55), edge.R, edge.G, edge.B), 0.72));
+            brush.GradientStops.Add(new GradientStop(edge, 1));
             return brush;
         }
 

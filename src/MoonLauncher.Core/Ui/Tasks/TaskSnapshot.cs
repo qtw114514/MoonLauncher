@@ -16,7 +16,8 @@ namespace MoonLauncher.Core.Ui.Tasks
             int attempt,
             DateTime createdAt,
             DateTime startedAt,
-            DateTime? finishedAt)
+            DateTime? finishedAt,
+            bool canPause)
         {
             Id = id;
             Title = title;
@@ -30,6 +31,7 @@ namespace MoonLauncher.Core.Ui.Tasks
             CreatedAt = createdAt;
             StartedAt = startedAt;
             FinishedAt = finishedAt;
+            CanPause = canPause;
         }
 
         public string Id { get; private set; }
@@ -55,6 +57,8 @@ namespace MoonLauncher.Core.Ui.Tasks
         public DateTime StartedAt { get; private set; }
 
         public DateTime? FinishedAt { get; private set; }
+
+        public bool CanPause { get; private set; }
 
         public bool IsActive
         {

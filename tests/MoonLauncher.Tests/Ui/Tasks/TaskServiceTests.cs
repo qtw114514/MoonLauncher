@@ -76,6 +76,22 @@ namespace MoonLauncher.Tests.Ui.Tasks
         }
 
         [Fact]
+        public async Task NonPausableTaskRejectsPause()
+        {
+            var service = new TaskService();
+            var gate = Signal();
+
+            string id = service.Start("Install", async context => await gate.Task, null, false);
+
+            TaskSnapshot snapshot = Assert.Single(service.GetTasks());
+            Assert.False(snapshot.CanPause);
+            Assert.False(service.Pause(id));
+
+            gate.TrySetResult(true);
+            await WaitForState(service, id, TaskState.Completed);
+        }
+
+        [Fact]
         public async Task CancelWakesPausedWorkAndMarksCancelled()
         {
             var service = new TaskService();

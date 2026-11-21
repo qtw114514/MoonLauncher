@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 
 namespace MoonLauncher.ViewModels.Content
 {
@@ -117,6 +118,71 @@ namespace MoonLauncher.ViewModels.Content
             return InstallAsync(SelectedFile);
         }
 
+        private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request)
+        {
+            IsInstalling = true;
+            InstallPercent = 0;
+            OperationProgress = string.Empty;
+            TaskWorkContext taskContext = null;
+            var progress = new Progress<long>(downloaded =>
+            {
+                if (file.Size <= 0)
+                {
+                    return;
+                }
+
+                double ratio = (double)downloaded / file.Size;
+                int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
+                RunOnUi(() => InstallPercent = percent);
+                if (taskContext != null)
+                {
+                    taskContext.ReportProgress(percent);
+                }
+            });
+            string name = file.DisplayName ?? file.FileName;
+            string title = string.Format(L.Tasks.InstallContentFormat, name);
+            _tasks.Start(title, async context =>
+            {
+                taskContext = context;
+                try
+                {
+                    await _installer.InstallAsync(request, progress, context.CancellationToken).ConfigureAwait(false);
+                    RunOnUi(() =>
+                    {
+                        InstallPercent = 100;
+                        SetStatus(StatusKind.InstallSucceeded, name);
+                        IsInstalling = false;
+                        try
+                        {
+                            RefreshLocalContent();
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                    RunOnUi(() =>
+                    {
+                        SetStatus(StatusKind.Cancelled);
+                        IsInstalling = false;
+                    });
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    RunOnUi(() =>
+                    {
+                        SetStatus(StatusKind.InstallFailed);
+                        IsInstalling = false;
+                        var ignored = ShowError(ex.Message);
+                    });
+                    throw;
+                }
+            }, L.ContentUi.Installing, false);
+        }
+
         public async Task InstallAsync(ProjectFileEntry file)
         {
             if (IsInstalling)
@@ -144,11 +210,6 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            IsInstalling = true;
-            InstallPercent = 0;
-            OperationProgress = string.Empty;
-            var cts = new CancellationTokenSource();
-            _installCts = cts;
             var request = new ContentInstallRequest
             {
                 File = file,
@@ -157,6 +218,17 @@ namespace MoonLauncher.ViewModels.Content
                 Loader = target.Loader,
                 WorldDirectory = ProjectType == ContentProjectType.DataPack ? world.DirectoryPath : null,
             };
+            if (_tasks != null)
+            {
+                StartInstallTask(file, request);
+                return;
+            }
+
+            IsInstalling = true;
+            InstallPercent = 0;
+            OperationProgress = string.Empty;
+            var cts = new CancellationTokenSource();
+            _installCts = cts;
             var progress = new Progress<long>(delegate(long downloaded)
             {
                 if (file.Size > 0)
@@ -213,6 +285,46 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
+            await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
+        }
+
+        public void OpenImportDialog()
+        {
+            ImportPackPath = string.Empty;
+            HasImportPathError = false;
+            IsImportDialogOpen = true;
+        }
+
+        public void CloseImportDialog()
+        {
+            IsImportDialogOpen = false;
+        }
+
+        public async Task ConfirmImportAsync()
+        {
+            string packPath = ImportPackPath == null ? string.Empty : ImportPackPath.Trim();
+            if (packPath.Length == 0)
+            {
+                HasImportPathError = true;
+                return;
+            }
+
+            IsImportDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(L.ContentUi.ImportAddedToast);
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
+            await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
+        }
+
+        private async Task ImportModpackFromPathAsync(string packPath)
+        {
             ContentTarget target = SelectedTarget;
             if (target == null)
             {

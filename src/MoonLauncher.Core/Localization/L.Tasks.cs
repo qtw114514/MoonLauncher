@@ -4,6 +4,18 @@ namespace MoonLauncher.Core.Localization
     {
         public static class Tasks
         {
+            public static string EmptyDrawerTitle { get { return Localizer.Get(_culture, "tasks.empty.drawerTitle"); } }
+            public static string EmptyDrawerDesc { get { return Localizer.Get(_culture, "tasks.empty.drawerDesc"); } }
+            public static string InstallGameFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.installGameFormat"); }
+            }
+
+            public static string InstallContentFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.installContentFormat"); }
+            }
+
             public static string Title
             {
                 get { return Localizer.Get(_culture, "tasks.title"); }

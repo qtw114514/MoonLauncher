@@ -299,7 +299,20 @@
     "countFormat": "{0} versions",
     "noSearchResults": "No matching versions",
     "noSearchResultsHint": "Try another version number, or switch the version type above.",
-    "searchHint": "Search version"
+    "searchHint": "Search version",
+    "loaderVanilla": "Vanilla",
+    "dialogTitle": "Install Minecraft {0}",
+    "dialogLoader": "Loader",
+    "dialogLoaderVersion": "Loader version",
+    "dialogFabricApi": "Also install Fabric API",
+    "dialogFabricApiHint": "Most Fabric mods need it.",
+    "dialogOptiFineHint": "Vanilla only. Compatibility is checked before installing.",
+    "dialogVersionName": "Version name",
+    "dialogVersionNameHint": "Creates a same-named folder under versions and enables version isolation.",
+    "dialogTarget": "Location",
+    "dialogStart": "Start install",
+    "dialogOptiFineLabel": "Also install OptiFine",
+    "installStarted": "Install started: {0}"
   },
   "accountsUi": {
     "title": "Accounts",
@@ -697,7 +710,9 @@
       "active": "No active tasks",
       "activeDrawer": "No active tasks",
       "all": "No tasks",
-      "history": "No history"
+      "history": "No history",
+      "drawerTitle": "No download tasks yet",
+      "drawerDesc": "Start an install from the version list or community resources; progress shows up here."
     },
     "filter": {
       "active": "Active",
@@ -718,7 +733,9 @@
       "paused": "Paused",
       "running": "Running"
     },
-    "title": "Tasks"
+    "title": "Tasks",
+    "installGameFormat": "Install Minecraft {0}",
+    "installContentFormat": "Install {0}"
   },
   "widgets": {
     "clock": {

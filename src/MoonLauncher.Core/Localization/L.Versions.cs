@@ -194,6 +194,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.cancel"); }
             }
 
+            public static string InstallStarted
+            {
+                get { return Localizer.Get(_culture, "versions.installStarted"); }
+            }
+
             public static string InstallDone
             {
                 get { return Localizer.Get(_culture, "versions.installDone"); }

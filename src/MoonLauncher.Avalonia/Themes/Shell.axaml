@@ -172,6 +172,9 @@
   <Style Selector="Border.search:focus-within Border.search-kbd">
     <Setter Property="Opacity" Value="0" />
   </Style>
+  <Style Selector="Border.search.filled Border.search-kbd">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
   <Style Selector="Border.search-kbd TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
     <Setter Property="FontSize" Value="10" />

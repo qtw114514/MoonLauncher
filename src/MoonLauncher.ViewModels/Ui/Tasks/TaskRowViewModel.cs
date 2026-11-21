@@ -124,7 +124,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 
         public bool CanPause
         {
-            get { return State == TaskState.Running && !_snapshot.IsCancellationRequested; }
+            get { return _snapshot.CanPause && State == TaskState.Running && !_snapshot.IsCancellationRequested; }
         }
 
         public bool CanResume

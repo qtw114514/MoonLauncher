@@ -73,7 +73,7 @@
             <Button Classes="dl-tasks" Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />
-                <TextBlock Text="{Binding $parent[Window].DataContext.TasksTitle}" VerticalAlignment="Center" />
+                <TextBlock Text="下载任务" VerticalAlignment="Center" />
                 <Border Classes="dl-task-badge" IsVisible="{Binding $parent[Window].DataContext.HasActiveTasks}">
                   <TextBlock Text="{Binding $parent[Window].DataContext.Tasks.ActiveTasks.Count}" />
                 </Border>

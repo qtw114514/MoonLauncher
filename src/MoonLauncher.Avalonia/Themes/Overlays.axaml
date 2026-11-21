@@ -1,36 +1,16 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- 任务抽屉 -->
-  <Style Selector="Grid.dl-drawer-layer">
-    <Setter Property="Opacity" Value="0" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.22" />
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Grid.dl-drawer-layer.open">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
   <Style Selector="Border.dl-drawer-scrim">
     <Setter Property="Background" Value="{DynamicResource Brush.DrawerScrim}" />
   </Style>
   <Style Selector="Border.dl-drawer">
     <Setter Property="Width" Value="392" />
-    <Setter Property="RenderTransform" Value="translateX(400px)" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.34" />
-      </Transitions>
-    </Setter>
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Background" Value="{DynamicResource Brush.DrawerBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.DrawerBorder}" />
     <Setter Property="BorderThickness" Value="1,0,0,0" />
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Drawer}" />
-  </Style>
-  <Style Selector="Grid.dl-drawer-layer.open Border.dl-drawer">
-    <Setter Property="RenderTransform" Value="none" />
   </Style>
   <Style Selector="Border.dl-drawer-head">
     <Setter Property="Height" Value="58" />
@@ -45,12 +25,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
   </Style>
   <Style Selector="Button.dl-drawer-clear">
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
-      </Transitions>
-    </Setter>
     <Setter Property="Height" Value="28" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="10,0" />
@@ -80,11 +54,6 @@
     <Setter Property="Opacity" Value="0.38" />
   </Style>
   <Style Selector="Button.dl-x">
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.16" />
-      </Transitions>
-    </Setter>
     <Setter Property="Width" Value="28" />
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
@@ -239,32 +208,8 @@
     <Setter Property="MaxWidth" Value="220" />
   </Style>
 
-  <!-- 通用弹窗 -->
-  <Style Selector="Border.dl-dialog">
-    <Setter Property="Background" Value="{DynamicResource Brush.DrawerBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ToastBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="18" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Dialog}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-  <Style Selector="Border.dl-dialog Button.dl-btn">
-    <Setter Property="Height" Value="36" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="16,0" />
-    <Setter Property="FontSize" Value="12" />
-  </Style>
-
   <!-- Toast -->
   <Style Selector="Border.dl-toast">
-    <Setter Property="Opacity" Value="0" />
-    <Setter Property="RenderTransform" Value="translateY(10px)" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" />
-      </Transitions>
-    </Setter>
     <Setter Property="MaxWidth" Value="560" />
     <Setter Property="Padding" Value="16,9" />
     <Setter Property="CornerRadius" Value="999" />
@@ -276,10 +221,6 @@
     <Setter Property="VerticalAlignment" Value="Bottom" />
     <Setter Property="Margin" Value="0,0,0,26" />
     <Setter Property="IsHitTestVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.dl-toast.open">
-    <Setter Property="Opacity" Value="1" />
-    <Setter Property="RenderTransform" Value="none" />
   </Style>
   <Style Selector="Border.dl-toast TextBlock">
     <Setter Property="FontSize" Value="12" />
@@ -294,11 +235,5 @@
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="StrokeThickness" Value="1.8" />
-  </Style>
-  <Style Selector="Window.no-blur Border.dl-drawer">
-    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurDrawer}" />
-  </Style>
-  <Style Selector="Window.no-blur Border.dl-toast">
-    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurToast}" />
   </Style>
 </Styles>

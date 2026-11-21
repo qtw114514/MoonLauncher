@@ -36,7 +36,7 @@ namespace MoonLauncher.Core.Ui.Tasks
             }
         }
 
-        public string Start(string title, Func<TaskWorkContext, Task> work, string detail = null)
+        public string Start(string title, Func<TaskWorkContext, Task> work, string detail = null, bool pausable = true)
         {
             if (string.IsNullOrWhiteSpace(title))
             {
@@ -50,7 +50,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
             string id = Guid.NewGuid().ToString("N");
             DateTime now = DateTime.UtcNow;
-            var entry = new TaskEntry(id, title, detail ?? string.Empty, work, now);
+            var entry = new TaskEntry(id, title, detail ?? string.Empty, work, now, pausable);
             entry.Control = new TaskWorkContext(this, id, entry.Attempt);
             lock (_gate)
             {
@@ -70,7 +70,8 @@ namespace MoonLauncher.Core.Ui.Tasks
                 TaskEntry entry = Find(taskId);
                 if (entry == null
                     || entry.State != TaskState.Running
-                    || entry.IsCancellationRequested)
+                    || entry.IsCancellationRequested
+                    || !entry.CanPause)
                 {
                     return false;
                 }
@@ -366,7 +367,8 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         private sealed class TaskEntry
         {
-            public TaskEntry(string id, string title, string detail, Func<TaskWorkContext, Task> work, DateTime now)
+            public TaskEntry(string id, string title, string detail, Func<TaskWorkContext, Task> work, DateTime now,
+            bool canPause)
             {
                 Id = id;
                 Title = title;
@@ -376,6 +378,7 @@ namespace MoonLauncher.Core.Ui.Tasks
                 Attempt = 1;
                 CreatedAt = now;
                 StartedAt = now;
+                CanPause = canPause;
             }
 
             public string Id { get; private set; }
@@ -397,6 +400,8 @@ namespace MoonLauncher.Core.Ui.Tasks
             public string Error { get; set; }
 
             public bool IsCancellationRequested { get; set; }
+
+            public bool CanPause { get; set; }
 
             public int Attempt { get; set; }
 
@@ -420,7 +425,8 @@ namespace MoonLauncher.Core.Ui.Tasks
                     Attempt,
                     CreatedAt,
                     StartedAt,
-                    FinishedAt);
+                    FinishedAt,
+                    CanPause);
             }
         }
     }

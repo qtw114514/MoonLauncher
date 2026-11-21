@@ -260,6 +260,7 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorNewsGlowPrimary = "#3393A7FF";
         public const string ColorNewsGlowSecondary = "#29566CC6";
         public const string ColorNewsGridLine = "#07FFFFFF";
+        public const string ColorNewsGridFade = "#D90B101C";
         public const string ColorNewsButtonHover = "#23FFFFFF";
         public const string ColorNewsButtonBorderHover = "#42FFFFFF";
         public const string ColorNewsCardInset = "#08FFFFFF";
@@ -377,6 +378,15 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDlBadgePopBackground = "#2E93A7FF";
         public const string ColorDlBadgePopBorder = "#4D93A7FF";
         public const string ColorDlBadgePopText = "#FFCFD9FF";
+        public const string ColorDrawerBackground = "#F90B0D13";
+        public const string ColorDrawerBorder = "#13FFFFFF";
+        public const string ColorDrawerScrim = "#7304060B";
+        public const string ColorTaskBackground = "#06FFFFFF";
+        public const string ColorTaskTrack = "#12FFFFFF";
+        public const string ColorTaskProgressStart = "#FF7C8DF2";
+        public const string ColorTaskProgressEnd = "#FF93A7FF";
+        public const string ColorToastBackground = "#F512161F";
+        public const string ColorToastBorder = "#17FFFFFF";
 
         public const double CornerRadiusAccount = 14;
         public const double CornerRadiusVersionBox = 14;
