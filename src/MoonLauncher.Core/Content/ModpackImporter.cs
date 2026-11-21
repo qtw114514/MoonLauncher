@@ -1,0 +1,826 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Settings;
+
+namespace MoonLauncher.Core.Content
+{
+    // .mrpack（modrinth.index.json + overrides/）与 CurseForge 整合包（manifest.json + overrides）双格式
+    public sealed class ModpackImporter
+    {
+        private readonly GameRepo _repo;
+        private readonly IHttpClient _http;
+        private readonly CurseForgeProvider _curseForge;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
+
+        public ModpackImporter(GameRepo repo, IHttpClient http, CurseForgeProvider curseForge, MoonLauncher.Core.Settings.Settings settings)
+        {
+            if (repo == null)
+            {
+                throw new ArgumentNullException("repo");
+            }
+
+            if (http == null)
+            {
+                throw new ArgumentNullException("http");
+            }
+
+            _repo = repo;
+            _http = http;
+            _curseForge = curseForge;
+            _settings = settings;
+        }
+
+        // 只解析不安装；格式不符抛 InvalidOperationException（词条 content.pack.invalid）
+        public static ModpackInfo ReadInfo(string packPath)
+        {
+            using (ZipArchive zip = ZipFile.OpenRead(packPath))
+            {
+                return Parse(zip).Info;
+            }
+        }
+
+        // 目标版本缺失、原版或加载器不满足时抛 InvalidOperationException（对应词条），UI 据此引导安装
+        public async Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(packPath))
+            {
+                throw new ArgumentNullException("packPath");
+            }
+
+            if (string.IsNullOrEmpty(targetVersionId))
+            {
+                throw new ArgumentNullException("targetVersionId");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ParsedPack parsed;
+            using (ZipArchive zip = ZipFile.OpenRead(packPath))
+            {
+                parsed = Parse(zip);
+            }
+
+            ModpackInfo info = parsed.Info;
+            InstalledVersion target = FindVersion(targetVersionId);
+            if (target == null)
+            {
+                throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.TargetMissing, targetVersionId));
+            }
+
+            if (!string.IsNullOrEmpty(info.McVersion) && !_repo.IsInstalled(info.McVersion))
+            {
+                throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.GameMissing, info.McVersion));
+            }
+
+            if (info.Loader != VersionLoader.Vanilla && target.Loader != info.Loader)
+            {
+                throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.LoaderMissing, info.Loader));
+            }
+
+            if (info.Loader != VersionLoader.Vanilla && !string.IsNullOrEmpty(info.LoaderVersion))
+            {
+                string installedLoaderVersion = GetInstalledLoaderVersion(target, info.Loader);
+                installedLoaderVersion = StripMcPrefix(installedLoaderVersion, info.McVersion);
+                if (!string.Equals(installedLoaderVersion, info.LoaderVersion, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.LoaderMissing, info.Loader));
+                }
+            }
+
+            if (progress != null)
+            {
+                progress.Report(L.Content.Pack.StageExtract);
+            }
+
+            string transactionDir = Path.Combine(_repo.GameDir, ".ml-pack-" + Guid.NewGuid().ToString("N"));
+            string stagingDir = Path.Combine(transactionDir, "new");
+            try
+            {
+                Directory.CreateDirectory(stagingDir);
+                int overridden = ExtractOverrides(packPath, parsed, stagingDir, cancellationToken);
+
+                int downloaded;
+                if (info.Format == ModpackFormat.Modrinth)
+                {
+                    downloaded = await DownloadModrinthFilesAsync(parsed.Files, target, stagingDir, progress, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    downloaded = await DownloadCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, cancellationToken).ConfigureAwait(false);
+                }
+
+                CommitStagedFiles(stagingDir);
+                WriteRecord(targetVersionId, info);
+
+                Log.Info("modpack imported: " + info.Name + " -> " + targetVersionId);
+                return new ImportedPack
+                {
+                    Format = info.Format,
+                    Name = info.Name,
+                    Version = info.Version,
+                    Author = info.Author,
+                    Summary = info.Summary,
+                    McVersion = info.McVersion,
+                    Loader = info.Loader,
+                    LoaderVersion = info.LoaderVersion,
+                    VersionId = targetVersionId,
+                    DownloadedFiles = downloaded,
+                    OverriddenFiles = overridden,
+                };
+            }
+            finally
+            {
+                TryDeleteDirectory(transactionDir);
+            }
+        }
+
+        private InstalledVersion FindVersion(string versionId)
+        {
+            foreach (InstalledVersion version in _repo.ListInstalled())
+            {
+                if (string.Equals(version.Id, versionId, StringComparison.Ordinal))
+                {
+                    return version;
+                }
+            }
+
+            return null;
+        }
+
+        private string GetInstalledLoaderVersion(InstalledVersion target, VersionLoader loader)
+        {
+            JNode json = JNode.Parse(File.ReadAllText(target.VersionJsonPath));
+            for (int depth = 0; json != null && depth < 8; depth++)
+            {
+                JNode libraries = json["libraries"];
+                if (libraries != null && libraries.Type == JNodeType.Array)
+                {
+                    for (int i = 0; i < libraries.Count; i++)
+                    {
+                        MavenName maven = MavenName.Parse(JsonFields.String(libraries.Get(i), "name"));
+                        if (IsLoaderLibrary(maven, loader))
+                        {
+                            return maven.Version;
+                        }
+                    }
+                }
+
+                string parent = JsonFields.String(json, "inheritsFrom");
+                json = string.IsNullOrEmpty(parent)
+                    ? null
+                    : JNode.Parse(File.ReadAllText(_repo.VersionJsonPath(parent)));
+            }
+
+            return null;
+        }
+
+        private static bool IsLoaderLibrary(MavenName maven, VersionLoader loader)
+        {
+            if (maven == null)
+            {
+                return false;
+            }
+
+            switch (loader)
+            {
+                case VersionLoader.Forge:
+                    return maven.Group == "net.minecraftforge"
+                        && (maven.Artifact == "forge" || maven.Artifact == "fmlloader" || maven.Artifact == "minecraftforge");
+                case VersionLoader.NeoForge:
+                    return maven.Group == "net.neoforged"
+                        && (maven.Artifact == "neoforge" || maven.Artifact == "forge" || maven.Artifact == "fmlloader");
+                case VersionLoader.Fabric:
+                    return maven.Group == "net.fabricmc" && maven.Artifact == "fabric-loader";
+                case VersionLoader.Quilt:
+                    return maven.Group == "org.quiltmc" && maven.Artifact == "quilt-loader";
+                default:
+                    return false;
+            }
+        }
+
+        private string Isolation()
+        {
+            return _settings == null ? "none" : _settings.GetString("launch.isolation", "none");
+        }
+
+        private string GetModsDir(InstalledVersion target)
+        {
+            return ContentDirs.GetModsDir(_repo, target.Id, target.Loader, Isolation());
+        }
+
+        private int ExtractOverrides(string packPath, ParsedPack parsed, string stagingDir, CancellationToken cancellationToken)
+        {
+            int count = 0;
+            using (ZipArchive zip = ZipFile.OpenRead(packPath))
+            {
+                foreach (ZipArchiveEntry entry in zip.Entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string fullName = NormalizePath(entry.FullName);
+                    if (fullName.Length == 0 || fullName.EndsWith("/", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    foreach (string prefix in parsed.OverridePrefixes)
+                    {
+                        if (!fullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        string relative = fullName.Substring(prefix.Length);
+                        if (!IsSafeRelative(relative))
+                        {
+                            throw new InvalidOperationException(
+                                string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, fullName));
+                        }
+
+                        string target = Path.Combine(stagingDir, relative.Replace('/', Path.DirectorySeparatorChar));
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        entry.ExtractToFile(target, true);
+                        count++;
+                        break;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        private async Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, CancellationToken cancellationToken)
+        {
+            string modsDir = GetModsDir(target);
+            int done = 0;
+            foreach (PackFileRef file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                done++;
+                if (progress != null)
+                {
+                    progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, files.Count));
+                }
+
+                string path = ToStagingPath(ResolvePackPath(file.Path, modsDir), stagingDir);
+                await DownloadWithFallbackAsync(file.Downloads, path, file.Sha1, file.Size, Path.GetFileName(path), cancellationToken).ConfigureAwait(false);
+            }
+
+            return done;
+        }
+
+        private async Task<int> DownloadCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, CancellationToken cancellationToken)
+        {
+            if (_curseForge == null)
+            {
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
+
+            var required = new List<PackFileRef>();
+            foreach (PackFileRef file in files)
+            {
+                if (file.Required)
+                {
+                    required.Add(file);
+                }
+            }
+
+            if (required.Count == 0)
+            {
+                return 0;
+            }
+
+            if (progress != null)
+            {
+                progress.Report(L.Content.Pack.StageResolve);
+            }
+
+            var fileIds = new List<string>();
+            foreach (PackFileRef file in required)
+            {
+                fileIds.Add(file.FileId);
+            }
+
+            Dictionary<string, ProjectFileEntry> resolved =
+                await _curseForge.GetFilesByIdsAsync(fileIds, cancellationToken).ConfigureAwait(false);
+
+            string modsDir = GetModsDir(target);
+            int done = 0;
+            foreach (PackFileRef file in required)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                done++;
+                if (progress != null)
+                {
+                    progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, required.Count));
+                }
+
+                ProjectFileEntry entry;
+                if (!resolved.TryGetValue(file.FileId, out entry) || string.IsNullOrEmpty(entry.Url))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(CultureInfo.CurrentCulture, L.Content.Pack.NoDownloadUrl, file.FileId));
+                }
+
+                string folder = entry.FileName != null && entry.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    ? Path.Combine(_repo.GameDir, "resourcepacks")
+                    : modsDir;
+                string path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir);
+                await DownloadWithFallbackAsync(
+                    new List<string> { entry.Url }, path, entry.Sha1, entry.Size, entry.FileName, cancellationToken).ConfigureAwait(false);
+            }
+
+            return done;
+        }
+
+        // mods/ 前缀的文件落到隔离后的 mods 目录，其余相对游戏目录
+        private string ResolvePackPath(string packPath, string modsDir)
+        {
+            const string modsPrefix = "mods/";
+            if (packPath.StartsWith(modsPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.Combine(modsDir, packPath.Substring(modsPrefix.Length).Replace('/', Path.DirectorySeparatorChar));
+            }
+
+            return Path.Combine(_repo.GameDir, packPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        private string ToStagingPath(string finalPath, string stagingDir)
+        {
+            string gameRoot = Path.GetFullPath(_repo.GameDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            string fullFinalPath = Path.GetFullPath(finalPath);
+            if (!fullFinalPath.StartsWith(gameRoot, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, finalPath));
+            }
+
+            return Path.Combine(stagingDir, fullFinalPath.Substring(gameRoot.Length));
+        }
+
+        private void CommitStagedFiles(string stagingDir)
+        {
+            string stagingRoot = Path.GetFullPath(stagingDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            string backupDir = Path.Combine(Path.GetDirectoryName(stagingRoot.TrimEnd(Path.DirectorySeparatorChar)), "backup");
+            var commits = new List<PackCommit>();
+            try
+            {
+                foreach (string source in Directory.GetFiles(stagingRoot, "*", SearchOption.AllDirectories))
+                {
+                    string relative = source.Substring(stagingRoot.Length);
+                    string finalPath = Path.Combine(_repo.GameDir, relative);
+                    var commit = new PackCommit { FinalPath = finalPath };
+                    if (File.Exists(finalPath))
+                    {
+                        commit.HadOriginal = true;
+                        commit.BackupPath = Path.Combine(backupDir, relative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(commit.BackupPath));
+                        File.Copy(finalPath, commit.BackupPath, true);
+                    }
+
+                    commits.Add(commit);
+                    Directory.CreateDirectory(Path.GetDirectoryName(finalPath));
+                    commit.Installed = true;
+                    File.Copy(source, finalPath, true);
+                }
+            }
+            catch
+            {
+                Rollback(commits);
+                throw;
+            }
+        }
+
+
+        private static void Rollback(List<PackCommit> commits)
+        {
+            for (int i = commits.Count - 1; i >= 0; i--)
+            {
+                PackCommit commit = commits[i];
+                try
+                {
+                    if (commit.Installed)
+                    {
+                        TryDelete(commit.FinalPath);
+                    }
+
+                    if (commit.HadOriginal && File.Exists(commit.BackupPath))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(commit.FinalPath));
+                        File.Copy(commit.BackupPath, commit.FinalPath, true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("rollback pack file failed: " + ex.Message);
+                }
+            }
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, long size, string displayName, CancellationToken cancellationToken)
+        {
+            Exception last = null;
+            foreach (string url in urls)
+            {
+                if (string.IsNullOrEmpty(url))
+                {
+                    continue;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    await _http.DownloadFileAsync(url, path, null, cancellationToken).ConfigureAwait(false);
+                    if (FileHash.Matches(path, sha1, size))
+                    {
+                        return;
+                    }
+
+                    last = new IOException("checksum mismatch");
+                    TryDelete(path);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    last = ex;
+                    TryDelete(path);
+                }
+            }
+
+            Log.Warn("pack file download failed: " + displayName);
+            throw new InvalidOperationException(
+                string.Format(CultureInfo.CurrentCulture, L.Content.DownloadFailed, displayName),
+                last);
+        }
+
+        private void WriteRecord(string versionId, ModpackInfo info)
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            try
+            {
+                JNode list = _settings.GetNode("packs.installed");
+                if (list == null || list.Type != JNodeType.Array)
+                {
+                    list = JNode.CreateArray();
+                }
+
+                var record = JNode.CreateObject();
+                record["versionId"] = JNode.CreateString(versionId);
+                record["name"] = JNode.CreateString(info.Name);
+                record["packVersion"] = JNode.CreateString(info.Version);
+                record["format"] = JNode.CreateString(info.Format == ModpackFormat.CurseForge ? "curseforge" : "modrinth");
+                record["mcVersion"] = JNode.CreateString(info.McVersion);
+                record["loader"] = JNode.CreateString(info.Loader.ToString().ToLowerInvariant());
+                record["importedAt"] = JNode.CreateString(DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+                list.Add(record);
+                _settings.SetNode("packs.installed", list);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("write pack record failed: " + ex.Message);
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        // ---------------- 解析 ----------------
+
+        private static ParsedPack Parse(ZipArchive zip)
+        {
+            if (zip.GetEntry("modrinth.index.json") != null)
+            {
+                return ParseModrinth(zip);
+            }
+
+            ZipArchiveEntry manifest = zip.GetEntry("manifest.json");
+            if (manifest != null)
+            {
+                JNode json = ReadEntryJson(manifest);
+                if (json != null && string.Equals(JsonFields.String(json, "manifestType"), "minecraftModpack", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ParseCurseForge(zip, json);
+                }
+            }
+
+            throw new InvalidOperationException(L.Content.Pack.Invalid);
+        }
+
+        private static ParsedPack ParseModrinth(ZipArchive zip)
+        {
+            JNode json = ReadEntryJson(zip.GetEntry("modrinth.index.json"));
+            string game = JsonFields.String(json, "game");
+            if (game != null && game != "minecraft")
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            var parsed = new ParsedPack
+            {
+                Info = new ModpackInfo
+                {
+                    Format = ModpackFormat.Modrinth,
+                    Name = JsonFields.String(json, "name"),
+                    Version = JsonFields.String(json, "versionId"),
+                    Summary = JsonFields.String(json, "summary"),
+                },
+            };
+            parsed.OverridePrefixes.Add("overrides/");
+            parsed.OverridePrefixes.Add("client-overrides/");
+
+            JNode dependencies = json["dependencies"];
+            parsed.Info.McVersion = JsonFields.String(dependencies, "minecraft");
+            if (string.IsNullOrEmpty(parsed.Info.McVersion))
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            foreach (var pair in LoaderKeys)
+            {
+                string version = JsonFields.String(dependencies, pair.Key);
+                if (string.IsNullOrEmpty(version))
+                {
+                    continue;
+                }
+
+                version = StripMcPrefix(version, parsed.Info.McVersion);
+                parsed.Info.Loader = pair.Value;
+                parsed.Info.LoaderVersion = version;
+                break;
+            }
+
+            JNode files = json["files"];
+            if (files != null && files.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < files.Count; i++)
+                {
+                    JNode file = files.Get(i);
+                    if (string.Equals(JsonFields.String(file["env"], "client"), "unsupported", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string path = JsonFields.String(file, "path");
+                    if (!IsSafeRelative(path ?? string.Empty))
+                    {
+                        throw new InvalidOperationException(
+                            string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, path));
+                    }
+
+                    var reference = new PackFileRef
+                    {
+                        Path = path,
+                        Sha1 = JsonFields.String(file["hashes"], "sha1"),
+                        Size = JsonFields.Long(file, "fileSize", -1),
+                    };
+                    JNode downloads = file["downloads"];
+                    if (downloads != null && downloads.Type == JNodeType.Array)
+                    {
+                        for (int d = 0; d < downloads.Count; d++)
+                        {
+                            JNode url = downloads.Get(d);
+                            if (url != null && url.Type == JNodeType.String)
+                            {
+                                reference.Downloads.Add(url.AsString());
+                            }
+                        }
+                    }
+
+                    if (reference.Downloads.Count == 0)
+                    {
+                        throw new InvalidOperationException(
+                            string.Format(CultureInfo.CurrentCulture, L.Content.Pack.NoDownloadUrl, path));
+                    }
+
+                    parsed.Files.Add(reference);
+                }
+            }
+
+            return parsed;
+        }
+
+        private static ParsedPack ParseCurseForge(ZipArchive zip, JNode json)
+        {
+            var parsed = new ParsedPack
+            {
+                Info = new ModpackInfo
+                {
+                    Format = ModpackFormat.CurseForge,
+                    Name = JsonFields.String(json, "name"),
+                    Version = JsonFields.String(json, "version"),
+                    Author = JsonFields.String(json, "author"),
+                },
+            };
+
+            parsed.Info.McVersion = JsonFields.String(json["minecraft"], "version");
+            if (string.IsNullOrEmpty(parsed.Info.McVersion))
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            JNode loaders = json["minecraft"] == null ? null : json["minecraft"]["modLoaders"];
+            if (loaders != null && loaders.Type == JNodeType.Array)
+            {
+                JNode chosen = null;
+                for (int i = 0; i < loaders.Count; i++)
+                {
+                    chosen = loaders.Get(i);
+                    JNode primary = chosen["primary"];
+                    if (primary != null && primary.Type == JNodeType.Bool && primary.AsBool())
+                    {
+                        break;
+                    }
+                }
+
+                string id = chosen == null ? null : JsonFields.String(chosen, "id");
+                if (!string.IsNullOrEmpty(id))
+                {
+                    int dash = id.IndexOf('-');
+                    string kind = (dash < 0 ? id : id.Substring(0, dash)).ToLowerInvariant();
+                    string version = dash < 0 ? null : id.Substring(dash + 1);
+                    switch (kind)
+                    {
+                        case "forge":
+                            parsed.Info.Loader = VersionLoader.Forge;
+                            break;
+                        case "neoforge":
+                            parsed.Info.Loader = VersionLoader.NeoForge;
+                            break;
+                        case "fabric":
+                            parsed.Info.Loader = VersionLoader.Fabric;
+                            break;
+                        case "quilt":
+                            parsed.Info.Loader = VersionLoader.Quilt;
+                            break;
+                        default:
+                            throw new InvalidOperationException(L.Content.Pack.Invalid);
+                    }
+
+                    parsed.Info.LoaderVersion = StripMcPrefix(version, parsed.Info.McVersion);
+                }
+            }
+
+            JNode files = json["files"];
+            if (files != null && files.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < files.Count; i++)
+                {
+                    JNode file = files.Get(i);
+                    string projectId = CurseForgeProvider.IdOf(file, "projectID");
+                    string fileId = CurseForgeProvider.IdOf(file, "fileID");
+                    if (string.IsNullOrEmpty(projectId) || string.IsNullOrEmpty(fileId))
+                    {
+                        continue;
+                    }
+
+                    parsed.Files.Add(new PackFileRef
+                    {
+                        ProjectId = projectId,
+                        FileId = fileId,
+                        Required = JsonFields.Bool(file, "required", true),
+                    });
+                }
+            }
+
+            string overrides = JsonFields.String(json, "overrides") ?? "overrides";
+            overrides = NormalizePath(overrides).Trim('/');
+            if (!IsSafeRelative(overrides))
+            {
+                throw new InvalidOperationException(
+                    string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, overrides));
+            }
+
+            parsed.OverridePrefixes.Add(overrides + "/");
+            return parsed;
+        }
+
+        private static readonly KeyValuePair<string, VersionLoader>[] LoaderKeys =
+        {
+            new KeyValuePair<string, VersionLoader>("neoforge", VersionLoader.NeoForge),
+            new KeyValuePair<string, VersionLoader>("forge", VersionLoader.Forge),
+            new KeyValuePair<string, VersionLoader>("fabric-loader", VersionLoader.Fabric),
+            new KeyValuePair<string, VersionLoader>("quilt-loader", VersionLoader.Quilt),
+        };
+
+        // 个别清单把加载器版本写成 1.20.1-47.2.0
+        private static string StripMcPrefix(string version, string mcVersion)
+        {
+            if (version != null && mcVersion != null && version.StartsWith(mcVersion + "-", StringComparison.Ordinal))
+            {
+                return version.Substring(mcVersion.Length + 1);
+            }
+
+            return version;
+        }
+
+        private static JNode ReadEntryJson(ZipArchiveEntry entry)
+        {
+            string text;
+            using (var reader = new StreamReader(entry.Open()))
+            {
+                text = reader.ReadToEnd();
+            }
+
+            JNode json = JNode.Parse(text);
+            if (json == null || json.Type != JNodeType.Object)
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            return json;
+        }
+
+        // 越界路径（..、绝对路径、盘符）拒绝导入
+        internal static bool IsSafeRelative(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+
+            string normalized = NormalizePath(path);
+            if (normalized.StartsWith("/", StringComparison.Ordinal) || normalized.Contains(":"))
+            {
+                return false;
+            }
+
+            foreach (string segment in normalized.Split('/'))
+            {
+                if (segment == "..")
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static string NormalizePath(string path)
+        {
+            return path.Replace('\\', '/');
+        }
+
+        private sealed class PackCommit
+        {
+            internal string FinalPath;
+            internal string BackupPath;
+            internal bool HadOriginal;
+            internal bool Installed;
+        }
+
+        private sealed class PackFileRef
+        {
+            internal string Path;
+            internal readonly List<string> Downloads = new List<string>();
+            internal string Sha1;
+            internal long Size;
+            internal string ProjectId;
+            internal string FileId;
+            internal bool Required = true;
+        }
+
+        private sealed class ParsedPack
+        {
+            internal ModpackInfo Info;
+            internal readonly List<PackFileRef> Files = new List<PackFileRef>();
+            internal readonly List<string> OverridePrefixes = new List<string>();
+        }
+    }
+}

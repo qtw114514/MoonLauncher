@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+
+namespace MoonLauncher.Core.Content
+{
+    // Modrinth API v2，文档 https://docs.modrinth.com/api/
+    // Modrinth 要求 User-Agent 携带项目名，NetHttpClient 的默认 UA 已满足
+    public sealed class ModrinthProvider : IContentProvider
+    {
+        public const string ApiBase = "https://api.modrinth.com/v2";
+
+        private const int SearchLimit = 20;
+
+        private readonly IHttpClient _http;
+
+        public ModrinthProvider(IHttpClient http)
+        {
+            if (http == null)
+            {
+                throw new ArgumentNullException("http");
+            }
+
+            _http = http;
+        }
+
+        public ContentSource Source
+        {
+            get { return ContentSource.Modrinth; }
+        }
+
+        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, CancellationToken cancellationToken)
+        {
+            return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, cancellationToken);
+        }
+
+        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var facetGroups = new List<string>();
+            facetGroups.Add("[\"project_type:" + TypeSlug(type) + "\"]");
+            if (!string.IsNullOrWhiteSpace(mcVersion))
+            {
+                facetGroups.Add("[\"versions:" + mcVersion.Trim() + "\"]");
+            }
+
+            string loaderName = LoaderSlug(loader);
+            if (loaderName != null)
+            {
+                facetGroups.Add("[\"categories:" + loaderName + "\"]");
+            }
+
+            string facets = "[" + string.Join(",", facetGroups) + "]";
+            string url = ApiBase + "/search?limit=" + SearchLimit
+                + "&query=" + Uri.EscapeDataString(query ?? string.Empty)
+                + "&facets=" + Uri.EscapeDataString(facets);
+            JNode json = await _http.GetJsonAsync(url).ConfigureAwait(false);
+
+            var hits = new List<SearchHit>();
+            JNode list = json == null ? null : json["hits"];
+            if (list != null && list.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    hits.Add(ParseHit(list.Get(i)));
+                }
+            }
+
+            return hits;
+        }
+
+        public async Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(projectId))
+            {
+                throw new ArgumentNullException("projectId");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            JNode json = await _http.GetJsonAsync(ApiBase + "/project/" + Uri.EscapeDataString(projectId)).ConfigureAwait(false);
+            if (json == null || json.Type != JNodeType.Object)
+            {
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
+
+            string typeSlug = JsonFields.String(json, "project_type") ?? "mod";
+            string slug = JsonFields.String(json, "slug") ?? JsonFields.String(json, "id");
+            var details = new ProjectDetails
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = JsonFields.String(json, "id"),
+                Name = JsonFields.String(json, "title"),
+                Description = JsonFields.String(json, "description"),
+                Body = JsonFields.String(json, "body"),
+                Downloads = JsonFields.Long(json, "downloads", 0),
+                IconUrl = JsonFields.String(json, "icon_url"),
+                UpdatedAtUtc = ParseTime(JsonFields.String(json, "updated")),
+                CreatedAtUtc = ParseTime(JsonFields.String(json, "published")),
+                WebUrl = "https://modrinth.com/" + typeSlug + "/" + slug,
+            };
+            AppendStrings(details.GameVersions, json["game_versions"]);
+            return details;
+        }
+
+        // mcVersion 为空返回全部文件；Modrinth 接口本身按发布从新到旧排序
+        public Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, CancellationToken cancellationToken)
+        {
+            return ListFilesAsync(projectId, mcVersion, VersionLoader.Vanilla, cancellationToken);
+        }
+
+        public async Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, VersionLoader loader, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(projectId))
+            {
+                throw new ArgumentNullException("projectId");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            string url = ApiBase + "/project/" + Uri.EscapeDataString(projectId) + "/version";
+            var query = new List<string>();
+            if (!string.IsNullOrWhiteSpace(mcVersion))
+            {
+                query.Add("game_versions=" + Uri.EscapeDataString("[\"" + mcVersion.Trim() + "\"]"));
+            }
+
+            string loaderName = LoaderSlug(loader);
+            if (loaderName != null)
+            {
+                query.Add("loaders=" + Uri.EscapeDataString("[\"" + loaderName + "\"]"));
+            }
+
+            if (query.Count > 0)
+            {
+                url += "?" + string.Join("&", query);
+            }
+
+            JNode json = await _http.GetJsonAsync(url).ConfigureAwait(false);
+            var files = new List<ProjectFileEntry>();
+            if (json != null && json.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < json.Count; i++)
+                {
+                    ProjectFileEntry entry = ParseVersion(json.Get(i));
+                    if (entry != null)
+                    {
+                        files.Add(entry);
+                    }
+                }
+            }
+
+            return files;
+        }
+
+        // sha1 对应的 version JSON；查不到的哈希不出现在结果里。导出整合包用
+        public async Task<Dictionary<string, JNode>> LookupFilesBySha1Async(IEnumerable<string> sha1s, CancellationToken cancellationToken)
+        {
+            var result = new Dictionary<string, JNode>(StringComparer.OrdinalIgnoreCase);
+            var batch = new List<string>();
+            foreach (string sha1 in sha1s)
+            {
+                if (!string.IsNullOrEmpty(sha1))
+                {
+                    batch.Add(sha1.ToLowerInvariant());
+                }
+            }
+
+            for (int offset = 0; offset < batch.Count; offset += 500)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(500, batch.Count - offset);
+                var hashes = JNode.CreateArray();
+                for (int i = 0; i < count; i++)
+                {
+                    hashes.Add(JNode.CreateString(batch[offset + i]));
+                }
+
+                var body = JNode.CreateObject();
+                body["hashes"] = hashes;
+                body["algorithm"] = JNode.CreateString("sha1");
+                JNode json = await _http.PostJsonAsync(ApiBase + "/version_files", body, null).ConfigureAwait(false);
+                if (json != null && json.Type == JNodeType.Object)
+                {
+                    foreach (var pair in json.Properties())
+                    {
+                        result[pair.Key] = pair.Value;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        internal static string TypeSlug(ContentProjectType type)
+        {
+            switch (type)
+            {
+                case ContentProjectType.Modpack:
+                    return "modpack";
+                case ContentProjectType.ResourcePack:
+                    return "resourcepack";
+                case ContentProjectType.DataPack:
+                    return "datapack";
+                case ContentProjectType.Shader:
+                    return "shader";
+                default:
+                    return "mod";
+            }
+        }
+
+        internal static string LoaderSlug(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Forge:
+                    return "forge";
+                case VersionLoader.NeoForge:
+                    return "neoforge";
+                case VersionLoader.Fabric:
+                    return "fabric";
+                case VersionLoader.Quilt:
+                    return "quilt";
+                case VersionLoader.OptiFine:
+                    return "optifine";
+                default:
+                    return null;
+            }
+        }
+
+        private static SearchHit ParseHit(JNode hit)
+        {
+            var result = new SearchHit
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = JsonFields.String(hit, "project_id"),
+                Name = JsonFields.String(hit, "title"),
+                Author = JsonFields.String(hit, "author"),
+                Description = JsonFields.String(hit, "description"),
+                Downloads = JsonFields.Long(hit, "downloads", 0),
+                IconUrl = JsonFields.String(hit, "icon_url"),
+                UpdatedAtUtc = ParseTime(JsonFields.String(hit, "date_modified")),
+                CreatedAtUtc = ParseTime(JsonFields.String(hit, "date_created")),
+            };
+            AppendStrings(result.GameVersions, hit["versions"]);
+            return result;
+        }
+
+        private static ProjectFileEntry ParseVersion(JNode version)
+        {
+            JNode files = version == null ? null : version["files"];
+            if (files == null || files.Type != JNodeType.Array || files.Count == 0)
+            {
+                return null;
+            }
+
+            JNode picked = null;
+            for (int i = 0; i < files.Count; i++)
+            {
+                JNode file = files.Get(i);
+                if (file != null && file["primary"] != null && file["primary"].Type == JNodeType.Bool && file["primary"].AsBool())
+                {
+                    picked = file;
+                    break;
+                }
+            }
+
+            picked = picked ?? files.Get(0);
+            string url = JsonFields.String(picked, "url");
+            if (string.IsNullOrEmpty(url))
+            {
+                return null;
+            }
+
+            var entry = new ProjectFileEntry
+            {
+                FileId = JsonFields.String(version, "id"),
+                DisplayName = JsonFields.String(version, "name") ?? JsonFields.String(version, "version_number"),
+                FileName = JsonFields.String(picked, "filename"),
+                Url = url,
+                Sha1 = JsonFields.String(picked["hashes"], "sha1"),
+                Size = JsonFields.Long(picked, "size", -1),
+                ReleaseType = JsonFields.String(version, "version_type") ?? "release",
+            };
+            AppendStrings(entry.GameVersions, version["game_versions"]);
+            AppendStrings(entry.Loaders, version["loaders"]);
+            return entry;
+        }
+
+        private static DateTime ParseTime(string text)
+        {
+            DateTime value;
+            if (string.IsNullOrEmpty(text))
+            {
+                return DateTime.MinValue;
+            }
+
+            return DateTime.TryParse(
+                text,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out value)
+                ? value
+                : DateTime.MinValue;
+        }
+
+        internal static void AppendStrings(List<string> target, JNode array)
+        {
+            if (array == null || array.Type != JNodeType.Array)
+            {
+                return;
+            }
+
+            for (int i = 0; i < array.Count; i++)
+            {
+                JNode item = array.Get(i);
+                if (item != null && item.Type == JNodeType.String)
+                {
+                    target.Add(item.AsString());
+                }
+            }
+        }
+    }
+}
