@@ -405,6 +405,14 @@
     <Setter Property="Height" Value="{DynamicResource Size.Control}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
   </Style>
+  <Style Selector="ScrollBar">
+    <Setter Property="Width" Value="{DynamicResource Size.ScrollBar}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="ScrollBar:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+
   <Style Selector="ToolTip">
     <Setter Property="MaxWidth" Value="{DynamicResource Size.ToastMaxWidth}" />
     <Setter Property="Padding" Value="{DynamicResource Thickness.Toast}" />
