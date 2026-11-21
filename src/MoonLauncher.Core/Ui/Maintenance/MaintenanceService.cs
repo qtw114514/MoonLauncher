@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Platform;
+
+namespace MoonLauncher.Core.Ui.Maintenance
+{
+    public sealed class MaintenanceService : IMaintenanceService
+    {
+        public const int RecentLogLineCount = 500;
+
+        private const string OfficialManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+        private const string BmclapiManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
+        private const string McimSearchUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=1&query=sodium";
+
+        private readonly IHttpClient _http;
+        private readonly CrashAnalyzer _crashAnalyzer;
+
+        public MaintenanceService(IHttpClient http)
+            : this(http, new CrashAnalyzer(), AppPaths.ConfigDir)
+        {
+        }
+
+        public MaintenanceService(IHttpClient http, CrashAnalyzer crashAnalyzer, string dataDirectory)
+        {
+            if (http == null)
+            {
+                throw new ArgumentNullException("http");
+            }
+
+            if (crashAnalyzer == null)
+            {
+                throw new ArgumentNullException("crashAnalyzer");
+            }
+
+            if (string.IsNullOrWhiteSpace(dataDirectory))
+            {
+                throw new ArgumentNullException("dataDirectory");
+            }
+
+            _http = http;
+            _crashAnalyzer = crashAnalyzer;
+            DataDirectory = Path.GetFullPath(dataDirectory);
+        }
+
+        public string DataDirectory { get; private set; }
+
+        public Task<string> ReadLauncherLogAsync()
+        {
+            return Task.Run(() => ReadLauncherLog());
+        }
+
+        public Task<CrashReport> AnalyzeCrashAsync(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                throw new ArgumentNullException("filePath");
+            }
+
+            return Task.Run(() =>
+            {
+                using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                {
+                    return _crashAnalyzer.Analyze(reader.ReadToEnd());
+                }
+            });
+        }
+
+        public Task<CacheCleanupResult> CleanCacheAsync()
+        {
+            return Task.Run(() => CleanCache());
+        }
+
+        public Task<IList<SourceConnectivityResult>> TestSourcesAsync()
+        {
+            var requests = new List<Task<SourceConnectivityResult>>
+            {
+                TestSourceAsync(L.More.OfficialSourceName, OfficialManifestUrl),
+                TestSourceAsync("BMCLAPI", BmclapiManifestUrl),
+                TestSourceAsync("MCIM", McimSearchUrl),
+            };
+            return AwaitSources(requests);
+        }
+
+        private static async Task<IList<SourceConnectivityResult>> AwaitSources(List<Task<SourceConnectivityResult>> requests)
+        {
+            SourceConnectivityResult[] results = await Task.WhenAll(requests).ConfigureAwait(false);
+            return new List<SourceConnectivityResult>(results);
+        }
+
+        private async Task<SourceConnectivityResult> TestSourceAsync(string name, string url)
+        {
+            var result = new SourceConnectivityResult { SourceName = name, Url = url };
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                await _http.GetStringAsync(url).ConfigureAwait(false);
+                result.IsReachable = true;
+            }
+            catch (Exception ex)
+            {
+                result.Error = ex.Message;
+            }
+            finally
+            {
+                stopwatch.Stop();
+                result.LatencyMilliseconds = stopwatch.ElapsedMilliseconds;
+            }
+
+            return result;
+        }
+
+        private string ReadLauncherLog()
+        {
+            string path = Path.Combine(DataDirectory, "logs", "launcher.log");
+            if (!File.Exists(path))
+            {
+                return string.Empty;
+            }
+
+            var lines = new Queue<string>(RecentLogLineCount);
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (lines.Count == RecentLogLineCount)
+                    {
+                        lines.Dequeue();
+                    }
+
+                    lines.Enqueue(line);
+                }
+            }
+
+            return string.Join(Environment.NewLine, lines.ToArray());
+        }
+
+        private CacheCleanupResult CleanCache()
+        {
+            var result = new CacheCleanupResult();
+            DeleteCacheDirectory(Path.Combine(DataDirectory, "cache"), result);
+            DeleteCacheDirectory(Path.Combine(DataDirectory, "temp"), result);
+            DeleteTemporaryFiles(result);
+            return result;
+        }
+
+        private static void DeleteCacheDirectory(string path, CacheCleanupResult result)
+        {
+            if (!Directory.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (string file in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    TryDeleteFile(file, result);
+                }
+
+                Directory.Delete(path, true);
+                result.DeletedDirectoryCount++;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                result.Failures.Add(path + ": " + ex.Message);
+            }
+        }
+
+        private void DeleteTemporaryFiles(CacheCleanupResult result)
+        {
+            if (!Directory.Exists(DataDirectory))
+            {
+                return;
+            }
+
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(DataDirectory, "*", SearchOption.AllDirectories);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                result.Failures.Add(DataDirectory + ": " + ex.Message);
+                return;
+            }
+
+            foreach (string file in files)
+            {
+                string extension = Path.GetExtension(file);
+                if (string.Equals(extension, ".tmp", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(extension, ".mltmp", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(extension, ".download", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDeleteFile(file, result);
+                }
+            }
+        }
+
+        private static void TryDeleteFile(string path, CacheCleanupResult result)
+        {
+            try
+            {
+                long length = new FileInfo(path).Length;
+                File.Delete(path);
+                result.DeletedFileCount++;
+                result.FreedBytes += length;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                result.Failures.Add(path + ": " + ex.Message);
+            }
+        }
+    }
+}
