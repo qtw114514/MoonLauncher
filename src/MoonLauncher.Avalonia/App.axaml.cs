@@ -167,6 +167,7 @@ namespace MoonLauncher.Avalonia
             versions.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachContent(content);
             versions.SelectSection("game");
+            mainViewModel.AttachDownload(versions);
             mainViewModel.RegisterPage(PageKeys.Download, () => versions);
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
             mainViewModel.RegisterPage(PageKeys.Content, () => content);

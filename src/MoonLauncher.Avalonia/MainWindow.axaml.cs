@@ -235,7 +235,15 @@ namespace MoonLauncher.Avalonia
                     continue;
                 }
 
-                if (input is TextBox || input is ComboBox || input is ListBox)
+                if (input is TextBox)
+                {
+                    var textBox = (TextBox)input;
+                    textBox.Focus();
+                    textBox.SelectAll();
+                    return;
+                }
+
+                if (input is ComboBox || input is ListBox)
                 {
                     input.Focus();
                     return;

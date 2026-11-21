@@ -311,8 +311,7 @@
     "dialogVersionNameHint": "会在 versions 文件夹里创建同名文件夹，默认开启版本隔离。",
     "dialogTarget": "目标位置",
     "dialogStart": "开始安装",
-    "dialogOptiFineLabel": "同时安装 OptiFine",
-    "installStarted": "已开始安装：{0}"
+    "dialogOptiFineLabel": "同时安装 OptiFine"
   },
   "accountsUi": {
     "title": "账户",

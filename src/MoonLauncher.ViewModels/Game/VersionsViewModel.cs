@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
@@ -37,6 +38,10 @@ namespace MoonLauncher.ViewModels.Game
         private FilterOption _selectedFilter;
         private readonly List<LoaderOption> _loaderChoices;
         private LoaderOption _selectedLoader;
+        private bool _isInstallDialogOpen;
+        private string _installDialogVersionName = string.Empty;
+        private bool _withFabricApi = true;
+        private bool _withOptiFine;
         private List<LoaderVersionOption> _loaderVersions = new List<LoaderVersionOption>();
         private LoaderVersionOption _selectedLoaderVersion;
         private bool _isInstalling;
@@ -108,7 +113,7 @@ namespace MoonLauncher.ViewModels.Game
 
             _loaderChoices = new List<LoaderOption>
             {
-                new LoaderOption(VersionLoader.Vanilla, () => L.Versions.LoaderNone),
+                new LoaderOption(VersionLoader.Vanilla, () => L.Versions.LoaderVanilla),
                 new LoaderOption(VersionLoader.Forge, () => L.Versions.LoaderForge),
                 new LoaderOption(VersionLoader.NeoForge, () => L.Versions.LoaderNeoForge),
                 new LoaderOption(VersionLoader.Fabric, () => L.Versions.LoaderFabric),
@@ -116,6 +121,7 @@ namespace MoonLauncher.ViewModels.Game
                 new LoaderOption(VersionLoader.OptiFine, () => L.Versions.LoaderOptiFine),
             };
             _selectedLoader = _loaderChoices[0];
+            _selectedLoader.IsSelected = true;
 
             OpenFolderCommand = new RelayCommand(
                 () =>
@@ -129,6 +135,10 @@ namespace MoonLauncher.ViewModels.Game
             DeleteVersionCommand = new AsyncRelayCommand(DeleteVersionAsync, () => SelectedVersion != null);
             RefreshManifestCommand = new AsyncRelayCommand(() => LoadManifestAsync(true), () => !_isLoadingManifest);
             InstallCommand = new AsyncRelayCommand(InstallAsync, () => SelectedAvailableVersion != null);
+            OpenInstallDialogCommand = new RelayCommand(parameter => OpenInstallDialog(parameter as VersionEntry), null);
+            SelectLoaderCommand = new RelayCommand(parameter => SelectedLoader = parameter as LoaderOption, null);
+            CloseInstallDialogCommand = new RelayCommand(CloseInstallDialog, null);
+            StartInstallCommand = new AsyncRelayCommand(StartInstallFromDialogAsync, () => SelectedAvailableVersion != null);
             CancelInstallCommand = new RelayCommand(CancelInstall, () => _isInstalling);
             SelectDownloadSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
 
@@ -154,10 +164,6 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand CloseInstallDialogCommand { get; private set; }
 
         public RelayCommand SelectLoaderCommand { get; private set; }
-
-        public Action<string> ToastRequested { get; set; }
-
-        public Action OpenTaskDrawerRequested { get; set; }
 
         public AsyncRelayCommand StartInstallCommand { get; private set; }
 
@@ -570,7 +576,9 @@ namespace MoonLauncher.ViewModels.Game
 
                 _selectedAvailableVersion = value;
                 RaisePropertyChanged("SelectedAvailableVersion");
+                RaisePropertyChanged("InstallDialogTitle");
                 InstallCommand.RaiseCanExecuteChanged();
+                StartInstallCommand.RaiseCanExecuteChanged();
                 Task load = ReloadLoaderVersions();
             }
         }
@@ -626,6 +634,43 @@ namespace MoonLauncher.ViewModels.Game
             get { return _loaderChoices; }
         }
 
+        public IList<LoaderOption> InstallLoaderChoices
+        {
+            get
+            {
+                var list = new List<LoaderOption>();
+                for (int i = 0; i < _loaderChoices.Count; i++)
+                {
+                    if (_loaderChoices[i].Loader != VersionLoader.OptiFine)
+                    {
+                        list.Add(_loaderChoices[i]);
+                    }
+                }
+
+                list.Sort((left, right) => InstallLoaderOrder(left.Loader).CompareTo(InstallLoaderOrder(right.Loader)));
+                return list;
+            }
+        }
+
+        private static int InstallLoaderOrder(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Vanilla:
+                    return 0;
+                case VersionLoader.Fabric:
+                    return 1;
+                case VersionLoader.Forge:
+                    return 2;
+                case VersionLoader.NeoForge:
+                    return 3;
+                case VersionLoader.Quilt:
+                    return 4;
+                default:
+                    return 5;
+            }
+        }
+
         public LoaderOption SelectedLoader
         {
             get { return _selectedLoader; }
@@ -636,9 +681,27 @@ namespace MoonLauncher.ViewModels.Game
                     return;
                 }
 
+                if (_selectedLoader != null)
+                {
+                    _selectedLoader.IsSelected = false;
+                }
+
                 _selectedLoader = value;
+                if (_selectedLoader != null)
+                {
+                    _selectedLoader.IsSelected = true;
+                }
+
                 RaisePropertyChanged("SelectedLoader");
                 RaisePropertyChanged("HasLoaderSelected");
+                RaisePropertyChanged("ShowLoaderVersion");
+                RaisePropertyChanged("ShowFabricApi");
+                RaisePropertyChanged("ShowOptifine");
+                if (_isInstallDialogOpen && _selectedAvailableVersion != null)
+                {
+                    InstallDialogVersionName = BuildInstallDialogName();
+                }
+
                 Task load = ReloadLoaderVersions();
             }
         }
@@ -878,8 +941,22 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             SelectedAvailableVersion = version;
-            InstallDialogVersionName = version.Id;
+            SelectedLoader = _loaderChoices[0];
+            WithFabricApi = true;
+            WithOptiFine = false;
+            InstallDialogVersionName = BuildInstallDialogName();
             IsInstallDialogOpen = true;
+        }
+
+        private string BuildInstallDialogName()
+        {
+            string version = _selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id;
+            if (_selectedLoader == null || _selectedLoader.Loader == VersionLoader.Vanilla)
+            {
+                return version;
+            }
+
+            return version + " " + _selectedLoader.Label;
         }
 
         public void CloseInstallDialog()
@@ -889,20 +966,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task StartInstallFromDialogAsync()
         {
-            string name = string.IsNullOrEmpty(_installDialogVersionName)
-                ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
-                : _installDialogVersionName;
             IsInstallDialogOpen = false;
-            if (ToastRequested != null)
-            {
-                ToastRequested(string.Format(L.Versions.InstallStarted, name));
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
             await InstallAsync().ConfigureAwait(false);
         }
 
@@ -1316,9 +1380,10 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public sealed class LoaderOption
+        public sealed class LoaderOption : INotifyPropertyChanged
         {
             private readonly Func<string> _label;
+            private bool _isSelected;
 
             internal LoaderOption(VersionLoader loader, Func<string> label)
             {
@@ -1326,11 +1391,32 @@ namespace MoonLauncher.ViewModels.Game
                 _label = label;
             }
 
+            public event PropertyChangedEventHandler PropertyChanged;
+
             public VersionLoader Loader { get; private set; }
 
             public string Label
             {
                 get { return _label(); }
+            }
+
+            public bool IsSelected
+            {
+                get { return _isSelected; }
+                set
+                {
+                    if (_isSelected == value)
+                    {
+                        return;
+                    }
+
+                    _isSelected = value;
+                    PropertyChangedEventHandler handler = PropertyChanged;
+                    if (handler != null)
+                    {
+                        handler(this, new PropertyChangedEventArgs("IsSelected"));
+                    }
+                }
             }
         }
 

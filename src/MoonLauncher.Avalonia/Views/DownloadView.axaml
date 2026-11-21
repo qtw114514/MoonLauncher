@@ -125,7 +125,8 @@
                             </TextBlock>
                           </StackPanel>
                           <Button Grid.Column="2" Classes="dl-get" Margin="11,0,0,0"
-                                  Command="{Binding $parent[UserControl].DataContext.InstallCommand}">
+                                  Command="{Binding $parent[UserControl].DataContext.OpenInstallDialogCommand}"
+                                  CommandParameter="{Binding}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                               <Path Classes="dl-get-icon" Data="{DynamicResource Icon.Download}" />
                               <TextBlock Text="{Binding $parent[UserControl].DataContext.InstallActionLabel}" VerticalAlignment="Center" />

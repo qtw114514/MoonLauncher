@@ -311,8 +311,7 @@
     "dialogVersionNameHint": "Creates a same-named folder under versions and enables version isolation.",
     "dialogTarget": "Location",
     "dialogStart": "Start install",
-    "dialogOptiFineLabel": "Also install OptiFine",
-    "installStarted": "Install started: {0}"
+    "dialogOptiFineLabel": "Also install OptiFine"
   },
   "accountsUi": {
     "title": "Accounts",

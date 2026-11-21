@@ -213,6 +213,67 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "versions.selectVersionFirst"); }
             }
+
+            public static string LoaderVanilla
+            {
+                get { return Localizer.Get(_culture, "versions.loaderVanilla"); }
+            }
+
+            public static string DialogTitleFormat
+            {
+                get { return Localizer.Get(_culture, "versions.dialogTitle"); }
+            }
+
+            public static string DialogLoader
+            {
+                get { return Localizer.Get(_culture, "versions.dialogLoader"); }
+            }
+
+            public static string DialogLoaderVersion
+            {
+                get { return Localizer.Get(_culture, "versions.dialogLoaderVersion"); }
+            }
+
+            public static string DialogFabricApi
+            {
+                get { return Localizer.Get(_culture, "versions.dialogFabricApi"); }
+            }
+
+            public static string DialogFabricApiHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogFabricApiHint"); }
+            }
+
+            public static string DialogOptiFineLabel
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineLabel"); }
+            }
+
+            public static string DialogOptiFineHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineHint"); }
+            }
+
+            public static string DialogVersionName
+            {
+                get { return Localizer.Get(_culture, "versions.dialogVersionName"); }
+            }
+
+            public static string DialogVersionNameHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogVersionNameHint"); }
+            }
+
+            public static string DialogTarget
+            {
+                get { return Localizer.Get(_culture, "versions.dialogTarget"); }
+            }
+
+            public static string DialogStart
+            {
+                get { return Localizer.Get(_culture, "versions.dialogStart"); }
+            }
+
         }
     }
 }
