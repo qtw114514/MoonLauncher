@@ -77,8 +77,8 @@ namespace MoonLauncher.Avalonia.Services
 
                 PixelRect area = screen.WorkingArea;
                 window.Position = new PixelPoint(
-                    area.Right - (int)window.Width - (int)ThemeTokens.SpacingPage,
-                    area.Bottom - (int)window.Height - (int)ThemeTokens.SpacingPage);
+                    area.Right - (int)window.Bounds.Width - (int)ThemeTokens.SpacingPage,
+                    area.Bottom - (int)window.Bounds.Height - (int)ThemeTokens.SpacingPage);
             };
             window.Show();
             DispatcherTimer.RunOnce(window.Close, TimeSpan.FromSeconds(ThemeTokens.NotificationSeconds));
