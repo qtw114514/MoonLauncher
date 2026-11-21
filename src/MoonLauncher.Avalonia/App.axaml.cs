@@ -1,25 +1,184 @@
+using System.Collections.Generic;
+using System.IO;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Avalonia.Services;
+using MoonLauncher.Avalonia.Views;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Game.Loaders;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Ui.Maintenance;
+using MoonLauncher.ViewModels.Accounts;
+using MoonLauncher.ViewModels.Content;
+using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Settings;
+using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Ui.More;
+using Settings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Avalonia
 {
     public partial class App : Application
     {
+        public static Window MainWindow { get; private set; }
+
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
+            foreach (var pair in ThemeResources.Create())
+            {
+                Resources[pair.Key] = pair.Value;
+            }
         }
 
         public override void OnFrameworkInitializationCompleted()
         {
-            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-            if (desktop != null)
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                desktop.MainWindow = new MainWindow();
+                MainWindow = BuildMainWindow();
+                desktop.MainWindow = MainWindow;
+                desktop.Exit += (sender, args) => SettingsHolder.Current.SaveNow();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static MainWindow BuildMainWindow()
+        {
+            AppPaths.EnsureDirectories();
+            Log.UseFile(AppPaths.LogFile);
+
+            var settings = new Settings();
+            SettingsHolder.Current = settings;
+            L.UseCulture(settings.GetString("ui.language", L.FallbackCulture));
+
+            IUiDispatcher dispatcher = new UiDispatcher();
+            var http = new NetHttpClient();
+            var downloader = new RacingDownloader();
+            var gameRepo = new GameRepo();
+            var accountCipher = new PlatformAccountCipher(AppPaths.ConfigDir);
+            var accountStore = new AccountStore(settings, accountCipher, Path.Combine(AppPaths.ConfigDir, "accounts.json"));
+            var accountService = new AccountService(accountStore, settings);
+            var microsoftAuth = new MicrosoftAuth(http);
+            var yggdrasilAuth = new YggdrasilAuth(http);
+            var javaManager = new JavaManager(http, AppPaths.JavaDir, settings, null);
+            var launchService = new LaunchService(AppPaths.GameDir);
+            var crashAnalyzer = new CrashAnalyzer();
+            var gameInstaller = new GameInstaller(http, downloader, AppPaths.GameDir, settings);
+            var loaderInstaller = new LoaderInstaller(http, downloader, AppPaths.GameDir, settings);
+            var versionList = new VersionList(http, settings, downloader);
+            var avatarService = new AvatarService(http);
+
+            INavigationService navigation = new NavigationService();
+            var dialogs = new DialogService();
+            var filePicker = new FilePickerService();
+            var shell = new ShellService();
+            var clipboard = new ClipboardService();
+            var notifications = new NotificationService(dispatcher);
+            var imageDecoder = new ImageDecoder();
+            var installService = new InstallService(http, downloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+            var updateFacade = new AvaloniaUpdateFacade();
+            var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
+            var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
+
+            var mainViewModel = new MainViewModel(dispatcher, navigation);
+            var home = new HomeViewModel(
+                dispatcher,
+                gameRepo,
+                accountService,
+                microsoftAuth,
+                launchService,
+                javaManager,
+                crashAnalyzer,
+                settings,
+                dialogs,
+                filePicker,
+                shell,
+                navigation);
+            mainViewModel.RegisterPage(PageKeys.Home, () => home);
+
+            var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs);
+            var content = new ContentViewModel(
+                dispatcher,
+                new List<IContentProvider>
+                {
+                    new ModrinthProvider(http),
+                    new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty)),
+                },
+                gameRepo,
+                settings,
+                new ContentDownloadService(gameRepo, http, settings),
+                new ModpackImporter(gameRepo, http, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty)), settings),
+                new ModpackExporter(gameRepo, new ModrinthProvider(http), settings),
+                new McmodIntro(http),
+                filePicker,
+                dialogs,
+                shell);
+            versions.AttachContent(content);
+            mainViewModel.RegisterPage(PageKeys.Download, () => versions);
+            mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
+            mainViewModel.RegisterPage(PageKeys.Content, () => content);
+
+            mainViewModel.RegisterPage(PageKeys.Accounts, () => new AccountsViewModel(
+                dispatcher,
+                accountService,
+                microsoftAuth,
+                yggdrasilAuth,
+                avatarService,
+                imageDecoder,
+                shell,
+                dialogs));
+
+            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(
+                dispatcher,
+                settings,
+                shell,
+                filePicker,
+                updateFacade,
+                javaFacade,
+                navigation));
+
+            mainViewModel.RegisterPage(PageKeys.More, () => new MoreViewModel(
+                dispatcher,
+                maintenance,
+                updateFacade,
+                filePicker,
+                dialogs,
+                notifications,
+                shell));
+
+            for (int i = mainViewModel.NavItems.Count - 1; i >= 0; i--)
+            {
+                if (mainViewModel.NavItems[i].Key == PageKeys.Multiplayer)
+                {
+                    mainViewModel.NavItems.RemoveAt(i);
+                }
+            }
+
+            navigation.CurrentPageChanged += () =>
+            {
+                if (navigation.CurrentPageKey == PageKeys.Home)
+                {
+                    home.RefreshInstalledVersions();
+                }
+            };
+            navigation.NavigateTo(PageKeys.Home);
+            var window = new MainWindow { DataContext = mainViewModel };
+            window.Closed += (sender, args) => settings.SaveNow();
+            return window;
+        }
+
+        private static class SettingsHolder
+        {
+            public static Settings Current;
         }
     }
 }

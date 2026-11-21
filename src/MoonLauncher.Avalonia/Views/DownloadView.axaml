@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.DownloadView">
+  <Grid ColumnDefinitions="190,*">
+    <Border Grid.Column="0" Background="{DynamicResource Brush.Surface}"
+            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0" Padding="12,16">
+      <Grid RowDefinitions="*,Auto">
+        <ItemsControl ItemsSource="{Binding Content.Sections}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="ghost" Content="{Binding Label}" HorizontalContentAlignment="Left"
+                      Command="{Binding DataContext.SelectDownloadSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                      CommandParameter="{Binding Value}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Grid.Row="1" Content="{Binding Content.ImportModpackLabel}"
+                Command="{Binding Content.ImportModpackCommand}" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" IsVisible="{Binding IsGameDownload}" Margin="18,16" RowDefinitions="Auto,Auto,*,Auto">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+        <StackPanel>
+          <TextBlock Text="{Binding AvailableSectionLabel}" Classes="h2" />
+          <TextBlock Text="{Binding InstalledSectionLabel}" Classes="caption" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <TextBox Width="200" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding SearchLabel}" />
+          <Button Content="{Binding RefreshManifestLabel}" Command="{Binding RefreshManifestCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,16,*" Margin="0,0,0,12">
+        <StackPanel Grid.Column="0" Spacing="8">
+          <TextBlock Text="{Binding InstalledSectionLabel}" Classes="h3" />
+          <ListBox ItemsSource="{Binding Installed}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" MinHeight="160">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Id}" />
+                  <TextBlock Text="{Binding LoaderLabel}" Classes="caption" />
+                  <TextBlock Text="{Binding StateLabel}" Classes="caption" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{Binding OpenFolderLabel}" Command="{Binding OpenFolderCommand}" />
+            <Button Content="{Binding DeleteLabel}" Command="{Binding DeleteVersionCommand}" Classes="danger" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="8">
+          <TextBlock Text="{Binding AvailableSectionLabel}" Classes="h3" />
+          <ListBox ItemsSource="{Binding AvailableVersions}" SelectedItem="{Binding SelectedAvailableVersion, Mode=TwoWay}" MinHeight="160">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Id}" />
+                  <TextBlock Text="{Binding Type}" Classes="caption" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </Grid>
+
+      <StackPanel Grid.Row="2" Spacing="10">
+        <Grid ColumnDefinitions="Auto,180,16,Auto,180,16,Auto,180">
+          <TextBlock Grid.Column="0" Text="{Binding LoaderLabelText}" VerticalAlignment="Center" Classes="caption" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding LoaderChoices}" SelectedItem="{Binding SelectedLoader, Mode=TwoWay}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Grid.Column="3" Text="{Binding LoaderVersionLabel}" VerticalAlignment="Center" Classes="caption" />
+          <ComboBox Grid.Column="4" ItemsSource="{Binding LoaderVersions}" SelectedItem="{Binding SelectedLoaderVersion, Mode=TwoWay}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <ComboBox Grid.Column="7" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" />
+          <Button Content="{Binding CancelLabel}" Command="{Binding CancelInstallCommand}" IsVisible="{Binding IsInstalling}" />
+          <ProgressBar Width="260" Minimum="0" Maximum="100" Value="{Binding InstallPercent}" IsVisible="{Binding IsInstalling}" />
+          <TextBlock Text="{Binding InstallStage}" Classes="caption" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
+      </StackPanel>
+    </Grid>
+
+    <ContentControl Grid.Column="1" Content="{Binding Content}" IsVisible="{Binding IsResourceDownload}" Margin="0" />
+  </Grid>
+</UserControl>

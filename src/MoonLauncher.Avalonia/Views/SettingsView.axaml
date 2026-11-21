@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.SettingsView">
+  <ScrollViewer>
+    <StackPanel Margin="22,18" Spacing="14" MaxWidth="760">
+      <TextBlock Text="{Binding GeneralLabel}" Classes="h2" />
+      <TextBlock Text="{Binding SettingsTitle}" Classes="caption" />
+      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding LanguageLabel}" Classes="h3" />
+          <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+          <TextBlock Text="{Binding ThreadsLabel}" Classes="caption" />
+          <NumericUpDown Minimum="1" Maximum="32" Value="{Binding DownloadThreads, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding LaunchLabel}" Classes="h3" />
+          <TextBlock Text="{Binding MemoryLabel}" Classes="caption" />
+          <Slider Minimum="1024" Maximum="16384" TickFrequency="256" Value="{Binding MemoryMb, Mode=TwoWay}" />
+          <TextBlock Text="{Binding JavaPathLabel}" Classes="caption" />
+          <TextBox Text="{Binding JavaPath, Mode=TwoWay}" />
+          <TextBlock Text="{Binding IsolationLabel}" Classes="caption" />
+          <ComboBox ItemsSource="{Binding IsolationOptions}" SelectedItem="{Binding Isolation, Mode=TwoWay}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <CheckBox Content="{Binding FullscreenLabel}" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
+          <Grid ColumnDefinitions="Auto,80,Auto,80">
+            <TextBlock Text="{Binding WindowWidthLabel}" VerticalAlignment="Center" Classes="caption" />
+            <TextBox Grid.Column="1" Text="{Binding WindowWidth, Mode=TwoWay}" />
+            <TextBlock Grid.Column="2" Text="{Binding WindowHeightLabel}" VerticalAlignment="Center" Classes="caption" />
+            <TextBox Grid.Column="3" Text="{Binding WindowHeight, Mode=TwoWay}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding AccountsLabel}" Classes="h3" />
+          <TextBlock Text="{Binding ClientIdLabel}" Classes="caption" />
+          <TextBox Text="{Binding MicrosoftClientId, Mode=TwoWay}" />
+          <TextBlock Text="{Binding CurseforgeKeyLabel}" Classes="caption" />
+          <TextBox Text="{Binding CurseForgeApiKey, Mode=TwoWay}" PasswordChar="●" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding AboutLabel}" Classes="h3" />
+          <TextBlock Text="{Binding AppVersion}" Classes="caption" />
+          <Button Content="{Binding WebsiteLabel}" Command="{Binding OpenWebsiteCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

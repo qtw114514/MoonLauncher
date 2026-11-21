@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.MoreView">
+  <ScrollViewer>
+    <StackPanel Margin="22,18" Spacing="14" MaxWidth="860">
+      <TextBlock Text="{Binding MaintenanceTitle}" Classes="h2" />
+      <TextBlock Text="{Binding MaintenanceDescription}" Classes="muted" />
+      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding AnalyzeCrashTitle}" Classes="h3" />
+          <TextBlock Text="{Binding AnalyzeCrashDescription}" Classes="caption" TextWrapping="Wrap" />
+          <Button Content="{Binding AnalyzeCrashButtonText}" Command="{Binding AnalyzeCrashCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding LauncherLogTitle}" Classes="h3" />
+          <TextBlock Text="{Binding LauncherLogDescription}" Classes="caption" TextWrapping="Wrap" />
+          <Button Content="{Binding ViewLogButtonText}" Command="{Binding ViewLauncherLogCommand}" />
+          <TextBox Text="{Binding LauncherLogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MinHeight="180"
+                   FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding CacheTitle}" Classes="h3" />
+          <TextBlock Text="{Binding CacheDescription}" Classes="caption" TextWrapping="Wrap" />
+          <Button Content="{Binding CleanCacheButtonText}" Command="{Binding CleanCacheCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding SourcesTitle}" Classes="h3" />
+          <TextBlock Text="{Binding SourcesDescription}" Classes="caption" TextWrapping="Wrap" />
+          <Button Content="{Binding TestSourcesButtonText}" Command="{Binding TestSourcesCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding AboutTitle}" Classes="h3" />
+          <TextBlock Text="{Binding AboutDescription}" Classes="caption" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding AboutTagline}" Classes="muted" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
+            <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" />
+            <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

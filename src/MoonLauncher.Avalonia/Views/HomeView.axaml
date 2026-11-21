@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.HomeView">
+  <Grid ColumnDefinitions="360,18,*" Margin="22,18,22,22">
+    <StackPanel Grid.Column="0" Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="{Binding AccountLabel}" Classes="caption" />
+              <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" MinHeight="36">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding UserName}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <Button Grid.Column="1" Content="{Binding NewAccountLabel}" Command="{Binding NewAccountCommand}" VerticalAlignment="Bottom" />
+          </Grid>
+          <Button Content="{Binding VersionSettingsLabel}" Command="{Binding OpenVersionSettingsCommand}" />
+          <TextBlock Text="{Binding VersionLabel}" Classes="caption" />
+          <ComboBox ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" MinHeight="36">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Id}" />
+                  <TextBlock Text="{Binding LoaderLabel}" Classes="caption" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox Text="{Binding VersionSearchText, Mode=TwoWay}" Watermark="{Binding VersionSearchHint}" />
+          <TextBlock Text="{Binding HomeNoVersion}" Classes="caption" IsVisible="{Binding HasFilteredVersions, Converter={StaticResource BoolNotConverter}}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding MemoryLabel}" />
+            <TextBlock Grid.Column="1" Text="{Binding MemoryMb, StringFormat='{}{0} MB'}" Classes="caption" />
+          </Grid>
+          <Slider Minimum="1024" Maximum="16384" TickFrequency="256" Value="{Binding MemoryMb, Mode=TwoWay}" />
+          <Grid ColumnDefinitions="*,Auto" Classes="form-row">
+            <TextBlock Text="窗口" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <TextBox Width="74" Text="{Binding WindowWidth, Mode=TwoWay}" />
+              <TextBlock Text="×" VerticalAlignment="Center" Classes="muted" />
+              <TextBox Width="74" Text="{Binding WindowHeight, Mode=TwoWay}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Button Classes="primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
+      <Button Content="{Binding ExportScriptLabel}" Command="{Binding ExportScriptCommand}" />
+      <Grid ColumnDefinitions="*,*">
+        <Button Grid.Column="0" Content="{Binding OpenGameFolderLabel}" Command="{Binding OpenGameFolderCommand}" />
+        <Button Grid.Column="1" Content="{Binding KillGameLabel}" Command="{Binding KillGameCommand}" />
+      </Grid>
+      <Button Content="{Binding CancelLaunchLabel}" Command="{Binding CancelLaunchCommand}" />
+      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Grid.Column="2" Spacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding Title}" Classes="h2" />
+          <TextBlock Text="{Binding NewsDescription}" Classes="muted" TextWrapping="Wrap" />
+          <Button Content="{Binding NewsActionLabel}" Command="{Binding OpenNewsCommand}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="游戏日志" Classes="h3" />
+          <TextBox Text="{Binding GameLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                   MinHeight="260" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

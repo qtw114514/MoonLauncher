@@ -1,7 +1,13 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="MoonLauncher.Avalonia.App">
-    <Application.Styles>
-        <FluentTheme />
-    </Application.Styles>
+             x:Class="MoonLauncher.Avalonia.App"
+             xmlns:conv="clr-namespace:MoonLauncher.Avalonia.Converters"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <conv:BoolNotConverter x:Key="BoolNotConverter" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Styles.axaml" />
+  </Application.Styles>
 </Application>

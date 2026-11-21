@@ -1,6 +1,79 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
+        xmlns:vmgame="clr-namespace:MoonLauncher.ViewModels.Game;assembly=MoonLauncher.ViewModels"
+        xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
+        xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
+        xmlns:vmsettings="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
+        xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
+        xmlns:views="clr-namespace:MoonLauncher.Avalonia.Views"
         x:Class="MoonLauncher.Avalonia.MainWindow"
-        Height="450" Width="800">
-    <Grid />
+        Title="{Binding Title}"
+        Width="1280" Height="760"
+        MinWidth="920" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Brush.Background}">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vmgame:HomeViewModel"><views:HomeView /></DataTemplate>
+    <DataTemplate DataType="vmgame:VersionsViewModel"><views:DownloadView /></DataTemplate>
+    <DataTemplate DataType="vmcontent:ContentViewModel"><views:ContentView /></DataTemplate>
+    <DataTemplate DataType="vmaccounts:AccountsViewModel"><views:AccountsView /></DataTemplate>
+    <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
+    <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
+  </Window.DataTemplates>
+  <Grid RowDefinitions="60,*">
+    <Border Grid.Row="0" Background="{DynamicResource Brush.Surface}"
+            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="22,0,16,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
+                  BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                  Background="{DynamicResource Brush.VersionBadgeBackground}">
+            <TextBlock Text="{Binding VersionText}" FontSize="10.5" FontFamily="{DynamicResource FontFamily.Mono}"
+                       Foreground="{DynamicResource Brush.VersionBadgeText}" />
+          </Border>
+        </StackPanel>
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding NavItems}" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <ToggleButton Classes="nav" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+          <TextBox Width="220" Text="{Binding GlobalSearchText, Mode=TwoWay}" Watermark="{Binding SearchHint}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <ContentControl Grid.Row="1" Content="{Binding CurrentView}" />
+    <Border Grid.Row="1" IsVisible="{Binding IsSearchOpen}" Background="{DynamicResource Brush.Scrim}">
+      <Border Classes="card" Width="360" MaxHeight="360" Margin="0,12,0,0" VerticalAlignment="Top">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding SearchEmptyText}" Classes="caption" />
+          <ListBox ItemsSource="{Binding SearchResults}" MaxHeight="300">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="ghost" Command="{Binding DataContext.ExecuteSearchResultCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}" HorizontalContentAlignment="Left">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Text="{Binding Hint}" Classes="caption" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </Border>
+    </Border>
+    <Border Grid.Row="1" IsVisible="{Binding IsToastVisible}" Background="{DynamicResource Brush.Dialog}"
+            BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1" CornerRadius="18"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24" Padding="18,9">
+      <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" MaxWidth="720" />
+    </Border>
+  </Grid>
 </Window>
