@@ -5,6 +5,9 @@
              RequestedThemeVariant="Dark">
   <Application.Resources>
     <conv:BoolNotConverter x:Key="BoolNotConverter" />
+    <conv:EqualityConverter x:Key="EqualityConverter" />
+    <conv:BytesToBitmapConverter x:Key="BytesToBitmapConverter" />
+    <conv:ZeroToBoolConverter x:Key="ZeroToBoolConverter" />
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />

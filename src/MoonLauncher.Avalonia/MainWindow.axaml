@@ -12,7 +12,14 @@
         Width="1280" Height="760"
         MinWidth="920" MinHeight="560"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource Brush.Background}">
+        SystemDecorations="None"
+        CanResize="True"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+K" Command="{Binding OpenSearchCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CloseOverlaysCommand}" />
+  </Window.KeyBindings>
   <Window.DataTemplates>
     <DataTemplate DataType="vmgame:HomeViewModel"><views:HomeView /></DataTemplate>
     <DataTemplate DataType="vmgame:VersionsViewModel"><views:DownloadView /></DataTemplate>
@@ -21,59 +28,144 @@
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
   </Window.DataTemplates>
-  <Grid RowDefinitions="60,*">
-    <Border Grid.Row="0" Background="{DynamicResource Brush.Surface}"
-            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="Auto,*,Auto" Margin="22,0,16,0">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
+  <Border x:Name="Root" Margin="14" CornerRadius="12" BorderBrush="{DynamicResource Brush.LineStrong}"
+          BorderThickness="1" Background="{DynamicResource Brush.Background}">
+    <Grid ClipToBounds="True" RowDefinitions="60,*">
+      <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1"
+              PointerPressed="OnTitleBarPressed" Background="{DynamicResource Brush.Transparent}">
+        <Grid Margin="22,0,12,0" ColumnDefinitions="Auto,*,Auto">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Classes="icon" Data="{DynamicResource Icon.Moon}" Width="22" Height="22" Fill="{DynamicResource Brush.Moon}" Stroke="{DynamicResource Brush.Transparent}" />
+            <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
+                       FontSize="14.5" FontWeight="SemiBold" />
+            <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
+                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                    Background="{DynamicResource Brush.VersionBadgeBackground}">
+              <TextBlock Text="{Binding VersionText}" FontFamily="{DynamicResource FontFamily.Mono}"
+                         FontSize="10.5" Foreground="{DynamicResource Brush.VersionBadgeText}" />
+            </Border>
+          </StackPanel>
+
+          <Border Grid.Column="1" HorizontalAlignment="Center" Padding="4" CornerRadius="20"
                   BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                  Background="{DynamicResource Brush.VersionBadgeBackground}">
-            <TextBlock Text="{Binding VersionText}" FontSize="10.5" FontFamily="{DynamicResource FontFamily.Mono}"
-                       Foreground="{DynamicResource Brush.VersionBadgeText}" />
+                  Background="{DynamicResource Brush.Card}">
+            <ItemsControl ItemsSource="{Binding NavItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <ToggleButton Classes="nav" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </Border>
-        </StackPanel>
-        <ItemsControl Grid.Column="1" ItemsSource="{Binding NavItems}" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <ToggleButton Classes="nav" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
-          <TextBox Width="220" Text="{Binding GlobalSearchText, Mode=TwoWay}" Watermark="{Binding SearchHint}" />
-        </StackPanel>
-      </Grid>
-    </Border>
-    <ContentControl Grid.Row="1" Content="{Binding CurrentView}" />
-    <Border Grid.Row="1" IsVisible="{Binding IsSearchOpen}" Background="{DynamicResource Brush.Scrim}">
-      <Border Classes="card" Width="360" MaxHeight="360" Margin="0,12,0,0" VerticalAlignment="Top">
-        <StackPanel Spacing="4">
-          <TextBlock Text="{Binding SearchEmptyText}" Classes="caption" />
-          <ListBox ItemsSource="{Binding SearchResults}" MaxHeight="300">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <Button Classes="ghost" Command="{Binding DataContext.ExecuteSearchResultCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                        CommandParameter="{Binding}" HorizontalContentAlignment="Left">
-                  <StackPanel>
-                    <TextBlock Text="{Binding Name}" />
-                    <TextBlock Text="{Binding Hint}" Classes="caption" />
-                  </StackPanel>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="SearchBox" Width="248" Height="34" Margin="0,0,6,0" Padding="13,0"
+                    CornerRadius="17" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                    Background="{DynamicResource Brush.SearchBackground}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Path Classes="icon small" Data="{DynamicResource Icon.Search}" Stroke="{DynamicResource Brush.TextDisabled}"
+                      VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding GlobalSearchText, Mode=TwoWay}" Watermark="{Binding SearchHint}"
+                         VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,0" />
+              </Grid>
+            </Border>
+            <Button Classes="icon" Command="{Binding ShowTasksCommand}" IsVisible="{Binding HasActiveTasks}">
+              <Path Classes="icon small" Data="{DynamicResource Icon.Download}" Stroke="{DynamicResource Brush.TextSecondary}" />
+            </Button>
+            <Button Classes="icon" Click="OnMinimizeClick">
+              <Path Classes="icon small" Data="{DynamicResource Icon.Minimize}" Stroke="{DynamicResource Brush.TextSecondary}" />
+            </Button>
+            <Button Classes="icon" Click="OnMaximizeClick">
+              <Path Classes="icon small" Data="{DynamicResource Icon.Maximize}" Stroke="{DynamicResource Brush.TextSecondary}" />
+            </Button>
+            <Button Classes="icon window-close" Click="OnCloseClick">
+              <Path Classes="icon small" Data="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ContentControl Grid.Row="1" Content="{Binding CurrentView}" />
+
+      <Popup Grid.Row="1" IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding #SearchBox}"
+             Placement="Bottom" IsLightDismissEnabled="True">
+        <Border Width="306" MaxHeight="310" Padding="5" CornerRadius="12"
+                BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
+                Background="{DynamicResource Brush.Dialog}">
+          <Grid>
+            <ListBox ItemsSource="{Binding SearchResults}" Background="Transparent" BorderThickness="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="ghost" HorizontalContentAlignment="Left"
+                          Command="{Binding $parent[ListBox].DataContext.ExecuteSearchResultCommand}"
+                          CommandParameter="{Binding}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" />
+                      <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
+                       IsVisible="{Binding IsSearchEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
+          </Grid>
+        </Border>
+      </Popup>
+
+      <Grid Grid.Row="1" IsVisible="{Binding IsTaskDrawerOpen}">
+        <Border Background="{DynamicResource Brush.Scrim}" />
+        <Border Width="400" HorizontalAlignment="Right" BorderBrush="{DynamicResource Brush.Line}"
+                BorderThickness="1,0,0,0" Background="{DynamicResource Brush.Background}">
+          <Grid RowDefinitions="48,*">
+            <Grid Margin="14,6">
+              <TextBlock Text="{Binding TasksTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{Binding TasksTitle}" Classes="ghost" Command="{Binding ViewAllTasksCommand}" />
+                <Button Classes="icon" Command="{Binding CloseTasksCommand}">
+                  <Path Classes="icon small" Data="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
                 </Button>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+              </StackPanel>
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}" Margin="14">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="card" Padding="12" Margin="0,0,0,8">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                        </Grid>
+                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" />
+                        <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Classes="small" />
+                          <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Classes="small" />
+                          <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Classes="small" />
+                          <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Classes="small" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Border Grid.Row="1" Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+              Margin="0,0,0,24" IsVisible="{Binding IsToastVisible}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{DynamicResource Icon.Info}" Stroke="{DynamicResource Brush.Accent}" />
+          <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
-    </Border>
-    <Border Grid.Row="1" IsVisible="{Binding IsToastVisible}" Background="{DynamicResource Brush.Dialog}"
-            BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1" CornerRadius="18"
-            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24" Padding="18,9">
-      <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" MaxWidth="720" />
-    </Border>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

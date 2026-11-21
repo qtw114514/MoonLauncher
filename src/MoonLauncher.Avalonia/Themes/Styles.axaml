@@ -253,6 +253,34 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
 
+  <Style Selector="RadioButton.pill">
+    <Setter Property="MinHeight" Value="{DynamicResource Size.Control}" />
+    <Setter Property="Padding" Value="{DynamicResource Thickness.Button}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Pill}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Card}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ControlBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSize.Control}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.pill:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.CardHover}" />
+  </Style>
+  <Style Selector="RadioButton.pill:checked">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+  </Style>
+
   <!-- 输入 -->
   <Style Selector="TextBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Card}" />
@@ -322,6 +350,25 @@
   <Style Selector="ListBoxItem:selected">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
+  </Style>
+
+  <Style Selector="Border.setting-card">
+    <Setter Property="Background" Value="{DynamicResource Brush.Card}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Card}" />
+    <Setter Property="Padding" Value="16" />
+    <Setter Property="Margin" Value="0,0,0,16" />
+  </Style>
+  <Style Selector="TextBlock.setting-title">
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="TextBlock.setting-label">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
 
   <!-- 卡片 -->

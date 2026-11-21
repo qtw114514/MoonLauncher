@@ -4,123 +4,211 @@
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
   <UserControl.DataTemplates>
     <DataTemplate DataType="widgets:ClockWidget">
-      <Border Classes="card" Margin="0,0,0,12">
+      <Border Classes="card" Margin="0,0,0,16" Padding="16">
         <StackPanel>
-          <TextBlock Text="{Binding Title}" Classes="caption" />
-          <TextBlock Text="{Binding TimeText}" FontSize="26" FontFamily="{DynamicResource FontFamily.Mono}" />
-          <TextBlock Text="{Binding DateText}" Classes="caption" />
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
+          <TextBlock Text="{Binding TimeText}" FontSize="26" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
         </StackPanel>
       </Border>
     </DataTemplate>
     <DataTemplate DataType="widgets:LatestWidget">
-      <Border Classes="card" Margin="0,0,0,12">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{Binding Title}" Classes="caption" />
-          <TextBlock Text="{Binding DisplayText}" Classes="h3" />
-          <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}" IsVisible="{Binding IsInstalling}" />
-          <TextBlock Text="{Binding InstallStage}" Classes="caption" />
-          <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
+      <Border Classes="card" Margin="0,0,0,16" Padding="16">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
+          <TextBlock Text="{Binding DisplayText}" FontSize="21" Margin="0,8,0,0" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}" Margin="0,8,0,0" IsVisible="{Binding IsInstalling}" />
+          <TextBlock Text="{Binding InstallStage}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+          <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+          <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Classes="small" Margin="0,8,0,0" IsVisible="{Binding CanInstall}" />
         </StackPanel>
       </Border>
     </DataTemplate>
     <DataTemplate DataType="widgets:CountdownWidget">
-      <Border Classes="card" Margin="0,0,0,12">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{Binding Title}" Classes="caption" />
-          <TextBox Text="{Binding CustomText, Mode=TwoWay}" />
-          <TextBox Text="{Binding TargetDateText, Mode=TwoWay}" />
-          <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Brush.Accent}" />
+      <Border Classes="card" Margin="0,0,0,16" Padding="16">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
+          <TextBox Text="{Binding CustomText, Mode=TwoWay}" Margin="0,8,0,0" />
+          <TextBox Text="{Binding TargetDateText, Mode=TwoWay}" Margin="0,6,0,0" FontFamily="{DynamicResource FontFamily.Mono}" />
+          <TextBlock Text="{Binding Text}" FontSize="17" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent}" />
         </StackPanel>
       </Border>
     </DataTemplate>
     <DataTemplate DataType="widgets:PlaytimeWidget">
-      <Border Classes="card" Margin="0,0,0,12">
-        <StackPanel Spacing="4">
-          <TextBlock Text="{Binding Title}" Classes="caption" />
-          <TextBlock Text="{Binding VersionId}" Classes="caption" />
-          <TextBlock Text="{Binding Text}" FontSize="21" FontFamily="{DynamicResource FontFamily.Mono}" />
+      <Border Classes="card" Margin="0,0,0,16" Padding="16">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
+          <TextBlock Text="{Binding VersionId}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+          <TextBlock Text="{Binding Text}" FontSize="21" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,8,0,0" />
         </StackPanel>
       </Border>
     </DataTemplate>
   </UserControl.DataTemplates>
-  <Grid ColumnDefinitions="360,18,*" Margin="22,18,22,22">
-    <StackPanel Grid.Column="0" Spacing="12">
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel>
-              <TextBlock Text="{Binding AccountLabel}" Classes="caption" />
-              <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" MinHeight="36">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding UserName}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </StackPanel>
-            <Button Grid.Column="1" Content="{Binding NewAccountLabel}" Command="{Binding NewAccountCommand}" VerticalAlignment="Bottom" />
-          </Grid>
-          <Button Content="{Binding VersionSettingsLabel}" Command="{Binding OpenVersionSettingsCommand}" />
-          <TextBlock Text="{Binding VersionLabel}" Classes="caption" />
-          <ComboBox ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" MinHeight="36">
-            <ComboBox.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Id}" />
-                  <TextBlock Text="{Binding LoaderLabel}" Classes="caption" />
-                </StackPanel>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBox Text="{Binding VersionSearchText, Mode=TwoWay}" Watermark="{Binding VersionSearchHint}" />
-          <TextBlock Text="{Binding HomeNoVersion}" Classes="caption" IsVisible="{Binding HasFilteredVersions, Converter={StaticResource BoolNotConverter}}" />
-        </StackPanel>
+
+  <Grid Margin="22,18,22,22" ColumnDefinitions="336,18,*">
+    <Grid Grid.Column="0" RowDefinitions="60,11,44,11,27,11,*,11,36">
+      <Border Grid.Row="0" Classes="card" Padding="10" Margin="0">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Brush.AvatarBackground}">
+            <Path Classes="icon" Data="{DynamicResource Icon.User}" Width="20" Height="20" Stroke="{DynamicResource Brush.Accent}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SelectedAccount.UserName}" FontSize="13.5" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding SelectedAccountTypeLabel}" FontSize="11" Foreground="{DynamicResource Brush.TextDisabled}" />
+          </StackPanel>
+          <Button x:Name="AccountButton" Grid.Column="2" Classes="icon" Command="{Binding ToggleAccountMenuCommand}">
+            <Path Classes="icon small" Data="{DynamicResource Icon.Back}" RenderTransform="rotate(90deg)" Stroke="{DynamicResource Brush.TextSecondary}" />
+          </Button>
+          <Popup Grid.Column="2" IsOpen="{Binding IsAccountMenuOpen}" PlacementTarget="{Binding #AccountButton}" Placement="Bottom" IsLightDismissEnabled="True">
+            <Border Width="178" Padding="5" CornerRadius="12" BorderBrush="{DynamicResource Brush.ControlBorder}"
+                    BorderThickness="1" Background="{DynamicResource Brush.Dialog}">
+              <StackPanel>
+                <Button Classes="ghost" Command="{Binding ManageAccountsCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icon small" Data="{DynamicResource Icon.Switch}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                    <TextBlock Text="{Binding AccountLabel}" Foreground="{DynamicResource Brush.TextSecondary}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="ghost" Command="{Binding NewAccountCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icon small" Data="{DynamicResource Icon.Plus}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                    <TextBlock Text="{Binding NewAccountLabel}" Foreground="{DynamicResource Brush.TextSecondary}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
+          </Popup>
+        </Grid>
       </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding MemoryLabel}" />
-            <TextBlock Grid.Column="1" Text="{Binding MemoryMb, StringFormat='{}{0} MB'}" Classes="caption" />
-          </Grid>
-          <Slider Minimum="1024" Maximum="16384" TickFrequency="256" Value="{Binding MemoryMb, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="*,Auto" Classes="form-row">
-            <TextBlock Text="窗口" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-              <TextBox Width="74" Text="{Binding WindowWidth, Mode=TwoWay}" />
-              <TextBlock Text="×" VerticalAlignment="Center" Classes="muted" />
-              <TextBox Width="74" Text="{Binding WindowHeight, Mode=TwoWay}" />
-            </StackPanel>
-          </Grid>
-        </StackPanel>
-      </Border>
+      <Button Grid.Row="2" Classes="primary play" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
 
-      <Button Classes="primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
-      <Button Content="{Binding ExportScriptLabel}" Command="{Binding ExportScriptCommand}" />
-      <Grid ColumnDefinitions="*,*">
-        <Button Grid.Column="0" Content="{Binding OpenGameFolderLabel}" Command="{Binding OpenGameFolderCommand}" />
-        <Button Grid.Column="1" Content="{Binding KillGameLabel}" Command="{Binding KillGameCommand}" />
+      <Grid Grid.Row="4" ColumnDefinitions="Auto,*">
+        <TextBlock Text="{Binding VersionLabel}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Foreground="{DynamicResource Brush.TextSecondary}" />
+        <Border Grid.Column="1" Height="27" Margin="10,0,0,0" Padding="9,0" CornerRadius="14"
+                BorderBrush="{DynamicResource Brush.ControlBorder}" BorderThickness="1" Background="{DynamicResource Brush.Card}">
+          <Grid ColumnDefinitions="Auto,*">
+            <Path Classes="icon small" Data="{DynamicResource Icon.Search}" Width="14" Height="14" Stroke="{DynamicResource Brush.TextDisabled}"
+                  VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding VersionSearchText, Mode=TwoWay}" Watermark="{Binding VersionSearchHint}"
+                     FontSize="11.5" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Padding="6,0" />
+          </Grid>
+        </Border>
       </Grid>
-      <Button Content="{Binding CancelLaunchLabel}" Command="{Binding CancelLaunchCommand}" />
-      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
-    </StackPanel>
 
-    <StackPanel Grid.Column="2" Spacing="12">
-      <ItemsControl ItemsSource="{Binding WidgetHost.Widgets}" />
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding Title}" Classes="h2" />
-          <TextBlock Text="{Binding NewsDescription}" Classes="muted" TextWrapping="Wrap" />
-          <Button Content="{Binding NewsActionLabel}" Command="{Binding OpenNewsCommand}" />
-        </StackPanel>
+      <Border Grid.Row="6" Classes="card" Padding="6" Margin="0" Background="{DynamicResource Brush.VersionBox}">
+        <Grid>
+          <ListBox ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                   Background="Transparent" BorderThickness="0">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid MinHeight="46" ColumnDefinitions="Auto,*,Auto">
+                  <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}"
+                          BorderBrush="{DynamicResource Brush.VersionBadgeBorder}" BorderThickness="1">
+                    <TextBlock Text="MC" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="10.5"
+                               FontWeight="Bold" Foreground="{DynamicResource Brush.VersionBadgeTextBright}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Id}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Loader}" FontSize="10.5" Foreground="{DynamicResource Brush.TextDisabled}" />
+                  </StackPanel>
+                  <Path Grid.Column="2" Classes="icon small" Data="{DynamicResource Icon.Gear}" Width="14" Height="14"
+                        Stroke="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Text="{Binding HomeNoVersion}" TextWrapping="Wrap" Padding="30,8" TextAlignment="Center"
+                     IsVisible="{Binding HasFilteredVersions, Converter={StaticResource BoolNotConverter}}"
+                     Foreground="{DynamicResource Brush.TextTertiary}" />
+        </Grid>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="游戏日志" Classes="h3" />
-          <TextBox Text="{Binding GameLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                   MinHeight="260" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11" />
+
+      <Button Grid.Row="8" Command="{Binding OpenVersionSettingsCommand}">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="7">
+          <Path Classes="icon" Data="{DynamicResource Icon.Gear}" Stroke="{DynamicResource Brush.TextPrimary}" />
+          <TextBlock Text="{Binding VersionSettingsLabel}" VerticalAlignment="Center" />
         </StackPanel>
-      </Border>
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+      <StackPanel>
+        <Border Classes="card" Padding="0" Margin="0,0,16,0">
+          <Grid RowDefinitions="Auto,280">
+            <StackPanel Margin="22,15,22,13">
+              <TextBlock Text="{Binding NewsTitle}" FontSize="13.5" FontWeight="SemiBold" />
+              <Border Width="172" Height="1" HorizontalAlignment="Left" Margin="0,10,0,0" Background="{DynamicResource Brush.AccentSoft2}" />
+            </StackPanel>
+            <Grid Grid.Row="1" ClipToBounds="True">
+              <Grid.Background><DynamicResource ResourceKey="Brush.NewsSky" /></Grid.Background>
+              <Path Data="M0 180 L100 96 L166 151 L254 55 L362 177 L444 99 L534 173 L636 75 L800 180 V280 H0 Z"
+                    Fill="{DynamicResource Brush.AccentSoft2}" Stretch="Fill" />
+              <Path Data="M0 198 L120 145 L206 193 L301 135 L397 194 L507 152 L611 199 L700 155 L800 200 V280 H0 Z"
+                    Fill="{DynamicResource Brush.AccentSoft}" Stretch="Fill" />
+              <Ellipse Width="70" Height="70" Fill="{DynamicResource Brush.Moon}" HorizontalAlignment="Right"
+                       VerticalAlignment="Top" Margin="0,23,80,0" />
+              <Grid Margin="24,22,24,22" VerticalAlignment="Bottom" ColumnDefinitions="*,320">
+                <StackPanel VerticalAlignment="Bottom">
+                  <TextBlock Text="{Binding NewsTitle}" FontSize="26" FontWeight="SemiBold" />
+                  <Button Content="{Binding NewsActionLabel}" Command="{Binding OpenNewsCommand}" Classes="small"
+                          Margin="0,13,0,0" HorizontalAlignment="Left" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding NewsDescription}" FontSize="11.5" TextWrapping="Wrap"
+                           VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.NewsDescription}" />
+              </Grid>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding WidgetHost.Widgets}" />
+
+        <Border Classes="card" Padding="16" IsVisible="{Binding IsPreparing}">
+          <StackPanel>
+            <Grid>
+              <TextBlock Text="{Binding LaunchButtonText}" FontWeight="SemiBold" />
+              <Button Content="{Binding CancelLaunchLabel}" Command="{Binding CancelLaunchCommand}" Classes="ghost" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar IsIndeterminate="True" Margin="0,12,0,0" />
+            <TextBlock Text="{Binding StatusText}" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="16" IsVisible="{Binding IsGameRunning}">
+          <StackPanel>
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="6" Height="6" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding LaunchButtonText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                <Button Content="{Binding OpenGameFolderLabel}" Command="{Binding OpenGameFolderCommand}" Classes="ghost" />
+                <Button Content="{Binding KillGameLabel}" Command="{Binding KillGameCommand}" Classes="danger" />
+              </StackPanel>
+            </Grid>
+            <TextBox Text="{Binding GameLog, Mode=OneWay}" Height="150" Margin="0,12,0,0" IsReadOnly="True"
+                     FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5" TextWrapping="Wrap"
+                     Background="{DynamicResource Brush.LogBackground}" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,0,0,16" Foreground="{DynamicResource Brush.TextTertiary}" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="8">
+      <Button Classes="dock" Command="{Binding OpenSettingsCommand}">
+        <Path Classes="icon" Data="{DynamicResource Icon.Gear}" Stroke="{DynamicResource Brush.Accent}" />
+      </Button>
+      <Button Classes="dock" Command="{Binding OpenMoreCommand}">
+        <Path Classes="icon" Data="{DynamicResource Icon.Terminal}" Stroke="{DynamicResource Brush.Accent}" />
+      </Button>
+      <Button Classes="dock" Command="{Binding OpenMoreCommand}">
+        <Path Classes="icon" Data="{DynamicResource Icon.Help}" Stroke="{DynamicResource Brush.Accent}" />
+      </Button>
     </StackPanel>
   </Grid>
 </UserControl>

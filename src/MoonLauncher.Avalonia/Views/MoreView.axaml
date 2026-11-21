@@ -1,58 +1,133 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.MoreView">
-  <ScrollViewer>
-    <StackPanel Margin="22,18" Spacing="14" MaxWidth="860">
-      <TextBlock Text="{Binding MaintenanceTitle}" Classes="h2" />
-      <TextBlock Text="{Binding MaintenanceDescription}" Classes="muted" />
-      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding AnalyzeCrashTitle}" Classes="h3" />
-          <TextBlock Text="{Binding AnalyzeCrashDescription}" Classes="caption" TextWrapping="Wrap" />
-          <Button Content="{Binding AnalyzeCrashButtonText}" Command="{Binding AnalyzeCrashCommand}" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding LauncherLogTitle}" Classes="h3" />
-          <TextBlock Text="{Binding LauncherLogDescription}" Classes="caption" TextWrapping="Wrap" />
-          <Button Content="{Binding ViewLogButtonText}" Command="{Binding ViewLauncherLogCommand}" />
-          <TextBox Text="{Binding LauncherLogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MinHeight="180"
-                   FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding CacheTitle}" Classes="h3" />
-          <TextBlock Text="{Binding CacheDescription}" Classes="caption" TextWrapping="Wrap" />
-          <Button Content="{Binding CleanCacheButtonText}" Command="{Binding CleanCacheCommand}" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding SourcesTitle}" Classes="h3" />
-          <TextBlock Text="{Binding SourcesDescription}" Classes="caption" TextWrapping="Wrap" />
-          <Button Content="{Binding TestSourcesButtonText}" Command="{Binding TestSourcesCommand}" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding AboutTitle}" Classes="h3" />
-          <TextBlock Text="{Binding AboutDescription}" Classes="caption" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding AboutTagline}" Classes="muted" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
-            <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" />
-            <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
+  <Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsMoreHomeVisible}">
+      <StackPanel MaxWidth="1020" Margin="20,18,20,12">
+        <Border Classes="card" Padding="16" Margin="0,0,0,16">
+          <StackPanel>
+            <TextBlock Text="{Binding MaintenanceTitle}" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding MaintenanceDescription}" Margin="0,0,0,8" Foreground="{DynamicResource Brush.TextTertiary}" />
+            <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="{Binding AnalyzeCrashTitle}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding AnalyzeCrashDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="{Binding AnalyzeCrashButtonText}" Command="{Binding AnalyzeCrashCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="{Binding LauncherLogTitle}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding LauncherLogDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="{Binding ViewLogButtonText}" Command="{Binding ViewLauncherLogCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="{Binding CacheTitle}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding CacheDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="{Binding CleanCacheButtonText}" Command="{Binding CleanCacheCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <TextBlock Text="{Binding SourcesTitle}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding SourcesDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="{Binding TestSourcesButtonText}" Command="{Binding TestSourcesCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding SourceResults}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="nested" Padding="12" Margin="0,4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel>
+                        <TextBlock Text="{Binding SourceName}" />
+                        <TextBlock Text="{Binding Url}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                      </StackPanel>
+                      <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Brush.Danger}" IsVisible="{Binding !IsReachable}" />
+                      <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Brush.Success}" IsVisible="{Binding IsReachable}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="16" Margin="0,0,0,16">
+          <StackPanel>
+            <Grid Margin="0,0,0,8" ColumnDefinitions="64,*">
+              <Border Width="64" Height="64" CornerRadius="16" Background="{DynamicResource Brush.AccentSoft}"
+                      BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1">
+                <Path Classes="icon" Data="{DynamicResource Icon.Moon}" Width="38" Height="38" Fill="{DynamicResource Brush.Moon}"
+                      Stroke="{DynamicResource Brush.Transparent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                <TextBlock Text="{Binding AboutTitle}" FontSize="21" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding VersionDescription}" Margin="0,2,0,8" Foreground="{DynamicResource Brush.TextTertiary}" />
+                <TextBlock Text="{Binding AboutTagline}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                <TextBlock Text="{Binding AboutDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,8" Spacing="6">
+              <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
+              <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" Classes="primary" />
+              <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+            <TextBlock Text="{Binding FaqTitle}" Margin="0,16,0,8" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding FaqContent}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+            <TextBlock Text="{Binding AcknowledgementsTitle}" Margin="0,16,0,8" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding AcknowledgementsContent}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid IsVisible="{Binding IsTasksVisible}" DataContext="{Binding $parent[Window].DataContext.Tasks}">
+      <StackPanel MaxWidth="1020" Margin="20,18,20,12">
+        <Grid Margin="0,0,0,16">
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Brush.TextTertiary}" />
+          </StackPanel>
+          <Button Content="{Binding ClearEndedText}" Command="{Binding ClearEndedCommand}" HorizontalAlignment="Right" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16" Spacing="8">
+          <ToggleButton Classes="pill" Content="{Binding AllFilterText}" IsChecked="{Binding IsAllSelected, Mode=OneWay}" Command="{Binding ShowAllCommand}" />
+          <ToggleButton Classes="pill" Content="{Binding ActiveFilterText}" IsChecked="{Binding IsActiveSelected, Mode=OneWay}" Command="{Binding ShowActiveCommand}" />
+          <ToggleButton Classes="pill" Content="{Binding HistoryFilterText}" IsChecked="{Binding IsHistorySelected, Mode=OneWay}" Command="{Binding ShowHistoryCommand}" />
         </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+        <TextBlock Text="{Binding EmptyText}" Padding="36" TextAlignment="Center" IsVisible="{Binding IsEmpty}"
+                   Foreground="{DynamicResource Brush.TextTertiary}" />
+        <ScrollViewer MaxHeight="480">
+          <ItemsControl ItemsSource="{Binding Tasks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="card" Padding="12" Margin="0,0,0,8">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    </Grid>
+                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Margin="0,8,0,4" />
+                    <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    <TextBlock Text="{Binding SpeedText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Classes="small" />
+                      <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Classes="small" />
+                      <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Classes="small" />
+                      <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Classes="small" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Grid>
+  </Grid>
 </UserControl>

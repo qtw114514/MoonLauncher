@@ -1,29 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.AccountsView">
-  <ScrollViewer>
-    <StackPanel Margin="22,18" Spacing="14" MaxWidth="760">
-      <TextBlock Text="{Binding Title}" Classes="h2" />
-      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
-
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="{DynamicResource Thickness.Page}" Spacing="16">
+      <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize.Title}" Classes="h1" />
       <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding ListSectionLabel}" Classes="h3" />
-          <TextBlock Text="{Binding EmptyHintLabel}" Classes="caption" />
-          <ListBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" MinHeight="120">
+        <StackPanel>
+          <TextBlock Text="{Binding ListSectionLabel}" FontSize="{DynamicResource FontSize.Body}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding EmptyHintLabel}" IsVisible="{Binding Accounts.Count, Converter={StaticResource ZeroToBoolConverter}}"
+                     FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16" />
+          <ListBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" MaxHeight="280">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel>
-                    <TextBlock Text="{Binding UserName}" />
-                    <TextBlock Text="{Binding TypeLabel}" Classes="caption" />
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                  <Image Grid.Column="0" Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}"
+                         IsVisible="{Binding HasAvatar}" Width="32" Height="32" Margin="0,0,8,0" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding UserName}" FontSize="{DynamicResource FontSize.Body}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding TypeLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" />
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="{Binding ExpiredBadgeLabel}" Foreground="{DynamicResource Brush.Warning}" IsVisible="{Binding NeedsRelogin}" />
-                    <Button Content="{Binding DataContext.DeleteLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            Command="{Binding DataContext.DeleteAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            CommandParameter="{Binding}" Classes="danger" />
-                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding ExpiredBadgeLabel}" IsVisible="{Binding NeedsRelogin}"
+                             FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.Accent}"
+                             VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Grid.Column="3" Content="{Binding ReloginLabel}" IsVisible="{Binding NeedsRelogin}"
+                          Command="{Binding $parent[ListBox].DataContext.AddMicrosoftCommand}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Grid.Column="4" Content="{Binding DeleteLabel}"
+                          Command="{Binding $parent[ListBox].DataContext.DeleteAccountCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -32,45 +34,52 @@
       </Border>
 
       <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding OfflineSectionLabel}" Classes="h3" />
-          <TextBlock Text="{Binding OfflineNameLabel}" Classes="caption" />
-          <TextBox Text="{Binding OfflineName, Mode=TwoWay}" />
-          <Button Classes="primary" Content="{Binding OfflineAddLabel}" Command="{Binding AddOfflineCommand}" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding MicrosoftSectionLabel}" Classes="h3" />
-          <TextBlock Text="{Binding MicrosoftGuideText}" Classes="caption" TextWrapping="Wrap" />
-          <Button Content="{Binding MicrosoftStartLabel}" Command="{Binding AddMicrosoftCommand}" />
-          <StackPanel Spacing="6" IsVisible="{Binding IsWaitingDeviceCode}">
-            <TextBlock Text="{Binding DeviceCodeTitleLabel}" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding DeviceCodeHintLabel}" Classes="caption" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding UserCodeLabel}" Classes="caption" />
-            <TextBlock Text="{Binding ActiveDeviceCode.UserCode}" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="22" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="{Binding OpenVerificationLabel}" Command="{Binding OpenVerificationCommand}" />
-              <Button Content="{Binding MicrosoftCancelLabel}" Command="{Binding CancelMicrosoftCommand}" />
-            </StackPanel>
-            <TextBlock Text="{Binding MicrosoftStatusText}" Classes="caption" TextWrapping="Wrap" />
+        <StackPanel>
+          <TextBlock Text="{Binding OfflineSectionLabel}" FontSize="{DynamicResource FontSize.Body}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding OfflineNameLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox Text="{Binding OfflineName, Mode=TwoWay}" Width="240" />
+            <Button Content="{Binding OfflineAddLabel}" Command="{Binding AddOfflineCommand}" Classes="primary" />
           </StackPanel>
         </StackPanel>
       </Border>
 
       <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding YggdrasilSectionLabel}" Classes="h3" />
-          <TextBlock Text="{Binding BaseUrlLabel}" Classes="caption" />
-          <TextBox Text="{Binding YggdrasilBaseUrl, Mode=TwoWay}" />
-          <TextBlock Text="{Binding UserNameLabel}" Classes="caption" />
-          <TextBox Text="{Binding YggdrasilUserName, Mode=TwoWay}" />
-          <TextBlock Text="{Binding PasswordLabel}" Classes="caption" />
-          <TextBox Text="{Binding YggdrasilPassword, Mode=TwoWay}" PasswordChar="●" />
-          <Button Content="{Binding YggdrasilAddLabel}" Command="{Binding AddYggdrasilCommand}" />
+        <StackPanel>
+          <TextBlock Text="{Binding MicrosoftSectionLabel}" FontSize="{DynamicResource FontSize.Body}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding MicrosoftGuideText}" IsVisible="{Binding ShowMicrosoftGuide}"
+                     FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,16" />
+          <StackPanel IsVisible="{Binding IsWaitingDeviceCode}" Spacing="4">
+            <TextBlock Text="{Binding DeviceCodeTitleLabel}" FontSize="{DynamicResource FontSize.Body}" />
+            <TextBlock Text="{Binding DeviceCodeHintLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,16">
+              <TextBlock Text="{Binding UserCodeLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ActiveDeviceCode.UserCode}" FontSize="{DynamicResource FontSize.Title}" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+              <Button Content="{Binding OpenVerificationLabel}" Command="{Binding OpenVerificationCommand}" VerticalAlignment="Center" />
+              <Button Content="{Binding MicrosoftCancelLabel}" Command="{Binding CancelMicrosoftCommand}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding MicrosoftStatusText}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Content="{Binding MicrosoftStartLabel}" Command="{Binding AddMicrosoftCommand}" Classes="primary" HorizontalAlignment="Left"
+                  IsVisible="{Binding !IsWaitingDeviceCode}" />
         </StackPanel>
       </Border>
+
+      <Border Classes="card">
+        <StackPanel>
+          <TextBlock Text="{Binding YggdrasilSectionLabel}" FontSize="{DynamicResource FontSize.Body}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding BaseUrlLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4" />
+          <TextBox Text="{Binding YggdrasilBaseUrl, Mode=TwoWay}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding UserNameLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4" />
+          <TextBox Text="{Binding YggdrasilUserName, Mode=TwoWay}" Margin="0,0,0,16" />
+          <TextBlock Text="{Binding PasswordLabel}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,16">
+            <TextBox Width="240" Text="{Binding YggdrasilPassword, Mode=TwoWay}" PasswordChar="●" />
+            <Button Content="{Binding YggdrasilAddLabel}" Command="{Binding AddYggdrasilCommand}" Classes="primary" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextSecondary}" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

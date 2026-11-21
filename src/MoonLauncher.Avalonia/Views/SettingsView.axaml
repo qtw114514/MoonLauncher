@@ -1,59 +1,236 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.SettingsView">
-  <ScrollViewer>
-    <StackPanel Margin="22,18" Spacing="14" MaxWidth="760">
-      <TextBlock Text="{Binding GeneralLabel}" Classes="h2" />
-      <TextBlock Text="{Binding SettingsTitle}" Classes="caption" />
-      <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
-
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding LanguageLabel}" Classes="h3" />
-          <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
-          <TextBlock Text="{Binding ThreadsLabel}" Classes="caption" />
-          <NumericUpDown Minimum="1" Maximum="32" Value="{Binding DownloadThreads, Mode=TwoWay}" />
+  <Grid ColumnDefinitions="170,*">
+    <Border Grid.Column="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0"
+            Background="{DynamicResource Brush.Card}" Padding="12,18,12,12">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{Binding SettingsTitle}" Margin="12,0,0,2" FontSize="17" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding SettingsSubtitle}" Margin="12,0,0,12" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+        <ToggleButton Classes="pill" Content="{Binding CommonModeLabel}" Command="{Binding ShowCommonModeCommand}" IsChecked="{Binding IsCommonMode, Mode=OneWay}" />
+        <ToggleButton Classes="pill" Content="{Binding AdvancedModeLabel}" Command="{Binding ShowAdvancedModeCommand}" IsChecked="{Binding IsAdvancedMode, Mode=OneWay}" />
+        <Border Height="1" Margin="8,10,8,12" Background="{DynamicResource Brush.Line}" />
+        <StackPanel IsVisible="{Binding IsCommonMode}">
+          <Button Classes="ghost" Content="{Binding LaunchSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-launch" />
+          <Button Classes="ghost" Content="{Binding DownloadSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-download" />
+          <Button Classes="ghost" Content="{Binding AccountSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-account" />
+          <Button Classes="ghost" Content="{Binding AppearanceSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-ui" />
+          <Button Classes="ghost" Content="{Binding UpdateSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-update" />
         </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding LaunchLabel}" Classes="h3" />
-          <TextBlock Text="{Binding MemoryLabel}" Classes="caption" />
-          <Slider Minimum="1024" Maximum="16384" TickFrequency="256" Value="{Binding MemoryMb, Mode=TwoWay}" />
-          <TextBlock Text="{Binding JavaPathLabel}" Classes="caption" />
-          <TextBox Text="{Binding JavaPath, Mode=TwoWay}" />
-          <TextBlock Text="{Binding IsolationLabel}" Classes="caption" />
-          <ComboBox ItemsSource="{Binding IsolationOptions}" SelectedItem="{Binding Isolation, Mode=TwoWay}">
-            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-          </ComboBox>
-          <CheckBox Content="{Binding FullscreenLabel}" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="Auto,80,Auto,80">
-            <TextBlock Text="{Binding WindowWidthLabel}" VerticalAlignment="Center" Classes="caption" />
-            <TextBox Grid.Column="1" Text="{Binding WindowWidth, Mode=TwoWay}" />
-            <TextBlock Grid.Column="2" Text="{Binding WindowHeightLabel}" VerticalAlignment="Center" Classes="caption" />
-            <TextBox Grid.Column="3" Text="{Binding WindowHeight, Mode=TwoWay}" />
-          </Grid>
+        <StackPanel IsVisible="{Binding IsAdvancedMode}">
+          <Button Classes="ghost" Content="{Binding JavaSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-java" />
+          <Button Classes="ghost" Content="{Binding ArgumentsSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-args" />
+          <Button Classes="ghost" Content="{Binding MirrorsSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-mirrors" />
+          <Button Classes="ghost" Content="{Binding ApiSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-api" />
+          <Button Classes="ghost" Content="{Binding UpdateAdvancedSectionLabel}" Command="{Binding SelectSectionCommand}" CommandParameter="sec-update-advanced" />
         </StackPanel>
-      </Border>
+      </StackPanel>
+    </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding AccountsLabel}" Classes="h3" />
-          <TextBlock Text="{Binding ClientIdLabel}" Classes="caption" />
-          <TextBox Text="{Binding MicrosoftClientId, Mode=TwoWay}" />
-          <TextBlock Text="{Binding CurseforgeKeyLabel}" Classes="caption" />
-          <TextBox Text="{Binding CurseForgeApiKey, Mode=TwoWay}" PasswordChar="●" />
-        </StackPanel>
-      </Border>
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="1020" Margin="20,18,20,12">
+        <StackPanel IsVisible="{Binding IsCommonMode}">
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding LaunchSectionLabel}" Classes="setting-title" />
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding IsolationLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="260" ItemsSource="{Binding IsolationOptions}" SelectedValue="{Binding Isolation, Mode=TwoWay}" SelectedValueBinding="{Binding Value}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding AfterLaunchLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="260" ItemsSource="{Binding AfterLaunchOptions}" SelectedValue="{Binding AfterLaunch, Mode=TwoWay}" SelectedValueBinding="{Binding Value}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <ToggleButton Classes="switch" Content="{Binding AutoMemoryLabel}" IsChecked="{Binding AutoMemory, Mode=TwoWay}" />
+              <Grid Margin="0,6,0,8" IsEnabled="{Binding IsMemoryManual}" ColumnDefinitions="*,Auto">
+                <Slider Minimum="1024" Maximum="16384" TickFrequency="256" Value="{Binding MemoryMb, Mode=TwoWay}" />
+                <TextBlock Grid.Column="1" Text="{Binding MemoryMb}" Width="64" TextAlignment="Right" Classes="setting-label" />
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding FullscreenLabel}" Classes="setting-label" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <TextBox Width="70" Text="{Binding WindowWidth, Mode=TwoWay}" />
+                  <TextBlock Text="×" Classes="setting-label" />
+                  <TextBox Width="70" Text="{Binding WindowHeight, Mode=TwoWay}" />
+                  <ToggleButton Classes="switch" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="{Binding WindowTitleLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding WindowTitle, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding AboutLabel}" Classes="h3" />
-          <TextBlock Text="{Binding AppVersion}" Classes="caption" />
-          <Button Content="{Binding WebsiteLabel}" Command="{Binding OpenWebsiteCommand}" />
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding DownloadSectionLabel}" Classes="setting-title" />
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding GameSourceLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="260" ItemsSource="{Binding DownloadSourceOptions}" SelectedValue="{Binding GameSource, Mode=TwoWay}" SelectedValueBinding="{Binding Value}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ModSourceLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="260" ItemsSource="{Binding DownloadSourceOptions}" SelectedValue="{Binding ModSource, Mode=TwoWay}" SelectedValueBinding="{Binding Value}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ThreadsLabel}" Classes="setting-label" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <Slider Width="200" Minimum="1" Maximum="128" Value="{Binding DownloadThreads, Mode=TwoWay}" />
+                  <TextBlock Text="{Binding DownloadThreads}" Width="40" TextAlignment="Right" Classes="setting-label" />
+                </StackPanel>
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SpeedLimitLabel}" Classes="setting-label" />
+                <TextBox Grid.Column="1" Width="100" Text="{Binding SpeedLimitKbps, Mode=TwoWay}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding AccountSectionLabel}" Classes="setting-title" />
+              <Button Content="{Binding AccountsLabel}" Command="{Binding ManageAccountsCommand}" Classes="primary" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding AppearanceSectionLabel}" Classes="setting-title" />
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding LanguageLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="160" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+              </Grid>
+              <TextBlock Text="{Binding ThemeColorLabel}" Classes="setting-label" />
+              <ItemsControl ItemsSource="{Binding AccentOptions}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding Label}" Command="{Binding $parent[ItemsControl].DataContext.SelectAccentCommand}"
+                            CommandParameter="{Binding}" Margin="0,0,8,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding CustomAccentLabel}" Classes="setting-label" />
+                <TextBox Grid.Column="1" Width="120" Text="{Binding Accent, Mode=TwoWay}" />
+              </Grid>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding BackgroundImageLabel}" Classes="setting-label" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <Button Content="{Binding PickBackgroundText}" Command="{Binding PickBackgroundCommand}" />
+                  <Button Content="{Binding ClearBackgroundText}" Command="{Binding ClearBackgroundCommand}" Classes="ghost" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="{Binding HomeUrlLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding HomeUrl, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding UpdateSectionLabel}" Classes="setting-title" />
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding UpdateStatusText}" Classes="setting-label" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="{Binding CheckUpdateText}" Command="{Binding CheckUpdateCommand}" Classes="primary" />
+              </Grid>
+              <ToggleButton Classes="switch" Content="{Binding AutoCheckUpdatesLabel}" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding ComponentsLabel}" Classes="setting-title" />
+              <ItemsControl ItemsSource="{Binding ComponentOptions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <ToggleButton Classes="switch" Content="{Binding Title}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" Margin="0,4" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
         </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding IsAdvancedMode}">
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding JavaSectionLabel}" Classes="setting-title" />
+              <WrapPanel Margin="0,0,0,8">
+                <Button Content="{Binding RestoreAutomaticJavaText}" Command="{Binding RestoreAutomaticJavaCommand}" Classes="ghost" />
+                <Button Content="{Binding ScanJavaText}" Command="{Binding ScanJavaCommand}" />
+                <Button Content="{Binding AddJavaText}" Command="{Binding AddJavaCommand}" />
+                <Button Content="{Binding DownloadJavaText}" Command="{Binding DownloadJavaCommand}" Classes="primary" />
+              </WrapPanel>
+              <Grid Margin="0,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding GlobalJavaLabel}" Classes="setting-label" />
+                <ComboBox Grid.Column="1" Width="380" ItemsSource="{Binding JavaRuntimes}" SelectedValue="{Binding JavaPath, Mode=TwoWay}" SelectedValueBinding="{Binding Path}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding JavaRuntimes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="nested" Padding="12" Margin="0,4">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Path}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="{Binding ArgumentsSectionLabel}" Classes="setting-title" />
+                <Button Content="{Binding ResetArgumentsText}" Command="{Binding ResetArgumentsCommand}" Classes="ghost" HorizontalAlignment="Right" />
+              </Grid>
+              <TextBlock Text="{Binding JvmArgumentsLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding JvmArguments, Mode=TwoWay}" Margin="0,0,0,8" />
+              <TextBlock Text="{Binding GameArgumentsLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding GameArguments, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding MirrorsSectionLabel}" Classes="setting-title" />
+              <ToggleButton Classes="switch" Content="{Binding BmclapiLabel}" IsChecked="{Binding BmclapiEnabled, Mode=TwoWay}" Margin="0,4" />
+              <ToggleButton Classes="switch" Content="{Binding McimLabel}" IsChecked="{Binding McimEnabled, Mode=TwoWay}" Margin="0,4" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding ApiSectionLabel}" Classes="setting-title" />
+              <TextBlock Text="{Binding ClientIdLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding MicrosoftClientId, Mode=TwoWay}" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,0,0,8" />
+              <TextBlock Text="{Binding CurseforgeKeyLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding CurseForgeApiKey, Mode=TwoWay}" PasswordChar="●" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="setting-card">
+            <StackPanel>
+              <TextBlock Text="{Binding UpdateAdvancedSectionLabel}" Classes="setting-title" />
+              <TextBlock Text="{Binding UpdateSourcesLabel}" Classes="setting-label" />
+              <TextBox Text="{Binding UpdateSources, Mode=TwoWay}" FontFamily="{DynamicResource FontFamily.Mono}" AcceptsReturn="True" MinHeight="72" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <TextBlock Text="{Binding OperationStatusText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>
