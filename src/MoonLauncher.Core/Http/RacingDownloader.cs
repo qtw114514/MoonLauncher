@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,7 @@ namespace MoonLauncher.Core.Http
         public delegate Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken);
 
         private readonly OpenStreamAsync _openStream;
+        private readonly Func<int> _speedLimit;
 
         public RacingDownloader()
             : this(null)
@@ -23,8 +25,14 @@ namespace MoonLauncher.Core.Http
         }
 
         public RacingDownloader(OpenStreamAsync openStream)
+            : this(openStream, null)
+        {
+        }
+
+        public RacingDownloader(OpenStreamAsync openStream, Func<int> speedLimitBytesPerSecond)
         {
             _openStream = openStream ?? DefaultOpenStream;
+            _speedLimit = speedLimitBytesPerSecond;
         }
 
         public Task DownloadAsync(IList<string> urls, string destinationPath, IProgress<long> progress, CancellationToken cancellationToken)
@@ -267,9 +275,10 @@ namespace MoonLauncher.Core.Http
             }
         }
 
-        private static async Task CopyToFileAsync(Stream source, string tempPath, IProgress<long> progress, CancellationToken cancellationToken)
+        private async Task CopyToFileAsync(Stream source, string tempPath, IProgress<long> progress, CancellationToken cancellationToken)
         {
             long total = 0;
+            long started = Stopwatch.GetTimestamp();
             var buffer = new byte[1 << 16];
             using (source)
             using (var file = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
@@ -307,6 +316,18 @@ namespace MoonLauncher.Core.Http
                     if (progress != null)
                     {
                         progress.Report(total);
+                    }
+
+                    int limit = _speedLimit == null ? 0 : _speedLimit();
+                    if (limit > 0)
+                    {
+                        long expectedMs = total * 1000L / limit;
+                        long elapsedMs = (Stopwatch.GetTimestamp() - started) * 1000L / Stopwatch.Frequency;
+                        if (expectedMs > elapsedMs)
+                        {
+                            long wait = expectedMs - elapsedMs;
+                            await Task.Delay((int)Math.Min(1000L, wait), cancellationToken).ConfigureAwait(false);
+                        }
                     }
                 }
             }

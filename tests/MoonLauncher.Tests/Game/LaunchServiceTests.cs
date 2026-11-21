@@ -278,6 +278,31 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal(expected, "\"" + startInfo.FileName + "\" " + startInfo.Arguments);
         }
 
+
+        [Fact]
+        public void BuildArgumentsIncludesCustomTitleAndExtraArgs()
+        {
+            string json = "{"
+                + "\"id\":\"1.20.1-cmd\",\"type\":\"release\",\"mainClass\":\"MainClass\","
+                + "\"minecraftArguments\":\"--username ${auth_player_name}\","
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("1.20.1-cmd", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new FakeSession(), new LaunchOptions
+            {
+                WindowTitle = "My Title",
+                ExtraJvmArgs = "-XX:+UseZGC",
+                ExtraGameArgs = "--renderDistance 8",
+            });
+
+            int titleIndex = args.IndexOf("--title");
+            Assert.True(titleIndex > 0);
+            Assert.Equal("My Title", args[titleIndex + 1]);
+            Assert.Contains("-XX:+UseZGC", args);
+            Assert.Contains("--renderDistance", args);
+        }
+
         private static string Quote(string arg)
         {
             return arg.IndexOfAny(new[] { ' ', '\t', '"' }) >= 0

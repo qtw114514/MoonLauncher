@@ -160,6 +160,8 @@ namespace MoonLauncher.ViewModels.Game
 
         public RelayCommand ManageAccountsCommand { get; private set; }
 
+        public Action<string> AfterLaunchRequested { get; set; }
+
         public RelayCommand NewAccountCommand { get; private set; }
 
         public RelayCommand OpenVersionSettingsCommand { get; private set; }
@@ -692,6 +694,12 @@ namespace MoonLauncher.ViewModels.Game
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
                 IsGameRunning = true;
+                if (AfterLaunchRequested != null)
+                {
+                    string afterLaunch = _settings == null ? "minimize" : _settings.GetString("launch.afterLaunch", "minimize");
+                    AfterLaunchRequested(afterLaunch);
+                }
+
                 int code = await game.ExitCode.ConfigureAwait(false);
                 game.OutputLine -= AppendGameLog;
                 if (code != 0)
@@ -1002,12 +1010,59 @@ namespace MoonLauncher.ViewModels.Game
             string java = await _java.ResolveAsync(info, null, cancellationToken).ConfigureAwait(false);
             var options = new LaunchOptions
             {
-                MemoryMb = MemoryMb,
+                MemoryMb = ResolveMemoryMb(),
                 WindowWidth = WindowWidth,
                 WindowHeight = WindowHeight,
                 Fullscreen = Fullscreen,
+                WindowTitle = ResolveWindowTitle(),
+                ExtraJvmArgs = _settings == null ? string.Empty : _settings.GetString("launch.jvmArgs", string.Empty),
+                ExtraGameArgs = _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
             };
             return new LaunchPlan { Info = info, Session = session, Java = java, Options = options };
+        }
+
+        private int ResolveMemoryMb()
+        {
+            bool automatic = _settings == null || _settings.GetBool("launch.memoryAuto", true);
+            if (!automatic)
+            {
+                return MemoryMb;
+            }
+
+            long available = MoonLauncher.Core.Platform.MemoryInfo.AvailablePhysicalBytes;
+            if (available <= 0)
+            {
+                return MemoryMb;
+            }
+
+            long availableMb = available / (1024 * 1024);
+            int estimate = (int)(availableMb * 2 / 5);
+            if (estimate < 2048)
+            {
+                estimate = 2048;
+            }
+            else if (estimate > 8192)
+            {
+                estimate = 8192;
+            }
+
+            return estimate;
+        }
+
+        private string ResolveWindowTitle()
+        {
+            if (_settings == null || SelectedVersion == null)
+            {
+                return string.Empty;
+            }
+
+            string title = _settings.GetString("launch.windowTitle", string.Empty);
+            if (string.IsNullOrEmpty(title))
+            {
+                return string.Empty;
+            }
+
+            return title.Replace("{version}", SelectedVersion.Id);
         }
 
         private Task ShowError(string message)

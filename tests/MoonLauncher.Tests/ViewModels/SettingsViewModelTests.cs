@@ -108,6 +108,27 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Empty(CustomMirrorStore.Read(settings));
         }
 
+
+        [Fact]
+        public void AddingTwoCustomMirrorsKeepsBoth()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            var viewModel = CreateViewModel(settings);
+
+            viewModel.OpenMirrorDialogCommand.Execute(null);
+            viewModel.MirrorName = "First";
+            viewModel.MirrorUrl = "https://first.example.com/";
+            viewModel.ConfirmMirrorCommand.Execute(null);
+            viewModel.OpenMirrorDialogCommand.Execute(null);
+            viewModel.MirrorName = "Second";
+            viewModel.MirrorUrl = "https://second.example.com/";
+            viewModel.ConfirmMirrorCommand.Execute(null);
+
+            Assert.Equal(2, viewModel.CustomMirrors.Count);
+            Assert.Equal(2, CustomMirrorStore.Read(settings).Count);
+        }
+
         [Fact]
         public void MirrorDialogSavesCustomMirror()
         {

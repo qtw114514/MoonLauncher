@@ -59,8 +59,12 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
+            string policy = "mirrorFirst";
+            bool officialOnly = false;
             if (builtin && settings != null)
             {
+                policy = settings.GetString("download.gameSource", "mirrorFirst");
+                officialOnly = string.Equals(policy, "officialOnly", StringComparison.OrdinalIgnoreCase);
                 bool bmclapi = settings.GetBool("mirrors.bmclapi", true);
                 bool mcim = settings.GetBool("mirrors.mcim", true);
                 var filtered = new List<string>();
@@ -77,19 +81,45 @@ namespace MoonLauncher.Core.Http
                         continue;
                     }
 
+                    if (officialOnly && !IsOfficial(source))
+                    {
+                        continue;
+                    }
+
                     filtered.Add(source);
+                }
+
+                if (string.Equals(policy, "officialFirst", StringComparison.OrdinalIgnoreCase))
+                {
+                    var official = new List<string>();
+                    var mirrors = new List<string>();
+                    for (int i = 0; i < filtered.Count; i++)
+                    {
+                        if (IsOfficial(filtered[i]))
+                        {
+                            official.Add(filtered[i]);
+                        }
+                        else
+                        {
+                            mirrors.Add(filtered[i]);
+                        }
+                    }
+
+                    official.AddRange(mirrors);
+                    filtered = official;
                 }
 
                 baseSources = filtered;
             }
 
             IList<string> result = new List<string>(baseSources);
-            if (settings != null)
+            if (settings != null && !officialOnly)
             {
                 IList<string> customMirrors = CustomMirrorStore.Urls(settings);
                 if (customMirrors.Count > 0)
                 {
-                    int index = result.Count > 1 ? 1 : result.Count;
+                    bool append = string.Equals(policy, "officialFirst", StringComparison.OrdinalIgnoreCase);
+                    int index = append ? result.Count : (result.Count > 1 ? 1 : result.Count);
                     for (int i = 0; i < customMirrors.Count; i++)
                     {
                         result.Insert(index + i, customMirrors[i]);
@@ -98,6 +128,12 @@ namespace MoonLauncher.Core.Http
             }
 
             return result;
+        }
+
+        private static bool IsOfficial(string url)
+        {
+            return url.IndexOf("mojang.com", StringComparison.OrdinalIgnoreCase) >= 0
+                || url.IndexOf("minecraft.net", StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

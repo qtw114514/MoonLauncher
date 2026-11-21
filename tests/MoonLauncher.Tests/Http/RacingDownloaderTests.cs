@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -48,6 +49,24 @@ namespace MoonLauncher.Tests.Http
 
             Assert.Equal(content, File.ReadAllBytes(dest));
             Assert.False(File.Exists(dest + ".mltmp"));
+        }
+
+
+        [Fact]
+        public async Task SpeedLimitThrottlesDownloads()
+        {
+            byte[] content = new byte[128 * 1024];
+            var downloader = new RacingDownloader(
+                (url, ct) => Task.FromResult<Stream>(new MemoryStream(content)),
+                () => 1024 * 1024);
+            string dest = Path.Combine(_dir, "limited.bin");
+            var watch = Stopwatch.StartNew();
+
+            await downloader.DownloadAsync(new[] { "ok" }, dest, null, CancellationToken.None);
+            watch.Stop();
+
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.True(watch.ElapsedMilliseconds >= 80, "elapsed " + watch.ElapsedMilliseconds);
         }
 
         [Fact]

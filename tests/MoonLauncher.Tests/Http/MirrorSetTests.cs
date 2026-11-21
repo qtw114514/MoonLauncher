@@ -68,6 +68,43 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void OfficialFirstPutsOfficialSourcesAhead()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("download.gameSource", "officialFirst");
+            CustomMirrorStore.Save(settings, new List<CustomMirror>
+            {
+                new CustomMirror { Name = "M", Url = "https://mirror.example.com", Enabled = true },
+            });
+
+            var manifests = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+            var assets = MirrorSet.Sources(MirrorSet.GroupAssets, settings);
+
+            Assert.Equal("https://piston-meta.mojang.com", manifests[0]);
+            Assert.Equal("https://resources.download.minecraft.net", assets[0]);
+            Assert.Contains("https://mirror.example.com", manifests);
+        }
+
+        [Fact]
+        public void OfficialOnlyDropsMirrorsAndCustomSources()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("download.gameSource", "officialOnly");
+            CustomMirrorStore.Save(settings, new List<CustomMirror>
+            {
+                new CustomMirror { Name = "M", Url = "https://mirror.example.com", Enabled = true },
+            });
+
+            var manifests = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+            var assets = MirrorSet.Sources(MirrorSet.GroupAssets, settings);
+
+            Assert.Equal("https://piston-meta.mojang.com", Assert.Single(manifests));
+            Assert.Equal("https://resources.download.minecraft.net", Assert.Single(assets));
+        }
+
+        [Fact]
         public void DisabledCustomMirrorIsNotUsed()
         {
             string path = Path.Combine(_dir, "settings.json");

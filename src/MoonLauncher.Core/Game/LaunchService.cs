@@ -23,6 +23,9 @@ namespace MoonLauncher.Core.Game
 
         public bool Fullscreen { get; set; }
 
+        // 可选：游戏窗口标题，空表示使用游戏默认标题
+        public string WindowTitle { get; set; }
+
         public string ExtraJvmArgs { get; set; }
 
         public string ExtraGameArgs { get; set; }
@@ -160,6 +163,12 @@ namespace MoonLauncher.Core.Game
             }
 
             AddSplitArguments(gameArguments, options.ExtraGameArgs);
+            if (!string.IsNullOrEmpty(options.WindowTitle) && !gameArguments.Contains("--title"))
+            {
+                gameArguments.Add("--title");
+                gameArguments.Add(options.WindowTitle);
+            }
+
             if (options.Fullscreen)
             {
                 gameArguments.Add("--fullscreen");

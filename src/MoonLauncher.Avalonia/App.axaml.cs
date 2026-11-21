@@ -27,6 +27,8 @@ using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
 using MoonLauncher.ViewModels.Ui.Widgets;
 using Settings = MoonLauncher.Core.Settings.Settings;
+using System;
+using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.Avalonia
 {
@@ -79,7 +81,9 @@ namespace MoonLauncher.Avalonia
 
             IUiDispatcher dispatcher = new UiDispatcher();
             var http = new NetHttpClient();
-            var downloader = new RacingDownloader();
+            var downloader = new RacingDownloader(
+                null,
+                () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024);
             var gameRepo = new GameRepo();
             var accountCipher = new PlatformAccountCipher(AppPaths.ConfigDir);
             var accountStore = new AccountStore(settings, accountCipher, Path.Combine(AppPaths.ConfigDir, "accounts.json"));
@@ -236,7 +240,37 @@ namespace MoonLauncher.Avalonia
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
+            home.AfterLaunchRequested = action => Dispatcher.UIThread.Post(() =>
+            {
+                if (string.Equals(action, "close", StringComparison.Ordinal))
+                {
+                    window.Close();
+                }
+                else if (!string.Equals(action, "none", StringComparison.Ordinal))
+                {
+                    window.WindowState = WindowState.Minimized;
+                }
+            });
             window.Closed += (sender, args) => settings.SaveNow();
+            if (settings.GetBool("updates.autoCheck", true))
+            {
+                DispatcherTimer.RunOnce(async () =>
+                {
+                    try
+                    {
+                        UpdateCheckResult result = await updateFacade.CheckForUpdateAsync().ConfigureAwait(true);
+                        if (result != null && result.HasUpdate && result.Artifact != null)
+                        {
+                            string message = string.Format(L.More.UpdateAvailable, result.Artifact.Version);
+                            var ignored = mainViewModel.ShowToastAsync(message);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }, TimeSpan.FromSeconds(3));
+            }
+
             return window;
         }
 

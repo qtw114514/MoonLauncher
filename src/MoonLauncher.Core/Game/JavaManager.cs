@@ -48,7 +48,9 @@ namespace MoonLauncher.Core.Game
             _settings = settings;
             _validatesSystemMajor = systemProbe == null;
             _systemProbe = systemProbe;
-            _downloader = new RacingDownloader(OpenStreamAsync);
+            _downloader = new RacingDownloader(
+                OpenStreamAsync,
+                settings == null ? null : new Func<int>(() => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024));
         }
 
         // 返回 java 可执行文件路径；找不到时抛 InvalidOperationException
