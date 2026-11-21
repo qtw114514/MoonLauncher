@@ -14,5 +14,6 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Styles.axaml" />
+    <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Shell.axaml" />
   </Application.Styles>
 </Application>

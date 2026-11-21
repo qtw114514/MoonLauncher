@@ -1,5 +1,6 @@
 using System;
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
 using MoonLauncher.ViewModels.Ui;
@@ -56,6 +57,85 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.AccentLineTransparent", ThemeTokens.ColorAccentLineTransparent);
             AddBrush(r, "Brush.AccentLineSoft", ThemeTokens.ColorAccentLineSoft);
             AddBrush(r, "Brush.AccentLineStrong", ThemeTokens.ColorAccentLineStrong);
+            AddBrush(r, "Brush.AccountSkinFrame", ThemeTokens.ColorAccountSkinFrame);
+            AddBrush(r, "Brush.AccountName", ThemeTokens.ColorAccountNameText);
+            AddBrush(r, "Brush.AccountDot", ThemeTokens.ColorAccountDot);
+            AddBrush(r, "Brush.MenuText", ThemeTokens.ColorMenuText);
+            AddBrush(r, "Brush.MenuItemHover", ThemeTokens.ColorMenuItemHover);
+            AddBrush(r, "Brush.NewsDesc", ThemeTokens.ColorNewsDescText);
+            AddBrush(r, "Brush.NewsButtonText", ThemeTokens.ColorNewsButtonText);
+            AddBrush(r, "Brush.WidgetBackground", ThemeTokens.ColorWidgetBackground);
+            AddBrush(r, "Brush.WidgetBorder", ThemeTokens.ColorWidgetBorder);            AddBrush(r, "Brush.DlRailTop", ThemeTokens.ColorDlRailTop);
+            AddBrush(r, "Brush.DlTitle", ThemeTokens.ColorDlTitle);
+            AddBrush(r, "Brush.DlBadgeText", ThemeTokens.ColorDlBadgeText);
+            AddBrush(r, "Brush.DlBadgeTextHover", ThemeTokens.ColorDlBadgeTextHover);
+            AddBrush(r, "Brush.BtnPrimaryText", ThemeTokens.ColorPrimaryText);
+            AddBrush(r, "Brush.BtnPrimaryBorder", ThemeTokens.ColorPrimaryBorder);
+            AddBrush(r, "Brush.BtnPrimaryBorderHover", ThemeTokens.ColorPrimaryBorderHover);
+            AddLinear(r, "Brush.BtnPrimary", ThemeTokens.ColorPrimaryTop, ThemeTokens.ColorPrimaryMid, ThemeTokens.ColorPrimaryBottom, 0.52);
+            AddLinear(r, "Brush.BtnPrimaryHover", "#FF9FB0FF", "#FF8798F8", "#FF7A88EC", 0.52);
+            AddBrush(r, "Brush.DlBadgeBorderHover", ThemeTokens.ColorDlBadgeBorderHover);
+            AddBrush(r, "Brush.DlGetBackgroundHover", ThemeTokens.ColorDlGetBackgroundHover);
+            AddBrush(r, "Brush.DlGetBorderHover", ThemeTokens.ColorDlGetBorderHover);
+            AddBrush(r, "Brush.DlGetTextHover", ThemeTokens.ColorDlGetTextHover);
+
+            AddBrush(r, "Brush.DlBadgeBorder", ThemeTokens.ColorDlBadgeBorder);
+            AddBrush(r, "Brush.DlRowName", ThemeTokens.ColorDlRowName);
+            AddBrush(r, "Brush.DlSub", ThemeTokens.ColorDlSub);
+            AddBrush(r, "Brush.DlGetBorder", ThemeTokens.ColorDlGetBorder);
+            AddBrush(r, "Brush.DlGetText", ThemeTokens.ColorDlGetText);
+            AddBrush(r, "Brush.DlPillActiveBorder", ThemeTokens.ColorDlPillActiveBorder);
+            AddBrush(r, "Brush.DlPillActiveText", ThemeTokens.ColorDlPillActiveText);
+            AddBrush(r, "Brush.DlPillHover", ThemeTokens.ColorDlPillHover);
+            AddBrush(r, "Brush.DlFilterBorder", ThemeTokens.ColorDlFilterBorder);
+            AddBrush(r, "Brush.DlRowHover", ThemeTokens.ColorDlRowHover);
+            AddBrush(r, "Brush.DlTagBackground", ThemeTokens.ColorDlTagBackground);
+            AddBrush(r, "Brush.DlTagBorder", ThemeTokens.ColorDlTagBorder);
+            AddBrush(r, "Brush.DlTagText", ThemeTokens.ColorDlTagText);
+            AddBrush(r, "Brush.DlTagSourceBackground", ThemeTokens.ColorDlTagSourceBackground);
+            AddBrush(r, "Brush.DlTagSourceBorder", ThemeTokens.ColorDlTagSourceBorder);
+            AddBrush(r, "Brush.DlTagSourceText", ThemeTokens.ColorDlTagSourceText);
+            AddBrush(r, "Brush.DlEmptyIconBackground", ThemeTokens.ColorDlEmptyIconBackground);
+            AddBrush(r, "Brush.DlEmptyIconBorder", ThemeTokens.ColorDlEmptyIconBorder);
+            AddBrush(r, "Brush.DlHint", ThemeTokens.ColorDlHint);
+            AddBrush(r, "Brush.DlSelectText", ThemeTokens.ColorDlSelectText);
+            AddBrush(r, "Brush.DlTasksActiveBackground", ThemeTokens.ColorDlTasksActiveBackground);
+            AddBrush(r, "Brush.DlTasksActiveBorder", ThemeTokens.ColorDlTasksActiveBorder);
+            AddBrush(r, "Brush.DlTasksActiveText", ThemeTokens.ColorDlTasksActiveText);
+            AddBrush(r, "Brush.DlBadgePopBackground", ThemeTokens.ColorDlBadgePopBackground);
+            AddBrush(r, "Brush.DlBadgePopBorder", ThemeTokens.ColorDlBadgePopBorder);
+            AddBrush(r, "Brush.DlBadgePopText", ThemeTokens.ColorDlBadgePopText);
+            AddBrush(r, "Brush.DrawerBackground", ThemeTokens.ColorDrawerBackground);
+            AddBrush(r, "Brush.DrawerBorder", ThemeTokens.ColorDrawerBorder);
+            AddBrush(r, "Brush.DrawerScrim", ThemeTokens.ColorDrawerScrim);
+            AddBrush(r, "Brush.TaskBackground", ThemeTokens.ColorTaskBackground);
+            AddBrush(r, "Brush.TaskTrack", ThemeTokens.ColorTaskTrack);
+            AddBrush(r, "Brush.ToastBackground", ThemeTokens.ColorToastBackground);
+            AddBrush(r, "Brush.ToastBorder", ThemeTokens.ColorToastBorder);
+            AddBrush(r, "Brush.DialogScrim", ThemeTokens.ColorDialogScrim);
+            AddBrush(r, "Brush.NoteBackground", ThemeTokens.ColorNoteBackground);
+            AddBrush(r, "Brush.NoteBorder", ThemeTokens.ColorNoteBorder);
+            AddBrush(r, "Brush.NoteText", ThemeTokens.ColorNoteText);
+            AddBrush(r, "Brush.NoteWarnBackground", ThemeTokens.ColorNoteWarnBackground);
+            AddBrush(r, "Brush.NoteWarnBorder", ThemeTokens.ColorNoteWarnBorder);
+            AddBrush(r, "Brush.NoteWarnText", ThemeTokens.ColorNoteWarnText);
+            AddBrush(r, "Brush.NoteWarnIcon", ThemeTokens.ColorNoteWarnIcon);
+            AddBrush(r, "Brush.SwitchTrack", ThemeTokens.ColorSwitchTrack);
+            AddBrush(r, "Brush.SwitchTrackChecked", ThemeTokens.ColorSwitchTrackChecked);
+            AddBrush(r, "Brush.SwitchBorderChecked", ThemeTokens.ColorSwitchBorderChecked);
+            AddBrush(r, "Brush.SwitchThumb", ThemeTokens.ColorSwitchThumb);
+            AddBrush(r, "Brush.SwitchThumbChecked", ThemeTokens.ColorSwitchThumbChecked);
+            AddBrush(r, "Brush.SegActive", ThemeTokens.ColorSegActive);
+            AddBrush(r, "Brush.SegActiveText", ThemeTokens.ColorSegActiveText);
+            AddBrush(r, "Brush.SliderThumb", ThemeTokens.ColorSliderThumb);
+            AddBrush(r, "Brush.SliderTrack", ThemeTokens.ColorSliderTrack);
+            AddBrush(r, "Brush.SliderFill", ThemeTokens.ColorSliderFill);
+            AddBrush(r, "Brush.RangeValue", ThemeTokens.ColorRangeValue);
+            AddBrush(r, "Brush.SaveIdleDot", ThemeTokens.ColorSaveIdleDot);
+            AddBrush(r, "Brush.SaveDone", ThemeTokens.ColorSaveDone);
+            AddBrush(r, "Brush.SaveDoneDot", ThemeTokens.ColorSaveDoneDot);
+            AddBrush(r, "Brush.LineSoft", ThemeTokens.ColorSurface);
+
             AddBrush(r, "Brush.BrandGlow", ThemeTokens.ColorBrandGlow);
             AddBrush(r, "Brush.VersionBadgeText", ThemeTokens.ColorVersionBadgeText);
             AddBrush(r, "Brush.VersionBadgeBackground", ThemeTokens.ColorVersionBadgeBackground);
@@ -160,8 +240,336 @@ namespace MoonLauncher.Avalonia
             r["Size.ScrollBar"] = ThemeTokens.SizeScrollBar;
             r["Size.Progress"] = ThemeTokens.SizeProgress;
             r["Size.ToastMaxWidth"] = ThemeTokens.SizeToastMaxWidth;
+            AddDesignResources(r);
             IconResources.Add(r);
             return r;
+        }
+
+        private static void AddDesignResources(IResourceDictionary r)
+        {
+            AddBrush(r, "Brush.TextDim", ThemeTokens.ColorTextDim);
+            AddBrush(r, "Brush.TextFaint", ThemeTokens.ColorTextFaint);
+            AddBrush(r, "Brush.TabTextActive", ThemeTokens.ColorTabTextActive);
+            AddBrush(r, "Brush.BrandName", ThemeTokens.ColorBrandName);
+            AddBrush(r, "Brush.TabBarBorder", ThemeTokens.ColorTabBarBorder);
+            AddBrush(r, "Brush.SearchHover", ThemeTokens.ColorSearchHover);
+            AddBrush(r, "Brush.SearchFocus", ThemeTokens.ColorSearchFocus);
+            AddBrush(r, "Brush.SearchFocusBorder", ThemeTokens.ColorSearchFocusBorder);
+            AddBrush(r, "Brush.SearchPlaceholder", ThemeTokens.ColorSearchPlaceholder);
+            AddBrush(r, "Brush.SearchKbdBackground", ThemeTokens.ColorSearchKbdBackground);
+            AddBrush(r, "Brush.PlayShadow", ThemeTokens.ColorPlayShadow);
+            AddBrush(r, "Brush.AccountMenuBorder", ThemeTokens.ColorAccountMenuBorder);
+            AddBrush(r, "Brush.AccountMenuHover", ThemeTokens.ColorAccountMenuHover);
+            AddBrush(r, "Brush.VersionIconTextShadow", ThemeTokens.ColorVersionIconTextShadow);
+            AddBrush(r, "Brush.VerName", ThemeTokens.ColorVerName);
+            AddBrush(r, "Brush.VerNameActive", ThemeTokens.ColorVerNameActive);
+            AddBrush(r, "Brush.VerSub", ThemeTokens.ColorVerSub);
+            AddBrush(r, "Brush.VerSubActive", ThemeTokens.ColorVerSubActive);
+            AddBrush(r, "Brush.VersionCardBackground", ThemeTokens.ColorVersionCardBackground);
+            AddBrush(r, "Brush.VersionCardBorder", ThemeTokens.ColorVersionCardBorder);
+            AddBrush(r, "Brush.GhostBackground", ThemeTokens.ColorGhostBackground);
+            AddBrush(r, "Brush.GhostBackgroundHover", ThemeTokens.ColorGhostBackgroundHover);
+            AddBrush(r, "Brush.GhostBorderHover", ThemeTokens.ColorGhostBorderHover);
+            AddBrush(r, "Brush.NewsCardBackground", ThemeTokens.ColorNewsCardBackground);
+            AddBrush(r, "Brush.NewsTitleText", ThemeTokens.ColorNewsTitleText);
+            AddBrush(r, "Brush.NewsHeadline", ThemeTokens.ColorNewsHeadline);
+            AddBrush(r, "Brush.NewsGridLine", ThemeTokens.ColorNewsGridLine);
+            AddBrush(r, "Brush.NewsButtonHover", ThemeTokens.ColorNewsButtonHover);
+            AddBrush(r, "Brush.NewsButtonBorderHover", ThemeTokens.ColorNewsButtonBorderHover);
+            AddBrush(r, "Brush.DockBackground", ThemeTokens.ColorDockBackground);
+            AddBrush(r, "Brush.DockBackgroundHover", ThemeTokens.ColorDockBackgroundHover);
+            AddBrush(r, "Brush.DockBorderHover", ThemeTokens.ColorDockBorderHover);
+            AddBrush(r, "Brush.ListHeadBackground", ThemeTokens.ColorListHeadBackground);
+            AddBrush(r, "Brush.ListHeadHover", ThemeTokens.ColorListHeadHover);
+            AddBrush(r, "Brush.ListHeadFocus", ThemeTokens.ColorListHeadFocus);
+            AddBrush(r, "Brush.ListHeadFocusBorder", ThemeTokens.ColorListHeadFocusBorder);
+            AddBrush(r, "Brush.ListHeadPlaceholder", ThemeTokens.ColorListHeadPlaceholder);
+            AddBrush(r, "Brush.WindowControlHover", ThemeTokens.ColorWindowControlHover);
+            AddBrush(r, "Brush.WindowControlActive", ThemeTokens.ColorWindowControlActive);
+            AddBrush(r, "Brush.DockIconHover", ThemeTokens.ColorDockIconHover);
+            AddBrush(r, "Brush.CardSurface", ThemeTokens.ColorCardSurface);
+            AddBrush(r, "Brush.CardSurfaceHover", ThemeTokens.ColorCardSurfaceHover);
+            AddBrush(r, "Brush.CardBorder", ThemeTokens.ColorCardBorder);
+            AddBrush(r, "Brush.CardBorderStrong", ThemeTokens.ColorCardBorderStrong);
+            AddBrush(r, "Brush.FieldBackground", ThemeTokens.ColorFieldBackground);
+            AddBrush(r, "Brush.FieldBackgroundHover", ThemeTokens.ColorFieldBackgroundHover);
+            AddBrush(r, "Brush.FieldBorder", ThemeTokens.ColorFieldBorder);
+            AddBrush(r, "Brush.FieldBorderFocus", ThemeTokens.ColorFieldBorderFocus);
+            AddBrush(r, "Brush.FieldPlaceholder", ThemeTokens.ColorFieldPlaceholder);
+            AddBrush(r, "Brush.ScrimStrong", ThemeTokens.ColorScrimStrong);
+            AddBrush(r, "Brush.AccentLineStrong", ThemeTokens.ColorAccentLineStrong);
+            AddBrush(r, "Brush.AccentLineSoft", ThemeTokens.ColorAccentLineSoft);
+
+            AddLinear(r, "Brush.TabBar", ThemeTokens.ColorTabBarStart, ThemeTokens.ColorTabBarEnd, 0, 0, 0, 1);
+            AddLinear(r, "Brush.PlayButton", ThemeTokens.ColorPlayStart, ThemeTokens.ColorPlayMiddle, ThemeTokens.ColorPlayEnd, 0.52);
+            AddLinear(r, "Brush.AccountCard", ThemeTokens.ColorAccountCardTop, ThemeTokens.ColorAccountCardBottom, 0, 0, 0, 1);
+            AddLinear(r, "Brush.VersionActiveRow", ThemeTokens.ColorVersionActiveTop, ThemeTokens.ColorVersionActiveBottom, 0, 0, 0, 1);
+            AddLinear(r, "Brush.NewsHeroBackground", ThemeTokens.ColorNewsHeroStart, ThemeTokens.ColorNewsHeroMiddle, ThemeTokens.ColorNewsHeroEnd, 0.46);
+            AddLinear45(r, "Brush.VersionIconFabric", ThemeTokens.ColorVersionIconFabricStart, ThemeTokens.ColorVersionIconFabricEnd, 160);
+            AddLinear45(r, "Brush.VersionIconForge", ThemeTokens.ColorVersionIconForgeStart, ThemeTokens.ColorVersionIconForgeEnd, 160);
+            AddLinear45(r, "Brush.VersionIconNeoForge", ThemeTokens.ColorVersionIconNeoForgeStart, ThemeTokens.ColorVersionIconNeoForgeEnd, 160);
+            AddLinear45(r, "Brush.VersionIconVanilla", ThemeTokens.ColorVersionIconVanillaStart, ThemeTokens.ColorVersionIconVanillaEnd, 160);
+            AddLinear45(r, "Brush.VersionIconOptiFine", ThemeTokens.ColorVersionIconOptiFineStart, ThemeTokens.ColorVersionIconOptiFineEnd, 160);
+            AddLinear(r, "Brush.NewsButton", ThemeTokens.ColorNewsButton, ThemeTokens.ColorNewsButton, 0, 0, 0, 1);
+            AddLinear(r, "Brush.PlayButtonHover", ThemeTokens.ColorPlayStartHover, ThemeTokens.ColorPlayMiddleHover,
+                ThemeTokens.ColorPlayEndHover, 0.52);
+            AddStops(r, "Brush.NewsHeroTopShade", false,
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsTopShade), 0),
+                new GradientStop(Color.Parse("#00090B12"), 0.13));
+            AddStops(r, "Brush.NewsHeroBottomShade", false,
+                new GradientStop(Color.Parse("#0008090D"), 0.4),
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeMiddle), 0.76),
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeEnd), 1));
+            r["Brush.NewsGrid"] = CreateGridBrush(64, ThemeTokens.ColorNewsGridLine);
+            r["Brush.NewsGridFade"] = CreateRadialFade(ThemeTokens.ColorNewsGridFade);
+            r["Brush.TaskProgress"] = CreateHorizontalGradient(ThemeTokens.ColorTaskProgressStart, ThemeTokens.ColorTaskProgressEnd);
+            r["Brush.DlRail"] = CreateVerticalGradient(ThemeTokens.ColorDlRailTop, ThemeTokens.ColorDlRailBottom);
+            r["Brush.DlListbox"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlListbox));
+            r["Brush.DlBadge"] = CreateDiagonalGradient(ThemeTokens.ColorDlBadgeTop, ThemeTokens.ColorDlBadgeBottom, 160);
+            r["Brush.DlGet"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlGetBackground));
+            r["Brush.DlPillActive"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlPillActive));
+            r["Brush.DlFilterBackground"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlFilterBackground));
+            r["Brush.DlResIcon"] = CreateDiagonalGradient(ThemeTokens.ColorDlResIconTop, ThemeTokens.ColorDlResIconBottom, 160);
+            r["Brush.DlTasksActive"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlTasksActiveBackground));
+            r["Brush.DlBadgePop"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlBadgePopBackground));
+            r["Shadow.DlRail"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorDlRailInset, true));
+            r["Shadow.DlBadge"] = Shadows(
+                Child(0, 1, 0, 0, "#14FFFFFF", true),
+                Child(0, 2, 7, 0, "#3D000000", false));
+            r["Shadow.DlFilter"] = Shadows(Child(0, 1, 0, 0, "#09FFFFFF", true));
+            r["Shadow.DlPillActive"] = Shadows(Child(0, 1, 0, 0, "#0DFFFFFF", true));
+            r["Shadow.FocusInset"] = Shadows(Child(0, 0, 0, 2, "#8093A7FF", true));
+            r["Shadow.FocusStrong"] = Shadows(Child(0, 0, 0, 2, "#E6A3B2FF", false));
+            r["Shadow.BtnPrimary"] = Shadows(Child(0, 1, 0, 0, "#3DFFFFFF", true), Child(0, -1, 0, 0, "#29000000", true), Child(0, 5, 18, 0, "#386E87FF", false));
+            r["Shadow.FocusOuter"] = Shadows(Child(0, 0, 0, 3, "#1F93A7FF", false));
+            r["Shadow.Drawer"] = Shadows(Child(-24, 0, 60, 0, "#80000000", false));
+            r["Shadow.Dialog"] = Shadows(
+                Child(0, 24, 64, 0, "#9E000000", false),
+                Child(0, 4, 14, 0, "#66000000", false),
+                Child(0, 1, 0, 0, "#17FFFFFF", true));
+
+            AddStops(r, "Brush.TopBarLine", false,
+                new GradientStop(Color.Parse("#0093A7FF"), 0),
+                new GradientStop(Color.Parse(ThemeTokens.ColorAccentLineSoft), 0.22),
+                new GradientStop(Color.Parse(ThemeTokens.ColorAccentLineStrong), 0.5),
+                new GradientStop(Color.Parse(ThemeTokens.ColorAccentLineSoft), 0.78),
+                new GradientStop(Color.Parse("#0093A7FF"), 1));
+            AddStops(r, "Brush.NewsRule", true,
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsRuleStart), 0),
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsRuleMiddle), 0.62),
+                new GradientStop(Color.Parse(ThemeTokens.ColorNewsRuleEnd), 1));
+
+            r["Ease.Out"] = new SplineEasing(ThemeTokens.EaseControlX1, ThemeTokens.EaseControlY1,
+                ThemeTokens.EaseControlX2, ThemeTokens.EaseControlY2);
+            r["Ease.Spring"] = new SplineEasing(ThemeTokens.EaseSpringX1, ThemeTokens.EaseSpringY1,
+                ThemeTokens.EaseSpringX2, ThemeTokens.EaseSpringY2);
+
+            AddRadial(r, "Brush.BackgroundGlowTop", ThemeTokens.ColorBackgroundGlowPrimary, 0.5, -0.14, 1100, 460, 0.7);
+            AddRadial(r, "Brush.BackgroundGlowLeft", ThemeTokens.ColorBackgroundGlowLeft, 0.06, -0.06, 680, 340, 0.62);
+            AddRadial(r, "Brush.BackgroundGlowRight", ThemeTokens.ColorBackgroundGlowRight, 0.96, 0.02, 620, 320, 0.6);
+            AddRadial(r, "Brush.NewsGlowPrimary", ThemeTokens.ColorNewsGlowPrimary, 0.78, 0.04, 1.2, 0.92, 0.58);
+            AddRadial(r, "Brush.NewsGlowSecondary", ThemeTokens.ColorNewsGlowSecondary, 0.1, 1, 0.88, 0.7, 0.64);
+
+            r["Shadow.TopBar"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorTopBarHighlight, true));
+            r["Shadow.Tabs"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorTabBarInsetTop, true),
+                Child(0, -1, 0, 0, ThemeTokens.ColorTabBarInsetBottom, true));
+            r["Shadow.TabPill"] = Shadows(
+                Child(0, 2, 10, 0, "#61000000", false),
+                Child(0, 1, 0, 0, "#17FFFFFF", true));
+            r["Shadow.Search"] = Shadows(Child(0, 1, 0, 0, "#08FFFFFF", true));
+            r["Shadow.SearchFocus"] = Shadows(
+                Child(0, 0, 0, 3, ThemeTokens.ColorFocusHalo, false),
+                Child(0, 1, 0, 0, "#0DFFFFFF", true));
+            r["Shadow.Play"] = Shadows(
+                Child(0, 1, 0, 0, "#3DFFFFFF", true),
+                Child(0, -1, 0, 0, "#29000000", true),
+                Child(0, 6, 20, 0, ThemeTokens.ColorPlayShadow, false));
+            r["Shadow.PlayHover"] = Shadows(
+                Child(0, 1, 0, 0, "#47FFFFFF", true),
+                Child(0, -1, 0, 0, "#29000000", true),
+                Child(0, 8, 26, 0, ThemeTokens.ColorPlayShadowHover, false));
+            r["Shadow.AccountCard"] = Shadows(Child(0, 1, 0, 0, "#0CFFFFFF", true));
+            r["Shadow.AccountSkin"] = Shadows(Child(0, 2, 8, 0, ThemeTokens.ColorAccountSkinShadow, false));
+            r["Shadow.AccountMenu"] = Shadows(
+                Child(0, 14, 34, 0, ThemeTokens.ColorAccountMenuShadowDeep, false),
+                Child(0, 2, 6, 0, ThemeTokens.ColorAccountMenuShadowSoft, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorAccountMenuInset, true));
+            r["Shadow.VersionIcon"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorVersionIconInsetTop, true),
+                Child(0, -1, 0, 0, ThemeTokens.ColorVersionIconInsetBottom, true),
+                Child(0, 2, 7, 0, "#57000000", false));
+            r["Shadow.VersionActive"] = Shadows(Child(0, 1, 0, 0, "#0EFFFFFF", true));
+            r["Shadow.VersionFocus"] = Shadows(Child(0, 0, 0, 3, "#1F93A7FF", false));
+            r["Shadow.Dock"] = Shadows(
+                Child(0, 4, 14, 0, ThemeTokens.ColorDockShadow, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorDockInset, true));
+            r["Shadow.DockFocus"] = Shadows(
+                Child(0, 0, 0, 2, "#8C93A7FF", false),
+                Child(0, 4, 14, 0, ThemeTokens.ColorDockShadow, false));
+            r["Shadow.NewsCard"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorNewsCardInset, true));
+            r["Shadow.FieldFocus"] = Shadows(Child(0, 0, 0, 3, ThemeTokens.ColorInputFocusHalo, false));
+            r["Shadow.SecondaryHover"] = Shadows(Child(0, 1, 0, 0, "#0CFFFFFF", true));
+            r["Shadow.CardHover"] = Shadows(Child(0, 8, 24, 0, "#4D000000", false));
+
+            r["CornerRadius.Account"] = new CornerRadius(ThemeTokens.CornerRadiusAccount);
+            r["CornerRadius.VersionBox"] = new CornerRadius(ThemeTokens.CornerRadiusVersionBox);
+            r["CornerRadius.Play"] = new CornerRadius(ThemeTokens.CornerRadiusPlay);
+            r["CornerRadius.GhostButton"] = new CornerRadius(ThemeTokens.CornerRadiusGhostButton);
+            r["CornerRadius.NewsCard"] = new CornerRadius(ThemeTokens.CornerRadiusNewsCard);
+            r["CornerRadius.AccountSkin"] = new CornerRadius(ThemeTokens.CornerRadiusAccountSkin);
+            r["CornerRadius.VersionIcon"] = new CornerRadius(ThemeTokens.CornerRadiusVersionIcon);
+            r["CornerRadius.Menu"] = new CornerRadius(ThemeTokens.CornerRadiusMenu);
+            r["CornerRadius.FullPill"] = new CornerRadius(ThemeTokens.CornerRadiusFullPill);
+            r["CornerRadius.NewsButton"] = new CornerRadius(ThemeTokens.CornerRadiusNewsButton);
+
+            r["Size.TabPadding"] = ThemeTokens.SizeTabPadding;
+            r["Size.AccountMore"] = ThemeTokens.SizeAccountMore;
+            r["Size.VersionIcon"] = ThemeTokens.SizeVersionIcon;
+            r["Size.VersionGear"] = ThemeTokens.SizeVersionGear;
+            r["Size.ListHeadSearch"] = ThemeTokens.SizeListHeadSearch;
+            r["Size.NewsButton"] = ThemeTokens.SizeNewsButton;
+            r["Size.AccountSkin"] = ThemeTokens.SizeAccountSkin;
+            r["Size.DockButton"] = ThemeTokens.SizeDockButton;
+            r["Size.WindowControl"] = ThemeTokens.SizeWindowControl;
+            r["FontSize.Brand"] = ThemeTokens.FontSizeBrand;
+            r["FontSize.Tab"] = 13.0;
+            r["FontSize.Search"] = 12.5;
+            r["FontSize.AccountName"] = ThemeTokens.FontSizeAccountName;
+            r["FontSize.AccountType"] = 11.0;
+            r["FontSize.ListHeadTitle"] = 12.0;
+            r["FontSize.VerName"] = 12.5;
+            r["FontSize.VerSub"] = 10.5;
+            r["FontSize.NewsHeadline"] = ThemeTokens.FontSizeNewsTitle;
+            r["FontSize.NewsDesc"] = 11.5;
+        }
+
+        private static void AddLinear(IResourceDictionary r, string key, string start, string end,
+            double sx, double sy, double ex, double ey)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(sx, sy, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(ex, ey, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            r[key] = brush;
+        }
+
+        private static void AddLinear(IResourceDictionary r, string key, string start, string middle, string end, double middleOffset)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(middle), middleOffset));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            r[key] = brush;
+        }
+
+        private static void AddLinear45(IResourceDictionary r, string key, string start, string end, double degrees)
+        {
+            double radians = degrees * Math.PI / 180.0;
+            double dx = Math.Sin(radians);
+            double dy = -Math.Cos(radians);
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0.5 - dx * 0.5, 0.5 - dy * 0.5, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0.5 + dx * 0.5, 0.5 + dy * 0.5, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            r[key] = brush;
+        }
+
+        private static DrawingBrush CreateGridBrush(double size, string color)
+        {
+            var pen = new Pen(new SolidColorBrush(Color.Parse(color)), 1);
+            var group = new DrawingGroup();
+            group.Children.Add(new GeometryDrawing
+            {
+                Geometry = new LineGeometry(new Point(0.5, 0), new Point(0.5, size)),
+                Pen = pen,
+            });
+            group.Children.Add(new GeometryDrawing
+            {
+                Geometry = new LineGeometry(new Point(0, 0.5), new Point(size, 0.5)),
+                Pen = pen,
+            });
+
+            return new DrawingBrush(group)
+            {
+                TileMode = TileMode.Tile,
+                SourceRect = new RelativeRect(0, 0, 1, 1, RelativeUnit.Relative),
+                DestinationRect = new RelativeRect(0, 0, size, size, RelativeUnit.Absolute),
+                Stretch = Stretch.None,
+            };
+        }
+
+        private static void AddStops(IResourceDictionary r, string key, bool horizontal, params GradientStop[] stops)
+        {
+            var brush = new LinearGradientBrush();
+            if (horizontal)
+            {
+                brush.StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
+                brush.EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative);
+            }
+            else
+            {
+                brush.StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
+                brush.EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative);
+            }
+
+            for (int i = 0; i < stops.Length; i++)
+            {
+                brush.GradientStops.Add(stops[i]);
+            }
+
+            r[key] = brush;
+        }
+
+        private static void AddRadial(IResourceDictionary r, string key, string color,
+            double centerX, double centerY, double radiusX, double radiusY, double fadeOffset)
+        {
+            var brush = new RadialGradientBrush
+            {
+                Center = new RelativePoint(centerX, centerY, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(centerX, centerY, RelativeUnit.Relative),
+                RadiusX = new RelativeScalar(radiusX, radiusX > 2 ? RelativeUnit.Absolute : RelativeUnit.Relative),
+                RadiusY = new RelativeScalar(radiusY, radiusY > 2 ? RelativeUnit.Absolute : RelativeUnit.Relative),
+            };
+            Color solid = Color.Parse(color);
+            brush.GradientStops.Add(new GradientStop(solid, 0));
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, solid.R, solid.G, solid.B), fadeOffset));
+            r[key] = brush;
+        }
+
+        private static BoxShadow Child(double x, double y, double blur, double spread, string color, bool inset)
+        {
+            return new BoxShadow
+            {
+                OffsetX = x,
+                OffsetY = y,
+                Blur = blur,
+                Spread = spread,
+                Color = Color.Parse(color),
+                IsInset = inset,
+            };
+        }
+
+        private static BoxShadows Shadows(params BoxShadow[] shadows)
+        {
+            if (shadows.Length == 0)
+            {
+                return default(BoxShadows);
+            }
+
+            var rest = new BoxShadow[shadows.Length - 1];
+            Array.Copy(shadows, 1, rest, 0, rest.Length);
+            return new BoxShadows(shadows[0], rest);
         }
 
         public static void ApplyAccent(IResourceDictionary r)

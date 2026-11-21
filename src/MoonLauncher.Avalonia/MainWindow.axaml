@@ -7,11 +7,12 @@
         xmlns:vmsettings="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
         xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
         xmlns:views="clr-namespace:MoonLauncher.Avalonia.Views"
+        xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes"
         x:Class="MoonLauncher.Avalonia.MainWindow"
         Title="{Binding Title}"
-        Width="1280" Height="760"
-        MinWidth="920" MinHeight="560"
-        WindowStartupLocation="CenterScreen"
+        Width="1360" Height="800"
+        MinWidth="1120" MinHeight="720"
+        WindowStartupLocation="Manual"
         SystemDecorations="None"
         CanResize="True"
         TransparencyLevelHint="Transparent"
@@ -28,144 +29,651 @@
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
   </Window.DataTemplates>
-  <Border x:Name="Root" Margin="14" CornerRadius="12" BorderBrush="{DynamicResource Brush.LineStrong}"
-          BorderThickness="1" Background="{DynamicResource Brush.Background}">
-    <Grid ClipToBounds="True" RowDefinitions="60,*">
-      <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1"
-              PointerPressed="OnTitleBarPressed" Background="{DynamicResource Brush.Transparent}">
-        <Grid Margin="22,0,12,0" ColumnDefinitions="Auto,*,Auto">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Classes="icon" Data="{DynamicResource Icon.Moon}" Width="22" Height="22" Fill="{DynamicResource Brush.Moon}" Stroke="{DynamicResource Brush.Transparent}" />
-            <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
-                       FontSize="14.5" FontWeight="SemiBold" />
-            <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
-                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                    Background="{DynamicResource Brush.VersionBadgeBackground}">
-              <TextBlock Text="{Binding VersionText}" FontFamily="{DynamicResource FontFamily.Mono}"
-                         FontSize="10.5" Foreground="{DynamicResource Brush.VersionBadgeText}" />
+
+  <Grid>
+    <Border Background="{DynamicResource Brush.Background}" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowTop}" IsHitTestVisible="False" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowLeft}" IsHitTestVisible="False" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowRight}" IsHitTestVisible="False" />
+
+    <Grid RowDefinitions="60,*">
+      <Border Grid.Row="0" Classes="topbar" PointerPressed="OnTitleBarPressed">
+        <Grid>
+        <Grid ColumnDefinitions="*,Auto,*">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                      HorizontalAlignment="Left">
+            <Path Classes="brand-mark" Data="{DynamicResource Icon.Moon}" />
+            <TextBlock Classes="brand-name" Text="{Binding Title}" />
+            <TextBlock Classes="brand-sep" Text="·" />
+            <Border Classes="brand-version">
+              <TextBlock Classes="brand-version-text" Text="{Binding VersionText}" />
             </Border>
           </StackPanel>
 
-          <Border Grid.Column="1" HorizontalAlignment="Center" Padding="4" CornerRadius="20"
-                  BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                  Background="{DynamicResource Brush.Card}">
-            <ItemsControl ItemsSource="{Binding NavItems}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
+          <Border Grid.Column="1" Classes="tabs">
+            <Grid>
+              <Canvas IsHitTestVisible="False">
+                <Border x:Name="TabPill" Classes="tab-pill" Width="0" Height="30" />
+              </Canvas>
+              <ItemsControl x:Name="NavList" ItemsSource="{Binding NavItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="tab" Classes.active="{Binding IsSelected}"
+                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding Key}"
+                            Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+          </Border>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                      HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <Button Classes="win-btn" Click="OnMinimizeClick">
+                <Rectangle Width="10" Height="1.5" RadiusX="0.75" RadiusY="0.75"
+                           Fill="{DynamicResource Brush.TextDim}" />
+              </Button>
+              <Button Classes="win-btn" Click="OnMaximizeClick">
+                <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />
+              </Button>
+              <Button Classes="win-btn" Click="OnCloseClick">
+                <Path Classes="win-icon" Data="{DynamicResource Icon.Close}" />
+              </Button>
+            </StackPanel>
+            <Border x:Name="SearchBox" Classes="search">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path Classes="search-icon" Data="{DynamicResource Icon.Search}" />
+                <TextBox Grid.Column="1" Classes="search-input"
+                         Text="{Binding GlobalSearchText, Mode=TwoWay}"
+                         Watermark="{Binding SearchHint}" />
+                <Border Grid.Column="2" Classes="search-kbd">
+                  <TextBlock Text="⌘K" />
+                </Border>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Grid>
+        <Border Classes="topbar-line" />
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1">
+        <Border Padding="22,18,22,22" ClipToBounds="True">
+          <TransitioningContentControl x:Name="PageHost" Content="{Binding CurrentView}">
+            <TransitioningContentControl.PageTransition>
+              <themes:PanelPageTransition />
+            </TransitioningContentControl.PageTransition>
+          </TransitioningContentControl>
+        </Border>
+
+        <Popup IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding #SearchBox}"
+               Placement="Bottom" IsLightDismissEnabled="True">
+          <Border Width="330" MaxHeight="330" Padding="5" CornerRadius="12"
+                  BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
+                  Background="{DynamicResource Brush.Dialog}">
+            <Grid>
+              <ListBox ItemsSource="{Binding SearchResults}" Background="Transparent" BorderThickness="0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="ghost" HorizontalContentAlignment="Left"
+                            Command="{Binding $parent[ListBox].DataContext.ExecuteSearchResultCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
+                         IsVisible="{Binding IsSearchEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
+            </Grid>
+          </Border>
+        </Popup>
+
+        <Grid IsVisible="{Binding IsTaskDrawerOpen}">
+          <Border Background="{DynamicResource Brush.Scrim}" />
+          <Border Width="400" HorizontalAlignment="Right" BorderBrush="{DynamicResource Brush.Line}"
+                  BorderThickness="1,0,0,0" Background="{DynamicResource Brush.Background}">
+            <Grid RowDefinitions="48,*">
+              <Grid Margin="14,6">
+                <TextBlock Text="{Binding TasksTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button Content="{Binding TasksTitle}" Classes="ghost" Command="{Binding ViewAllTasksCommand}" />
+                  <Button Classes="icon" Command="{Binding CloseTasksCommand}">
+                    <Path Classes="icon small" Data="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}" Margin="14">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Classes="card" Padding="12" Margin="0,0,0,8">
+                        <StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                          </Grid>
+                          <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" />
+                          <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Classes="small" />
+                            <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Classes="small" />
+                            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Classes="small" />
+                            <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Classes="small" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <Border Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Margin="0,0,0,24" IsVisible="{Binding IsToastVisible}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{DynamicResource Icon.Info}" Stroke="{DynamicResource Brush.Accent}" />
+            <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.RowSpan="1" Orientation="Vertical" Spacing="8"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,22">
+          <Button Classes="dock-btn" Command="{Binding NavigateCommand}" CommandParameter="settings">
+            <Path Classes="dock-icon" Data="{DynamicResource Icon.Gear}" />
+          </Button>
+          <Button Classes="dock-btn">
+            <Path Classes="dock-icon" Data="{DynamicResource Icon.Contrast}" Fill="{DynamicResource Brush.TextDim}"
+                  Stroke="{DynamicResource Brush.Transparent}" />
+          </Button>
+          <Button Classes="dock-btn" Command="{Binding ShowTasksCommand}">
+            <Path Classes="dock-icon" Data="{DynamicResource Icon.Terminal}" />
+          </Button>
+          <Button Classes="dock-btn" Command="{Binding NavigateCommand}" CommandParameter="more">
+            <Path Classes="dock-icon" Data="{DynamicResource Icon.Help}" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Grid>
+    <Grid x:Name="InstallLayer" Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="660">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Download.InstallDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Download.CloseInstallDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
+              <StackPanel>
+                <StackPanel Classes="dl-section">
+                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogLoaderLabel}" />
+                  <ItemsControl ItemsSource="{Binding Download.InstallLoaderChoices}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Classes="dl-loader" Classes.active="{Binding IsSelected}" Content="{Binding Label}"
+                                Command="{Binding $parent[Window].DataContext.Download.SelectLoaderCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowLoaderVersion}">
+                    <StackPanel Spacing="6">
+                      <TextBlock Classes="dl-field-label" Text="{Binding Download.InstallDialogLoaderVersionLabel}" />
+                      <ComboBox Classes="dl-select" HorizontalAlignment="Stretch" Height="34"
+                                ItemsSource="{Binding Download.LoaderVersions}"
+                                SelectedItem="{Binding Download.SelectedLoaderVersion, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowFabricApi}">
+                    <StackPanel Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Download.WithFabricApi, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding Download.InstallDialogFabricApiLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0"
+                                 Text="{Binding Download.InstallDialogFabricApiHint}" />
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowOptifine}">
+                    <StackPanel Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Download.WithOptiFine, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding Download.InstallDialogOptiFineLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0"
+                                 Text="{Binding Download.InstallDialogOptiFineHint}" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Classes="dl-section">
+                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogVersionNameLabel}" />
+                  <Border Classes="input-wrap">
+                    <TextBox Classes="dl-input" Height="36" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay}" />
+                  </Border>
+                  <TextBlock Classes="dl-field-hint" Margin="0,6,0,0"
+                             Text="{Binding Download.InstallDialogVersionNameHint}" />
+                </StackPanel>
+
+                <StackPanel Classes="dl-section">
+                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogTargetLabel}" />
+                  <Border Classes="dl-targetbox">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
+                      <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding Download.InstallDialogTarget}" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Download.InstallDialogCancelLabel}"
+                    Command="{Binding Download.CloseInstallDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Download.InstallDialogStartLabel}"
+                    Command="{Binding Download.StartInstallCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="ImportLayer" Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.ImportDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseImportDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel Classes="dl-section">
+              <TextBlock Classes="dl-section-title" Text="{Binding Content.ImportPathLabel}" />
+              <Border Classes="input-wrap">
+                <TextBox Classes="dl-input" Height="36"
+                         Text="{Binding Content.ImportPackPath, Mode=TwoWay}"
+                         Watermark="{Binding Content.ImportPathPlaceholder}" />
+              </Border>
+              <TextBlock Classes="dl-field-error" IsVisible="{Binding Content.HasImportPathError}"
+                         Text="{Binding Content.ImportPathRequired}" />
+              <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportPathHint}" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.ImportCancelLabel}"
+                    Command="{Binding Content.CloseImportDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.ImportConfirmLabel}"
+                    Command="{Binding Content.ConfirmImportCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="DetailLayer" Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.DetailDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseDetailDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
+              <StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Classes="dl-res-icon dl-detail-icon">
+                    <Path Data="{Binding Content.SelectedSection, Converter={StaticResource SectionIconConverter}}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Classes="dl-detail-name" Text="{Binding Content.SelectedResult.Name}" />
+                    <TextBlock Classes="dl-detail-by">
+                      <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DetailByLineConverter}">
+                          <Binding Path="Content.SelectedResult.Author" />
+                          <Binding Path="Content.SelectedResult.Source" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="dl-detail-desc" Text="{Binding Content.SelectedResult.Description}" />
+
+                <Border Classes="dl-detail-facts">
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                    <Border Classes="dl-fact" Margin="0,0,1,1">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailDownloadsLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.Downloads, Converter={StaticResource DownloadsTextConverter}}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="dl-fact" Margin="0,0,0,1">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailVersionsLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Classes="dl-fact" Margin="0,0,1,0">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailLoaderLabel}" />
+                        <TextBlock Classes="dl-fact-value" Text="{Binding Content.SelectedLoader.Label}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Classes="dl-fact">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailUpdatedLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.UpdatedAtUtc, StringFormat={}{0:yyyy-MM-dd}}" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+
+                <Border Classes="dl-note">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Path Classes="dl-note-icon" Data="{DynamicResource Icon.Info}" />
+                    <TextBlock Grid.Column="1" Classes="dl-note-text" Text="{Binding Content.DetailNoteText}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.DetailCloseLabel}"
+                    Command="{Binding Content.CloseDetailDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.DetailInstallLabel}"
+                    Command="{Binding Content.InstallDetailCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="LogLayer" Classes="dl-layer" Classes.open="{Binding More.IsLogDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-wide" Width="680" MaxHeight="560">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding More.LogDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding More.CloseLogDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <ScrollViewer Grid.Row="1" MaxHeight="400" VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
+              <Border Classes="mr-log">
+                <SelectableTextBlock Text="{Binding More.LauncherLogText}" />
+              </Border>
+            </Border>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding More.CopyDiagnosticsLabel}"
+                    Command="{Binding More.CopyLogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.DialogCloseLabel}"
+                    Command="{Binding More.CloseLogDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="SourcesLayer" Classes="dl-layer" Classes.open="{Binding More.IsSourcesDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding More.SourcesDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding More.CloseSourcesDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <ItemsControl ItemsSource="{Binding More.SourceResults}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <ToggleButton Classes="nav" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                  <Border Classes="mr-src">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="mr-src-name" Text="{Binding SourceName}" />
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Ellipse Classes="mr-src-dot" Classes.ok="{Binding IsReachable}" />
+                        <TextBlock Classes="mr-src-status"
+                                   Text="{Binding Converter={StaticResource SourceStatusConverter}}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border x:Name="SearchBox" Width="248" Height="34" Margin="0,0,6,0" Padding="13,0"
-                    CornerRadius="17" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                    Background="{DynamicResource Brush.SearchBackground}">
-              <Grid ColumnDefinitions="Auto,*">
-                <Path Classes="icon small" Data="{DynamicResource Icon.Search}" Stroke="{DynamicResource Brush.TextDisabled}"
-                      VerticalAlignment="Center" />
-                <TextBox Grid.Column="1" Text="{Binding GlobalSearchText, Mode=TwoWay}" Watermark="{Binding SearchHint}"
-                         VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,0" />
-              </Grid>
-            </Border>
-            <Button Classes="icon" Command="{Binding ShowTasksCommand}" IsVisible="{Binding HasActiveTasks}">
-              <Path Classes="icon small" Data="{DynamicResource Icon.Download}" Stroke="{DynamicResource Brush.TextSecondary}" />
-            </Button>
-            <Button Classes="icon" Click="OnMinimizeClick">
-              <Path Classes="icon small" Data="{DynamicResource Icon.Minimize}" Stroke="{DynamicResource Brush.TextSecondary}" />
-            </Button>
-            <Button Classes="icon" Click="OnMaximizeClick">
-              <Path Classes="icon small" Data="{DynamicResource Icon.Maximize}" Stroke="{DynamicResource Brush.TextSecondary}" />
-            </Button>
-            <Button Classes="icon window-close" Click="OnCloseClick">
-              <Path Classes="icon small" Data="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
-            </Button>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.DialogCloseLabel}"
+                    Command="{Binding More.CloseSourcesDialogCommand}" />
           </StackPanel>
         </Grid>
       </Border>
+    </Grid>
 
-      <ContentControl Grid.Row="1" Content="{Binding CurrentView}" />
-
-      <Popup Grid.Row="1" IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding #SearchBox}"
-             Placement="Bottom" IsLightDismissEnabled="True">
-        <Border Width="306" MaxHeight="310" Padding="5" CornerRadius="12"
-                BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
-                Background="{DynamicResource Brush.Dialog}">
-          <Grid>
-            <ListBox ItemsSource="{Binding SearchResults}" Background="Transparent" BorderThickness="0">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <Button Classes="ghost" HorizontalContentAlignment="Left"
-                          Command="{Binding $parent[ListBox].DataContext.ExecuteSearchResultCommand}"
-                          CommandParameter="{Binding}">
-                    <StackPanel>
-                      <TextBlock Text="{Binding Name}" />
-                      <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
-                       IsVisible="{Binding IsSearchEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
+    <Grid x:Name="AccountLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsAccountDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.AccountDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Settings.CloseAccountDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
           </Grid>
-        </Border>
-      </Popup>
-
-      <Grid Grid.Row="1" IsVisible="{Binding IsTaskDrawerOpen}">
-        <Border Background="{DynamicResource Brush.Scrim}" />
-        <Border Width="400" HorizontalAlignment="Right" BorderBrush="{DynamicResource Brush.Line}"
-                BorderThickness="1,0,0,0" Background="{DynamicResource Brush.Background}">
-          <Grid RowDefinitions="48,*">
-            <Grid Margin="14,6">
-              <TextBlock Text="{Binding TasksTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="{Binding TasksTitle}" Classes="ghost" Command="{Binding ViewAllTasksCommand}" />
-                <Button Classes="icon" Command="{Binding CloseTasksCommand}">
-                  <Path Classes="icon small" Data="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                </Button>
-              </StackPanel>
-            </Grid>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}" Margin="14">
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Settings.AccountOptions}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Classes="card" Padding="12" Margin="0,0,0,8">
-                      <StackPanel Spacing="4">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                          <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
-                        </Grid>
-                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" />
-                        <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Classes="small" />
-                          <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Classes="small" />
-                          <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Classes="small" />
-                          <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Classes="small" />
+                    <Button Classes="acct-opt" Classes.active="{Binding IsSelected}"
+                            Command="{Binding $parent[Window].DataContext.Settings.SelectAccountCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="acct-opt-avatar" Classes.offline="{Binding IsOffline}"
+                                Classes.microsoft="{Binding IsMicrosoft}" Classes.yggdrasil="{Binding IsYggdrasil}">
+                          <TextBlock Classes="acct-opt-initial" Text="{Binding Initial}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
+                          <TextBlock Classes="acct-opt-name" Text="{Binding Name}" />
+                          <TextBlock Classes="acct-opt-type" Text="{Binding TypeLabel}" />
                         </StackPanel>
-                      </StackPanel>
-                    </Border>
+                        <TextBlock Grid.Column="2" Classes="acct-opt-current" Text="{Binding CurrentLabel}"
+                                   IsVisible="{Binding IsSelected}" />
+                      </Grid>
+                    </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </ScrollViewer>
-          </Grid>
-        </Border>
-      </Grid>
-
-      <Border Grid.Row="1" Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-              Margin="0,0,0,24" IsVisible="{Binding IsToastVisible}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Path Classes="icon" Data="{DynamicResource Icon.Info}" Stroke="{DynamicResource Brush.Accent}" />
-          <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" />
-        </StackPanel>
+              <TextBlock Classes="acct-dialog-note" Text="{Binding Settings.AccountDialogNote}" />
+              <TextBlock Classes="acct-dialog-empty" Text="{Binding Settings.AccountDialogEmpty}"
+                         IsVisible="{Binding Settings.HasAccountOptions, Converter={StaticResource BoolNotConverter}}" />
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.AccountDialogDone}"
+                    Command="{Binding Settings.CloseAccountDialogCommand}" />
+          </StackPanel>
+        </Grid>
       </Border>
     </Grid>
-  </Border>
+
+    <Grid x:Name="CrashLayer" Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding More.CrashDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding More.CloseCrashDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="dl-field-label" Text="{Binding More.CrashSelectLabel}" />
+                <ComboBox Classes="dl-select" HorizontalAlignment="Stretch" Height="34"
+                          ItemsSource="{Binding More.CrashReports}"
+                          SelectedItem="{Binding More.SelectedCrashReport, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding FileName}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <Border Classes="st-note" Margin="0,12,0,0">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Path Data="{DynamicResource Icon.Info}" />
+                  <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding More.CrashNoteText}" Margin="7,0,0,0" />
+                </Grid>
+              </Border>
+              <Border Classes="st-java" Margin="0,10,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Classes="st-java-name" Text="{Binding More.CrashAdviceTitle}" />
+                    <TextBlock Classes="st-java-path" Text="{Binding More.CrashAdviceText}" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="st-java-tag" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding More.CrashAdviceTag}" />
+                  </Border>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding More.CrashPickLabel}"
+                    Command="{Binding More.PickCrashFileCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.CrashDoneLabel}"
+                    Command="{Binding More.ConfirmCrashAnalysisCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="MirrorLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsMirrorDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.MirrorDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Settings.CloseMirrorDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="dl-field-label" Text="{Binding Settings.MirrorNameLabelText}" />
+                <Border Classes="input-wrap">
+                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.MirrorName, Mode=TwoWay}"
+                           Watermark="{Binding Settings.MirrorNamePlaceholderText}" />
+                </Border>
+              </StackPanel>
+              <StackPanel Spacing="6" Margin="0,12,0,0">
+                <TextBlock Classes="dl-field-label" Text="{Binding Settings.MirrorUrlLabelText}" />
+                <Border Classes="input-wrap">
+                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.MirrorUrl, Mode=TwoWay}"
+                           Watermark="{Binding Settings.MirrorUrlPlaceholderText}" />
+                </Border>
+                <TextBlock Classes="dl-field-error" IsVisible="{Binding Settings.HasMirrorUrlError}"
+                           Text="{Binding Settings.MirrorErrorText}" />
+              </StackPanel>
+              <Border Classes="st-note" Margin="0,12,0,0">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Path Data="{DynamicResource Icon.Info}" />
+                  <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Settings.MirrorNoteText}" Margin="7,0,0,0" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Settings.MirrorCancelLabel}"
+                    Command="{Binding Settings.CloseMirrorDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.MirrorAddLabel}"
+                    Command="{Binding Settings.ConfirmMirrorCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="NewAccountLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsNewAccountDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.NewAccountTitle}" />
+            <Button Classes="dl-x" Command="{Binding Settings.CloseNewAccountDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="dl-field-label" Text="{Binding Settings.NewAccountNameLabelText}" />
+                <Border Classes="input-wrap">
+                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.NewAccountName, Mode=TwoWay}"
+                           Watermark="{Binding Settings.NewAccountNamePlaceholderText}" />
+                </Border>
+                <TextBlock Classes="dl-field-error" IsVisible="{Binding Settings.HasNewAccountError}"
+                           Text="{Binding Settings.NewAccountErrorText}" />
+              </StackPanel>
+              <Border Classes="st-note" Margin="0,12,0,0">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Path Data="{DynamicResource Icon.Info}" />
+                  <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Settings.NewAccountHintText}" Margin="7,0,0,0" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Settings.NewAccountCancelText}"
+                    Command="{Binding Settings.CloseNewAccountDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.NewAccountConfirmText}"
+                    Command="{Binding Settings.ConfirmNewAccountCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+  </Grid>
 </Window>

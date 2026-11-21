@@ -28,6 +28,52 @@
           <TextBox Width="200" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding SearchLabel}" />
           <Button Content="{Binding RefreshManifestLabel}" Command="{Binding RefreshManifestCommand}" Margin="8,0,0,0" />
         </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+          <Grid>
+            <Canvas IsHitTestVisible="False">
+              <Border x:Name="RailPill" Classes="dl-nav-pill" Width="0" Height="0" />
+            </Canvas>
+            <StackPanel x:Name="RailStack">
+            <TextBlock Classes="dl-nav-label" Text="{Binding DownloadGroupGame}" Margin="10,4,10,5" />
+            <Button Classes="dl-nav-item" Classes.active="{Binding Content.GameSection.IsSelected}" Tag="game"
+                    Command="{Binding SelectDownloadSectionCommand}"
+                    CommandParameter="{Binding Content.GameSection.Value}">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="dl-nav-icon" Data="{DynamicResource Icon.Cube}" />
+                <TextBlock Text="{Binding DownloadMinecraftLabel}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <TextBlock Classes="dl-nav-label" Text="{Binding DownloadGroupResources}" />
+            <ItemsControl ItemsSource="{Binding Content.ResourceSections}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="dl-nav-item" Classes.active="{Binding IsSelected}" Tag="{Binding Value}"
+                          Command="{Binding $parent[UserControl].DataContext.SelectDownloadSectionCommand}"
+                          CommandParameter="{Binding Value}">
+                    <StackPanel Orientation="Horizontal" Spacing="9">
+                      <Path Classes="dl-nav-icon" Data="{Binding Value, Converter={StaticResource SectionIconConverter}}" />
+                      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto" Margin="0,10,0,0">
+          <Border Height="1" Background="{DynamicResource Brush.Line}" Margin="0,0,0,10"
+                  VerticalAlignment="Top" />
+          <Button Grid.Row="1" Classes="dl-import" Command="{Binding Content.ImportModpackCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Path Classes="dl-import-icon" Data="{DynamicResource Icon.Import}" />
+              <TextBlock Text="{Binding Content.ImportModpackFileLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
       </Grid>
 
       <Border Grid.Row="1" Classes="card" Padding="12,6" Margin="0,0,10,0">
