@@ -31,6 +31,8 @@ jobs:
           dotnet build src/MoonLauncher.Core/MoonLauncher.Core.csproj -c Release -warnaserror
           dotnet build src/MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj -c Release -warnaserror
           dotnet build src/MoonLauncher.Plugins/MoonLauncher.Plugins.csproj -c Release -warnaserror
+          dotnet build src/MoonLauncher.PluginHost/MoonLauncher.PluginHost.csproj -c Release -warnaserror
+          dotnet build tools/MoonLauncher.Release/MoonLauncher.Release.csproj -c Release -warnaserror
 
       - name: 单元测试
         run: dotnet test tests/MoonLauncher.Tests/MoonLauncher.Tests.csproj -c Release
