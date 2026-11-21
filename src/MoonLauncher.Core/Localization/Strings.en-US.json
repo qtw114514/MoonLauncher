@@ -591,5 +591,31 @@
       "running": "Running"
     },
     "title": "Tasks"
+  },
+  "widgets": {
+    "clock": {
+      "title": "Clock"
+    },
+    "latest": {
+      "title": "Latest version",
+      "install": "Install",
+      "installing": "Installing",
+      "unavailable": "Unavailable",
+      "loadFailed": "Failed to fetch versions",
+      "installDone": "Installed",
+      "installFailed": "Install failed"
+    },
+    "countdown": {
+      "title": "Countdown",
+      "invalidDate": "Invalid date",
+      "today": "Today",
+      "remainingFormat": "{0} days left",
+      "elapsedFormat": "{0} days ago"
+    },
+    "playtime": {
+      "title": "Playtime",
+      "noVersion": "No version selected",
+      "unavailable": "No record"
+    }
   }
 }
