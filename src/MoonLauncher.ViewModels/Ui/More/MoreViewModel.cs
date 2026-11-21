@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Maintenance;
+using MoonLauncher.Core.Updates;
+
+namespace MoonLauncher.ViewModels.Ui.More
+{
+    public sealed class MoreViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    {
+        public const string ProjectUrl = "https://github.com/qtw114514/MoonLauncher";
+
+        private readonly IMaintenanceService _maintenance;
+        private readonly IUpdateFacade _updates;
+        private readonly IFilePickerService _filePicker;
+        private readonly IDialogService _dialogs;
+        private readonly INotificationService _notifications;
+        private readonly IShellService _shell;
+
+        private string _selectedSection = "maintenance";
+        private string _launcherLogText = string.Empty;
+        private IList<SourceConnectivityResult> _sourceResults = new List<SourceConnectivityResult>();
+        private CacheCleanupResult _cleanupResult;
+        private UpdateCheckResult _updateResult;
+        private StatusKind _statusKind;
+        private object _statusArgument;
+        private object _secondStatusArgument;
+
+        public MoreViewModel(
+            IUiDispatcher dispatcher,
+            IMaintenanceService maintenance,
+            IUpdateFacade updates,
+            IFilePickerService filePicker,
+            IDialogService dialogs,
+            INotificationService notifications,
+            IShellService shell)
+            : base(dispatcher)
+        {
+            if (maintenance == null)
+            {
+                throw new ArgumentNullException("maintenance");
+            }
+
+            if (updates == null)
+            {
+                throw new ArgumentNullException("updates");
+            }
+
+            if (filePicker == null)
+            {
+                throw new ArgumentNullException("filePicker");
+            }
+
+            if (dialogs == null)
+            {
+                throw new ArgumentNullException("dialogs");
+            }
+
+            if (notifications == null)
+            {
+                throw new ArgumentNullException("notifications");
+            }
+
+            if (shell == null)
+            {
+                throw new ArgumentNullException("shell");
+            }
+
+            _maintenance = maintenance;
+            _updates = updates;
+            _filePicker = filePicker;
+            _dialogs = dialogs;
+            _notifications = notifications;
+            _shell = shell;
+
+            AnalyzeCrashCommand = new AsyncRelayCommand(AnalyzeCrashAsync, null);
+            ViewLauncherLogCommand = new AsyncRelayCommand(ViewLauncherLogAsync, null);
+            CleanCacheCommand = new AsyncRelayCommand(CleanCacheAsync, null);
+            TestSourcesCommand = new AsyncRelayCommand(TestSourcesAsync, null);
+            OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
+            CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, null);
+            OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
+            ShowTasksCommand = new RelayCommand(() => SelectSection("tasks"), null);
+            BackToMoreCommand = new RelayCommand(() => SelectSection("maintenance"), null);
+        }
+
+        public AsyncRelayCommand AnalyzeCrashCommand { get; private set; }
+
+        public AsyncRelayCommand ViewLauncherLogCommand { get; private set; }
+
+        public AsyncRelayCommand CleanCacheCommand { get; private set; }
+
+        public AsyncRelayCommand TestSourcesCommand { get; private set; }
+
+        public RelayCommand OpenProjectCommand { get; private set; }
+
+        public AsyncRelayCommand CheckUpdateCommand { get; private set; }
+
+        public RelayCommand OpenDataDirectoryCommand { get; private set; }
+
+        public RelayCommand ShowTasksCommand { get; private set; }
+
+        public RelayCommand BackToMoreCommand { get; private set; }
+
+        public string MaintenanceTitle { get { return L.More.MaintenanceTitle; } }
+        public string MaintenanceDescription { get { return L.More.MaintenanceDescription; } }
+        public string AnalyzeCrashTitle { get { return L.More.AnalyzeCrashTitle; } }
+        public string AnalyzeCrashDescription { get { return L.More.AnalyzeCrashDescription; } }
+        public string AnalyzeCrashButtonText { get { return L.More.AnalyzeCrashButton; } }
+        public string LauncherLogTitle { get { return L.More.LauncherLogTitle; } }
+        public string LauncherLogDescription { get { return L.More.LauncherLogDescription; } }
+        public string ViewLogButtonText { get { return L.More.ViewLogButton; } }
+        public string CacheTitle { get { return L.More.CacheTitle; } }
+        public string CacheDescription { get { return L.More.CacheDescription; } }
+        public string CleanCacheButtonText { get { return L.More.CleanCacheButton; } }
+        public string SourcesTitle { get { return L.More.SourcesTitle; } }
+        public string SourcesDescription { get { return L.More.SourcesDescription; } }
+        public string TestSourcesButtonText { get { return L.More.TestSourcesButton; } }
+        public string AboutTitle { get { return L.More.AboutTitle; } }
+        public string AboutTagline { get { return L.More.AboutTagline; } }
+        public string AboutDescription { get { return L.More.AboutDescription; } }
+        public string ProjectHomeButtonText { get { return L.More.ProjectHomeButton; } }
+        public string CheckUpdateButtonText { get { return L.More.CheckUpdateButton; } }
+        public string OpenDataDirectoryButtonText { get { return L.More.OpenDataDirectoryButton; } }
+        public string FaqTitle { get { return L.More.FaqTitle; } }
+        public string FaqContent { get { return L.More.FaqContent; } }
+        public string AcknowledgementsTitle { get { return L.More.AcknowledgementsTitle; } }
+        public string AcknowledgementsContent { get { return L.More.AcknowledgementsContent; } }
+        public string TasksTitle { get { return L.Ui.TasksTitle; } }
+        public string TasksDescription { get { return L.More.TasksDescription; } }
+        public string BackToMoreButtonText { get { return L.More.BackToMore; } }
+
+        public string VersionText
+        {
+            get
+            {
+                Version version = typeof(MoreViewModel).GetTypeInfo().Assembly.GetName().Version;
+                return string.Format("{0}.{1}.{2}", version.Major, version.Minor, version.Build);
+            }
+        }
+
+        public string VersionDescription
+        {
+            get { return string.Format(L.More.VersionFormat, VersionText); }
+        }
+
+        public string SelectedSection
+        {
+            get { return _selectedSection; }
+            private set
+            {
+                if (_selectedSection == value)
+                {
+                    return;
+                }
+
+                _selectedSection = value;
+                RaisePropertyChanged("SelectedSection");
+                RaisePropertyChanged("IsTasksVisible");
+                RaisePropertyChanged("IsMoreHomeVisible");
+            }
+        }
+
+        public bool IsTasksVisible
+        {
+            get { return SelectedSection == "tasks"; }
+        }
+
+        public bool IsMoreHomeVisible
+        {
+            get { return !IsTasksVisible; }
+        }
+
+        public string LauncherLogText
+        {
+            get { return _launcherLogText; }
+            private set
+            {
+                _launcherLogText = value ?? string.Empty;
+                RaisePropertyChanged("LauncherLogText");
+            }
+        }
+
+        public IList<SourceConnectivityResult> SourceResults
+        {
+            get { return _sourceResults; }
+            private set
+            {
+                _sourceResults = value ?? new List<SourceConnectivityResult>();
+                RaisePropertyChanged("SourceResults");
+                RaisePropertyChanged("HasSourceResults");
+            }
+        }
+
+        public bool HasSourceResults
+        {
+            get { return SourceResults.Count > 0; }
+        }
+
+        public CacheCleanupResult CleanupResult
+        {
+            get { return _cleanupResult; }
+            private set
+            {
+                _cleanupResult = value;
+                RaisePropertyChanged("CleanupResult");
+            }
+        }
+
+        public UpdateCheckResult UpdateResult
+        {
+            get { return _updateResult; }
+            private set
+            {
+                _updateResult = value;
+                RaisePropertyChanged("UpdateResult");
+            }
+        }
+
+        public string StatusText
+        {
+            get
+            {
+                switch (_statusKind)
+                {
+                    case StatusKind.CacheCleaned:
+                        return string.Format(L.More.CacheCleaned, _statusArgument);
+                    case StatusKind.SourcesTested:
+                        return string.Format(L.More.SourcesTested, _statusArgument, _secondStatusArgument);
+                    case StatusKind.UpdateAvailable:
+                        return string.Format(L.More.UpdateAvailable, _statusArgument);
+                    case StatusKind.NoUpdate:
+                        return L.More.NoUpdate;
+                    case StatusKind.OperationFailed:
+                        return L.More.OperationFailed;
+                    default:
+                        return string.Empty;
+                }
+            }
+        }
+
+        public void SelectSection(string section)
+        {
+            SelectedSection = string.Equals(section, "tasks", StringComparison.Ordinal) ? "tasks" : "maintenance";
+        }
+
+        public async Task AnalyzeCrashAsync()
+        {
+            try
+            {
+                string path = await _filePicker.PickFileAsync(L.More.LogFileFilter).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
+
+                var report = await _maintenance.AnalyzeCrashAsync(path).ConfigureAwait(false);
+                await _dialogs.ShowCrashAsync(report).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        public async Task ViewLauncherLogAsync()
+        {
+            try
+            {
+                LauncherLogText = await _maintenance.ReadLauncherLogAsync().ConfigureAwait(false);
+                string text = LauncherLogText.Length == 0 ? L.More.LogEmpty : LauncherLogText;
+                await _dialogs.ShowMessageAsync(L.More.LauncherLogTitle, text).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        public async Task CleanCacheAsync()
+        {
+            try
+            {
+                CleanupResult = await _maintenance.CleanCacheAsync().ConfigureAwait(false);
+                SetStatus(StatusKind.CacheCleaned, CleanupResult.DeletedFileCount);
+                _notifications.Show(L.More.MaintenanceTitle, StatusText);
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        public async Task TestSourcesAsync()
+        {
+            try
+            {
+                SourceResults = await _maintenance.TestSourcesAsync().ConfigureAwait(false);
+                int reachable = 0;
+                foreach (SourceConnectivityResult result in SourceResults)
+                {
+                    if (result.IsReachable)
+                    {
+                        reachable++;
+                    }
+                }
+
+                SetStatus(StatusKind.SourcesTested, reachable, SourceResults.Count);
+                _notifications.Show(L.More.SourcesTitle, StatusText);
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        public async Task CheckUpdateAsync()
+        {
+            try
+            {
+                UpdateResult = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
+                if (UpdateResult == null)
+                {
+                    await ShowOperationFailed().ConfigureAwait(false);
+                    return;
+                }
+
+                if (UpdateResult.HasUpdate)
+                {
+                    SetStatus(StatusKind.UpdateAvailable, UpdateResult.Artifact.Version);
+                }
+                else
+                {
+                    SetStatus(StatusKind.NoUpdate);
+                }
+
+                _notifications.Show(L.More.CheckUpdateButton, StatusText);
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        protected override void RefreshLocalized()
+        {
+            RaisePropertyChanged("MaintenanceTitle");
+            RaisePropertyChanged("MaintenanceDescription");
+            RaisePropertyChanged("AnalyzeCrashTitle");
+            RaisePropertyChanged("AnalyzeCrashDescription");
+            RaisePropertyChanged("AnalyzeCrashButtonText");
+            RaisePropertyChanged("LauncherLogTitle");
+            RaisePropertyChanged("LauncherLogDescription");
+            RaisePropertyChanged("ViewLogButtonText");
+            RaisePropertyChanged("CacheTitle");
+            RaisePropertyChanged("CacheDescription");
+            RaisePropertyChanged("CleanCacheButtonText");
+            RaisePropertyChanged("SourcesTitle");
+            RaisePropertyChanged("SourcesDescription");
+            RaisePropertyChanged("TestSourcesButtonText");
+            RaisePropertyChanged("AboutTitle");
+            RaisePropertyChanged("AboutTagline");
+            RaisePropertyChanged("AboutDescription");
+            RaisePropertyChanged("VersionDescription");
+            RaisePropertyChanged("ProjectHomeButtonText");
+            RaisePropertyChanged("CheckUpdateButtonText");
+            RaisePropertyChanged("OpenDataDirectoryButtonText");
+            RaisePropertyChanged("FaqTitle");
+            RaisePropertyChanged("FaqContent");
+            RaisePropertyChanged("AcknowledgementsTitle");
+            RaisePropertyChanged("AcknowledgementsContent");
+            RaisePropertyChanged("TasksTitle");
+            RaisePropertyChanged("TasksDescription");
+            RaisePropertyChanged("BackToMoreButtonText");
+            RaisePropertyChanged("StatusText");
+        }
+
+        private void SetStatus(StatusKind kind, object argument = null, object secondArgument = null)
+        {
+            _statusKind = kind;
+            _statusArgument = argument;
+            _secondStatusArgument = secondArgument;
+            RaisePropertyChanged("StatusText");
+        }
+
+        private Task ShowOperationFailed()
+        {
+            SetStatus(StatusKind.OperationFailed);
+            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, L.More.OperationFailed);
+        }
+
+        private enum StatusKind
+        {
+            None,
+            CacheCleaned,
+            SourcesTested,
+            UpdateAvailable,
+            NoUpdate,
+            OperationFailed,
+        }
+    }
+}

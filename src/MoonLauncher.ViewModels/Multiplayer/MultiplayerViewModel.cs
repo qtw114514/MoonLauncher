@@ -1,0 +1,720 @@
+using System;
+using System.Collections.Generic;
+using MoonLauncher.Abstractions.Multiplayer;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.ViewModels.Ui;
+
+namespace MoonLauncher.ViewModels.Multiplayer
+{
+    public sealed partial class MultiplayerViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    {
+        private readonly IUiDispatcher _dispatcher;
+        private readonly AccountService _accounts;
+        private readonly MultiplayerBackendSelector _backendSelector;
+        private readonly IClipboardService _clipboard;
+        private readonly IDialogService _dialogs;
+        private readonly INotificationService _notifications;
+        private readonly IShellService _shell;
+
+        private IAccount _currentAccount;
+        private IMultiplayerBackend _backend;
+        private IList<Friend> _friends = new List<Friend>();
+        private Friend _selectedFriend;
+        private Room _currentRoom;
+        private MultiplayerInvite _lastInvite;
+        private MultiplayerInvite _pendingInvite;
+        private string _inviteUri = string.Empty;
+        private string _activationUri = string.Empty;
+        private string _sessionName = string.Empty;
+        private string _roomCode = string.Empty;
+        private string _virtualAddress = string.Empty;
+        private int _port = 25565;
+        private string _worldName = string.Empty;
+        private RoomJoinRestriction _joinRestriction = RoomJoinRestriction.Followed;
+        private string _connectionId = string.Empty;
+        private string _subscriptionId = string.Empty;
+        private string _selectedSection = MultiplayerSection.Taoware;
+        private string _connectionLogText = string.Empty;
+        private bool _isConnectionLogExpanded;
+        private bool _isBusy;
+        private StatusKind _statusKind;
+        private string _errorMessage = string.Empty;
+
+        public MultiplayerViewModel(
+            IUiDispatcher dispatcher,
+            AccountService accounts,
+            MultiplayerBackendSelector backendSelector,
+            IClipboardService clipboard,
+            IDialogService dialogs,
+            INotificationService notifications,
+            IShellService shell)
+            : base(dispatcher)
+        {
+            if (accounts == null)
+            {
+                throw new ArgumentNullException("accounts");
+            }
+
+            if (backendSelector == null)
+            {
+                throw new ArgumentNullException("backendSelector");
+            }
+
+            if (clipboard == null)
+            {
+                throw new ArgumentNullException("clipboard");
+            }
+
+            if (dialogs == null)
+            {
+                throw new ArgumentNullException("dialogs");
+            }
+
+            if (notifications == null)
+            {
+                throw new ArgumentNullException("notifications");
+            }
+
+            if (shell == null)
+            {
+                throw new ArgumentNullException("shell");
+            }
+
+            _dispatcher = dispatcher;
+            _accounts = accounts;
+            _backendSelector = backendSelector;
+            _clipboard = clipboard;
+            _dialogs = dialogs;
+            _notifications = notifications;
+            _shell = shell;
+
+            JoinRestrictions = new List<RoomJoinRestriction>
+            {
+                RoomJoinRestriction.Followed,
+                RoomJoinRestriction.Local,
+            };
+
+            InitializeCommand = new AsyncRelayCommand(InitializeAsync, () => !IsBusy);
+            LoadFriendsCommand = new AsyncRelayCommand(LoadFriendsAsync, () => !IsBusy && HasBackend);
+            CreateRoomCommand = new AsyncRelayCommand(CreateRoomAsync, () => CanCreateRoom);
+            InviteFriendCommand = new AsyncRelayCommand(parameter => InviteFriendAsync(parameter as Friend), parameter => CanInviteFriends);
+            AcceptInviteCommand = new AsyncRelayCommand(parameter => AcceptInviteAsync(parameter as MultiplayerInvite ?? PendingInvite), parameter => CanAcceptInvite);
+            ActivateInviteCommand = new AsyncRelayCommand(ActivateInviteAsync, () => CanActivateInvite);
+            CloseRoomCommand = new AsyncRelayCommand(CloseRoomAsync, () => CanCloseRoom);
+            RegisterProtocolCommand = new AsyncRelayCommand(RegisterProtocolAsync, () => !IsBusy);
+            CopyInviteCommand = new RelayCommand(CopyInvite, () => CanCopyInvite);
+            ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
+            SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
+
+            RefreshAccount();
+            _accounts.Store.Changed += OnAccountsChanged;
+        }
+
+        public AsyncRelayCommand InitializeCommand { get; private set; }
+        public AsyncRelayCommand LoadFriendsCommand { get; private set; }
+        public AsyncRelayCommand CreateRoomCommand { get; private set; }
+        public AsyncRelayCommand InviteFriendCommand { get; private set; }
+        public AsyncRelayCommand AcceptInviteCommand { get; private set; }
+        public AsyncRelayCommand ActivateInviteCommand { get; private set; }
+        public AsyncRelayCommand CloseRoomCommand { get; private set; }
+        public AsyncRelayCommand RegisterProtocolCommand { get; private set; }
+        public RelayCommand CopyInviteCommand { get; private set; }
+        public RelayCommand ToggleConnectionLogCommand { get; private set; }
+        public RelayCommand SelectSectionCommand { get; private set; }
+
+        public IAccount CurrentAccount
+        {
+            get { return _currentAccount; }
+            private set
+            {
+                if (ReferenceEquals(_currentAccount, value))
+                {
+                    return;
+                }
+
+                _currentAccount = value;
+                RaisePropertyChanged("CurrentAccount");
+                RaisePropertyChanged("AccountName");
+                RaisePropertyChanged("HasAccount");
+            }
+        }
+
+        public string AccountName
+        {
+            get { return CurrentAccount == null ? string.Empty : CurrentAccount.UserName ?? string.Empty; }
+        }
+
+        public bool HasAccount
+        {
+            get { return CurrentAccount != null; }
+        }
+
+        public IMultiplayerBackend Backend
+        {
+            get { return _backend; }
+            private set
+            {
+                if (ReferenceEquals(_backend, value))
+                {
+                    return;
+                }
+
+                _backend = value;
+                RaisePropertyChanged("Backend");
+                RaisePropertyChanged("BackendKind");
+                RaisePropertyChanged("BackendType");
+                RaisePropertyChanged("BackendDisplayName");
+                RaisePropertyChanged("BackendStatusText");
+                RaisePropertyChanged("HasBackend");
+                RaisePropertyChanged("IsXboxLiveBackend");
+                RaisePropertyChanged("IsFriendTunnelBackend");
+                RaiseCommandStates();
+            }
+        }
+
+        public MultiplayerBackendKind? BackendKind
+        {
+            get { return Backend == null ? (MultiplayerBackendKind?)null : Backend.Kind; }
+        }
+
+        public string BackendType
+        {
+            get { return BackendKind.HasValue ? BackendKind.Value.ToString() : string.Empty; }
+        }
+
+        public string BackendDisplayName
+        {
+            get
+            {
+                if (!BackendKind.HasValue)
+                {
+                    return L.MultiplayerUi.BackendUnavailable;
+                }
+
+                return BackendKind.Value == MultiplayerBackendKind.XboxLive
+                    ? L.MultiplayerUi.BackendXboxLive
+                    : L.MultiplayerUi.BackendFriendTunnel;
+            }
+        }
+
+        public string BackendStatusText
+        {
+            get { return HasAccount ? BackendDisplayName : L.MultiplayerUi.NoAccount; }
+        }
+
+        public bool HasBackend
+        {
+            get { return Backend != null; }
+        }
+
+        public bool IsXboxLiveBackend
+        {
+            get { return BackendKind == MultiplayerBackendKind.XboxLive; }
+        }
+
+        public bool IsFriendTunnelBackend
+        {
+            get { return BackendKind == MultiplayerBackendKind.FriendTunnel; }
+        }
+
+        public IList<Friend> Friends
+        {
+            get { return _friends; }
+            private set
+            {
+                _friends = value ?? new List<Friend>();
+                RaisePropertyChanged("Friends");
+                RaisePropertyChanged("HasFriends");
+            }
+        }
+
+        public bool HasFriends
+        {
+            get { return Friends.Count > 0; }
+        }
+
+        public Friend SelectedFriend
+        {
+            get { return _selectedFriend; }
+            set
+            {
+                if (ReferenceEquals(_selectedFriend, value))
+                {
+                    return;
+                }
+
+                _selectedFriend = value;
+                RaisePropertyChanged("SelectedFriend");
+            }
+        }
+
+        public Room CurrentRoom
+        {
+            get { return _currentRoom; }
+            private set
+            {
+                if (ReferenceEquals(_currentRoom, value))
+                {
+                    return;
+                }
+
+                _currentRoom = value;
+                RaisePropertyChanged("CurrentRoom");
+                RaisePropertyChanged("HasRoom");
+                RaiseCommandStates();
+            }
+        }
+
+        public bool HasRoom
+        {
+            get { return CurrentRoom != null; }
+        }
+
+        public MultiplayerInvite LastInvite
+        {
+            get { return _lastInvite; }
+            private set
+            {
+                _lastInvite = value;
+                RaisePropertyChanged("LastInvite");
+            }
+        }
+
+        public MultiplayerInvite PendingInvite
+        {
+            get { return _pendingInvite; }
+            private set
+            {
+                _pendingInvite = value;
+                RaisePropertyChanged("PendingInvite");
+                RaiseCommandStates();
+            }
+        }
+
+        public string InviteUri
+        {
+            get { return _inviteUri; }
+            private set
+            {
+                _inviteUri = value ?? string.Empty;
+                RaisePropertyChanged("InviteUri");
+                RaisePropertyChanged("HasInviteUri");
+                RaiseCommandStates();
+            }
+        }
+
+        public bool HasInviteUri
+        {
+            get { return InviteUri.Length > 0; }
+        }
+
+        public string ActivationUri
+        {
+            get { return _activationUri; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_activationUri == next)
+                {
+                    return;
+                }
+
+                _activationUri = next;
+                RaisePropertyChanged("ActivationUri");
+                RaiseCommandStates();
+            }
+        }
+
+        public string SessionName
+        {
+            get { return _sessionName; }
+            set { SetInput(ref _sessionName, value, "SessionName"); }
+        }
+
+        public string RoomCode
+        {
+            get { return _roomCode; }
+            set { SetInput(ref _roomCode, value, "RoomCode"); }
+        }
+
+        public string VirtualAddress
+        {
+            get { return _virtualAddress; }
+            set { SetInput(ref _virtualAddress, value, "VirtualAddress"); }
+        }
+
+        public int Port
+        {
+            get { return _port; }
+            set
+            {
+                if (_port == value)
+                {
+                    return;
+                }
+
+                _port = value;
+                RaisePropertyChanged("Port");
+            }
+        }
+
+        public string WorldName
+        {
+            get { return _worldName; }
+            set { SetInput(ref _worldName, value, "WorldName"); }
+        }
+
+        public RoomJoinRestriction JoinRestriction
+        {
+            get { return _joinRestriction; }
+            set
+            {
+                if (_joinRestriction == value)
+                {
+                    return;
+                }
+
+                _joinRestriction = value;
+                RaisePropertyChanged("JoinRestriction");
+            }
+        }
+
+        public IList<RoomJoinRestriction> JoinRestrictions { get; private set; }
+
+        public string ConnectionId
+        {
+            get { return _connectionId; }
+            set { SetInput(ref _connectionId, value, "ConnectionId"); }
+        }
+
+        public string SubscriptionId
+        {
+            get { return _subscriptionId; }
+            set { SetInput(ref _subscriptionId, value, "SubscriptionId"); }
+        }
+
+        public string SelectedSection
+        {
+            get { return _selectedSection; }
+            private set
+            {
+                if (_selectedSection == value)
+                {
+                    return;
+                }
+
+                _selectedSection = value;
+                RaisePropertyChanged("SelectedSection");
+                RaiseSectionProperties();
+            }
+        }
+
+        public bool IsTaowareSection
+        {
+            get { return SelectedSection == MultiplayerSection.Taoware; }
+        }
+
+        public bool IsLanSection
+        {
+            get { return SelectedSection == MultiplayerSection.Lan; }
+        }
+
+        public bool IsServerSection
+        {
+            get { return SelectedSection == MultiplayerSection.Server; }
+        }
+
+        public bool IsLanImplemented
+        {
+            get { return false; }
+        }
+
+        public bool IsServerImplemented
+        {
+            get { return false; }
+        }
+
+        public string SectionTitle
+        {
+            get
+            {
+                if (IsLanSection)
+                {
+                    return L.MultiplayerUi.LanTitle;
+                }
+
+                return IsServerSection ? L.MultiplayerUi.ServerTitle : L.MultiplayerUi.TaowareTitle;
+            }
+        }
+
+        public string SectionDescription
+        {
+            get
+            {
+                if (IsLanSection)
+                {
+                    return L.MultiplayerUi.LanDescription;
+                }
+
+                return IsServerSection ? L.MultiplayerUi.ServerDescription : L.MultiplayerUi.TaowareDescription;
+            }
+        }
+
+        public string SectionAvailabilityText
+        {
+            get
+            {
+                if (IsLanSection)
+                {
+                    return L.MultiplayerUi.LanUnavailable;
+                }
+
+                return IsServerSection ? L.MultiplayerUi.ServerUnavailable : BackendStatusText;
+            }
+        }
+
+        public string ConnectionLogText
+        {
+            get { return _connectionLogText; }
+            private set
+            {
+                _connectionLogText = value ?? string.Empty;
+                RaisePropertyChanged("ConnectionLogText");
+                RaisePropertyChanged("HasConnectionLog");
+            }
+        }
+
+        public bool HasConnectionLog
+        {
+            get { return ConnectionLogText.Length > 0; }
+        }
+
+        public bool IsConnectionLogExpanded
+        {
+            get { return _isConnectionLogExpanded; }
+            set
+            {
+                if (_isConnectionLogExpanded == value)
+                {
+                    return;
+                }
+
+                _isConnectionLogExpanded = value;
+                RaisePropertyChanged("IsConnectionLogExpanded");
+            }
+        }
+
+        public bool IsBusy
+        {
+            get { return _isBusy; }
+            private set
+            {
+                if (_isBusy == value)
+                {
+                    return;
+                }
+
+                _isBusy = value;
+                RaisePropertyChanged("IsBusy");
+                RaiseCommandStates();
+            }
+        }
+
+        public bool CanCreateRoom
+        {
+            get { return !IsBusy && HasBackend; }
+        }
+
+        public bool CanInviteFriends
+        {
+            get { return !IsBusy && HasBackend && HasRoom; }
+        }
+
+        public bool CanAcceptInvite
+        {
+            get { return !IsBusy && HasBackend; }
+        }
+
+        public bool CanActivateInvite
+        {
+            get { return CanAcceptInvite && ActivationUri.Trim().Length > 0; }
+        }
+
+        public bool CanCloseRoom
+        {
+            get { return !IsBusy && HasBackend && HasRoom; }
+        }
+
+        public bool CanCopyInvite
+        {
+            get { return HasInviteUri; }
+        }
+
+        public string StatusText
+        {
+            get
+            {
+                switch (_statusKind)
+                {
+                    case StatusKind.NoAccount:
+                        return L.MultiplayerUi.NoAccount;
+                    case StatusKind.LoadingFriends:
+                        return L.MultiplayerUi.LoadingFriends;
+                    case StatusKind.CreatingRoom:
+                        return L.MultiplayerUi.CreatingRoom;
+                    case StatusKind.Inviting:
+                        return L.MultiplayerUi.SendingInvite;
+                    case StatusKind.Accepting:
+                        return L.MultiplayerUi.AcceptingInvite;
+                    case StatusKind.Closing:
+                        return L.MultiplayerUi.ClosingRoom;
+                    case StatusKind.RegisteringProtocol:
+                        return L.MultiplayerUi.RegisteringProtocol;
+                    case StatusKind.RoomCreated:
+                        return L.MultiplayerUi.RoomCreated;
+                    case StatusKind.InviteSent:
+                        return L.MultiplayerUi.InviteSent;
+                    case StatusKind.InviteAccepted:
+                        return L.MultiplayerUi.InviteAccepted;
+                    case StatusKind.RoomClosed:
+                        return L.MultiplayerUi.RoomClosed;
+                    case StatusKind.ProtocolRegistered:
+                        return L.MultiplayerUi.ProtocolRegistered;
+                    case StatusKind.ProtocolUnavailable:
+                        return L.MultiplayerUi.ProtocolUnavailable;
+                    case StatusKind.Error:
+                        return _errorMessage;
+                    default:
+                        return L.MultiplayerUi.StatusReady;
+                }
+            }
+        }
+
+        public bool HasError
+        {
+            get { return _statusKind == StatusKind.Error; }
+        }
+
+        public void RefreshAccount()
+        {
+            CurrentAccount = _accounts.SelectedAccount;
+            Backend = CurrentAccount == null ? null : _backendSelector.Select(CurrentAccount);
+            Friends = new List<Friend>();
+            SelectedFriend = null;
+            CurrentRoom = null;
+            LastInvite = null;
+            PendingInvite = null;
+            InviteUri = string.Empty;
+            SetStatus(HasAccount ? StatusKind.Ready : StatusKind.NoAccount);
+        }
+
+        public void SelectSection(string section)
+        {
+            if (string.Equals(section, MultiplayerSection.Lan, StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedSection = MultiplayerSection.Lan;
+            }
+            else if (string.Equals(section, MultiplayerSection.Server, StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedSection = MultiplayerSection.Server;
+            }
+            else
+            {
+                SelectedSection = MultiplayerSection.Taoware;
+            }
+        }
+
+        private void OnAccountsChanged()
+        {
+            _dispatcher.Post(() =>
+            {
+                RefreshAccount();
+                if (HasBackend)
+                {
+                    System.Threading.Tasks.Task load = LoadFriendsAsync();
+                }
+            });
+        }
+
+        private void SetInput(ref string field, string value, string propertyName)
+        {
+            string next = value ?? string.Empty;
+            if (field == next)
+            {
+                return;
+            }
+
+            field = next;
+            RaisePropertyChanged(propertyName);
+        }
+
+        private void SetStatus(StatusKind status)
+        {
+            _statusKind = status;
+            if (status != StatusKind.Error)
+            {
+                _errorMessage = string.Empty;
+            }
+
+            RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("HasError");
+        }
+
+        private void SetError(string message)
+        {
+            _errorMessage = message ?? L.MultiplayerUi.OperationFailed;
+            SetStatus(StatusKind.Error);
+        }
+
+        private void RaiseSectionProperties()
+        {
+            RaisePropertyChanged("IsTaowareSection");
+            RaisePropertyChanged("IsLanSection");
+            RaisePropertyChanged("IsServerSection");
+            RaisePropertyChanged("SectionTitle");
+            RaisePropertyChanged("SectionDescription");
+            RaisePropertyChanged("SectionAvailabilityText");
+        }
+
+        private void RaiseCommandStates()
+        {
+            if (InitializeCommand == null)
+            {
+                return;
+            }
+
+            InitializeCommand.RaiseCanExecuteChanged();
+            LoadFriendsCommand.RaiseCanExecuteChanged();
+            CreateRoomCommand.RaiseCanExecuteChanged();
+            InviteFriendCommand.RaiseCanExecuteChanged();
+            AcceptInviteCommand.RaiseCanExecuteChanged();
+            ActivateInviteCommand.RaiseCanExecuteChanged();
+            CloseRoomCommand.RaiseCanExecuteChanged();
+            RegisterProtocolCommand.RaiseCanExecuteChanged();
+            CopyInviteCommand.RaiseCanExecuteChanged();
+        }
+
+        private enum StatusKind
+        {
+            None,
+            Ready,
+            NoAccount,
+            LoadingFriends,
+            CreatingRoom,
+            Inviting,
+            Accepting,
+            Closing,
+            RegisteringProtocol,
+            RoomCreated,
+            InviteSent,
+            InviteAccepted,
+            RoomClosed,
+            ProtocolRegistered,
+            ProtocolUnavailable,
+            Error,
+        }
+    }
+}

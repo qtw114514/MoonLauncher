@@ -1,0 +1,926 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.ViewModels.Content;
+using MoonLauncher.ViewModels.Ui;
+
+namespace MoonLauncher.ViewModels.Game
+{
+    public sealed class VersionsViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    {
+        private const string FilterAll = "all";
+        private const string FilterRelease = "release";
+        private const string FilterSnapshot = "snapshot";
+        private const string FilterOld = "old";
+        private const string FilterFools = "fools";
+        private static readonly TimeSpan ManifestCacheLifetime = TimeSpan.FromMinutes(10);
+
+        private readonly GameRepo _repo;
+        private readonly VersionList _versionList;
+        private readonly IInstallService _installService;
+        private readonly IDialogService _dialogs;
+
+        private List<InstalledVersionRow> _installed = new List<InstalledVersionRow>();
+        private InstalledVersionRow _selectedVersion;
+        private List<VersionEntry> _availableVersions = new List<VersionEntry>();
+        private VersionEntry _selectedAvailableVersion;
+        private string _filter = FilterAll;
+        private string _searchText = string.Empty;
+        private readonly List<FilterOption> _typeFilters;
+        private FilterOption _selectedFilter;
+        private readonly List<LoaderOption> _loaderChoices;
+        private LoaderOption _selectedLoader;
+        private List<LoaderVersionOption> _loaderVersions = new List<LoaderVersionOption>();
+        private LoaderVersionOption _selectedLoaderVersion;
+        private bool _isInstalling;
+        private bool _isLoadingManifest;
+        private bool _isLoadingLoaderVersions;
+        private string _installStage = string.Empty;
+        private int _installPercent;
+        private string _statusText;
+        private List<VersionEntry> _manifest;
+        private DateTime _manifestFetchedAtUtc;
+        private int _loaderVersionsSeq;
+        private CancellationTokenSource _installCts;
+        private string _downloadSection = "game";
+        private ContentViewModel _content;
+
+        public VersionsViewModel(
+            IUiDispatcher dispatcher,
+            GameRepo repo,
+            VersionList versionList,
+            IInstallService installService,
+            IShellService shell,
+            IDialogService dialogs)
+            : base(dispatcher)
+        {
+            if (repo == null)
+            {
+                throw new ArgumentNullException("repo");
+            }
+
+            if (versionList == null)
+            {
+                throw new ArgumentNullException("versionList");
+            }
+
+            if (installService == null)
+            {
+                throw new ArgumentNullException("installService");
+            }
+
+            if (shell == null)
+            {
+                throw new ArgumentNullException("shell");
+            }
+
+            if (dialogs == null)
+            {
+                throw new ArgumentNullException("dialogs");
+            }
+
+            _repo = repo;
+            _versionList = versionList;
+            _installService = installService;
+            _dialogs = dialogs;
+
+            _typeFilters = new List<FilterOption>
+            {
+                new FilterOption(FilterRelease, () => L.Versions.TypeRelease),
+                new FilterOption(FilterSnapshot, () => L.Versions.TypeSnapshot),
+                new FilterOption(FilterOld, () => L.Versions.TypeLegacy),
+                new FilterOption(FilterFools, () => L.Versions.TypeFools),
+                new FilterOption(FilterAll, () => L.Versions.FilterAllLabel),
+            };
+            _selectedFilter = _typeFilters[0];
+
+            _loaderChoices = new List<LoaderOption>
+            {
+                new LoaderOption(VersionLoader.Vanilla, () => L.Versions.LoaderNone),
+                new LoaderOption(VersionLoader.Forge, () => L.Versions.LoaderForge),
+                new LoaderOption(VersionLoader.NeoForge, () => L.Versions.LoaderNeoForge),
+                new LoaderOption(VersionLoader.Fabric, () => L.Versions.LoaderFabric),
+                new LoaderOption(VersionLoader.Quilt, () => L.Versions.LoaderQuilt),
+                new LoaderOption(VersionLoader.OptiFine, () => L.Versions.LoaderOptiFine),
+            };
+            _selectedLoader = _loaderChoices[0];
+
+            OpenFolderCommand = new RelayCommand(
+                () =>
+                {
+                    if (SelectedVersion != null)
+                    {
+                        shell.OpenFolder(_repo.VersionDir(SelectedVersion.Id));
+                    }
+                },
+                null);
+            DeleteVersionCommand = new AsyncRelayCommand(DeleteVersionAsync, () => SelectedVersion != null);
+            RefreshManifestCommand = new AsyncRelayCommand(() => LoadManifestAsync(true), () => !_isLoadingManifest);
+            InstallCommand = new AsyncRelayCommand(InstallAsync, () => SelectedAvailableVersion != null);
+            CancelInstallCommand = new RelayCommand(CancelInstall, () => _isInstalling);
+            SelectDownloadSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
+
+            _statusText = L.App.StatusReady;
+            RefreshInstalled();
+            Task load = LoadManifestAsync(false);
+        }
+
+        public RelayCommand OpenFolderCommand { get; private set; }
+
+        public AsyncRelayCommand DeleteVersionCommand { get; private set; }
+
+        public AsyncRelayCommand RefreshManifestCommand { get; private set; }
+
+        public AsyncRelayCommand InstallCommand { get; private set; }
+
+        public RelayCommand CancelInstallCommand { get; private set; }
+
+        public RelayCommand SelectDownloadSectionCommand { get; private set; }
+
+        public string Title
+        {
+            get { return L.Versions.Title; }
+        }
+
+        public ContentViewModel Content
+        {
+            get { return _content; }
+            private set
+            {
+                _content = value;
+                RaisePropertyChanged("Content");
+            }
+        }
+
+        public void AttachContent(ContentViewModel content)
+        {
+            Content = content;
+        }
+
+        public string DownloadSection
+        {
+            get { return _downloadSection; }
+            private set
+            {
+                if (_downloadSection == value)
+                {
+                    return;
+                }
+
+                _downloadSection = value;
+                RaisePropertyChanged("DownloadSection");
+                RaisePropertyChanged("IsGameDownload");
+                RaisePropertyChanged("IsResourceDownload");
+            }
+        }
+
+        public bool IsGameDownload
+        {
+            get { return DownloadSection == "game"; }
+        }
+
+        public bool IsResourceDownload
+        {
+            get { return !IsGameDownload; }
+        }
+
+        public void SelectSection(string section)
+        {
+            if (section == "game" || section == "mod" || section == "pack" ||
+                section == "resource" || section == "shader" || section == "data")
+            {
+                DownloadSection = section;
+                if (Content != null)
+                {
+                    Content.SelectSection(section);
+                }
+            }
+        }
+
+        public string InstalledSectionLabel
+        {
+            get { return L.Versions.InstalledSection; }
+        }
+
+        public string AvailableSectionLabel
+        {
+            get { return L.Versions.AvailableSection; }
+        }
+
+        public string OpenFolderLabel
+        {
+            get { return L.Versions.OpenFolder; }
+        }
+
+        public string DeleteLabel
+        {
+            get { return L.Versions.Delete; }
+        }
+
+        public string SearchLabel
+        {
+            get { return L.Versions.Search; }
+        }
+
+        public string RefreshManifestLabel
+        {
+            get { return L.Versions.RefreshManifest; }
+        }
+
+        public string ManifestLoadingLabel
+        {
+            get { return L.Versions.ManifestLoading; }
+        }
+
+        public string LoaderLabelText
+        {
+            get { return L.Versions.Loader; }
+        }
+
+        public string LoaderVersionLabel
+        {
+            get { return L.Versions.LoaderVersion; }
+        }
+
+        public string InstallLabel
+        {
+            get { return IsInstalling ? L.Versions.Installing : L.Versions.Install; }
+        }
+
+        public string CancelLabel
+        {
+            get { return L.Versions.Cancel; }
+        }
+
+        public IList<InstalledVersionRow> Installed
+        {
+            get { return _installed; }
+        }
+
+        public InstalledVersionRow SelectedVersion
+        {
+            get { return _selectedVersion; }
+            set
+            {
+                if (ReferenceEquals(_selectedVersion, value))
+                {
+                    return;
+                }
+
+                _selectedVersion = value;
+                RaisePropertyChanged("SelectedVersion");
+                DeleteVersionCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public IList<VersionEntry> AvailableVersions
+        {
+            get { return _availableVersions; }
+        }
+
+        public VersionEntry SelectedAvailableVersion
+        {
+            get { return _selectedAvailableVersion; }
+            set
+            {
+                if (ReferenceEquals(_selectedAvailableVersion, value))
+                {
+                    return;
+                }
+
+                _selectedAvailableVersion = value;
+                RaisePropertyChanged("SelectedAvailableVersion");
+                InstallCommand.RaiseCanExecuteChanged();
+                Task load = ReloadLoaderVersions();
+            }
+        }
+
+        public IList<FilterOption> TypeFilters
+        {
+            get { return _typeFilters; }
+        }
+
+        public FilterOption SelectedFilter
+        {
+            get { return _selectedFilter; }
+            set
+            {
+                if (ReferenceEquals(_selectedFilter, value))
+                {
+                    return;
+                }
+
+                _selectedFilter = value;
+                _filter = value == null ? FilterAll : value.Value;
+                RaisePropertyChanged("SelectedFilter");
+                ApplyManifestFilter();
+            }
+        }
+
+        public string SearchText
+        {
+            get { return _searchText; }
+            set
+            {
+                if (_searchText == value)
+                {
+                    return;
+                }
+
+                _searchText = value;
+                RaisePropertyChanged("SearchText");
+                if (_manifest != null)
+                {
+                    ApplyManifestFilter();
+                }
+            }
+        }
+
+        public IList<LoaderOption> LoaderChoices
+        {
+            get { return _loaderChoices; }
+        }
+
+        public LoaderOption SelectedLoader
+        {
+            get { return _selectedLoader; }
+            set
+            {
+                if (ReferenceEquals(_selectedLoader, value))
+                {
+                    return;
+                }
+
+                _selectedLoader = value;
+                RaisePropertyChanged("SelectedLoader");
+                RaisePropertyChanged("HasLoaderSelected");
+                Task load = ReloadLoaderVersions();
+            }
+        }
+
+        public bool HasLoaderSelected
+        {
+            get { return _selectedLoader != null && _selectedLoader.Loader != VersionLoader.Vanilla; }
+        }
+
+        public IList<LoaderVersionOption> LoaderVersions
+        {
+            get { return _loaderVersions; }
+        }
+
+        public LoaderVersionOption SelectedLoaderVersion
+        {
+            get { return _selectedLoaderVersion; }
+            set
+            {
+                if (ReferenceEquals(_selectedLoaderVersion, value))
+                {
+                    return;
+                }
+
+                _selectedLoaderVersion = value;
+                RaisePropertyChanged("SelectedLoaderVersion");
+            }
+        }
+
+        public bool IsLoadingManifest
+        {
+            get { return _isLoadingManifest; }
+            private set
+            {
+                if (_isLoadingManifest == value)
+                {
+                    return;
+                }
+
+                _isLoadingManifest = value;
+                RaisePropertyChanged("IsLoadingManifest");
+                RefreshManifestCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public bool IsLoadingLoaderVersions
+        {
+            get { return _isLoadingLoaderVersions; }
+            private set
+            {
+                if (_isLoadingLoaderVersions == value)
+                {
+                    return;
+                }
+
+                _isLoadingLoaderVersions = value;
+                RaisePropertyChanged("IsLoadingLoaderVersions");
+            }
+        }
+
+        public bool IsInstalling
+        {
+            get { return _isInstalling; }
+            private set
+            {
+                if (_isInstalling == value)
+                {
+                    return;
+                }
+
+                _isInstalling = value;
+                RaisePropertyChanged("IsInstalling");
+                RaisePropertyChanged("InstallLabel");
+                CancelInstallCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public string InstallStage
+        {
+            get { return _installStage; }
+            private set
+            {
+                if (_installStage == value)
+                {
+                    return;
+                }
+
+                _installStage = value;
+                RaisePropertyChanged("InstallStage");
+            }
+        }
+
+        public int InstallPercent
+        {
+            get { return _installPercent; }
+            private set
+            {
+                if (_installPercent == value)
+                {
+                    return;
+                }
+
+                _installPercent = value;
+                RaisePropertyChanged("InstallPercent");
+            }
+        }
+
+        public string StatusText
+        {
+            get { return _statusText; }
+            private set
+            {
+                if (_statusText == value)
+                {
+                    return;
+                }
+
+                _statusText = value;
+                RaisePropertyChanged("StatusText");
+            }
+        }
+
+        public static List<VersionEntry> ApplyFilter(IList<VersionEntry> source, string typeFilter, string search)
+        {
+            var result = new List<VersionEntry>();
+            if (source == null)
+            {
+                return result;
+            }
+
+            string term = (search ?? string.Empty).Trim();
+            for (int i = 0; i < source.Count; i++)
+            {
+                VersionEntry entry = source[i];
+                if (!MatchesTypeFilter(entry, typeFilter))
+                {
+                    continue;
+                }
+
+                if (term.Length > 0 && (entry.Id == null || entry.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0))
+                {
+                    continue;
+                }
+
+                result.Add(entry);
+            }
+
+            return result;
+        }
+
+        private static bool MatchesTypeFilter(VersionEntry entry, string filter)
+        {
+            if (filter == FilterOld)
+            {
+                return entry.Type != null && entry.Type.StartsWith("old_", StringComparison.Ordinal);
+            }
+
+            bool aprilFools = IsAprilFools(entry.Id);
+            if (filter == FilterFools)
+            {
+                return aprilFools;
+            }
+
+            if (filter == FilterRelease)
+            {
+                return entry.Type == FilterRelease && !aprilFools;
+            }
+
+            if (filter == FilterSnapshot)
+            {
+                return entry.Type == FilterSnapshot && !aprilFools;
+            }
+
+            return true;
+        }
+
+        private static bool IsAprilFools(string id)
+        {
+            if (id == null)
+            {
+                return false;
+            }
+
+            string[] known =
+            {
+                "15w14a", "1.RV-Pre1", "2.0", "20w14infinite",
+                "22w13oneblockatatime", "23w13a_or_b", "24w14potato", "25w14craftmine"
+            };
+            for (int i = 0; i < known.Length; i++)
+            {
+                if (string.Equals(id, known[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return id.IndexOf("3D Shareware", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public async Task LoadManifestAsync(bool forceRefresh)
+        {
+            if (_isLoadingManifest)
+            {
+                return;
+            }
+
+            if (!forceRefresh && _manifest != null && DateTime.UtcNow - _manifestFetchedAtUtc < ManifestCacheLifetime)
+            {
+                return;
+            }
+
+            IsLoadingManifest = true;
+            try
+            {
+                List<VersionEntry> entries = await _versionList.FetchAsync(CancellationToken.None).ConfigureAwait(false);
+                _manifest = entries;
+                _manifestFetchedAtUtc = DateTime.UtcNow;
+                ApplyManifestFilter();
+            }
+            catch (Exception ex)
+            {
+                StatusText = string.Format(L.Versions.ManifestFailed, ex.Message);
+            }
+            finally
+            {
+                IsLoadingManifest = false;
+            }
+        }
+
+        public async Task InstallAsync()
+        {
+            if (_isInstalling)
+            {
+                return;
+            }
+
+            if (_selectedAvailableVersion == null || _selectedLoader == null)
+            {
+                await ShowError(L.Versions.SelectVersionFirst).ConfigureAwait(false);
+                return;
+            }
+
+            IsInstalling = true;
+            InstallStage = L.Game.StageManifest;
+            InstallPercent = 0;
+            _installCts = new CancellationTokenSource();
+            var progress = new Progress<InstallProgressInfo>(OnInstallProgress);
+            try
+            {
+                string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
+                await _installService.InstallAsync(_selectedLoader.Loader, _selectedAvailableVersion.Id, loaderVersion, progress, _installCts.Token).ConfigureAwait(false);
+                StatusText = string.Format(L.Versions.InstallDone, _selectedAvailableVersion.Id);
+                RefreshInstalled();
+            }
+            catch (OperationCanceledException)
+            {
+                StatusText = L.Versions.InstallCancelled;
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                _installCts = null;
+                IsInstalling = false;
+            }
+        }
+
+        public async Task DeleteVersionAsync()
+        {
+            InstalledVersionRow row = _selectedVersion;
+            if (row == null)
+            {
+                return;
+            }
+
+            bool confirmed = await _dialogs.ShowConfirmAsync(L.Versions.DeleteTitle, string.Format(L.Versions.DeleteConfirm, row.Id)).ConfigureAwait(false);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            try
+            {
+                await _installService.DeleteVersionAsync(row.Id).ConfigureAwait(false);
+                StatusText = string.Format(L.Versions.Deleted, row.Id);
+                RefreshInstalled();
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+        }
+
+        protected override void RefreshLocalized()
+        {
+            RaisePropertyChanged("Title");
+            RaisePropertyChanged("InstalledSectionLabel");
+            RaisePropertyChanged("AvailableSectionLabel");
+            RaisePropertyChanged("OpenFolderLabel");
+            RaisePropertyChanged("DeleteLabel");
+            RaisePropertyChanged("SearchLabel");
+            RaisePropertyChanged("RefreshManifestLabel");
+            RaisePropertyChanged("ManifestLoadingLabel");
+            RaisePropertyChanged("LoaderLabelText");
+            RaisePropertyChanged("LoaderVersionLabel");
+            RaisePropertyChanged("InstallLabel");
+            RaisePropertyChanged("CancelLabel");
+            RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("InstallStage");
+        }
+
+        internal static string LoaderLabelOf(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Forge:
+                    return L.Versions.LoaderForge;
+                case VersionLoader.NeoForge:
+                    return L.Versions.LoaderNeoForge;
+                case VersionLoader.Fabric:
+                    return L.Versions.LoaderFabric;
+                case VersionLoader.Quilt:
+                    return L.Versions.LoaderQuilt;
+                case VersionLoader.OptiFine:
+                    return L.Versions.LoaderOptiFine;
+                default:
+                    return L.Versions.LoaderNone;
+            }
+        }
+
+        internal static string TypeLabelOf(string type)
+        {
+            if (type == FilterRelease)
+            {
+                return L.Versions.TypeRelease;
+            }
+
+            if (type == FilterSnapshot)
+            {
+                return L.Versions.TypeSnapshot;
+            }
+
+            return L.Versions.TypeLegacy;
+        }
+
+        private void ApplyManifestFilter()
+        {
+            List<VersionEntry> filtered = ApplyFilter(_manifest, _filter, _searchText);
+            string previousId = _selectedAvailableVersion == null ? null : _selectedAvailableVersion.Id;
+            _availableVersions = filtered;
+            RaisePropertyChanged("AvailableVersions");
+            _selectedAvailableVersion = VersionList.FindById(filtered, previousId);
+            RaisePropertyChanged("SelectedAvailableVersion");
+            InstallCommand.RaiseCanExecuteChanged();
+            Task load = ReloadLoaderVersions();
+        }
+
+        private async Task ReloadLoaderVersions()
+        {
+            int seq = ++_loaderVersionsSeq;
+            LoaderOption loader = _selectedLoader;
+            VersionEntry version = _selectedAvailableVersion;
+            if (loader == null || loader.Loader == VersionLoader.Vanilla || version == null)
+            {
+                SetLoaderVersions(new List<LoaderVersionOption>());
+                return;
+            }
+
+            IsLoadingLoaderVersions = true;
+            try
+            {
+                List<string> versions = await _installService.ListLoaderVersionsAsync(loader.Loader, version.Id, CancellationToken.None).ConfigureAwait(false);
+                if (seq != _loaderVersionsSeq)
+                {
+                    return;
+                }
+
+                var options = new List<LoaderVersionOption>(versions.Count + 1)
+                {
+                    new LoaderVersionOption(null, () => L.Versions.LoaderLatest),
+                };
+                for (int i = 0; i < versions.Count; i++)
+                {
+                    string value = versions[i];
+                    options.Add(new LoaderVersionOption(value, () => value));
+                }
+
+                SetLoaderVersions(options);
+            }
+            catch (Exception ex)
+            {
+                if (seq != _loaderVersionsSeq)
+                {
+                    return;
+                }
+
+                SetLoaderVersions(new List<LoaderVersionOption>());
+                StatusText = string.Format(L.Versions.LoaderVersionsFailed, ex.Message);
+            }
+            finally
+            {
+                if (seq == _loaderVersionsSeq)
+                {
+                    IsLoadingLoaderVersions = false;
+                }
+            }
+        }
+
+        private void SetLoaderVersions(List<LoaderVersionOption> options)
+        {
+            _loaderVersions = options;
+            RaisePropertyChanged("LoaderVersions");
+            _selectedLoaderVersion = options.Count > 0 ? options[0] : null;
+            RaisePropertyChanged("SelectedLoaderVersion");
+        }
+
+        private void OnInstallProgress(InstallProgressInfo progress)
+        {
+            if (progress == null)
+            {
+                return;
+            }
+
+            InstallStage = progress.Stage ?? string.Empty;
+            double clamped = progress.Ratio < 0 ? 0 : (progress.Ratio > 1 ? 1 : progress.Ratio);
+            InstallPercent = (int)Math.Round(clamped * 100);
+        }
+
+        private void CancelInstall()
+        {
+            CancellationTokenSource cts = _installCts;
+            if (cts != null)
+            {
+                cts.Cancel();
+            }
+        }
+
+        private void RefreshInstalled()
+        {
+            List<InstalledVersion> versions = _repo.ListInstalled();
+            var rows = new List<InstalledVersionRow>(versions.Count);
+            for (int i = 0; i < versions.Count; i++)
+            {
+                rows.Add(new InstalledVersionRow(versions[i]));
+            }
+
+            string selectedId = _selectedVersion == null ? null : _selectedVersion.Id;
+            _installed = rows;
+            RaisePropertyChanged("Installed");
+            _selectedVersion = null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (string.Equals(rows[i].Id, selectedId, StringComparison.Ordinal))
+                {
+                    _selectedVersion = rows[i];
+                    break;
+                }
+            }
+
+            if (_selectedVersion == null && rows.Count > 0)
+            {
+                _selectedVersion = rows[0];
+            }
+
+            RaisePropertyChanged("SelectedVersion");
+            DeleteVersionCommand.RaiseCanExecuteChanged();
+        }
+
+        private Task ShowError(string message)
+        {
+            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, message);
+        }
+
+        public sealed class InstalledVersionRow
+        {
+            internal InstalledVersionRow(InstalledVersion version)
+            {
+                Version = version;
+            }
+
+            public InstalledVersion Version { get; private set; }
+
+            public string Id
+            {
+                get { return Version.Id; }
+            }
+
+            public string TypeLabel
+            {
+                get { return TypeLabelOf(Version.Type); }
+            }
+
+            public string LoaderLabel
+            {
+                get { return LoaderLabelOf(Version.Loader); }
+            }
+
+            public bool IsComplete
+            {
+                get { return Version.IsComplete; }
+            }
+
+            public string StateLabel
+            {
+                get { return Version.IsComplete ? L.Versions.StateComplete : L.Versions.StateIncomplete; }
+            }
+        }
+
+        public sealed class FilterOption
+        {
+            private readonly Func<string> _label;
+
+            internal FilterOption(string value, Func<string> label)
+            {
+                Value = value;
+                _label = label;
+            }
+
+            public string Value { get; private set; }
+
+            public string Label
+            {
+                get { return _label(); }
+            }
+        }
+
+        public sealed class LoaderOption
+        {
+            private readonly Func<string> _label;
+
+            internal LoaderOption(VersionLoader loader, Func<string> label)
+            {
+                Loader = loader;
+                _label = label;
+            }
+
+            public VersionLoader Loader { get; private set; }
+
+            public string Label
+            {
+                get { return _label(); }
+            }
+        }
+
+        public sealed class LoaderVersionOption
+        {
+            private readonly Func<string> _label;
+
+            internal LoaderVersionOption(string value, Func<string> label)
+            {
+                Value = value;
+                _label = label;
+            }
+
+            // null 表示最新
+            public string Value { get; private set; }
+
+            public string Label
+            {
+                get { return _label(); }
+            }
+        }
+    }
+}

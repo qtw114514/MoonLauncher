@@ -1,0 +1,801 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Ui.Widgets;
+using CoreSettings = MoonLauncher.Core.Settings.Settings;
+
+namespace MoonLauncher.ViewModels.Game
+{
+    public sealed class HomeViewModel : LocalizedViewModelBase
+    {
+        private const string SelectedVersionKey = "game.selectedVersion";
+        private const int DefaultMemoryMb = 4096;
+        private const int DefaultWindowWidth = 1280;
+        private const int DefaultWindowHeight = 720;
+
+        private readonly GameRepo _repo;
+        private readonly AccountService _accounts;
+        private readonly MicrosoftAuth _microsoftAuth;
+        private readonly LaunchService _launcher;
+        private readonly JavaManager _java;
+        private readonly CrashAnalyzer _crashAnalyzer;
+        private readonly CoreSettings _settings;
+        private readonly IDialogService _dialogs;
+        private readonly IFilePickerService _filePicker;
+        private readonly IUiDispatcher _dispatcher;
+        private readonly IShellService _shell;
+        private readonly INavigationService _navigation;
+
+        private IList<InstalledVersion> _versions = new List<InstalledVersion>();
+        private IList<InstalledVersion> _filteredVersions = new List<InstalledVersion>();
+        private InstalledVersion _selectedVersion;
+        private IList<IAccount> _accountsList = new List<IAccount>();
+        private IAccount _selectedAccount;
+        private int _memoryMb;
+        private int _windowWidth;
+        private int _windowHeight;
+        private bool _fullscreen;
+        private bool _isLaunching;
+        private bool _isPreparing;
+        private bool _isGameRunning;
+        private bool _isAccountMenuOpen;
+        private string _statusText;
+        private string _versionSearchText = string.Empty;
+        private string _gameLog = string.Empty;
+        private RunningGame _runningGame;
+        private CancellationTokenSource _launchCts;
+        private WidgetHostViewModel _widgetHost;
+
+        public HomeViewModel(
+            IUiDispatcher dispatcher,
+            GameRepo repo,
+            AccountService accounts,
+            MicrosoftAuth microsoftAuth,
+            LaunchService launcher,
+            JavaManager java,
+            CrashAnalyzer crashAnalyzer,
+            CoreSettings settings,
+            IDialogService dialogs,
+            IFilePickerService filePicker,
+            IShellService shell = null,
+            INavigationService navigation = null)
+            : base(dispatcher)
+        {
+            if (repo == null)
+            {
+                throw new ArgumentNullException("repo");
+            }
+
+            if (accounts == null)
+            {
+                throw new ArgumentNullException("accounts");
+            }
+
+            if (microsoftAuth == null)
+            {
+                throw new ArgumentNullException("microsoftAuth");
+            }
+
+            if (launcher == null)
+            {
+                throw new ArgumentNullException("launcher");
+            }
+
+            if (java == null)
+            {
+                throw new ArgumentNullException("java");
+            }
+
+            if (dialogs == null)
+            {
+                throw new ArgumentNullException("dialogs");
+            }
+
+            if (filePicker == null)
+            {
+                throw new ArgumentNullException("filePicker");
+            }
+
+            _repo = repo;
+            _accounts = accounts;
+            _microsoftAuth = microsoftAuth;
+            _launcher = launcher;
+            _java = java;
+            _crashAnalyzer = crashAnalyzer ?? new CrashAnalyzer();
+            _settings = settings;
+            _dialogs = dialogs;
+            _filePicker = filePicker;
+            _dispatcher = dispatcher;
+            _shell = shell;
+            _navigation = navigation;
+
+            _memoryMb = settings == null ? DefaultMemoryMb : settings.GetInt("launch.memoryMb", DefaultMemoryMb);
+            _windowWidth = settings == null ? DefaultWindowWidth : settings.GetInt("launch.windowWidth", DefaultWindowWidth);
+            _windowHeight = settings == null ? DefaultWindowHeight : settings.GetInt("launch.windowHeight", DefaultWindowHeight);
+            _fullscreen = settings != null && settings.GetBool("launch.fullscreen", false);
+            _statusText = L.App.StatusReady;
+
+            LaunchCommand = new AsyncRelayCommand(LaunchAsync, null);
+            ExportScriptCommand = new AsyncRelayCommand(ExportScriptAsync, null);
+            CancelLaunchCommand = new RelayCommand(CancelLaunch, () => _isPreparing);
+            KillGameCommand = new RelayCommand(KillGame, () => _isGameRunning);
+            OpenGameFolderCommand = new RelayCommand(() => _shell?.OpenFolder(_launcher.GameDir), () => _shell != null);
+            ManageAccountsCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
+            NewAccountCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
+            OpenVersionSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Versions), () => _navigation != null);
+            OpenSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Settings), () => _navigation != null);
+            OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
+            OpenNewsCommand = new RelayCommand(() => _shell?.OpenUrl("https://www.minecraft.net"), () => _shell != null);
+            ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
+
+            RefreshInstalledVersions();
+            RefreshAccounts();
+            _accounts.Store.Changed += OnAccountsChanged;
+        }
+
+        public AsyncRelayCommand LaunchCommand { get; private set; }
+
+        public AsyncRelayCommand ExportScriptCommand { get; private set; }
+
+        public RelayCommand CancelLaunchCommand { get; private set; }
+
+        public RelayCommand KillGameCommand { get; private set; }
+
+        public RelayCommand OpenGameFolderCommand { get; private set; }
+
+        public RelayCommand ManageAccountsCommand { get; private set; }
+
+        public RelayCommand NewAccountCommand { get; private set; }
+
+        public RelayCommand OpenVersionSettingsCommand { get; private set; }
+
+        public RelayCommand OpenSettingsCommand { get; private set; }
+
+        public RelayCommand OpenMoreCommand { get; private set; }
+
+        public RelayCommand OpenNewsCommand { get; private set; }
+
+        public RelayCommand ToggleAccountMenuCommand { get; private set; }
+
+        public string Title
+        {
+            get { return L.Ui.HomeTitle; }
+        }
+
+        public string VersionLabel
+        {
+            get { return L.Ui.HomeVersion; }
+        }
+
+        public string AccountLabel
+        {
+            get { return L.Ui.HomeAccount; }
+        }
+
+        public string MemoryLabel
+        {
+            get { return L.Ui.HomeMemory; }
+        }
+
+        public string HomeNoVersion
+        {
+            get { return L.Ui.HomeNoVersion; }
+        }
+
+        public string SelectedAccountTypeLabel
+        {
+            get
+            {
+                if (SelectedAccount == null)
+                {
+                    return string.Empty;
+                }
+
+                switch (SelectedAccount.Kind)
+                {
+                    case AccountKind.Microsoft:
+                        return L.AccountsUi.KindMicrosoft;
+                    case AccountKind.Yggdrasil:
+                        return L.AccountsUi.KindYggdrasil;
+                    default:
+                        return L.AccountsUi.KindOffline;
+                }
+            }
+        }
+
+        public string VersionSearchHint
+        {
+            get { return L.Versions.Search; }
+        }
+
+        public string VersionSettingsLabel
+        {
+            get { return L.Ui.HomeVersionSettings; }
+        }
+
+        public string NewAccountLabel
+        {
+            get { return L.Ui.HomeNewAccount; }
+        }
+
+        public string OpenGameFolderLabel
+        {
+            get { return L.Versions.OpenFolder; }
+        }
+
+        public string KillGameLabel
+        {
+            get { return L.Ui.HomeKillGame; }
+        }
+
+        public string CancelLaunchLabel
+        {
+            get { return L.Versions.Cancel; }
+        }
+
+        public string NewsTitle
+        {
+            get { return L.Ui.NewsTitle; }
+        }
+
+        public string NewsActionLabel
+        {
+            get { return L.Ui.NewsAction; }
+        }
+
+        public string NewsDescription
+        {
+            get { return L.Ui.NewsDescription; }
+        }
+
+        public string LaunchButtonText
+        {
+            get
+            {
+                if (IsGameRunning)
+                {
+                    return L.Ui.HomeRunning;
+                }
+
+                return IsPreparing ? L.Ui.HomeLaunching : L.Ui.HomeLaunch;
+            }
+        }
+
+        public string ExportScriptLabel
+        {
+            get { return L.Ui.HomeExportScript; }
+        }
+
+        public string VersionSearchText
+        {
+            get { return _versionSearchText; }
+            set
+            {
+                if (_versionSearchText == value)
+                {
+                    return;
+                }
+
+                _versionSearchText = value ?? string.Empty;
+                RaisePropertyChanged("VersionSearchText");
+                ApplyVersionFilter();
+            }
+        }
+
+        public IList<InstalledVersion> FilteredVersions
+        {
+            get { return _filteredVersions; }
+            private set
+            {
+                _filteredVersions = value;
+                RaisePropertyChanged("FilteredVersions");
+                RaisePropertyChanged("HasFilteredVersions");
+            }
+        }
+
+        public bool HasFilteredVersions
+        {
+            get { return _filteredVersions.Count > 0; }
+        }
+
+        public bool IsPreparing
+        {
+            get { return _isPreparing; }
+            private set
+            {
+                if (_isPreparing == value)
+                {
+                    return;
+                }
+
+                _isPreparing = value;
+                RaisePropertyChanged("IsPreparing");
+                RaisePropertyChanged("LaunchButtonText");
+                CancelLaunchCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public bool IsGameRunning
+        {
+            get { return _isGameRunning; }
+            private set
+            {
+                if (_isGameRunning == value)
+                {
+                    return;
+                }
+
+                _isGameRunning = value;
+                RaisePropertyChanged("IsGameRunning");
+                RaisePropertyChanged("LaunchButtonText");
+                KillGameCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public bool IsAccountMenuOpen
+        {
+            get { return _isAccountMenuOpen; }
+            set
+            {
+                if (_isAccountMenuOpen == value)
+                {
+                    return;
+                }
+
+                _isAccountMenuOpen = value;
+                RaisePropertyChanged("IsAccountMenuOpen");
+            }
+        }
+
+        public string GameLog
+        {
+            get { return _gameLog; }
+            private set
+            {
+                _gameLog = value;
+                RaisePropertyChanged("GameLog");
+                RaisePropertyChanged("HasGameLog");
+            }
+        }
+
+        public bool HasGameLog
+        {
+            get { return !string.IsNullOrEmpty(GameLog); }
+        }
+
+        public WidgetHostViewModel WidgetHost
+        {
+            get { return _widgetHost; }
+            private set
+            {
+                _widgetHost = value;
+                RaisePropertyChanged("WidgetHost");
+                RaisePropertyChanged("HasWidgets");
+            }
+        }
+
+        public bool HasWidgets
+        {
+            get { return WidgetHost != null && WidgetHost.HasWidgets; }
+        }
+
+        public void AttachWidgets(WidgetHostViewModel host)
+        {
+            WidgetHost = host;
+        }
+
+        public IList<InstalledVersion> Versions
+        {
+            get { return _versions; }
+            private set
+            {
+                _versions = value;
+                RaisePropertyChanged("Versions");
+            }
+        }
+
+        public InstalledVersion SelectedVersion
+        {
+            get { return _selectedVersion; }
+            set
+            {
+                if (ReferenceEquals(_selectedVersion, value))
+                {
+                    return;
+                }
+
+                _selectedVersion = value;
+                RaisePropertyChanged("SelectedVersion");
+                if (_settings != null)
+                {
+                    _settings.Set(SelectedVersionKey, value == null ? string.Empty : value.Id);
+                }
+            }
+        }
+
+        public IList<IAccount> Accounts
+        {
+            get { return _accountsList; }
+            private set
+            {
+                _accountsList = value;
+                RaisePropertyChanged("Accounts");
+            }
+        }
+
+        public IAccount SelectedAccount
+        {
+            get { return _selectedAccount; }
+            set
+            {
+                if (ReferenceEquals(_selectedAccount, value))
+                {
+                    return;
+                }
+
+                _selectedAccount = value;
+                RaisePropertyChanged("SelectedAccount");
+                RaisePropertyChanged("SelectedAccountTypeLabel");
+                _accounts.SelectedAccount = value;
+            }
+        }
+
+        public int MemoryMb
+        {
+            get { return _memoryMb; }
+            set
+            {
+                if (_memoryMb == value)
+                {
+                    return;
+                }
+
+                _memoryMb = value;
+                RaisePropertyChanged("MemoryMb");
+                if (_settings != null)
+                {
+                    _settings.Set("launch.memoryMb", value);
+                }
+            }
+        }
+
+        public int WindowWidth
+        {
+            get { return _windowWidth; }
+            set
+            {
+                if (_windowWidth == value)
+                {
+                    return;
+                }
+
+                _windowWidth = value;
+                RaisePropertyChanged("WindowWidth");
+                if (_settings != null)
+                {
+                    _settings.Set("launch.windowWidth", value);
+                }
+            }
+        }
+
+        public int WindowHeight
+        {
+            get { return _windowHeight; }
+            set
+            {
+                if (_windowHeight == value)
+                {
+                    return;
+                }
+
+                _windowHeight = value;
+                RaisePropertyChanged("WindowHeight");
+                if (_settings != null)
+                {
+                    _settings.Set("launch.windowHeight", value);
+                }
+            }
+        }
+
+        public bool Fullscreen
+        {
+            get { return _fullscreen; }
+            set
+            {
+                if (_fullscreen == value)
+                {
+                    return;
+                }
+
+                _fullscreen = value;
+                RaisePropertyChanged("Fullscreen");
+                if (_settings != null)
+                {
+                    _settings.Set("launch.fullscreen", value);
+                }
+            }
+        }
+
+        public bool IsLaunching
+        {
+            get { return _isLaunching; }
+            private set
+            {
+                if (_isLaunching == value)
+                {
+                    return;
+                }
+
+                _isLaunching = value;
+                RaisePropertyChanged("IsLaunching");
+                RaisePropertyChanged("LaunchButtonText");
+            }
+        }
+
+        public string StatusText
+        {
+            get { return _statusText; }
+            private set
+            {
+                if (_statusText == value)
+                {
+                    return;
+                }
+
+                _statusText = value;
+                RaisePropertyChanged("StatusText");
+            }
+        }
+
+        public async Task LaunchAsync()
+        {
+            if (IsLaunching)
+            {
+                return;
+            }
+
+            if (SelectedVersion == null)
+            {
+                await ShowError(L.Ui.HomeNoVersion).ConfigureAwait(false);
+                return;
+            }
+
+            if (SelectedAccount == null)
+            {
+                await ShowError(L.Ui.HomeNoAccount).ConfigureAwait(false);
+                return;
+            }
+
+            IsLaunching = true;
+            IsPreparing = true;
+            GameLog = string.Empty;
+            _launchCts = new CancellationTokenSource();
+            try
+            {
+                LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(false);
+                _launchCts.Token.ThrowIfCancellationRequested();
+                RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options).ConfigureAwait(false);
+                _runningGame = game;
+                game.OutputLine += AppendGameLog;
+                IsPreparing = false;
+                IsGameRunning = true;
+                int code = await game.ExitCode.ConfigureAwait(false);
+                game.OutputLine -= AppendGameLog;
+                if (code != 0)
+                {
+                    CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.GameDir);
+                    await _dialogs.ShowCrashAsync(report).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                StatusText = L.Ui.HomeLaunchCancelled;
+            }
+            catch (Exception ex)
+            {
+                MoonLauncher.Core.Logging.Log.Error("game launch failed: " + ex);
+                await ShowError(L.Launch.StartFailed).ConfigureAwait(false);
+            }
+            finally
+            {
+                IsPreparing = false;
+                IsGameRunning = false;
+                _runningGame = null;
+                if (_launchCts != null)
+                {
+                    _launchCts.Dispose();
+                    _launchCts = null;
+                }
+
+                IsLaunching = false;
+            }
+        }
+
+        public async Task ExportScriptAsync()
+        {
+            if (SelectedVersion == null)
+            {
+                await ShowError(L.Ui.HomeNoVersion).ConfigureAwait(false);
+                return;
+            }
+
+            bool confirmed = await _dialogs.ShowConfirmAsync(L.Ui.ScriptExportTitle, L.Ui.ScriptExportWarning).ConfigureAwait(false);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            // Windows 批处理与 Unix shell 的转义规则不同，扩展名随脚本风格
+            bool windowsStyle = PlatformInfo.IsWindows;
+            string extension = windowsStyle ? ".bat" : ".sh";
+            string path = await _filePicker.SaveFileAsync("launch-" + SelectedVersion.Id + extension).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try
+            {
+                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None).ConfigureAwait(false);
+                var startInfo = _launcher.BuildStartInfo(plan.Info, plan.Session, plan.Java, plan.Options);
+                _launcher.ExportScript(startInfo, path, windowsStyle);
+                StatusText = string.Format(L.Ui.HomeExportDone, path);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+        }
+
+        protected override void RefreshLocalized()
+        {
+            RaisePropertyChanged("Title");
+            RaisePropertyChanged("VersionLabel");
+            RaisePropertyChanged("AccountLabel");
+            RaisePropertyChanged("MemoryLabel");
+            RaisePropertyChanged("SelectedAccountTypeLabel");
+            RaisePropertyChanged("VersionSearchHint");
+            RaisePropertyChanged("VersionSettingsLabel");
+            RaisePropertyChanged("NewAccountLabel");
+            RaisePropertyChanged("OpenGameFolderLabel");
+            RaisePropertyChanged("KillGameLabel");
+            RaisePropertyChanged("CancelLaunchLabel");
+            RaisePropertyChanged("NewsTitle");
+            RaisePropertyChanged("NewsActionLabel");
+            RaisePropertyChanged("NewsDescription");
+            RaisePropertyChanged("LaunchButtonText");
+            RaisePropertyChanged("ExportScriptLabel");
+            RaisePropertyChanged("StatusText");
+        }
+
+        public void RefreshInstalledVersions()
+        {
+            List<InstalledVersion> versions = _repo.ListInstalled();
+            Versions = versions;
+            string selectedId = _settings == null ? string.Empty : _settings.GetString(SelectedVersionKey, string.Empty);
+            _selectedVersion = null;
+            for (int i = 0; i < versions.Count; i++)
+            {
+                if (string.Equals(versions[i].Id, selectedId, StringComparison.Ordinal))
+                {
+                    _selectedVersion = versions[i];
+                    break;
+                }
+            }
+
+            if (_selectedVersion == null && versions.Count > 0)
+            {
+                _selectedVersion = versions[0];
+            }
+
+            RaisePropertyChanged("SelectedVersion");
+            ApplyVersionFilter();
+        }
+
+        private void ApplyVersionFilter()
+        {
+            string term = VersionSearchText.Trim();
+            var rows = new List<InstalledVersion>();
+            for (int i = 0; i < Versions.Count; i++)
+            {
+                if (term.Length == 0 || Versions[i].Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    rows.Add(Versions[i]);
+                }
+            }
+
+            FilteredVersions = rows;
+        }
+
+        private void RefreshAccounts()
+        {
+            Accounts = _accounts.Store.List();
+            _selectedAccount = _accounts.SelectedAccount;
+            RaisePropertyChanged("SelectedAccount");
+                RaisePropertyChanged("SelectedAccountTypeLabel");
+        }
+
+        private void OnAccountsChanged()
+        {
+            _dispatcher.Post(RefreshAccounts);
+        }
+
+        private void NavigateTo(string pageKey)
+        {
+            IsAccountMenuOpen = false;
+            if (_navigation != null)
+            {
+                _navigation.NavigateTo(pageKey);
+            }
+        }
+
+        private void CancelLaunch()
+        {
+            if (_launchCts != null)
+            {
+                _launchCts.Cancel();
+            }
+        }
+
+        private void KillGame()
+        {
+            if (_runningGame != null)
+            {
+                _runningGame.Kill();
+            }
+        }
+
+        private void AppendGameLog(string line)
+        {
+            _dispatcher.Post(() =>
+            {
+                string next = GameLog.Length == 0 ? line : GameLog + Environment.NewLine + line;
+                if (next.Length > 262144)
+                {
+                    next = next.Substring(next.Length - 131072);
+                }
+
+                GameLog = next;
+            });
+        }
+
+        private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken)
+        {
+            VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
+            IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);
+            string java = await _java.ResolveAsync(info, null, cancellationToken).ConfigureAwait(false);
+            var options = new LaunchOptions
+            {
+                MemoryMb = MemoryMb,
+                WindowWidth = WindowWidth,
+                WindowHeight = WindowHeight,
+                Fullscreen = Fullscreen,
+            };
+            return new LaunchPlan { Info = info, Session = session, Java = java, Options = options };
+        }
+
+        private Task ShowError(string message)
+        {
+            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, message);
+        }
+
+        private sealed class LaunchPlan
+        {
+            public VersionInfo Info { get; set; }
+
+            public IGameSession Session { get; set; }
+
+            public string Java { get; set; }
+
+            public LaunchOptions Options { get; set; }
+        }
+    }
+}

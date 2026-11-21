@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Localization;
+
+namespace MoonLauncher.ViewModels.Settings
+{
+    public sealed partial class SettingsViewModel
+    {
+        private IList<JavaRuntimeOption> _javaRuntimes;
+        private string _jvmArguments;
+        private string _gameArguments;
+        private bool _bmclapiEnabled;
+        private bool _mcimEnabled;
+        private string _updateSources;
+
+        public IList<JavaRuntimeOption> JavaRuntimes
+        {
+            get { return _javaRuntimes; }
+            private set
+            {
+                _javaRuntimes = value ?? new List<JavaRuntimeOption>();
+                RaisePropertyChanged("JavaRuntimes");
+            }
+        }
+
+        public string JvmArguments
+        {
+            get { return _jvmArguments; }
+            set
+            {
+                value = value ?? string.Empty;
+                if (_jvmArguments == value)
+                {
+                    return;
+                }
+
+                _jvmArguments = value;
+                RaisePropertyChanged("JvmArguments");
+                RaisePropertyChanged("JvmArgs");
+                _settings.Set("launch.jvmArgs", value);
+            }
+        }
+
+        public string JvmArgs
+        {
+            get { return JvmArguments; }
+            set { JvmArguments = value; }
+        }
+
+        public string GameArguments
+        {
+            get { return _gameArguments; }
+            set
+            {
+                value = value ?? string.Empty;
+                if (_gameArguments == value)
+                {
+                    return;
+                }
+
+                _gameArguments = value;
+                RaisePropertyChanged("GameArguments");
+                RaisePropertyChanged("GameArgs");
+                _settings.Set("launch.gameArgs", value);
+            }
+        }
+
+        public string GameArgs
+        {
+            get { return GameArguments; }
+            set { GameArguments = value; }
+        }
+
+        public bool BmclapiEnabled
+        {
+            get { return _bmclapiEnabled; }
+            set
+            {
+                if (_bmclapiEnabled == value)
+                {
+                    return;
+                }
+
+                _bmclapiEnabled = value;
+                RaisePropertyChanged("BmclapiEnabled");
+                _settings.Set("mirrors.bmclapi", value);
+            }
+        }
+
+        public bool McimEnabled
+        {
+            get { return _mcimEnabled; }
+            set
+            {
+                if (_mcimEnabled == value)
+                {
+                    return;
+                }
+
+                _mcimEnabled = value;
+                RaisePropertyChanged("McimEnabled");
+                _settings.Set("mirrors.mcim", value);
+            }
+        }
+
+        public string UpdateSources
+        {
+            get { return _updateSources; }
+            set
+            {
+                value = value ?? string.Empty;
+                if (_updateSources == value)
+                {
+                    return;
+                }
+
+                _updateSources = value;
+                RaisePropertyChanged("UpdateSources");
+                RaisePropertyChanged("ExtraUpdateSources");
+                _settings.Set("updates.sources", value);
+            }
+        }
+
+        public string ExtraUpdateSources
+        {
+            get { return UpdateSources; }
+            set { UpdateSources = value; }
+        }
+
+        public RelayCommand RestoreAutomaticJavaCommand { get; private set; }
+
+        public AsyncRelayCommand ScanJavaCommand { get; private set; }
+
+        public AsyncRelayCommand AddJavaCommand { get; private set; }
+
+        public AsyncRelayCommand DownloadJavaCommand { get; private set; }
+
+        public RelayCommand ResetArgumentsCommand { get; private set; }
+
+        public string RestoreAutomaticJavaText { get { return L.SettingsUi.RestoreAutomaticJava; } }
+        public string ScanJavaText { get { return L.SettingsUi.ScanJava; } }
+        public string AddJavaText { get { return L.SettingsUi.AddJava; } }
+        public string DownloadJavaText { get { return L.SettingsUi.DownloadJava; } }
+        public string GlobalJavaLabel { get { return L.SettingsUi.GlobalJava; } }
+        public string JvmArgumentsLabel { get { return L.SettingsUi.JvmArguments; } }
+        public string GameArgumentsLabel { get { return L.SettingsUi.GameArguments; } }
+        public string ResetArgumentsText { get { return L.SettingsUi.ResetArguments; } }
+        public string BmclapiLabel { get { return L.SettingsUi.Bmclapi; } }
+        public string McimLabel { get { return L.SettingsUi.Mcim; } }
+        public string UpdateSourcesLabel { get { return L.SettingsUi.UpdateSources; } }
+
+        public async Task ScanJavaAsync()
+        {
+            if (_java == null)
+            {
+                return;
+            }
+
+            try
+            {
+                IList<JavaRuntimeOption> runtimes = await _java.ScanJavaAsync().ConfigureAwait(false);
+                ReplaceJavaRuntimes(runtimes);
+                SetOperationFailed(false);
+            }
+            catch (Exception)
+            {
+                SetOperationFailed(true);
+            }
+        }
+
+        public async Task AddJavaAsync()
+        {
+            if (_filePicker == null)
+            {
+                return;
+            }
+
+            try
+            {
+                string path = await _filePicker.PickFileAsync(L.SettingsUi.JavaFileFilter).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(path))
+                {
+                    AddJavaRuntime(new JavaRuntimeOption(path, path));
+                    JavaPath = path;
+                }
+
+                SetOperationFailed(false);
+            }
+            catch (Exception)
+            {
+                SetOperationFailed(true);
+            }
+        }
+
+        public async Task DownloadJavaAsync()
+        {
+            if (_java == null)
+            {
+                return;
+            }
+
+            try
+            {
+                JavaRuntimeOption runtime = await _java.DownloadJavaAsync().ConfigureAwait(false);
+                if (runtime == null || string.IsNullOrEmpty(runtime.Path))
+                {
+                    SetOperationFailed(true);
+                    return;
+                }
+
+                AddJavaRuntime(runtime);
+                JavaPath = runtime.Path;
+                SetOperationFailed(false);
+            }
+            catch (Exception)
+            {
+                SetOperationFailed(true);
+            }
+        }
+
+        private void InitializeAdvancedSettings()
+        {
+            _jvmArguments = _settings.GetString("launch.jvmArgs", string.Empty);
+            _gameArguments = _settings.GetString("launch.gameArgs", string.Empty);
+            _bmclapiEnabled = _settings.GetBool("mirrors.bmclapi", true);
+            _mcimEnabled = _settings.GetBool("mirrors.mcim", true);
+            _updateSources = _settings.GetString("updates.sources", string.Empty);
+            ReplaceJavaRuntimes(null);
+
+            RestoreAutomaticJavaCommand = new RelayCommand(() => JavaPath = string.Empty, null);
+            ScanJavaCommand = new AsyncRelayCommand(ScanJavaAsync, () => _java != null);
+            AddJavaCommand = new AsyncRelayCommand(AddJavaAsync, () => _filePicker != null);
+            DownloadJavaCommand = new AsyncRelayCommand(DownloadJavaAsync, () => _java != null);
+            ResetArgumentsCommand = new RelayCommand(() =>
+            {
+                JvmArguments = string.Empty;
+                GameArguments = string.Empty;
+            }, null);
+        }
+
+        private void ReplaceJavaRuntimes(IList<JavaRuntimeOption> runtimes)
+        {
+            var options = new List<JavaRuntimeOption>
+            {
+                new JavaRuntimeOption(L.SettingsUi.AutomaticJava, string.Empty),
+            };
+            if (runtimes != null)
+            {
+                foreach (JavaRuntimeOption runtime in runtimes)
+                {
+                    if (runtime != null && !string.IsNullOrEmpty(runtime.Path))
+                    {
+                        options.Add(runtime);
+                    }
+                }
+            }
+
+            JavaRuntimes = options;
+        }
+
+        private void AddJavaRuntime(JavaRuntimeOption runtime)
+        {
+            var runtimes = new List<JavaRuntimeOption>(JavaRuntimes);
+            for (int i = 1; i < runtimes.Count; i++)
+            {
+                if (string.Equals(runtimes[i].Path, runtime.Path, StringComparison.Ordinal))
+                {
+                    runtimes[i] = runtime;
+                    JavaRuntimes = runtimes;
+                    return;
+                }
+            }
+
+            runtimes.Add(runtime);
+            JavaRuntimes = runtimes;
+        }
+
+        private void RefreshAdvancedLabels()
+        {
+            RaisePropertyChanged("RestoreAutomaticJavaText");
+            RaisePropertyChanged("ScanJavaText");
+            RaisePropertyChanged("AddJavaText");
+            RaisePropertyChanged("DownloadJavaText");
+            RaisePropertyChanged("GlobalJavaLabel");
+            RaisePropertyChanged("JvmArgumentsLabel");
+            RaisePropertyChanged("GameArgumentsLabel");
+            RaisePropertyChanged("ResetArgumentsText");
+            RaisePropertyChanged("BmclapiLabel");
+            RaisePropertyChanged("McimLabel");
+            RaisePropertyChanged("UpdateSourcesLabel");
+            ReplaceJavaRuntimes(JavaRuntimes);
+        }
+    }
+}
