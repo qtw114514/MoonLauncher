@@ -56,6 +56,27 @@ namespace MoonLauncher.Core.Localization
             public static string Minecraft { get { return Localizer.Get(_culture, "content.ui.minecraft"); } }
             public static string ImportModpackFile { get { return Localizer.Get(_culture, "content.ui.importModpackFile"); } }
 
+
+            public static string ImportAddedToast { get { return Localizer.Get(_culture, "content.ui.importAddedToast"); } }
+
+            public static string InstallAddedToast { get { return Localizer.Get(_culture, "content.ui.installAddedToast"); } }
+
+            public static string DetailTitle { get { return Localizer.Get(_culture, "content.ui.detailTitle"); } }
+
+            public static string DetailDownloads { get { return Localizer.Get(_culture, "content.ui.detailDownloads"); } }
+
+            public static string DetailVersions { get { return Localizer.Get(_culture, "content.ui.detailVersions"); } }
+
+            public static string DetailLoader { get { return Localizer.Get(_culture, "content.ui.detailLoader"); } }
+
+            public static string DetailUpdated { get { return Localizer.Get(_culture, "content.ui.detailUpdated"); } }
+
+            public static string DetailNoteFormat { get { return Localizer.Get(_culture, "content.ui.detailNoteFormat"); } }
+
+            public static string DetailNotePrefix { get { return Localizer.Get(_culture, "content.ui.detailNotePrefix"); } }
+
+            public static string DetailNoteSuffix { get { return Localizer.Get(_culture, "content.ui.detailNoteSuffix"); } }
+
             public static string ImportDialogTitle { get { return Localizer.Get(_culture, "content.ui.importDialogTitle"); } }
 
             public static string ImportPathLabel { get { return Localizer.Get(_culture, "content.ui.importPathLabel"); } }

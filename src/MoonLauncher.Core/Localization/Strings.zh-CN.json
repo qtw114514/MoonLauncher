@@ -473,7 +473,17 @@
       "importPathPlaceholder": "例如 D:\\Downloads\\example.mrpack",
       "importPathRequired": "请先填写整合包文件路径",
       "importCancel": "取消",
-      "importConfirm": "导入"
+      "importConfirm": "导入",
+      "detailTitle": "资源详情",
+      "detailDownloads": "下载量",
+      "detailVersions": "适配版本",
+      "detailLoader": "加载器",
+      "detailUpdated": "最近更新",
+      "detailNoteFormat": "将安装到 {0}，不会影响当前启动实例。",
+      "importAddedToast": "已添加导入任务",
+      "installAddedToast": "已添加：{0}",
+      "detailNotePrefix": "将安装到 ",
+      "detailNoteSuffix": "，不会影响当前启动实例。"
     }
   },
   "ui": {

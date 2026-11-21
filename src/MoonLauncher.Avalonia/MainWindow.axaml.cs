@@ -95,6 +95,7 @@ namespace MoonLauncher.Avalonia
                 _entries.Add(entry);
             }
 
+            EnsurePlatformShortcuts(viewModel);
             HookDialogFocus(viewModel);
             Dispatcher.UIThread.Post(UpdateTabPill, DispatcherPriority.Loaded);
         }
@@ -272,6 +273,32 @@ namespace MoonLauncher.Avalonia
                     previous.Focus();
                 }
             }
+        }
+
+        // 设计稿展示 ⌘K；Windows/Linux 保留 Ctrl+K
+        private void EnsurePlatformShortcuts(MainViewModel viewModel)
+        {
+            if (!MoonLauncher.Core.Platform.PlatformInfo.IsMac)
+            {
+                return;
+            }
+
+            for (int i = 0; i < KeyBindings.Count; i++)
+            {
+                KeyBinding existing = KeyBindings[i];
+                if (existing.Gesture != null && existing.Gesture.KeyModifiers == KeyModifiers.Meta
+                    && existing.Gesture.Key == Key.K)
+                {
+                    existing.Command = viewModel.OpenSearchCommand;
+                    return;
+                }
+            }
+
+            KeyBindings.Add(new KeyBinding
+            {
+                Gesture = new KeyGesture(Key.K, KeyModifiers.Meta),
+                Command = viewModel.OpenSearchCommand,
+            });
         }
 
         private void OnEntryPropertyChanged(object sender, PropertyChangedEventArgs args)

@@ -53,6 +53,7 @@ namespace MoonLauncher.ViewModels.Content
         private bool _isLoadingDetails;
         private bool _isInstalling;
         private bool _isDetailsOpen;
+        private bool _isDetailDialogOpen;
         private int _installPercent;
         private int _searchSequence;
         private int _detailsSequence;
@@ -181,6 +182,9 @@ namespace MoonLauncher.ViewModels.Content
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
             SearchCommand = new AsyncRelayCommand(SearchAsync, () => !IsGameSection);
             OpenDetailsCommand = new AsyncRelayCommand(parameter => OpenDetailsAsync(parameter as SearchHit), parameter => parameter is SearchHit);
+            OpenDetailDialogCommand = new RelayCommand(parameter => OpenDetailDialog(parameter as SearchHit), parameter => parameter is SearchHit);
+            CloseDetailDialogCommand = new RelayCommand(CloseDetailDialog, null);
+            InstallDetailCommand = new AsyncRelayCommand(InstallFromDetailAsync, null);
             CloseDetailsCommand = new RelayCommand(CloseDetails, null);
             InstallCommand = new AsyncRelayCommand(InstallSelectedAsync, () => SelectedFile != null && SelectedTarget != null && !IsInstalling);
             CancelInstallCommand = new RelayCommand(CancelInstall, () => IsInstalling);
@@ -233,6 +237,79 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand SelectSectionCommand { get; private set; }
         public AsyncRelayCommand SearchCommand { get; private set; }
         public AsyncRelayCommand OpenDetailsCommand { get; private set; }
+        public RelayCommand OpenDetailDialogCommand { get; private set; }
+        public RelayCommand CloseDetailDialogCommand { get; private set; }
+        public AsyncRelayCommand InstallDetailCommand { get; private set; }
+
+        public bool IsDetailDialogOpen
+        {
+            get { return _isDetailDialogOpen; }
+            private set
+            {
+                if (_isDetailDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isDetailDialogOpen = value;
+                RaisePropertyChanged("IsDetailDialogOpen");
+            }
+        }
+
+        public string DetailDialogTitle { get { return L.ContentUi.DetailTitle; } }
+        public string DetailDownloadsLabel { get { return L.ContentUi.DetailDownloads; } }
+        public string DetailVersionsLabel { get { return L.ContentUi.DetailVersions; } }
+        public string DetailLoaderLabel { get { return L.ContentUi.DetailLoader; } }
+        public string DetailUpdatedLabel { get { return L.ContentUi.DetailUpdated; } }
+        public string DetailNoteFormat { get { return L.ContentUi.DetailNoteFormat; } }
+        public string DetailCloseLabel { get { return L.ContentUi.Close; } }
+        public string DetailInstallLabel { get { return L.ContentUi.Install; } }
+
+        public string DetailTargetSummary
+        {
+            get
+            {
+                ContentTarget target = SelectedTarget;
+                if (target == null)
+                {
+                    return string.Empty;
+                }
+
+                string loader;
+                switch (target.Loader)
+                {
+                    case VersionLoader.Fabric:
+                        loader = L.Versions.LoaderFabric;
+                        break;
+                    case VersionLoader.Forge:
+                        loader = L.Versions.LoaderForge;
+                        break;
+                    case VersionLoader.NeoForge:
+                        loader = L.Versions.LoaderNeoForge;
+                        break;
+                    case VersionLoader.Quilt:
+                        loader = L.Versions.LoaderQuilt;
+                        break;
+                    case VersionLoader.OptiFine:
+                        loader = L.Versions.LoaderOptiFine;
+                        break;
+                    default:
+                        loader = L.Versions.LoaderVanilla;
+                        break;
+                }
+
+                return target.McVersion + " · " + loader;
+            }
+        }
+
+        public string DetailNotePrefix { get { return L.ContentUi.DetailNotePrefix; } }
+
+        public string DetailNoteSuffix { get { return L.ContentUi.DetailNoteSuffix; } }
+
+        public string DetailNoteText
+        {
+            get { return string.Format(L.ContentUi.DetailNoteFormat, DetailTargetSummary); }
+        }
         public RelayCommand CloseDetailsCommand { get; private set; }
         public AsyncRelayCommand InstallCommand { get; private set; }
         public RelayCommand CancelInstallCommand { get; private set; }
@@ -995,16 +1072,6 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             IsDetailDialogOpen = false;
-            if (ToastRequested != null)
-            {
-                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
             if (SelectedFile == null)
             {
                 await OpenDetailsAsync(hit).ConfigureAwait(false);

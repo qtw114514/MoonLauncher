@@ -101,7 +101,7 @@
                          Text="{Binding GlobalSearchText, Mode=TwoWay}"
                          Watermark="{Binding SearchHint}" />
                 <Border Grid.Column="2" Classes="search-kbd">
-                  <TextBlock Text="⌘K" />
+                  <TextBlock Text="{Binding SearchShortcutLabel}" />
                 </Border>
               </Grid>
             </Border>
@@ -373,6 +373,104 @@
                     Command="{Binding Content.CloseImportDialogCommand}" />
             <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.ImportConfirmLabel}"
                     Command="{Binding Content.ConfirmImportCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- 资源详情弹窗 -->
+    <Grid Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}"
+          IsHitTestVisible="{Binding Content.IsDetailDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" />
+      <Border Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.DetailDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseDetailDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Classes="dl-dialog-body">
+              <StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Classes="dl-res-icon dl-detail-icon">
+                    <Path Data="{Binding Content.SelectedSection, Converter={StaticResource SectionIconConverter}}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Classes="dl-detail-name" Text="{Binding Content.SelectedResult.Name}" />
+                    <TextBlock Classes="dl-detail-by">
+                      <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DetailByLineConverter}">
+                          <Binding Path="Content.SelectedResult.Author" />
+                          <Binding Path="Content.SelectedResult.Source" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="dl-detail-desc" Text="{Binding Content.SelectedResult.Description}" />
+
+                <Border Classes="dl-detail-facts">
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                    <Border Classes="dl-fact" Margin="0,0,1,1">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailDownloadsLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.Downloads, Converter={StaticResource DownloadsTextConverter}}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="dl-fact" Margin="0,0,0,1">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailVersionsLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Classes="dl-fact" Margin="0,0,1,0">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailLoaderLabel}" />
+                        <TextBlock Classes="dl-fact-value">
+                          <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource FirstNonEmptyConverter}">
+                              <Binding Path="Content.SelectedResult.LoaderLabel" />
+                              <Binding Path="Content.SelectedLoader.Label" />
+                            </MultiBinding>
+                          </TextBlock.Text>
+                        </TextBlock>
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Classes="dl-fact">
+                      <StackPanel>
+                        <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailUpdatedLabel}" />
+                        <TextBlock Classes="dl-fact-value"
+                                   Text="{Binding Content.SelectedResult.UpdatedAtUtc, StringFormat={}{0:yyyy-MM-dd}}" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+
+                <Border Classes="dl-note">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Path Classes="dl-note-icon" Data="{DynamicResource Icon.Info}" />
+                    <WrapPanel Grid.Column="1">
+                      <TextBlock Classes="dl-note-text" Text="{Binding Content.DetailNotePrefix}" />
+                      <TextBlock Classes="dl-note-text dl-note-strong" Text="{Binding Content.DetailTargetSummary}" />
+                      <TextBlock Classes="dl-note-text" Text="{Binding Content.DetailNoteSuffix}" />
+                    </WrapPanel>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.DetailCloseLabel}"
+                    Command="{Binding Content.CloseDetailDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.DetailInstallLabel}"
+                    Command="{Binding Content.InstallDetailCommand}" />
           </StackPanel>
         </Grid>
       </Border>

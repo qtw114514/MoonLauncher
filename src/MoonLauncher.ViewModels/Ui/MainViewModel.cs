@@ -143,6 +143,11 @@ namespace MoonLauncher.ViewModels.Ui
             get { return L.App.StatusReady; }
         }
 
+        public string SearchShortcutLabel
+        {
+            get { return MoonLauncher.Core.Platform.PlatformInfo.IsMac ? "⌘K" : "Ctrl K"; }
+        }
+
         public bool HasSearchText
         {
             get { return !string.IsNullOrEmpty(_globalSearchText); }
@@ -423,6 +428,11 @@ namespace MoonLauncher.ViewModels.Ui
             if (Content != null && Content.IsImportDialogOpen)
             {
                 Content.CloseImportDialog();
+            }
+
+            if (Content != null && Content.IsDetailDialogOpen)
+            {
+                Content.CloseDetailDialog();
             }
         }
 

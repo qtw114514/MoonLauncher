@@ -16,6 +16,8 @@ namespace MoonLauncher.Core.Content
 
         public string Description { get; set; }
 
+        public string LoaderLabel { get; set; }
+
         public long Downloads { get; set; }
 
         public string IconUrl { get; set; }

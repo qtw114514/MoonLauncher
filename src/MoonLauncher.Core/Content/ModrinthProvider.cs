@@ -247,8 +247,37 @@ namespace MoonLauncher.Core.Content
                 UpdatedAtUtc = ParseTime(JsonFields.String(hit, "date_modified")),
                 CreatedAtUtc = ParseTime(JsonFields.String(hit, "date_created")),
             };
+            result.LoaderLabel = ParseLoaderLabel(hit["categories"]);
             AppendStrings(result.GameVersions, hit["versions"]);
             return result;
+        }
+
+        private static string ParseLoaderLabel(JNode categories)
+        {
+            if (categories == null || categories.Type != JNodeType.Array)
+            {
+                return string.Empty;
+            }
+
+            for (int i = 0; i < categories.Count; i++)
+            {
+                string value = categories.Get(i) == null ? string.Empty : categories.Get(i).AsString();
+                switch (value)
+                {
+                    case "fabric":
+                        return L.Versions.LoaderFabric;
+                    case "forge":
+                        return L.Versions.LoaderForge;
+                    case "neoforge":
+                        return L.Versions.LoaderNeoForge;
+                    case "quilt":
+                        return L.Versions.LoaderQuilt;
+                    case "optifine":
+                        return L.Versions.LoaderOptiFine;
+                }
+            }
+
+            return string.Empty;
         }
 
         private static ProjectFileEntry ParseVersion(JNode version)

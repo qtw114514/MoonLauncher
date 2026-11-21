@@ -473,7 +473,17 @@
       "importPathPlaceholder": "e.g. D:\\Downloads\\example.mrpack",
       "importPathRequired": "Enter a modpack file path first",
       "importCancel": "Cancel",
-      "importConfirm": "Import"
+      "importConfirm": "Import",
+      "detailTitle": "Resource details",
+      "detailDownloads": "Downloads",
+      "detailVersions": "Game version",
+      "detailLoader": "Loader",
+      "detailUpdated": "Updated",
+      "detailNoteFormat": "Installs to {0}; the current instance is not changed.",
+      "importAddedToast": "Import task added",
+      "installAddedToast": "Added: {0}",
+      "detailNotePrefix": "Installs to ",
+      "detailNoteSuffix": "; the current instance is not changed."
     }
   },
   "ui": {

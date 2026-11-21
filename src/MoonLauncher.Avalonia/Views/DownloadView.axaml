@@ -256,11 +256,14 @@
                               </Border>
                               <TextBlock Classes="dl-tag-text" Text="{Binding Downloads, Converter={StaticResource DownloadsTextConverter}}" />
                               <TextBlock Classes="dl-tag-text" Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                              <TextBlock Classes="dl-tag-text" Text="{Binding LoaderLabel}"
+                                         IsVisible="{Binding LoaderLabel, Converter={StaticResource StringNotEmptyConverter}}" />
                             </StackPanel>
                           </StackPanel>
                           <StackPanel Grid.Column="2" Spacing="6" Margin="12,0,0,0">
                             <Button Classes="dl-mini" Content="{Binding $parent[UserControl].DataContext.Content.DetailsLabel}"
-                                    Command="{Binding $parent[UserControl].DataContext.Content.OpenDetailsCommand}" />
+                                    Command="{Binding $parent[UserControl].DataContext.Content.OpenDetailDialogCommand}"
+                                    CommandParameter="{Binding}" />
                             <Button Classes="dl-get" Command="{Binding $parent[UserControl].DataContext.Content.InstallCommand}">
                               <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Path Classes="dl-get-icon" Data="{DynamicResource Icon.Download}" />

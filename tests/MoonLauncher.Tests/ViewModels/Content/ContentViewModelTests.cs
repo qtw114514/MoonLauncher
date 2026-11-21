@@ -316,6 +316,35 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
 
+
+        [Fact]
+        public void OpenDetailDialogSelectsResultAndCloses()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            var hit = new SearchHit
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = "sodium",
+                Name = "Sodium",
+                Author = "jellysquid3",
+                Description = "Rendering engine",
+                Downloads = 32800000,
+            };
+
+            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
+
+            Assert.True(harness.ViewModel.IsDetailDialogOpen);
+            Assert.Same(hit, harness.ViewModel.SelectedResult);
+            Assert.Contains(target.McVersion, harness.ViewModel.DetailNoteText);
+
+            harness.ViewModel.CloseDetailDialogCommand.Execute(null);
+
+            Assert.False(harness.ViewModel.IsDetailDialogOpen);
+        }
+
         [Fact]
         public async Task ConfirmImportWithoutPathKeepsDialogOpenAndFlagsError()
         {

@@ -34,6 +34,23 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(new[] { "1.20.1", "1.20" }, hit.GameVersions);
         }
 
+
+        [Fact]
+        public async Task SearchParsesLoaderCategory()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"],[\"versions:1.20.1\"]]");
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.modrinth.com/v2/search?limit=20&query=sodium&facets=" + facets] =
+                "{\"hits\":[{\"project_id\":\"AABBCC\",\"title\":\"Sodium\",\"author\":\"jellysquid\","
+                + "\"description\":\"render\",\"downloads\":10,\"versions\":[\"1.20.1\"],"
+                + "\"categories\":[\"fabric\",\"optimization\"]}],\"total_hits\":1}";
+            var provider = new ModrinthProvider(fake);
+
+            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, CancellationToken.None);
+
+            Assert.Equal("Fabric", Assert.Single(hits).LoaderLabel);
+        }
+
         [Fact]
         public async Task SearchWithoutGameVersionOmitsVersionFacet()
         {
