@@ -50,7 +50,8 @@ namespace MoonLauncher.ViewModels
             RaiseCanExecuteChanged();
             try
             {
-                await _execute(parameter).ConfigureAwait(false);
+                // CanExecuteChanged 的订阅者是 UI 控件，续体必须回到调用线程
+                await _execute(parameter);
             }
             finally
             {
