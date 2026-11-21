@@ -138,6 +138,38 @@ namespace MoonLauncher.Tests.Ui.Maintenance
             Assert.True(results[2].IsReachable);
         }
 
+
+        [Fact]
+        public void CrashReportsAreListedNewestFirst()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            string reports = Path.Combine(gameDir, "crash-reports");
+            Directory.CreateDirectory(reports);
+            string older = Path.Combine(reports, "crash-old.txt");
+            string newer = Path.Combine(reports, "crash-new.txt");
+            File.WriteAllText(older, "old");
+            File.WriteAllText(newer, "new");
+            File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-2));
+            File.SetLastWriteTimeUtc(newer, DateTime.UtcNow.AddHours(-1));
+            var service = new MaintenanceService(new GatedHttpClient(), new CrashAnalyzer(), _dir, gameDir);
+
+            IList<string> listed = service.ListCrashReports();
+
+            Assert.Equal(2, listed.Count);
+            Assert.Equal(newer, listed[0]);
+            Assert.Equal(older, listed[1]);
+        }
+
+        [Fact]
+        public void MissingCrashReportDirectoryReturnsEmptyList()
+        {
+            string gameDir = Path.Combine(_dir, "empty-game");
+            Directory.CreateDirectory(gameDir);
+            var service = new MaintenanceService(new GatedHttpClient(), new CrashAnalyzer(), _dir, gameDir);
+
+            Assert.Empty(service.ListCrashReports());
+        }
+
         private MaintenanceService CreateService(IHttpClient http)
         {
             return new MaintenanceService(http, new CrashAnalyzer(), _dir);

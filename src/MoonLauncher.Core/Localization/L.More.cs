@@ -9,6 +9,14 @@ namespace MoonLauncher.Core.Localization
             public static string MaintenanceDescription { get { return Localizer.Get(_culture, "more.maintenance.description"); } }
             public static string AnalyzeCrashTitle { get { return Localizer.Get(_culture, "more.analyzeCrash.title"); } }
             public static string AnalyzeCrashDescription { get { return Localizer.Get(_culture, "more.analyzeCrash.description"); } }
+            public static string CrashDialogTitle { get { return Localizer.Get(_culture, "more.crashDialogTitle"); } }
+            public static string CrashSelectLabel { get { return Localizer.Get(_culture, "more.crashSelectLabel"); } }
+            public static string CrashNote { get { return Localizer.Get(_culture, "more.crashNote"); } }
+            public static string CrashNoReports { get { return Localizer.Get(_culture, "more.crashNoReports"); } }
+            public static string CrashAdviceTitle { get { return Localizer.Get(_culture, "more.crashAdviceTitle"); } }
+            public static string CrashAdviceTag { get { return Localizer.Get(_culture, "more.crashAdviceTag"); } }
+            public static string CrashAdviceText { get { return Localizer.Get(_culture, "more.crashAdviceText"); } }
+            public static string CrashPick { get { return Localizer.Get(_culture, "more.crashPick"); } }
             public static string AnalyzeCrashButton { get { return Localizer.Get(_culture, "more.analyzeCrash.button"); } }
             public static string LauncherLogDescription { get { return Localizer.Get(_culture, "more.launcherLog.description"); } }
             public static string ViewLogButton { get { return Localizer.Get(_culture, "more.launcherLog.button"); } }

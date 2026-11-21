@@ -600,9 +600,9 @@
     </Grid>
 
     <!-- 分析崩溃日志弹窗 -->
-    <Grid x:Name="CrashLayer" Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
+    <Grid Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" />
+      <Border Classes="dl-dialog" Width="560" MaxHeight="560">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding More.CrashDialogTitle}" />
@@ -648,93 +648,6 @@
                     Command="{Binding More.PickCrashFileCommand}" />
             <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.CrashDoneLabel}"
                     Command="{Binding More.ConfirmCrashAnalysisCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-    </Grid>
-
-    <!-- 添加自定义镜像弹窗 -->
-    <Grid x:Name="MirrorLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsMirrorDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
-        <Grid RowDefinitions="Auto,Auto,Auto">
-          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.MirrorDialogTitle}" />
-            <Button Classes="dl-x" Command="{Binding Settings.CloseMirrorDialogCommand}">
-              <Path Data="{DynamicResource Icon.Close}" />
-            </Button>
-          </Grid>
-          <Border Grid.Row="1" Classes="dl-dialog-body">
-            <StackPanel>
-              <StackPanel Spacing="6">
-                <TextBlock Classes="dl-field-label" Text="{Binding Settings.MirrorNameLabelText}" />
-                <Border Classes="input-wrap">
-                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.MirrorName, Mode=TwoWay}"
-                           Watermark="{Binding Settings.MirrorNamePlaceholderText}" />
-                </Border>
-              </StackPanel>
-              <StackPanel Spacing="6" Margin="0,12,0,0">
-                <TextBlock Classes="dl-field-label" Text="{Binding Settings.MirrorUrlLabelText}" />
-                <Border Classes="input-wrap">
-                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.MirrorUrl, Mode=TwoWay}"
-                           Watermark="{Binding Settings.MirrorUrlPlaceholderText}" />
-                </Border>
-                <TextBlock Classes="dl-field-error" IsVisible="{Binding Settings.HasMirrorUrlError}"
-                           Text="{Binding Settings.MirrorErrorText}" />
-              </StackPanel>
-              <Border Classes="st-note" Margin="0,12,0,0">
-                <Grid ColumnDefinitions="Auto,*">
-                  <Path Data="{DynamicResource Icon.Info}" />
-                  <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Settings.MirrorNoteText}" Margin="7,0,0,0" />
-                </Grid>
-              </Border>
-            </StackPanel>
-          </Border>
-          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
-            <Button Classes="dl-btn" Content="{Binding Settings.MirrorCancelLabel}"
-                    Command="{Binding Settings.CloseMirrorDialogCommand}" />
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.MirrorAddLabel}"
-                    Command="{Binding Settings.ConfirmMirrorCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-    </Grid>
-
-    <!-- 新建账号弹窗 -->
-    <Grid x:Name="NewAccountLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsNewAccountDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
-        <Grid RowDefinitions="Auto,Auto,Auto">
-          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.NewAccountTitle}" />
-            <Button Classes="dl-x" Command="{Binding Settings.CloseNewAccountDialogCommand}">
-              <Path Data="{DynamicResource Icon.Close}" />
-            </Button>
-          </Grid>
-          <Border Grid.Row="1" Classes="dl-dialog-body">
-            <StackPanel>
-              <StackPanel Spacing="6">
-                <TextBlock Classes="dl-field-label" Text="{Binding Settings.NewAccountNameLabelText}" />
-                <Border Classes="input-wrap">
-                  <TextBox Classes="dl-input" Height="36" Text="{Binding Settings.NewAccountName, Mode=TwoWay}"
-                           Watermark="{Binding Settings.NewAccountNamePlaceholderText}" />
-                </Border>
-                <TextBlock Classes="dl-field-error" IsVisible="{Binding Settings.HasNewAccountError}"
-                           Text="{Binding Settings.NewAccountErrorText}" />
-              </StackPanel>
-              <Border Classes="st-note" Margin="0,12,0,0">
-                <Grid ColumnDefinitions="Auto,*">
-                  <Path Data="{DynamicResource Icon.Info}" />
-                  <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Settings.NewAccountHintText}" Margin="7,0,0,0" />
-                </Grid>
-              </Border>
-            </StackPanel>
-          </Border>
-          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
-            <Button Classes="dl-btn" Content="{Binding Settings.NewAccountCancelText}"
-                    Command="{Binding Settings.CloseNewAccountDialogCommand}" />
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.NewAccountConfirmText}"
-                    Command="{Binding Settings.ConfirmNewAccountCommand}" />
           </StackPanel>
         </Grid>
       </Border>

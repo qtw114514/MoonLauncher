@@ -469,6 +469,11 @@ namespace MoonLauncher.ViewModels.Ui
                 Content.CloseDetailDialog();
             }
 
+            if (More != null && More.IsCrashDialogOpen)
+            {
+                More.CloseCrashDialog();
+            }
+
             if (More != null && More.IsLogDialogOpen)
             {
                 More.CloseLogDialog();

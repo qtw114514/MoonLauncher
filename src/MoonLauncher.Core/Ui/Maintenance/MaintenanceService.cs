@@ -22,6 +22,7 @@ namespace MoonLauncher.Core.Ui.Maintenance
 
         private readonly IHttpClient _http;
         private readonly CrashAnalyzer _crashAnalyzer;
+        private readonly string _gameDir;
 
         public MaintenanceService(IHttpClient http)
             : this(http, new CrashAnalyzer(), AppPaths.ConfigDir)
@@ -29,6 +30,11 @@ namespace MoonLauncher.Core.Ui.Maintenance
         }
 
         public MaintenanceService(IHttpClient http, CrashAnalyzer crashAnalyzer, string dataDirectory)
+            : this(http, crashAnalyzer, dataDirectory, AppPaths.GameDir)
+        {
+        }
+
+        public MaintenanceService(IHttpClient http, CrashAnalyzer crashAnalyzer, string dataDirectory, string gameDir)
         {
             if (http == null)
             {
@@ -45,8 +51,14 @@ namespace MoonLauncher.Core.Ui.Maintenance
                 throw new ArgumentNullException("dataDirectory");
             }
 
+            if (string.IsNullOrWhiteSpace(gameDir))
+            {
+                throw new ArgumentNullException("gameDir");
+            }
+
             _http = http;
             _crashAnalyzer = crashAnalyzer;
+            _gameDir = Path.GetFullPath(gameDir);
             DataDirectory = Path.GetFullPath(dataDirectory);
         }
 
@@ -55,6 +67,44 @@ namespace MoonLauncher.Core.Ui.Maintenance
         public Task<string> ReadLauncherLogAsync()
         {
             return Task.Run(() => ReadLauncherLog());
+        }
+
+        public IList<string> ListCrashReports()
+        {
+            var result = new List<string>();
+            string directory = Path.Combine(_gameDir, "crash-reports");
+            if (!Directory.Exists(directory))
+            {
+                return result;
+            }
+
+            var files = new List<FileInfo>();
+            string[] paths;
+            try
+            {
+                paths = Directory.GetFiles(directory, "*.txt");
+            }
+            catch (IOException)
+            {
+                return result;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < paths.Length; i++)
+            {
+                files.Add(new FileInfo(paths[i]));
+            }
+
+            files.Sort((left, right) => right.LastWriteTimeUtc.CompareTo(left.LastWriteTimeUtc));
+            for (int i = 0; i < files.Count && i < 20; i++)
+            {
+                result.Add(files[i].FullName);
+            }
+
+            return result;
         }
 
         public Task<CrashReport> AnalyzeCrashAsync(string filePath)

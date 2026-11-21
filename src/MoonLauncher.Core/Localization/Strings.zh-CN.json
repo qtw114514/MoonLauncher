@@ -721,7 +721,15 @@
     "sourceReachable": "可达",
     "sourceUnreachable": "连接失败",
     "copyDiagnostics": "复制诊断",
-    "logCopied": "诊断日志已复制到剪贴板"
+    "logCopied": "诊断日志已复制到剪贴板",
+    "crashDialogTitle": "分析崩溃日志",
+    "crashSelectLabel": "最近的崩溃报告",
+    "crashNote": "选择崩溃报告后点击「完成」，启动器会结合当前版本与 Mod 列表分析。",
+    "crashNoReports": "没有找到崩溃报告，可手动选择日志文件。",
+    "crashAdviceTitle": "建议检查",
+    "crashAdviceTag": "自动分析",
+    "crashAdviceText": "Java 版本是否匹配 · Mod 依赖是否完整 · 内存分配是否过低",
+    "crashPick": "手动选择"
   },
   "tasks": {
     "action": {

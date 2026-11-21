@@ -30,6 +30,9 @@ namespace MoonLauncher.ViewModels.Ui.More
         private object _statusArgument;
         private object _secondStatusArgument;
         private bool _isLogDialogOpen;
+        private bool _isCrashDialogOpen;
+        private IList<CrashReportOption> _crashReports = new List<CrashReportOption>();
+        private CrashReportOption _selectedCrashReport;
         private bool _isSourcesDialogOpen;
 
         public MoreViewModel(
@@ -82,6 +85,9 @@ namespace MoonLauncher.ViewModels.Ui.More
             _clipboard = clipboard;
 
             AnalyzeCrashCommand = new AsyncRelayCommand(AnalyzeCrashAsync, null);
+            CloseCrashDialogCommand = new RelayCommand(CloseCrashDialog, null);
+            ConfirmCrashAnalysisCommand = new AsyncRelayCommand(ConfirmCrashAnalysisAsync, null);
+            PickCrashFileCommand = new AsyncRelayCommand(PickCrashFileAsync, null);
             ViewLauncherLogCommand = new AsyncRelayCommand(ViewLauncherLogAsync, null);
             CleanCacheCommand = new AsyncRelayCommand(CleanCacheAsync, null);
             TestSourcesCommand = new AsyncRelayCommand(TestSourcesAsync, null);
@@ -97,6 +103,65 @@ namespace MoonLauncher.ViewModels.Ui.More
         }
 
         public AsyncRelayCommand AnalyzeCrashCommand { get; private set; }
+        public RelayCommand CloseCrashDialogCommand { get; private set; }
+        public AsyncRelayCommand ConfirmCrashAnalysisCommand { get; private set; }
+        public AsyncRelayCommand PickCrashFileCommand { get; private set; }
+
+        public bool IsCrashDialogOpen
+        {
+            get { return _isCrashDialogOpen; }
+            private set
+            {
+                if (_isCrashDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isCrashDialogOpen = value;
+                RaisePropertyChanged("IsCrashDialogOpen");
+            }
+        }
+
+        public IList<CrashReportOption> CrashReports
+        {
+            get { return _crashReports; }
+            private set
+            {
+                _crashReports = value ?? new List<CrashReportOption>();
+                RaisePropertyChanged("CrashReports");
+                RaisePropertyChanged("HasCrashReports");
+                RaisePropertyChanged("CrashNoteText");
+            }
+        }
+
+        public bool HasCrashReports
+        {
+            get { return _crashReports.Count > 0; }
+        }
+
+        public CrashReportOption SelectedCrashReport
+        {
+            get { return _selectedCrashReport; }
+            set
+            {
+                if (ReferenceEquals(_selectedCrashReport, value))
+                {
+                    return;
+                }
+
+                _selectedCrashReport = value;
+                RaisePropertyChanged("SelectedCrashReport");
+            }
+        }
+
+        public string CrashDialogTitle { get { return L.More.CrashDialogTitle; } }
+        public string CrashSelectLabel { get { return L.More.CrashSelectLabel; } }
+        public string CrashNoteText { get { return HasCrashReports ? L.More.CrashNote : L.More.CrashNoReports; } }
+        public string CrashAdviceTitle { get { return L.More.CrashAdviceTitle; } }
+        public string CrashAdviceTag { get { return L.More.CrashAdviceTag; } }
+        public string CrashAdviceText { get { return L.More.CrashAdviceText; } }
+        public string CrashPickLabel { get { return L.More.CrashPick; } }
+        public string CrashDoneLabel { get { return L.Ui.CommonDone; } }
 
         public AsyncRelayCommand ViewLauncherLogCommand { get; private set; }
 
@@ -157,6 +222,21 @@ namespace MoonLauncher.ViewModels.Ui.More
         public string CopyDiagnosticsLabel { get { return L.More.CopyDiagnostics; } }
 
         public RelayCommand BackToMoreCommand { get; private set; }
+
+        public sealed class CrashReportOption
+        {
+            internal CrashReportOption(string path)
+            {
+                Path = path;
+            }
+
+            public string Path { get; private set; }
+
+            public string FileName
+            {
+                get { return System.IO.Path.GetFileName(Path); }
+            }
+        }
 
         public string MaintenanceTitle { get { return L.More.MaintenanceTitle; } }
         public string MaintenanceDescription { get { return L.More.MaintenanceDescription; } }
@@ -316,16 +396,55 @@ namespace MoonLauncher.ViewModels.Ui.More
             SelectedSection = string.Equals(section, "tasks", StringComparison.Ordinal) ? "tasks" : "maintenance";
         }
 
-        public async Task AnalyzeCrashAsync()
+        public Task AnalyzeCrashAsync()
+        {
+            var options = new List<CrashReportOption>();
+            IList<string> paths = _maintenance.ListCrashReports();
+            for (int i = 0; i < paths.Count; i++)
+            {
+                options.Add(new CrashReportOption(paths[i]));
+            }
+
+            CrashReports = options;
+            SelectedCrashReport = options.Count > 0 ? options[0] : null;
+            IsCrashDialogOpen = true;
+            return Task.CompletedTask;
+        }
+
+        public void CloseCrashDialog()
+        {
+            IsCrashDialogOpen = false;
+        }
+
+        public async Task ConfirmCrashAnalysisAsync()
+        {
+            CrashReportOption option = SelectedCrashReport;
+            if (option == null)
+            {
+                await PickCrashFileAsync().ConfigureAwait(false);
+                return;
+            }
+
+            IsCrashDialogOpen = false;
+            await AnalyzeCrashFileAsync(option.Path).ConfigureAwait(false);
+        }
+
+        public async Task PickCrashFileAsync()
+        {
+            string path = await _filePicker.PickFileAsync(L.More.LogFileFilter).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            IsCrashDialogOpen = false;
+            await AnalyzeCrashFileAsync(path).ConfigureAwait(false);
+        }
+
+        private async Task AnalyzeCrashFileAsync(string path)
         {
             try
             {
-                string path = await _filePicker.PickFileAsync(L.More.LogFileFilter).ConfigureAwait(false);
-                if (string.IsNullOrEmpty(path))
-                {
-                    return;
-                }
-
                 var report = await _maintenance.AnalyzeCrashAsync(path).ConfigureAwait(false);
                 await _dialogs.ShowCrashAsync(report).ConfigureAwait(false);
             }

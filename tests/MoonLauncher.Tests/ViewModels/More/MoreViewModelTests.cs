@@ -13,28 +13,47 @@ namespace MoonLauncher.Tests.ViewModels.More
     public sealed class MoreViewModelTests
     {
         [Fact]
-        public async Task CancelledCrashPickerSkipsAnalysis()
+        public async Task AnalyzeCrashOpensDialogWithRecentReports()
         {
             var harness = new Harness();
-            harness.Picker.Result = null;
+            harness.Maintenance.CrashReports = new List<string> { "crash-a.txt", "crash-b.txt" };
 
             await harness.ViewModel.AnalyzeCrashAsync();
 
+            Assert.True(harness.ViewModel.IsCrashDialogOpen);
+            Assert.Equal(2, harness.ViewModel.CrashReports.Count);
+            Assert.Equal("crash-a.txt", harness.ViewModel.SelectedCrashReport.Path);
             Assert.Null(harness.Maintenance.AnalyzedPath);
-            Assert.Empty(harness.Dialogs.CrashReports);
         }
 
         [Fact]
-        public async Task SelectedCrashFileIsAnalyzedAndShown()
+        public async Task ConfirmCrashAnalysisAnalyzesSelectedReport()
         {
             var harness = new Harness();
             var report = new CrashReport();
-            harness.Picker.Result = "selected.log";
+            harness.Maintenance.CrashReports = new List<string> { "crash-a.txt" };
             harness.Maintenance.CrashReport = report;
-
             await harness.ViewModel.AnalyzeCrashAsync();
 
-            Assert.Equal("selected.log", harness.Maintenance.AnalyzedPath);
+            await harness.ViewModel.ConfirmCrashAnalysisAsync();
+
+            Assert.False(harness.ViewModel.IsCrashDialogOpen);
+            Assert.Equal("crash-a.txt", harness.Maintenance.AnalyzedPath);
+            Assert.Same(report, Assert.Single(harness.Dialogs.CrashReports));
+        }
+
+        [Fact]
+        public async Task ConfirmWithoutReportsFallsBackToFilePicker()
+        {
+            var harness = new Harness();
+            var report = new CrashReport();
+            harness.Picker.Result = "manual.log";
+            harness.Maintenance.CrashReport = report;
+            await harness.ViewModel.AnalyzeCrashAsync();
+
+            await harness.ViewModel.ConfirmCrashAnalysisAsync();
+
+            Assert.Equal("manual.log", harness.Maintenance.AnalyzedPath);
             Assert.Same(report, Assert.Single(harness.Dialogs.CrashReports));
         }
 
@@ -199,6 +218,14 @@ namespace MoonLauncher.Tests.ViewModels.More
             {
                 CleanupResult = new CacheCleanupResult();
                 SourceResults = new List<SourceConnectivityResult>();
+                CrashReports = new List<string>();
+            }
+
+            public List<string> CrashReports { get; set; }
+
+            public IList<string> ListCrashReports()
+            {
+                return CrashReports;
             }
 
             public string DataDirectory { get { return "data-dir"; } }

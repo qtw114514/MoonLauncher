@@ -721,7 +721,15 @@
     "sourceReachable": "Reachable",
     "sourceUnreachable": "Unreachable",
     "copyDiagnostics": "Copy diagnostics",
-    "logCopied": "Diagnostic log copied to clipboard"
+    "logCopied": "Diagnostic log copied to clipboard",
+    "crashDialogTitle": "Analyze crash log",
+    "crashSelectLabel": "Recent crash reports",
+    "crashNote": "Pick a crash report and choose Done; the launcher checks it against your versions and mods.",
+    "crashNoReports": "No crash reports found. Pick a log file manually.",
+    "crashAdviceTitle": "What we check",
+    "crashAdviceTag": "Auto analysis",
+    "crashAdviceText": "Java version · Mod dependencies · Memory allocation",
+    "crashPick": "Pick file"
   },
   "tasks": {
     "action": {
