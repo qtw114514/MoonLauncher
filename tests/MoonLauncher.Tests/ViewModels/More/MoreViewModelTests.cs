@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Ui.Maintenance;
+using MoonLauncher.Core.Updates;
+using MoonLauncher.ViewModels.Ui.More;
+using Xunit;
+
+namespace MoonLauncher.Tests.ViewModels.More
+{
+    public sealed class MoreViewModelTests
+    {
+        [Fact]
+        public async Task CancelledCrashPickerSkipsAnalysis()
+        {
+            var harness = new Harness();
+            harness.Picker.Result = null;
+
+            await harness.ViewModel.AnalyzeCrashAsync();
+
+            Assert.Null(harness.Maintenance.AnalyzedPath);
+            Assert.Empty(harness.Dialogs.CrashReports);
+        }
+
+        [Fact]
+        public async Task SelectedCrashFileIsAnalyzedAndShown()
+        {
+            var harness = new Harness();
+            var report = new CrashReport();
+            harness.Picker.Result = "selected.log";
+            harness.Maintenance.CrashReport = report;
+
+            await harness.ViewModel.AnalyzeCrashAsync();
+
+            Assert.Equal("selected.log", harness.Maintenance.AnalyzedPath);
+            Assert.Same(report, Assert.Single(harness.Dialogs.CrashReports));
+        }
+
+        [Fact]
+        public async Task LauncherLogIsReadFromMaintenanceService()
+        {
+            var harness = new Harness();
+            harness.Maintenance.LogText = "recent log";
+
+            await harness.ViewModel.ViewLauncherLogAsync();
+
+            Assert.Equal(1, harness.Maintenance.LogReadCount);
+            Assert.Equal("recent log", harness.ViewModel.LauncherLogText);
+            Assert.Equal("recent log", Assert.Single(harness.Dialogs.Messages).Item2);
+        }
+
+        [Fact]
+        public async Task CacheCleanupPublishesResultAndNotification()
+        {
+            var harness = new Harness();
+            harness.Maintenance.CleanupResult = new CacheCleanupResult { DeletedFileCount = 4 };
+
+            await harness.ViewModel.CleanCacheAsync();
+
+            Assert.Same(harness.Maintenance.CleanupResult, harness.ViewModel.CleanupResult);
+            Assert.Single(harness.Notifications.Messages);
+        }
+
+        [Fact]
+        public async Task SourceDiagnosticsPublishStructuredResults()
+        {
+            var harness = new Harness();
+            harness.Maintenance.SourceResults = new List<SourceConnectivityResult>
+            {
+                new SourceConnectivityResult { SourceName = "Official", IsReachable = true },
+                new SourceConnectivityResult { SourceName = "BMCLAPI", IsReachable = false },
+            };
+
+            await harness.ViewModel.TestSourcesAsync();
+
+            Assert.Equal(2, harness.ViewModel.SourceResults.Count);
+            Assert.True(harness.ViewModel.HasSourceResults);
+            Assert.Single(harness.Notifications.Messages);
+        }
+
+        [Fact]
+        public async Task UpdateCheckUsesFacadeAndPublishesResult()
+        {
+            var harness = new Harness();
+            var result = new UpdateCheckResult
+            {
+                CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                Artifact = new UpdateArtifact { Version = "0.2.0" },
+            };
+            harness.Updates.Result = result;
+
+            await harness.ViewModel.CheckUpdateAsync();
+
+            Assert.Equal(1, harness.Updates.CallCount);
+            Assert.Same(result, harness.ViewModel.UpdateResult);
+            Assert.Single(harness.Notifications.Messages);
+        }
+
+        [Fact]
+        public void ProjectAndDataCommandsUseShell()
+        {
+            var harness = new Harness();
+
+            harness.ViewModel.OpenProjectCommand.Execute(null);
+            harness.ViewModel.OpenDataDirectoryCommand.Execute(null);
+
+            Assert.Equal(MoreViewModel.ProjectUrl, harness.Shell.OpenedUrl);
+            Assert.Equal(harness.Maintenance.DataDirectory, harness.Shell.OpenedFolder);
+        }
+
+        [Fact]
+        public void TasksSectionCanBeSelectedAndClosed()
+        {
+            var harness = new Harness();
+
+            harness.ViewModel.SelectSection("tasks");
+            Assert.True(harness.ViewModel.IsTasksVisible);
+            Assert.False(harness.ViewModel.IsMoreHomeVisible);
+
+            harness.ViewModel.BackToMoreCommand.Execute(null);
+            Assert.False(harness.ViewModel.IsTasksVisible);
+            Assert.True(harness.ViewModel.IsMoreHomeVisible);
+        }
+
+        [Fact]
+        public void VersionUsesThreeAssemblyVersionSegments()
+        {
+            var harness = new Harness();
+            Version version = typeof(MoreViewModel).Assembly.GetName().Version;
+
+            Assert.Equal(string.Format("{0}.{1}.{2}", version.Major, version.Minor, version.Build), harness.ViewModel.VersionText);
+            Assert.Equal(3, harness.ViewModel.VersionText.Split('.').Length);
+        }
+
+        private sealed class Harness
+        {
+            public Harness()
+            {
+                Maintenance = new FakeMaintenanceService();
+                Updates = new FakeUpdateFacade();
+                Picker = new FakeFilePickerService();
+                Dialogs = new FakeDialogService();
+                Notifications = new FakeNotificationService();
+                Shell = new FakeShellService();
+                ViewModel = new MoreViewModel(
+                    new InlineDispatcher(), Maintenance, Updates, Picker, Dialogs, Notifications, Shell);
+            }
+
+            public MoreViewModel ViewModel { get; private set; }
+            public FakeMaintenanceService Maintenance { get; private set; }
+            public FakeUpdateFacade Updates { get; private set; }
+            public FakeFilePickerService Picker { get; private set; }
+            public FakeDialogService Dialogs { get; private set; }
+            public FakeNotificationService Notifications { get; private set; }
+            public FakeShellService Shell { get; private set; }
+        }
+
+        private sealed class FakeMaintenanceService : IMaintenanceService
+        {
+            public FakeMaintenanceService()
+            {
+                CleanupResult = new CacheCleanupResult();
+                SourceResults = new List<SourceConnectivityResult>();
+            }
+
+            public string DataDirectory { get { return "data-dir"; } }
+            public string LogText { get; set; }
+            public int LogReadCount { get; private set; }
+            public string AnalyzedPath { get; private set; }
+            public CrashReport CrashReport { get; set; }
+            public CacheCleanupResult CleanupResult { get; set; }
+            public IList<SourceConnectivityResult> SourceResults { get; set; }
+
+            public Task<string> ReadLauncherLogAsync()
+            {
+                LogReadCount++;
+                return Task.FromResult(LogText ?? string.Empty);
+            }
+
+            public Task<CrashReport> AnalyzeCrashAsync(string filePath)
+            {
+                AnalyzedPath = filePath;
+                return Task.FromResult(CrashReport ?? new CrashReport());
+            }
+
+            public Task<CacheCleanupResult> CleanCacheAsync()
+            {
+                return Task.FromResult(CleanupResult);
+            }
+
+            public Task<IList<SourceConnectivityResult>> TestSourcesAsync()
+            {
+                return Task.FromResult(SourceResults);
+            }
+        }
+
+        private sealed class FakeUpdateFacade : IUpdateFacade
+        {
+            public UpdateCheckResult Result { get; set; }
+            public int CallCount { get; private set; }
+
+            public Task<UpdateCheckResult> CheckForUpdateAsync()
+            {
+                CallCount++;
+                return Task.FromResult(Result ?? new UpdateCheckResult());
+            }
+        }
+
+        private sealed class FakeFilePickerService : IFilePickerService
+        {
+            public string Result { get; set; }
+
+            public Task<string> PickFileAsync(string filters)
+            {
+                return Task.FromResult(Result);
+            }
+
+            public Task<string> PickFolderAsync()
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task<string> SaveFileAsync(string defaultName)
+            {
+                return Task.FromResult<string>(null);
+            }
+        }
+
+        private sealed class FakeDialogService : IDialogService
+        {
+            public readonly List<CrashReport> CrashReports = new List<CrashReport>();
+            public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+
+            public Task ShowMessageAsync(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowConfirmAsync(string title, string message)
+            {
+                return Task.FromResult(true);
+            }
+
+            public Task ShowCrashAsync(CrashReport report)
+            {
+                CrashReports.Add(report);
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeNotificationService : INotificationService
+        {
+            public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+
+            public void Show(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+            }
+        }
+
+        private sealed class FakeShellService : IShellService
+        {
+            public string OpenedUrl { get; private set; }
+            public string OpenedFolder { get; private set; }
+
+            public void OpenUrl(string url)
+            {
+                OpenedUrl = url;
+            }
+
+            public void OpenFolder(string path)
+            {
+                OpenedFolder = path;
+            }
+
+            public Task<bool> RegisterProtocolAsync(string scheme)
+            {
+                return Task.FromResult(false);
+            }
+
+            public bool TryMoveToRecycle(string path)
+            {
+                return false;
+            }
+        }
+
+        private sealed class InlineDispatcher : IUiDispatcher
+        {
+            public bool IsUiThread { get { return true; } }
+            public void Post(Action action) { action(); }
+            public void Send(Action action) { action(); }
+        }
+    }
+}

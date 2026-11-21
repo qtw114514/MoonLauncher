@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Platform;
+using Xunit;
+
+namespace MoonLauncher.Tests.Game
+{
+    public class GameInstallerTests : IDisposable
+    {
+        private const string VersionId = "1.20.1";
+        private const string VersionJsonOfficial = "https://piston-meta.mojang.com/v1/packages/aaaa/1.20.1.json";
+        private const string ClientOfficial = "https://piston-data.mojang.com/v1/packages/bbbb/client.jar";
+        private const string LibOfficial = "https://libraries.minecraft.net/com/example/core/1.0/core-1.0.jar";
+        private const string BlockedOfficial = "https://libraries.minecraft.net/com/example/blocked/1.0/blocked-1.0.jar";
+        private const string IndexOfficial = "https://piston-data.mojang.com/v1/packages/cccc/index.json";
+
+        private readonly string _gameDir;
+        private readonly Dictionary<string, byte[]> _blobs;
+        private readonly List<string> _streamedUrls;
+        private readonly FakeHttpClient _http;
+        private readonly RacingDownloader _downloader;
+        private readonly string _versionJson;
+        private readonly string _assetHash;
+
+        public GameInstallerTests()
+        {
+            _gameDir = Path.Combine(Path.GetTempPath(), "ml-install-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_gameDir);
+            _blobs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            _streamedUrls = new List<string>();
+            _http = new FakeHttpClient();
+
+            byte[] jarBytes = Encoding.UTF8.GetBytes("client-jar");
+            byte[] libBytes = Encoding.UTF8.GetBytes("library-jar");
+            byte[] blockedBytes = Encoding.UTF8.GetBytes("never-downloaded");
+            byte[] assetBytes = Encoding.UTF8.GetBytes("asset-data");
+            _assetHash = FileHash.Sha1Hex(assetBytes);
+            byte[] legacyNativeBytes = BuildNativeJar("legacy" + NativeExtension(), "sub/inner" + NativeExtension(), "META-INF/MANIFEST.MF");
+            byte[] newStyleNativeBytes = BuildNativeJar("newstyle" + NativeExtension());
+
+            string indexJson = "{\"objects\":{\"minecraft/sounds/a.ogg\":{\"hash\":\"" + _assetHash + "\",\"size\":" + assetBytes.Length + "}}}";
+            byte[] indexBytes = Encoding.UTF8.GetBytes(indexJson);
+
+            string osName = LaunchRules.CurrentOsName;
+            string nativeClassifier = "natives-" + osName + "-${arch}";
+            string nativeKey = nativeClassifier.Replace("${arch}", PlatformInfo.Is64Bit ? "64" : "32");
+            string newStyleClassifier = "natives-" + (PlatformInfo.IsMac ? "macos" : osName);
+            string nativeJarPath = "com/example/natives/1.0/natives-1.0-" + nativeKey + ".jar";
+            string nativeOfficial = "https://libraries.minecraft.net/" + nativeJarPath;
+            string newStylePath = "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-" + newStyleClassifier + ".jar";
+            string newStyleOfficial = "https://libraries.minecraft.net/" + newStylePath;
+
+            _versionJson = "{"
+                + "\"id\":\"" + VersionId + "\",\"type\":\"release\","
+                + "\"mainClass\":\"net.minecraft.client.main.Main\","
+                + "\"javaVersion\":{\"component\":\"java-runtime-gamma\",\"majorVersion\":21},"
+                + "\"downloads\":{\"client\":{\"url\":\"" + ClientOfficial + "\",\"sha1\":\"" + FileHash.Sha1Hex(jarBytes) + "\",\"size\":" + jarBytes.Length + "}},"
+                + "\"libraries\":["
+                + "{\"name\":\"com.example:core:1.0\",\"downloads\":{\"artifact\":{\"url\":\"" + LibOfficial + "\",\"path\":\"com/example/core/1.0/core-1.0.jar\",\"sha1\":\"" + FileHash.Sha1Hex(libBytes) + "\",\"size\":" + libBytes.Length + "}}},"
+                + "{\"name\":\"com.example:blocked:1.0\",\"rules\":[{\"action\":\"allow\",\"os\":{\"name\":\"" + (PlatformInfo.IsWindows ? "osx" : "windows") + "\"}}],\"downloads\":{\"artifact\":{\"url\":\"" + BlockedOfficial + "\",\"path\":\"com/example/blocked/1.0/blocked-1.0.jar\",\"sha1\":\"" + FileHash.Sha1Hex(blockedBytes) + "\",\"size\":" + blockedBytes.Length + "}}},"
+                + "{\"name\":\"com.example:natives:1.0\",\"natives\":{\"" + osName + "\":\"" + nativeClassifier + "\"},\"downloads\":{\"classifiers\":{\"" + nativeKey + "\":{\"url\":\"" + nativeOfficial + "\",\"path\":\"" + nativeJarPath + "\",\"sha1\":\"" + FileHash.Sha1Hex(legacyNativeBytes) + "\",\"size\":" + legacyNativeBytes.Length + "}}}},"
+                + "{\"name\":\"org.lwjgl:lwjgl:3.3.1:" + newStyleClassifier + "\",\"downloads\":{\"artifact\":{\"url\":\"" + newStyleOfficial + "\",\"path\":\"" + newStylePath + "\",\"sha1\":\"" + FileHash.Sha1Hex(newStyleNativeBytes) + "\",\"size\":" + newStyleNativeBytes.Length + "}}}"
+                + "],"
+                + "\"assetIndex\":{\"id\":\"5\",\"url\":\"" + IndexOfficial + "\",\"sha1\":\"" + FileHash.Sha1Hex(indexBytes) + "\",\"size\":" + indexBytes.Length + "}"
+                + "}";
+
+            string manifestJson = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\"" + VersionJsonOfficial + "\",\"sha1\":\"" + FileHash.Sha1Hex(Encoding.UTF8.GetBytes(_versionJson)) + "\"}]}";
+
+            Seed("https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json", Encoding.UTF8.GetBytes(manifestJson));
+            Seed("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", Encoding.UTF8.GetBytes(manifestJson));
+            _http.Texts["https://bmclapi2.bangbang93.com/v1/packages/aaaa/1.20.1.json"] = _versionJson;
+            _http.Texts[VersionJsonOfficial] = _versionJson;
+            Seed(Mirror(ClientOfficial), jarBytes);
+            Seed(ClientOfficial, jarBytes);
+            Seed(Mirror(LibOfficial), libBytes);
+            Seed(LibOfficial, libBytes);
+            Seed(Mirror(nativeOfficial), legacyNativeBytes);
+            Seed(nativeOfficial, legacyNativeBytes);
+            Seed(Mirror(newStyleOfficial), newStyleNativeBytes);
+            Seed(newStyleOfficial, newStyleNativeBytes);
+            Seed(Mirror(IndexOfficial), indexBytes);
+            Seed(IndexOfficial, indexBytes);
+            Seed("https://bmclapi2.bangbang93.com/assets/" + _assetHash.Substring(0, 2) + "/" + _assetHash, assetBytes);
+            Seed("https://resources.download.minecraft.net/" + _assetHash.Substring(0, 2) + "/" + _assetHash, assetBytes);
+
+            _downloader = new RacingDownloader((url, ct) =>
+            {
+                lock (_streamedUrls)
+                {
+                    _streamedUrls.Add(url);
+                }
+
+                byte[] blob;
+                return _blobs.TryGetValue(url, out blob)
+                    ? Task.FromResult<Stream>(new MemoryStream(blob))
+                    : Task.FromException<Stream>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
+            });
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_gameDir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task InstallsFullVersionLayoutOffline()
+        {
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var progress = new List<InstallProgress>();
+
+            await installer.InstallAsync(VersionId, new Progress<InstallProgress>(p => progress.Add(p)), CancellationToken.None);
+
+            string versionDir = Path.Combine(_gameDir, "versions", VersionId);
+            Assert.Equal(_versionJson, File.ReadAllText(Path.Combine(versionDir, VersionId + ".json")));
+            Assert.Equal("client-jar", File.ReadAllText(Path.Combine(versionDir, VersionId + ".jar")));
+            Assert.Equal("library-jar", File.ReadAllText(Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar")));
+
+            string nativesDir = Path.Combine(versionDir, "natives-" + LaunchRules.CurrentOsName);
+            Assert.Equal("legacy" + NativeExtension(), File.ReadAllText(Path.Combine(nativesDir, "legacy" + NativeExtension())));
+            Assert.Equal("sub/inner" + NativeExtension(), File.ReadAllText(Path.Combine(nativesDir, "inner" + NativeExtension())));
+            Assert.Equal("newstyle" + NativeExtension(), File.ReadAllText(Path.Combine(nativesDir, "newstyle" + NativeExtension())));
+            Assert.False(File.Exists(Path.Combine(nativesDir, "MANIFEST.MF")));
+
+            Assert.True(File.Exists(Path.Combine(_gameDir, "assets", "indexes", "5.json")));
+            string assetPath = Path.Combine(_gameDir, "assets", "objects", _assetHash.Substring(0, 2), _assetHash);
+            Assert.Equal("asset-data", File.ReadAllText(assetPath));
+
+            lock (_streamedUrls)
+            {
+                Assert.DoesNotContain(_streamedUrls, url => url.IndexOf("blocked", StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            Assert.NotEmpty(progress);
+            Assert.Equal(1, progress[progress.Count - 1].Ratio);
+            Assert.Contains(progress, p => p.Stage == L.Game.StageLibraries && p.TotalItems > 0);
+        }
+
+        [Fact]
+        public async Task SkipsFilesThatAlreadyMatch()
+        {
+            string libPath = Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar");
+            Directory.CreateDirectory(Path.GetDirectoryName(libPath));
+            File.WriteAllText(libPath, "library-jar");
+
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            lock (_streamedUrls)
+            {
+                Assert.DoesNotContain(_streamedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+        }
+
+        [Fact]
+        public async Task RedownloadsWhenExistingFileIsCorrupt()
+        {
+            string libPath = Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar");
+            Directory.CreateDirectory(Path.GetDirectoryName(libPath));
+            File.WriteAllText(libPath, "corrupted-content");
+
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal("library-jar", File.ReadAllText(libPath));
+            lock (_streamedUrls)
+            {
+                Assert.Contains(_streamedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+        }
+
+        [Fact]
+        public async Task RemovesHalfInstalledVersionDirectoryOnFailure()
+        {
+            _blobs.Remove(Mirror(ClientOfficial));
+            _blobs.Remove(ClientOfficial);
+
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+
+            await Assert.ThrowsAnyAsync<IOException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
+
+            Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
+        }
+
+        [Fact]
+        public async Task RejectsVersionJsonWithMismatchedSha1()
+        {
+            string manifestJson = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\"" + VersionJsonOfficial + "\",\"sha1\":\"0000000000000000000000000000000000000000\"}]}";
+            _blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifestJson);
+
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+
+            await Assert.ThrowsAsync<IOException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
+            Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
+        }
+
+        [Fact]
+        public async Task UnknownVersionIdThrowsLocalizedError()
+        {
+            var installer = new GameInstaller(_http, _downloader, _gameDir);
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => installer.InstallAsync("9.9.9-not-exist", null, CancellationToken.None));
+
+            Assert.Equal(L.Game.VersionNotFound + " (9.9.9-not-exist)", error.Message);
+        }
+
+        private void Seed(string url, byte[] bytes)
+        {
+            _blobs[url] = bytes;
+        }
+
+        private static string Mirror(string officialUrl)
+        {
+            int schemeEnd = officialUrl.IndexOf("://", StringComparison.Ordinal);
+            int pathStart = officialUrl.IndexOf('/', schemeEnd + 3);
+            string path = officialUrl.Substring(pathStart);
+            return officialUrl.IndexOf("libraries.minecraft.net", StringComparison.OrdinalIgnoreCase) >= 0
+                ? "https://bmclapi2.bangbang93.com/maven" + path
+                : "https://bmclapi2.bangbang93.com" + path;
+        }
+
+        private static string NativeExtension()
+        {
+            if (PlatformInfo.IsWindows)
+            {
+                return ".dll";
+            }
+
+            return PlatformInfo.IsMac ? ".dylib" : ".so";
+        }
+
+        private static byte[] BuildNativeJar(params string[] entries)
+        {
+            using (var stream = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+                {
+                    foreach (string name in entries)
+                    {
+                        ZipArchiveEntry entry = zip.CreateEntry(name);
+                        using (var writer = new StreamWriter(entry.Open(), Encoding.UTF8))
+                        {
+                            writer.Write(name);
+                        }
+                    }
+                }
+
+                return stream.ToArray();
+            }
+        }
+    }
+}

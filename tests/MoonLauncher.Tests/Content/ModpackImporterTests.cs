@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Settings;
+using MoonLauncher.Tests.Game;
+using Xunit;
+
+namespace MoonLauncher.Tests.Content
+{
+    public class ModpackImporterTests : IDisposable
+    {
+        private readonly string _dir = ContentTestFiles.TempDir();
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        private string NewGameDir()
+        {
+            string gameDir = Path.Combine(_dir, "game-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(gameDir);
+            return gameDir;
+        }
+
+        private static void WritePack(string path, string firstEntryName, string firstContent, params KeyValuePair<string, string>[] entries)
+        {
+            var all = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(firstEntryName, firstContent) };
+            all.AddRange(entries);
+            ContentTestFiles.WriteZip(path, all.ToArray());
+        }
+
+        [Fact]
+        public async Task ImportsMrpackEndToEnd()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(
+                repo, "1.20.1", ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]");
+
+            byte[] modBytes = Encoding.UTF8.GetBytes("fake sodium jar");
+            string sha1 = ContentTestFiles.Sha1Hex(modBytes);
+            string index =
+                "{\"formatVersion\":1,\"game\":\"minecraft\",\"name\":\"测试整合包\",\"versionId\":\"1.0.0\","
+                + "\"summary\":\"s\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.15.0\"},"
+                + "\"files\":[{\"path\":\"mods/sodium.jar\",\"hashes\":{\"sha1\":\"" + sha1 + "\"},"
+                + "\"fileSize\":" + modBytes.Length + ",\"downloads\":[\"https://cdn.test/sodium.jar\"],"
+                + "\"env\":{\"client\":\"required\",\"server\":\"required\"}}]}";
+            string packPath = Path.Combine(_dir, "test.mrpack");
+            WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>("overrides/config/test.cfg", "cfg=1"));
+
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/sodium.jar"] = modBytes;
+            string settingsPath = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(settingsPath);
+            var importer = new ModpackImporter(
+                repo, fake, new CurseForgeProvider(fake, "k"), settings);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            // mods 进 .minecraft/mods（默认无隔离），overrides 解压到游戏目录
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "sodium.jar")));
+            Assert.True(File.Exists(Path.Combine(gameDir, "config", "test.cfg")));
+            Assert.Equal(ModpackFormat.Modrinth, result.Format);
+            Assert.Equal("测试整合包", result.Name);
+            Assert.Equal("1.20.1", result.McVersion);
+            Assert.Equal(VersionLoader.Fabric, result.Loader);
+            Assert.Equal("0.15.0", result.LoaderVersion);
+            Assert.Equal(1, result.DownloadedFiles);
+            Assert.Equal(1, result.OverriddenFiles);
+
+            // 装完写一条 packs.installed 记录
+            JNode record = settings.GetNode("packs.installed");
+            Assert.NotNull(record);
+            Assert.Equal(1, record.Count);
+            Assert.Equal("1.20.1", record.Get(0)["versionId"].AsString());
+            Assert.Equal("modrinth", record.Get(0)["format"].AsString());
+        }
+
+        [Fact]
+        public async Task ImportsCurseForgePackEndToEnd()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(
+                repo, "1.20.1", ",\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.2.0\"}]");
+
+            string manifest =
+                "{\"manifestType\":\"minecraftModpack\",\"manifestVersion\":1,\"name\":\"CF Pack\",\"version\":\"2.0\","
+                + "\"author\":\"me\",\"minecraft\":{\"version\":\"1.20.1\","
+                + "\"modLoaders\":[{\"id\":\"forge-47.2.0\",\"primary\":true}]},"
+                + "\"files\":[{\"projectID\":7,\"fileID\":22,\"required\":true}],\"overrides\":\"overrides\"}";
+            string packPath = Path.Combine(_dir, "cf.zip");
+            WritePack(packPath, "manifest.json", manifest, new KeyValuePair<string, string>("overrides/readme.txt", "hi"));
+
+            byte[] modBytes = Encoding.UTF8.GetBytes("fake cf mod");
+            string sha1 = ContentTestFiles.Sha1Hex(modBytes);
+            var fake = new FakeHttpClient();
+            fake.PostResponses["https://api.curseforge.com/v1/mods/files"] = JNode.Parse(
+                "{\"data\":[{\"id\":22,\"modId\":7,\"fileName\":\"mod.jar\",\"displayName\":\"mod.jar\","
+                + "\"downloadUrl\":\"https://cf.test/mod.jar\",\"fileLength\":" + modBytes.Length + ","
+                + "\"releaseType\":1,\"hashes\":[{\"algo\":1,\"value\":\"" + sha1 + "\"}],"
+                + "\"gameVersions\":[\"1.20.1\",\"Forge\"]}]}");
+            fake.Blobs["https://cf.test/mod.jar"] = modBytes;
+
+            var importer = new ModpackImporter(repo, fake, new CurseForgeProvider(fake, "k"), null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "mod.jar")));
+            Assert.True(File.Exists(Path.Combine(gameDir, "readme.txt")));
+            Assert.Equal(ModpackFormat.CurseForge, result.Format);
+            Assert.Equal(VersionLoader.Forge, result.Loader);
+            Assert.Equal("47.2.0", result.LoaderVersion);
+            Assert.Equal(1, result.DownloadedFiles);
+        }
+
+        [Fact]
+        public void ReadInfoRejectsUnknownFormat()
+        {
+            string packPath = Path.Combine(_dir, "bad.zip");
+            ContentTestFiles.WriteZip(packPath, new KeyValuePair<string, string>("readme.txt", "hi"));
+
+            var ex = Assert.Throws<InvalidOperationException>(() => ModpackImporter.ReadInfo(packPath));
+            Assert.Equal("无法识别的整合包格式：既不是 Modrinth（.mrpack）也不是 CurseForge 整合包", ex.Message);
+        }
+
+        [Fact]
+        public async Task ImportRejectsMissingTargetVersion()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            string packPath = Path.Combine(_dir, "pack.mrpack");
+            WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"));
+            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.Contains("1.20.1", ex.Message);
+        }
+
+        [Fact]
+        public async Task ImportRejectsWhenGameVersionMissing()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20", string.Empty);
+            string packPath = Path.Combine(_dir, "pack.mrpack");
+            WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"));
+            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20", null, CancellationToken.None));
+
+            Assert.Contains("Minecraft 1.20.1", ex.Message);
+        }
+
+        [Fact]
+        public async Task ImportRejectsWhenLoaderMissing()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string packPath = Path.Combine(_dir, "pack.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.15.0\"},\"files\":[]}");
+            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.Contains("Fabric", ex.Message);
+        }
+
+        [Fact]
+        public async Task LoaderVersionMismatchDoesNotExtractOverrides()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(
+                repo, "1.20.1", ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]");
+            string index = "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.16.0\"},\"files\":[]}";
+            string packPath = Path.Combine(_dir, "loader-mismatch.mrpack");
+            WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>("overrides/config/new.cfg", "new"));
+            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.False(File.Exists(Path.Combine(gameDir, "config", "new.cfg")));
+        }
+
+        [Fact]
+        public async Task DownloadFailureLeavesNoNewFilesAndPreservesOverrides()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string config = Path.Combine(gameDir, "config", "existing.cfg");
+            Directory.CreateDirectory(Path.GetDirectoryName(config));
+            File.WriteAllText(config, "original");
+            byte[] good = Encoding.UTF8.GetBytes("good");
+            string index = "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":["
+                + "{\"path\":\"mods/good.jar\",\"hashes\":{\"sha1\":\"" + ContentTestFiles.Sha1Hex(good) + "\"},\"fileSize\":" + good.Length + ",\"downloads\":[\"https://cdn.test/good.jar\"]},"
+                + "{\"path\":\"mods/bad.jar\",\"hashes\":{\"sha1\":\"abc\"},\"fileSize\":3,\"downloads\":[\"https://cdn.test/bad.jar\"]}]}";
+            string packPath = Path.Combine(_dir, "partial.mrpack");
+            WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>("overrides/config/existing.cfg", "replacement"));
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/good.jar"] = good;
+            var importer = new ModpackImporter(repo, fake, null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "good.jar")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "bad.jar")));
+            Assert.Equal("original", File.ReadAllText(config));
+        }
+
+        [Fact]
+        public async Task DownloadFailureAbortsImport()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string index =
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},"
+                + "\"files\":[{\"path\":\"mods/x.jar\",\"hashes\":{\"sha1\":\"abc\"},\"fileSize\":3,"
+                + "\"downloads\":[\"https://cdn.test/x.jar\"]}]}";
+            string packPath = Path.Combine(_dir, "pack.mrpack");
+            WritePack(packPath, "modrinth.index.json", index);
+            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.Contains("x.jar", ex.Message);
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "x.jar")));
+        }
+
+        private static string MinimalIndex(string mcVersion)
+        {
+            return "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"" + mcVersion + "\"},\"files\":[]}";
+        }
+    }
+}

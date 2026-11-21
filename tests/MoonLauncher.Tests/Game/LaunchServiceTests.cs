@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Platform;
+using Xunit;
+
+namespace MoonLauncher.Tests.Game
+{
+    public class LaunchServiceTests : IDisposable
+    {
+        // 路径带空格：引号成组与 QuoteArg 的覆盖
+        private readonly string _gameDir;
+
+        public LaunchServiceTests()
+        {
+            _gameDir = Path.Combine(Path.GetTempPath(), "ml launch " + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_gameDir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_gameDir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        private sealed class FakeSession : IGameSession
+        {
+            public string PlayerName
+            {
+                get { return "TestUser"; }
+            }
+
+            public string Uuid
+            {
+                get { return "12345678-1234-1234-1234-1234567890ab"; }
+            }
+
+            public string AccessToken
+            {
+                get { return "secret-token"; }
+            }
+
+            public string UserType
+            {
+                get { return "msa"; }
+            }
+
+            public string Xuid
+            {
+                get { return "xuid-1"; }
+            }
+        }
+
+        [Fact]
+        public void OfflineSessionMatchesJavaOfflineUuidAlgorithm()
+        {
+            var session = new OfflineGameSession("Steve");
+
+            Assert.Equal("legacy", session.UserType);
+            Assert.Equal("0", session.AccessToken);
+            Assert.Null(session.Xuid);
+            Assert.Matches("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", session.Uuid);
+            Assert.Equal(session.Uuid, new OfflineGameSession("Steve").Uuid);
+            Assert.NotEqual(session.Uuid, new OfflineGameSession("Alex").Uuid);
+
+            // 与独立的 MD5 实现对照（Java nameUUIDFromBytes：MD5 + version 3 + variant 位）
+            byte[] hash;
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            {
+                hash = md5.ComputeHash(Encoding.UTF8.GetBytes("OfflinePlayer:Steve"));
+            }
+
+            hash[6] = (byte)((hash[6] & 0x0f) | 0x30);
+            hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
+            var expected = new StringBuilder();
+            for (int i = 0; i < hash.Length; i++)
+            {
+                if (i == 4 || i == 6 || i == 8 || i == 10)
+                {
+                    expected.Append('-');
+                }
+
+                expected.Append(hash[i].ToString("x2"));
+            }
+
+            Assert.Equal(expected.ToString(), session.Uuid);
+        }
+
+        [Fact]
+        public void BuildsNewFormatArgumentsWithPlaceholdersRulesAndClasspathOrder()
+        {
+            string libAPath = "com/example/liba/1.0/liba-1.0.jar";
+            string libBPath = "com/example/libb/1.0/libb-1.0.jar";
+            string json = "{"
+                + "\"id\":\"1.20.1-demo\",\"type\":\"release\","
+                + "\"mainClass\":\"net.minecraft.client.main.Main\",\"assets\":\"5\","
+                + "\"libraries\":["
+                + "{\"name\":\"com.example:liba:1.0\",\"downloads\":{\"artifact\":{\"path\":\"" + libAPath + "\",\"url\":\"https://libraries.minecraft.net/" + libAPath + "\"}}},"
+                + "{\"name\":\"com.example:libb:1.0\",\"rules\":[{\"action\":\"allow\",\"os\":{\"name\":\"" + LaunchRules.CurrentOsName + "\"}}],\"downloads\":{\"artifact\":{\"path\":\"" + libBPath + "\",\"url\":\"https://libraries.minecraft.net/" + libBPath + "\"}}},"
+                + "{\"name\":\"com.example:otheros:1.0\",\"rules\":[{\"action\":\"allow\",\"os\":{\"name\":\"" + (LaunchRules.CurrentOsName == "windows" ? "linux" : "windows") + "\"}}],\"downloads\":{\"artifact\":{\"path\":\"com/example/otheros/1.0/otheros-1.0.jar\",\"url\":\"https://libraries.minecraft.net/com/example/otheros/1.0/otheros-1.0.jar\"}}}"
+                + "],"
+                + "\"arguments\":{"
+                + "\"jvm\":["
+                + "\"-Djava.library.path=${natives_directory}\","
+                + "{\"rules\":[{\"action\":\"allow\",\"os\":{\"name\":\"windows\"}}],\"value\":\"-Dwin.flag=1\"},"
+                + "{\"rules\":[{\"action\":\"allow\",\"os\":{\"name\":\"linux\"}}],\"value\":\"-Dlinux.flag=1\"},"
+                + "\"-cp\",\"${classpath}\"],"
+                + "\"game\":["
+                + "\"--username\",\"${auth_player_name}\","
+                + "\"--uuid\",\"${auth_uuid}\","
+                + "\"--token\",\"${auth_access_token}\","
+                + "\"--xuid\",\"${auth_xuid}\","
+                + "\"--type\",\"${user_type}\","
+                + "\"--props\",\"${user_properties}\","
+                + "\"--assets\",\"${assets_index_name}\","
+                + "\"--gameDir\",\"${game_directory}\","
+                + "\"--unknown\",\"${no_such_variable}\","
+                + "{\"rules\":[{\"action\":\"allow\",\"features\":{\"has_custom_resolution\":true}}],\"value\":[\"--width\",\"${resolution_width}\"]},"
+                + "{\"rules\":[{\"action\":\"allow\",\"features\":{\"is_demo_user\":true}}],\"value\":\"--demo\"}"
+                + "]}}";
+            VersionInfo info = VersionInfo.FromJson("1.20.1-demo", JNode.Parse(json));
+            Directory.CreateDirectory(Path.Combine(_gameDir, "versions", "1.20.1-demo"));
+            File.WriteAllText(Path.Combine(_gameDir, "versions", "1.20.1-demo", "1.20.1-demo.jar"), "jar");
+
+            var service = new LaunchService(_gameDir);
+            var options = new LaunchOptions { WindowWidth = 1280, WindowHeight = 720 };
+            List<string> args = service.BuildArguments(info, new FakeSession(), options);
+
+            string nativesDir = Path.Combine(_gameDir, "versions", "1.20.1-demo", "natives-" + LaunchRules.CurrentOsName);
+            string libA = Path.Combine(_gameDir, "libraries", libAPath.Replace('/', Path.DirectorySeparatorChar));
+            string libB = Path.Combine(_gameDir, "libraries", libBPath.Replace('/', Path.DirectorySeparatorChar));
+            string versionJar = Path.Combine(_gameDir, "versions", "1.20.1-demo", "1.20.1-demo.jar");
+            string classpath = string.Join(Path.PathSeparator.ToString(), new[] { libA, libB, versionJar });
+            string osFlag = PlatformInfo.IsWindows ? "-Dwin.flag=1" : (PlatformInfo.IsLinux ? "-Dlinux.flag=1" : null);
+
+            var expected = new List<string>
+            {
+                "-Xmx4096m",
+                "-XX:+UnlockExperimentalVMOptions",
+                "-XX:+UseG1GC",
+                "-Dfile.encoding=UTF-8",
+                "-Djava.library.path=" + nativesDir,
+            };
+            if (osFlag != null)
+            {
+                expected.Add(osFlag);
+            }
+
+            expected.AddRange(new[]
+            {
+                "-cp",
+                classpath,
+                "net.minecraft.client.main.Main",
+                "--username", "TestUser",
+                "--uuid", "12345678-1234-1234-1234-1234567890ab",
+                "--token", "secret-token",
+                "--xuid", "xuid-1",
+                "--type", "msa",
+                "--props", "{}",
+                "--assets", "5",
+                "--gameDir", _gameDir,
+                "--unknown", "${no_such_variable}",
+                "--width", "1280",
+            });
+
+            Assert.Equal(expected, args);
+        }
+
+        [Fact]
+        public void BuildsLegacyArgumentsBySplittingMinecraftArgumentsWithQuotes()
+        {
+            string json = "{"
+                + "\"id\":\"1.12.2-demo\",\"type\":\"release\","
+                + "\"mainClass\":\"net.minecraft.client.main.Main\",\"assets\":\"legacy\","
+                + "\"minecraftArguments\":\"--username ${auth_player_name} --gameDir \\\"${game_directory}\\\" --assetsDir ${assets_root} --version ${version_name} --tweakClass abc.A\","
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("1.12.2-demo", JNode.Parse(json));
+
+            var service = new LaunchService(_gameDir);
+            var options = new LaunchOptions { WindowWidth = 854, WindowHeight = 480 };
+            List<string> args = service.BuildArguments(info, new OfflineGameSession("Old"), options);
+
+            Assert.Equal("-Xmx4096m", args[0]);
+            Assert.Contains("-Dfile.encoding=UTF-8", args);
+            Assert.Contains("-Dminecraft.launcher.brand=MoonLauncher", args);
+
+            int cp = args.IndexOf("-cp");
+            Assert.True(cp > 0);
+            // 带空格的游戏目录必须是一个参数（引号成组）
+            int gameDirIndex = args.IndexOf("--gameDir");
+            Assert.Equal(_gameDir, args[gameDirIndex + 1]);
+            Assert.Equal("1.12.2-demo", args[args.IndexOf("--version") + 1]);
+            Assert.Equal("Old", args[args.IndexOf("--username") + 1]);
+            // 原版参数里没有 --width，按设置补
+            Assert.Equal("--width", args[args.Count - 4]);
+            Assert.Equal("854", args[args.Count - 3]);
+            Assert.Equal("--height", args[args.Count - 2]);
+            Assert.Equal("480", args[args.Count - 1]);
+            // classpath 不含库时仅剩版本 jar 占位逻辑：此处无 jar 文件，classpath 为空串但仍占一个参数
+            Assert.Equal(string.Empty, args[cp + 1]);
+        }
+
+        [Fact]
+        public void AppendsFullscreenInsteadOfResolutionWhenFullscreenEnabled()
+        {
+            string json = "{\"id\":\"a\",\"mainClass\":\"M\",\"minecraftArguments\":\"--x 1\",\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("a", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new OfflineGameSession("P"), new LaunchOptions { Fullscreen = true, WindowWidth = 100, WindowHeight = 100 });
+
+            Assert.Equal("--fullscreen", args[args.Count - 1]);
+            Assert.DoesNotContain("--width", args);
+        }
+
+        [Fact]
+        public void ExtraArgsAndCustomMemoryAreInsertedInOrder()
+        {
+            string json = "{\"id\":\"a\",\"mainClass\":\"M\",\"minecraftArguments\":\"\",\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("a", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(
+                info,
+                new OfflineGameSession("P"),
+                new LaunchOptions { MemoryMb = 2048, ExtraJvmArgs = "-XX:+UseShenandoahGC --add-opens java.base/java.lang=ALL-UNNAMED", ExtraGameArgs = "--server example.com" });
+
+            Assert.Equal("-Xmx2048m", args[0]);
+            int userJvm = args.IndexOf("-XX:+UseShenandoahGC");
+            Assert.True(userJvm > args.IndexOf("-Dfile.encoding=UTF-8"));
+            Assert.Equal("--add-opens", args[userJvm + 1]);
+            Assert.Equal("java.base/java.lang=ALL-UNNAMED", args[userJvm + 2]);
+            Assert.Equal("--server", args[args.Count - 2]);
+            Assert.Equal("example.com", args[args.Count - 1]);
+        }
+
+        [Fact]
+        public void BuildStartInfoProducesCompleteCommandLineSnapshot()
+        {
+            string json = "{"
+                + "\"id\":\"1.20.1-cmd\",\"type\":\"release\",\"mainClass\":\"MainClass\","
+                + "\"minecraftArguments\":\"--username ${auth_player_name} --token ${auth_access_token}\","
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("1.20.1-cmd", JNode.Parse(json));
+            Directory.CreateDirectory(Path.Combine(_gameDir, "versions", "1.20.1-cmd"));
+            File.WriteAllText(Path.Combine(_gameDir, "versions", "1.20.1-cmd", "1.20.1-cmd.jar"), "jar");
+            string javaPath = Path.Combine(_gameDir, "java home", "javaw.exe");
+
+            var service = new LaunchService(_gameDir);
+            ProcessStartInfo startInfo = service.BuildStartInfo(info, new FakeSession(), javaPath, new LaunchOptions());
+
+            Assert.Equal(javaPath, startInfo.FileName);
+            Assert.Equal(_gameDir, startInfo.WorkingDirectory);
+            Assert.False(startInfo.UseShellExecute);
+            Assert.True(startInfo.RedirectStandardOutput);
+            Assert.True(startInfo.RedirectStandardError);
+            Assert.False(startInfo.EnvironmentVariables.ContainsKey("_JAVA_OPTIONS"));
+
+            string versionJar = Path.Combine(_gameDir, "versions", "1.20.1-cmd", "1.20.1-cmd.jar");
+            string nativesDir = Path.Combine(_gameDir, "versions", "1.20.1-cmd", "natives-" + LaunchRules.CurrentOsName);
+            string expected = "\"" + javaPath + "\" "
+                + "-Xmx4096m -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -Dfile.encoding=UTF-8 "
+                + Quote("-Djava.library.path=" + nativesDir) + " "
+                + "-Dminecraft.launcher.brand=MoonLauncher "
+                + "-Dminecraft.launcher.version=" + typeof(LaunchService).Assembly.GetName().Version + " "
+                + "-cp " + Quote(versionJar) + " MainClass --username TestUser --token secret-token";
+
+            // 快照断言：命令行逐字一致（路径含空格处带引号）
+            Assert.Equal(expected, "\"" + startInfo.FileName + "\" " + startInfo.Arguments);
+        }
+
+        private static string Quote(string arg)
+        {
+            return arg.IndexOfAny(new[] { ' ', '\t', '"' }) >= 0
+                ? "\"" + arg.Replace("\"", "\\\"") + "\""
+                : arg;
+        }
+    }
+}

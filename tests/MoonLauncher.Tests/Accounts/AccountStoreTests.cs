@@ -1,0 +1,271 @@
+using System;
+using System.IO;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using Xunit;
+
+namespace MoonLauncher.Tests.Accounts
+{
+    using Settings = MoonLauncher.Core.Settings.Settings;
+
+    public class AccountStoreTests : IDisposable
+    {
+        private readonly string _dir;
+
+        public AccountStoreTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-accounts-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public void RoundTripPreservesAllFields()
+        {
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                Xuid = "253327479",
+                AccessToken = "mc-token",
+                RefreshToken = "ms-refresh",
+                XstsToken = "xsts-token",
+                XstsUhs = "uhs-1",
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(8),
+            };
+
+            AccountStore first = NewStore(new ReverseCipher());
+            first.Add(account);
+
+            AccountStore second = NewStore(new ReverseCipher());
+            var loaded = Assert.IsType<MicrosoftAccount>(second.Get(account.Id));
+
+            Assert.Equal(account.UserName, loaded.UserName);
+            Assert.Equal(account.Uuid, loaded.Uuid);
+            Assert.Equal(account.Xuid, loaded.Xuid);
+            Assert.Equal(account.AccessToken, loaded.AccessToken);
+            Assert.Equal(account.RefreshToken, loaded.RefreshToken);
+            Assert.Equal(account.XstsToken, loaded.XstsToken);
+            Assert.Equal(account.XstsUhs, loaded.XstsUhs);
+            Assert.Equal(account.ExpiresAtUtc, loaded.ExpiresAtUtc);
+        }
+
+        [Fact]
+        public void EncryptedSecretsAreNotPlaintextOnDisk()
+        {
+            var account = new MicrosoftAccount { UserName = "Notch", RefreshToken = "super-secret-refresh" };
+
+            NewStore(new ReverseCipher()).Add(account);
+
+            string json = File.ReadAllText(StorePath());
+            Assert.DoesNotContain("super-secret-refresh", json);
+            Assert.Contains("\"enc\":true", json);
+        }
+
+        [Fact]
+        public void UnavailableCipherRejectsSaveWithoutPlaintextFallback()
+        {
+            var account = new MicrosoftAccount { UserName = "Notch", RefreshToken = "super-secret-refresh" };
+
+            Assert.Throws<IOException>(() => NewStore(new FailingCipher()).Add(account));
+
+            Assert.False(File.Exists(StorePath()));
+        }
+
+        [Fact]
+        public void SaveFailureIsReportedAndDoesNotReplaceExistingFile()
+        {
+            AccountStore store = NewStore(new ReverseCipher());
+            store.Add(new OfflineAccount("Alice"));
+            string original = File.ReadAllText(StorePath());
+            Directory.CreateDirectory(StorePath() + ".tmp");
+
+            Assert.Throws<IOException>(() => store.Add(new OfflineAccount("Bob")));
+
+            Assert.Equal(original, File.ReadAllText(StorePath()));
+        }
+
+        [Fact]
+        public void UndecryptableSecretLoadsAsNullButKeepsAccount()
+        {
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                RefreshToken = "super-secret-refresh",
+            };
+            NewStore(new ReverseCipher()).Add(account);
+
+            // 换一台"机器"：能解密的 cipher 不在了
+            AccountStore reloaded = NewStore(new FailingCipher());
+            var loaded = Assert.IsType<MicrosoftAccount>(reloaded.Get(account.Id));
+
+            Assert.Equal("Notch", loaded.UserName);
+            Assert.Equal("069a79f4-44e9-4726-a5be-fca90e38aaf5", loaded.Uuid);
+            Assert.Null(loaded.RefreshToken);
+        }
+
+        [Fact]
+        public void OfflineAndYggdrasilAccountsRoundTrip()
+        {
+            var offline = new OfflineAccount("Steve");
+            var yggdrasil = new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = "01234567-89ab-cdef-0123-456789abcdef",
+                BaseUrl = "https://littleskin.cn/api/yggdrasil",
+                ServerName = "LittleSkin",
+                AccessToken = "yg-access",
+                ClientToken = "yg-client",
+            };
+
+            AccountStore store = NewStore(new ReverseCipher());
+            store.Add(offline);
+            store.Add(yggdrasil);
+
+            AccountStore reloaded = NewStore(new ReverseCipher());
+            Assert.Equal("Steve", reloaded.Get(offline.Id).UserName);
+
+            var loadedYggdrasil = Assert.IsType<YggdrasilAccount>(reloaded.Get(yggdrasil.Id));
+            Assert.Equal("SkinUser", loadedYggdrasil.UserName);
+            Assert.Equal("https://littleskin.cn/api/yggdrasil", loadedYggdrasil.BaseUrl);
+            Assert.Equal("LittleSkin", loadedYggdrasil.ServerName);
+            Assert.Equal("yg-access", loadedYggdrasil.AccessToken);
+            Assert.Equal("yg-client", loadedYggdrasil.ClientToken);
+        }
+
+        [Fact]
+        public void AddReplacesSameIdentityAndKeepsId()
+        {
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = "mc-token-1",
+            };
+
+            AccountStore store = NewStore(new ReverseCipher());
+            store.Add(account);
+
+            var replacement = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = "mc-token-2",
+            };
+            store.Add(replacement);
+
+            Assert.Single(store.List());
+            Assert.Equal(account.Id, replacement.Id);
+
+            AccountStore reloaded = NewStore(new ReverseCipher());
+            Assert.Equal("mc-token-2", Assert.IsType<MicrosoftAccount>(reloaded.Get(account.Id)).AccessToken);
+        }
+
+        [Fact]
+        public void SelectionPersistsThroughSettings()
+        {
+            var first = new OfflineAccount("Alice");
+            var second = new OfflineAccount("Bob");
+
+            // 选中状态存在独立的 settings.json，两个 store 共享一份 Settings 才有意义
+            Settings settings = new Settings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new ReverseCipher(), StorePath());
+            store.Add(first);
+            store.Add(second);
+            store.Selected = second;
+            settings.SaveNow();
+
+            var reloaded = new AccountStore(settings, new ReverseCipher(), StorePath());
+            Assert.Equal("Bob", reloaded.Selected.UserName);
+        }
+
+        [Fact]
+        public void RemoveFallsBackToRemainingAccount()
+        {
+            var first = new OfflineAccount("Alice");
+            var second = new OfflineAccount("Bob");
+
+            AccountStore store = NewStore(new ReverseCipher());
+            store.Add(first);
+            store.Add(second);
+            store.Selected = second;
+
+            Assert.True(store.Remove(second.Id));
+
+            Assert.Equal("Alice", store.Selected.UserName);
+        }
+
+        [Fact]
+        public void CorruptFileStartsEmpty()
+        {
+            Directory.CreateDirectory(_dir);
+            File.WriteAllText(StorePath(), "not-json-at-all");
+
+            AccountStore store = NewStore(new ReverseCipher());
+
+            Assert.Empty(store.List());
+        }
+
+        private string StorePath()
+        {
+            return Path.Combine(_dir, "accounts.json");
+        }
+
+        private AccountStore NewStore(IAccountCipher cipher)
+        {
+            return new AccountStore(
+                new Settings(Path.Combine(_dir, "settings.json")),
+                cipher,
+                StorePath());
+        }
+
+        // 可逆的假 cipher：验证编排（加密写入、解密读回、enc 标记），不依赖 DPAPI
+        private sealed class ReverseCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                if (plainText == null)
+                {
+                    protectedText = null;
+                    return false;
+                }
+
+                char[] chars = plainText.ToCharArray();
+                Array.Reverse(chars);
+                protectedText = new string(chars);
+                return true;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                return TryProtect(protectedText, out plainText);
+            }
+        }
+
+        private sealed class FailingCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                protectedText = null;
+                return false;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                plainText = null;
+                return false;
+            }
+        }
+    }
+}

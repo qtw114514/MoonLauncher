@@ -1,0 +1,153 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using Xunit;
+
+namespace MoonLauncher.Tests.Http
+{
+    public class RacingDownloaderTests : IDisposable
+    {
+        private readonly string _dir;
+
+        public RacingDownloaderTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-racing-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task FallsToNextSourceWhenFirstFailsFast()
+        {
+            byte[] content = { 1, 2, 3 };
+            var downloader = new RacingDownloader((url, ct) =>
+            {
+                if (url == "bad")
+                {
+                    throw new System.Net.Http.HttpRequestException("boom");
+                }
+
+                return Task.FromResult<Stream>(new MemoryStream(content));
+            });
+
+            string dest = Path.Combine(_dir, "a.bin");
+            await downloader.DownloadAsync(new[] { "bad", "good" }, dest, null, CancellationToken.None);
+
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.False(File.Exists(dest + ".mltmp"));
+        }
+
+        [Fact]
+        public async Task StaggersToNextSourceWhenFirstHangs()
+        {
+            byte[] content = { 9, 8, 7 };
+            bool slowCancelled = false;
+            var downloader = new RacingDownloader(async (url, ct) =>
+            {
+                if (url == "slow")
+                {
+                    try
+                    {
+                        await Task.Delay(30000, ct);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        slowCancelled = true;
+                        throw;
+                    }
+                }
+
+                return new MemoryStream(content);
+            });
+
+            string dest = Path.Combine(_dir, "b.bin");
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            await downloader.DownloadAsync(new[] { "slow", "fast" }, dest, null, CancellationToken.None);
+            stopwatch.Stop();
+
+            Assert.True(stopwatch.ElapsedMilliseconds > 2000, "next source was not staggered in");
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.True(slowCancelled, "losing source was not cancelled");
+        }
+
+        [Fact]
+        public async Task ThrowsLocalizedErrorWhenAllSourcesFail()
+        {
+            var downloader = new RacingDownloader((url, ct) =>
+            {
+                throw new System.Net.Http.HttpRequestException("down: " + url);
+            });
+
+            string dest = Path.Combine(_dir, "c.bin");
+            var error = await Assert.ThrowsAsync<IOException>(() =>
+                downloader.DownloadAsync(new[] { "u1", "u2" }, dest, null, CancellationToken.None));
+
+            Assert.StartsWith(L.Http.AllSourcesFailed, error.Message);
+            Assert.False(File.Exists(dest));
+        }
+
+        [Fact]
+        public async Task ReportsProgressAndMovesFileIntoPlace()
+        {
+            var content = new byte[200000];
+            new Random(42).NextBytes(content);
+            var progress = new Progress<long>();
+            var reported = new System.Collections.Generic.List<long>();
+            progress.ProgressChanged += (sender, value) => reported.Add(value);
+
+            var downloader = new RacingDownloader((url, ct) =>
+                Task.FromResult<Stream>(new MemoryStream(content)));
+
+            string dest = Path.Combine(_dir, "sub", "d.bin");
+            await downloader.DownloadAsync(new[] { "only" }, dest, progress, CancellationToken.None);
+
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.True(reported.Count > 0);
+            Assert.Equal(content.Length, reported[reported.Count - 1]);
+            Assert.False(File.Exists(dest + ".mltmp"));
+        }
+
+        [Fact]
+        public async Task CancellationAbortsDownloadAndCleansTempFile()
+        {
+            var content = new byte[1000000];
+            using (var cts = new CancellationTokenSource())
+            {
+                var progress = new Progress<long>();
+                progress.ProgressChanged += (sender, value) => cts.Cancel();
+
+                var downloader = new RacingDownloader((url, ct) =>
+                    Task.FromResult<Stream>(new MemoryStream(content)));
+
+                string dest = Path.Combine(_dir, "e.bin");
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    downloader.DownloadAsync(new[] { "only" }, dest, progress, cts.Token));
+
+                Assert.False(File.Exists(dest));
+                Assert.False(File.Exists(dest + ".mltmp"));
+            }
+        }
+
+        [Fact]
+        public async Task EmptySourceListIsRejected()
+        {
+            var downloader = new RacingDownloader((url, ct) => Task.FromResult<Stream>(new MemoryStream()));
+
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                downloader.DownloadAsync(new string[0], Path.Combine(_dir, "f.bin"), null, CancellationToken.None));
+        }
+    }
+}

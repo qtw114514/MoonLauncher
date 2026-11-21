@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Maintenance;
+using Xunit;
+
+namespace MoonLauncher.Tests.Ui.Maintenance
+{
+    public sealed class MaintenanceServiceTests : IDisposable
+    {
+        private const string OfficialUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+        private const string BmclapiUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
+        private const string McimUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=1&query=sodium";
+
+        private readonly string _dir;
+
+        public MaintenanceServiceTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-maintenance-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task LauncherLogReturnsOnlyLast500Lines()
+        {
+            string logs = Path.Combine(_dir, "logs");
+            Directory.CreateDirectory(logs);
+            string[] lines = Enumerable.Range(0, 505).Select(i => "line-" + i).ToArray();
+            File.WriteAllLines(Path.Combine(logs, "launcher.log"), lines);
+            var service = CreateService(new GatedHttpClient());
+
+            string text = await service.ReadLauncherLogAsync();
+
+            string[] actual = text.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            Assert.Equal(500, actual.Length);
+            Assert.Equal("line-5", actual[0]);
+            Assert.Equal("line-504", actual[actual.Length - 1]);
+        }
+
+        [Fact]
+        public async Task MissingLauncherLogReturnsEmptyText()
+        {
+            var service = CreateService(new GatedHttpClient());
+
+            Assert.Equal(string.Empty, await service.ReadLauncherLogAsync());
+        }
+
+        [Fact]
+        public async Task SelectedCrashFileUsesCrashAnalyzer()
+        {
+            string path = Path.Combine(_dir, "crash.txt");
+            File.WriteAllText(path, "Could not reserve enough space for object heap\n");
+            var service = CreateService(new GatedHttpClient());
+
+            CrashReport report = await service.AnalyzeCrashAsync(path);
+
+            Assert.Equal(CrashCauseKind.Memory, Assert.Single(report.Causes).Kind);
+        }
+
+        [Fact]
+        public async Task CleanupRemovesOnlyCachesAndTemporaryFiles()
+        {
+            string icon = WriteFile("cache/icons/player.png", new byte[] { 1, 2, 3 });
+            string skin = WriteFile("cache/skins/player.png", new byte[] { 4, 5 });
+            string temp = WriteFile("temp/download.data", new byte[] { 6, 7, 8, 9 });
+            string settings = WriteFile("settings.json", new byte[] { 10 });
+            string log = WriteFile("logs/launcher.log", new byte[] { 11 });
+            string settingsTemp = WriteFile("settings.json.tmp", new byte[] { 12 });
+            string downloadTemp = WriteFile("packages/item.download", new byte[] { 13 });
+            string outside = Path.Combine(_dir + "-outside", "game.tmp");
+            Directory.CreateDirectory(Path.GetDirectoryName(outside));
+            File.WriteAllBytes(outside, new byte[] { 14 });
+            try
+            {
+                var service = CreateService(new GatedHttpClient());
+
+                CacheCleanupResult result = await service.CleanCacheAsync();
+
+                Assert.False(File.Exists(icon));
+                Assert.False(File.Exists(skin));
+                Assert.False(File.Exists(temp));
+                Assert.False(File.Exists(settingsTemp));
+                Assert.False(File.Exists(downloadTemp));
+                Assert.True(File.Exists(settings));
+                Assert.True(File.Exists(log));
+                Assert.True(File.Exists(outside));
+                Assert.Equal(5, result.DeletedFileCount);
+                Assert.Equal(11, result.FreedBytes);
+                Assert.Empty(result.Failures);
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(outside), true);
+            }
+        }
+
+        [Fact]
+        public async Task SourceTestsStartTogetherAndReturnIndividualFailures()
+        {
+            var http = new GatedHttpClient();
+            var service = CreateService(http);
+
+            Task<IList<SourceConnectivityResult>> pending = service.TestSourcesAsync();
+            Task first = await Task.WhenAny(http.AllStarted, Task.Delay(2000));
+            Assert.Same(http.AllStarted, first);
+            http.Succeed(OfficialUrl);
+            http.Fail(BmclapiUrl, new HttpRequestException("offline"));
+            http.Succeed(McimUrl);
+            IList<SourceConnectivityResult> results = await pending;
+
+            Assert.Equal(3, results.Count);
+            Assert.Equal(L.More.OfficialSourceName, results[0].SourceName);
+            Assert.True(results[0].IsReachable);
+            Assert.Equal("BMCLAPI", results[1].SourceName);
+            Assert.False(results[1].IsReachable);
+            Assert.Equal("offline", results[1].Error);
+            Assert.Equal("MCIM", results[2].SourceName);
+            Assert.True(results[2].IsReachable);
+        }
+
+        private MaintenanceService CreateService(IHttpClient http)
+        {
+            return new MaintenanceService(http, new CrashAnalyzer(), _dir);
+        }
+
+        private string WriteFile(string relativePath, byte[] bytes)
+        {
+            string path = Path.Combine(_dir, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        private sealed class GatedHttpClient : IHttpClient
+        {
+            private readonly Dictionary<string, TaskCompletionSource<string>> _responses =
+                new Dictionary<string, TaskCompletionSource<string>>(StringComparer.Ordinal);
+            private int _started;
+
+            public GatedHttpClient()
+            {
+                NewResponse(OfficialUrl);
+                NewResponse(BmclapiUrl);
+                NewResponse(McimUrl);
+            }
+
+            public Task AllStarted { get { return _allStarted.Task; } }
+
+            public void Succeed(string url)
+            {
+                _responses[url].SetResult("ok");
+            }
+
+            public void Fail(string url, Exception error)
+            {
+                _responses[url].SetException(error);
+            }
+
+            public Task<string> GetStringAsync(string url)
+            {
+                TaskCompletionSource<string> response = _responses[url];
+                if (Interlocked.Increment(ref _started) == 3)
+                {
+                    _allStarted.SetResult(true);
+                }
+
+                return response.Task;
+            }
+
+            public Task<JNode> GetJsonAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<byte[]> GetBytesAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            private TaskCompletionSource<string> NewResponse(string url)
+            {
+                var response = new TaskCompletionSource<string>();
+                _responses.Add(url, response);
+                return response;
+            }
+
+            private readonly TaskCompletionSource<bool> _allStarted = new TaskCompletionSource<bool>();
+        }
+    }
+}

@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Tests.Accounts;
+using MoonLauncher.ViewModels.Accounts;
+using Xunit;
+
+namespace MoonLauncher.Tests.ViewModels
+{
+    public class AccountsViewModelTests : IDisposable
+    {
+        private const string ProfileId = "069a79f444e94726a5befca90e38aaf5";
+
+        private readonly string _dir;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
+        private readonly AccountStore _store;
+        private readonly AccountService _accountService;
+
+        public AccountsViewModelTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-accounts-vm-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+            _settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
+            _store = new AccountStore(_settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            _accountService = new AccountService(_store, _settings);
+        }
+
+        public void Dispose()
+        {
+            L.UseCulture(L.FallbackCulture);
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task AddOfflinePutsAccountIntoStore()
+        {
+            var dialogs = new FakeDialogService();
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+            viewModel.OfflineName = "Steve";
+
+            await viewModel.AddOfflineAsync();
+
+            var account = Assert.Single(_store.List());
+            var offline = Assert.IsType<OfflineAccount>(account);
+            Assert.Equal("Steve", offline.UserName);
+            Assert.Equal(string.Empty, viewModel.OfflineName);
+            Assert.Equal(string.Format(L.AccountsUi.Added, "Steve"), viewModel.StatusText);
+            Assert.Empty(dialogs.Messages);
+        }
+
+        [Fact]
+        public async Task AddOfflineInvalidNameShowsEntry()
+        {
+            var dialogs = new FakeDialogService();
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+            viewModel.OfflineName = "bad name";
+
+            await viewModel.AddOfflineAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Equal(L.Accounts.Offline.InvalidName, shown.Item2);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public async Task MicrosoftWithoutClientIdShowsGuide()
+        {
+            var http = new FakeAccountHttp();
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+
+            await viewModel.AddMicrosoftAsync();
+
+            Assert.True(viewModel.ShowMicrosoftGuide);
+            Assert.False(viewModel.IsWaitingDeviceCode);
+            Assert.Empty(http.RequestedUrls);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public async Task MicrosoftDeviceCodeFlowAddsAccount()
+        {
+            var http = HttpWithChain();
+            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+
+            await viewModel.AddMicrosoftAsync();
+
+            var account = Assert.IsType<MicrosoftAccount>(Assert.Single(_store.List()));
+            Assert.Equal("Notch", account.UserName);
+            Assert.False(viewModel.ShowMicrosoftGuide);
+            Assert.False(viewModel.IsWaitingDeviceCode);
+            Assert.Null(viewModel.ActiveDeviceCode);
+        }
+
+        [Fact]
+        public async Task MicrosoftDeclinedShowsLocalizedEntry()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":0,\"expires_in\":900}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_declined\"}"));
+            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+
+            await viewModel.AddMicrosoftAsync();
+
+            Assert.Equal(L.Accounts.Microsoft.Declined, viewModel.StatusText);
+            Assert.False(viewModel.IsWaitingDeviceCode);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public async Task MicrosoftCancelClosesDeviceCodePanel()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":30,\"expires_in\":900}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_pending\"}"));
+            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+
+            Task running = viewModel.AddMicrosoftAsync();
+            viewModel.CancelMicrosoftCommand.Execute(null);
+            await running;
+
+            Assert.False(viewModel.IsWaitingDeviceCode);
+            Assert.Null(viewModel.ActiveDeviceCode);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public async Task YggdrasilLoginAddsAccountAndClearsPassword()
+        {
+            var http = new FakeAccountHttp();
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            http.Enqueue(baseUrl, "{\"meta\":{\"serverName\":\"LittleSkin\"}}");
+            http.Enqueue(baseUrl + "/authserver/authenticate",
+                "{\"accessToken\":\"tok\",\"clientToken\":\"ct\","
+                + "\"selectedProfile\":{\"id\":\"" + ProfileId + "\",\"name\":\"SkinUser\"}}");
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+            viewModel.YggdrasilBaseUrl = baseUrl;
+            viewModel.YggdrasilUserName = "me@example.com";
+            viewModel.YggdrasilPassword = "secret";
+
+            await viewModel.AddYggdrasilAsync();
+
+            var account = Assert.IsType<YggdrasilAccount>(Assert.Single(_store.List()));
+            Assert.Equal("SkinUser", account.UserName);
+            Assert.Equal("LittleSkin", account.ServerName);
+            Assert.Equal(string.Empty, viewModel.YggdrasilPassword);
+            Assert.Empty(http.PostedForms);
+        }
+
+        [Fact]
+        public async Task YggdrasilEmptyInputShowsEntry()
+        {
+            var dialogs = new FakeDialogService();
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+            viewModel.YggdrasilBaseUrl = "https://littleskin.cn/api/yggdrasil";
+            viewModel.YggdrasilUserName = "me@example.com";
+
+            await viewModel.AddYggdrasilAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Equal(L.Accounts.Yggdrasil.EmptyInput, shown.Item2);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public async Task DeleteConfirmedRemovesAccount()
+        {
+            _store.Add(new OfflineAccount("Steve"));
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+            var row = Assert.Single(viewModel.Accounts);
+
+            await viewModel.DeleteAccountAsync(row);
+
+            Assert.Empty(_store.List());
+            Assert.Empty(viewModel.Accounts);
+            Assert.Equal(string.Format(L.AccountsUi.Removed, "Steve"), viewModel.StatusText);
+        }
+
+        [Fact]
+        public async Task DeleteCancelledKeepsAccount()
+        {
+            _store.Add(new OfflineAccount("Steve"));
+            var dialogs = new FakeDialogService { ConfirmResult = false };
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+
+            await viewModel.DeleteAccountAsync(Assert.Single(viewModel.Accounts));
+
+            Assert.Single(_store.List());
+        }
+
+        [Fact]
+        public void ExpiredMicrosoftAccountMarksRelogin()
+        {
+            _store.Add(new MicrosoftAccount { UserName = "Notch", ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-10) });
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+
+            var row = Assert.IsType<AccountsViewModel.AccountRow>(Assert.Single(viewModel.Accounts));
+
+            Assert.True(row.NeedsRelogin);
+            Assert.Equal(L.AccountsUi.KindMicrosoft, row.TypeLabel);
+        }
+
+        [Fact]
+        public void SelectedAccountWritesThroughToStore()
+        {
+            _store.Add(new OfflineAccount("Steve"));
+            _store.Add(new OfflineAccount("Alex"));
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+
+            viewModel.SelectedAccount = viewModel.Accounts[1];
+
+            Assert.Equal("Alex", _accountService.SelectedAccount.UserName);
+        }
+
+        private AccountsViewModel CreateViewModel(FakeDialogService dialogs, FakeAccountHttp http)
+        {
+            return new AccountsViewModel(
+                new InlineDispatcher(),
+                _accountService,
+                new MicrosoftAuth(http),
+                new YggdrasilAuth(http),
+                new FakeAvatarService(),
+                new FakeImageDecoder(),
+                new FakeShellService(),
+                dialogs);
+        }
+
+        private static FakeAccountHttp HttpWithChain()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"message\":\"go\","
+                + "\"interval\":0,\"expires_in\":900}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_pending\"}"));
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\","
+                + "\"token_type\":\"Bearer\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            http.Enqueue(MicrosoftAuth.XstsUrl, "{\"Token\":\"xsts-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\",\"xid\":\"253327479\"}]}}");
+            http.Enqueue(MicrosoftAuth.McLoginUrl, "{\"access_token\":\"mc-token\",\"expires_in\":86400}");
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Notch\"}");
+            return http;
+        }
+
+        private sealed class InlineDispatcher : IUiDispatcher
+        {
+            public bool IsUiThread
+            {
+                get { return true; }
+            }
+
+            public void Post(Action action)
+            {
+                action();
+            }
+
+            public void Send(Action action)
+            {
+                action();
+            }
+        }
+
+        private sealed class PlainCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                protectedText = plainText;
+                return true;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                plainText = protectedText;
+                return true;
+            }
+        }
+
+        private sealed class FakeAvatarService : IAvatarService
+        {
+            public Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<byte[]>(null);
+            }
+        }
+
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                return Task.FromResult(source);
+            }
+        }
+
+        private sealed class FakeShellService : IShellService
+        {
+            public readonly List<string> OpenedUrls = new List<string>();
+
+            public void OpenUrl(string url)
+            {
+                OpenedUrls.Add(url);
+            }
+
+            public void OpenFolder(string path)
+            {
+            }
+
+            public Task<bool> RegisterProtocolAsync(string scheme)
+            {
+                return Task.FromResult(false);
+            }
+
+            public bool TryMoveToRecycle(string path)
+            {
+                return false;
+            }
+        }
+
+        private sealed class FakeDialogService : IDialogService
+        {
+            public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+            public readonly List<Tuple<string, string>> Confirms = new List<Tuple<string, string>>();
+            public bool ConfirmResult;
+
+            public Task ShowMessageAsync(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowConfirmAsync(string title, string message)
+            {
+                Confirms.Add(Tuple.Create(title, message));
+                return Task.FromResult(ConfirmResult);
+            }
+
+            public Task ShowCrashAsync(CrashReport report)
+            {
+                return Task.CompletedTask;
+            }
+        }
+    }
+}

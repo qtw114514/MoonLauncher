@@ -1,0 +1,147 @@
+using System;
+using System.IO;
+using System.Threading;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Settings;
+using Xunit;
+
+namespace MoonLauncher.Tests.Settings
+{
+    public class SettingsTests : IDisposable
+    {
+        private readonly string _dir;
+
+        public SettingsTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-settings-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        private string NewFilePath()
+        {
+            return Path.Combine(_dir, "settings-" + Guid.NewGuid().ToString("N") + ".json");
+        }
+
+        [Fact]
+        public void MissingKeysReturnDefaults()
+        {
+            var settings = new MoonLauncher.Core.Settings.Settings(NewFilePath());
+
+            Assert.Equal("d", settings.GetString("no.such.key", "d"));
+            Assert.Equal(7, settings.GetInt("no.such.key", 7));
+            Assert.Equal(1.5, settings.GetDouble("no.such.key", 1.5));
+            Assert.True(settings.GetBool("no.such.key", true));
+        }
+
+        [Fact]
+        public void TypedValuesRoundTripThroughNestedKeys()
+        {
+            var settings = new MoonLauncher.Core.Settings.Settings(NewFilePath());
+
+            settings.Set("ui.theme", "dark");
+            settings.Set("launch.memoryMb", 4096);
+            settings.Set("launch.ratio", 0.75);
+            settings.Set("launch.fullscreen", true);
+
+            Assert.Equal("dark", settings.GetString("ui.theme", null));
+            Assert.Equal(4096, settings.GetInt("launch.memoryMb", 0));
+            Assert.Equal(0.75, settings.GetDouble("launch.ratio", 0));
+            Assert.True(settings.GetBool("launch.fullscreen", false));
+        }
+
+        [Fact]
+        public void SetRaisesChangedWithKeyAndRemoveDeletesValue()
+        {
+            var settings = new MoonLauncher.Core.Settings.Settings(NewFilePath());
+            string changedKey = null;
+            settings.Changed += key => changedKey = key;
+
+            settings.Set("a.b", 1);
+            Assert.Equal("a.b", changedKey);
+            Assert.Equal(1, settings.GetInt("a.b", 0));
+
+            Assert.True(settings.Remove("a.b"));
+            Assert.Equal("a.b", changedKey);
+            Assert.Equal(0, settings.GetInt("a.b", 0));
+            Assert.False(settings.Remove("a.b"));
+        }
+
+        [Fact]
+        public void SaveNowPersistsAndNewInstanceReloads()
+        {
+            string path = NewFilePath();
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("game.folder", "C:\\games\\.minecraft");
+            settings.SaveNow();
+
+            var reloaded = new MoonLauncher.Core.Settings.Settings(path);
+
+            Assert.Equal("C:\\games\\.minecraft", reloaded.GetString("game.folder", null));
+        }
+
+        [Fact]
+        public void WriteToDiskIsDebounced()
+        {
+            string path = NewFilePath();
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("ui.theme", "light");
+
+            Assert.False(File.Exists(path));
+
+            bool saved = false;
+            for (int i = 0; i < 40 && !saved; i++)
+            {
+                saved = File.Exists(path);
+                if (!saved)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+
+            Assert.True(saved, "debounced save did not reach disk in time");
+            Assert.Contains("\"light\"", File.ReadAllText(path));
+        }
+
+        [Fact]
+        public void CorruptFileIsBackedUpAndReset()
+        {
+            string path = NewFilePath();
+            File.WriteAllText(path, "{ this is not json");
+
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+
+            Assert.Equal("fallback", settings.GetString("any.key", "fallback"));
+            Assert.True(File.Exists(path + ".bak"));
+
+            string log = string.Join("\n", Log.RecentEntries());
+            Assert.Contains("settings.json.bak", log);
+        }
+
+        [Fact]
+        public void ConcurrentSetsDoNotLoseValues()
+        {
+            string path = NewFilePath();
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+
+            System.Threading.Tasks.Parallel.For(0, 200, i => settings.Set("stress." + i, i));
+            settings.SaveNow();
+
+            var reloaded = new MoonLauncher.Core.Settings.Settings(path);
+            for (int i = 0; i < 200; i++)
+            {
+                Assert.Equal(i, reloaded.GetInt("stress." + i, -1));
+            }
+        }
+    }
+}

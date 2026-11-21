@@ -1,0 +1,153 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Platform;
+using Xunit;
+
+namespace MoonLauncher.Tests.Game
+{
+    public class JavaManagerTests : IDisposable
+    {
+        private readonly string _dir;
+        private readonly string _javaRoot;
+
+        public JavaManagerTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-javamgr-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+            _javaRoot = Path.Combine(_dir, "java");
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task ExplicitSettingWinsWhenFileExists()
+        {
+            string forced = Path.Combine(_dir, "forced", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(forced));
+            File.WriteAllText(forced, "exe");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
+            settings.Set("launch.javaPath", forced);
+            var manager = new JavaManager(new FakeHttpClient(), _javaRoot, settings, null);
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(forced, exe);
+        }
+
+        [Fact]
+        public async Task AlreadyDownloadedRuntimeIsReused()
+        {
+            string home = Path.Combine(_javaRoot, "java-runtime-gamma");
+            string bin = Path.Combine(home, "bin");
+            Directory.CreateDirectory(bin);
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            File.WriteAllText(Path.Combine(bin, exeName), "exe");
+            File.WriteAllText(Path.Combine(home, ".moonlauncher-complete"), "ok");
+            var manager = new JavaManager(new FakeHttpClient(), _javaRoot);
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(bin, exeName), exe);
+        }
+
+        [Fact]
+        public async Task DownloadsAndExtractsRuntimeFromIndex()
+        {
+            var http = new FakeHttpClient();
+            string platformKey = JavaRuntime.PlatformKey();
+            string manifestUrl = "https://piston-meta.mojang.com/v1/packages/rt/manifest.json";
+            string runtimeJson = "{"
+                + "\"" + platformKey + "\":{\"java-runtime-gamma\":[{\"version\":{\"name\":\"21.0.1\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}"
+                + "}";
+            http.Texts["https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] = runtimeJson;
+            http.Texts["https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] = runtimeJson;
+
+            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+            string rawUrl = "https://piston-data.mojang.com/v1/objects/java";
+            byte[] binary = Encoding.UTF8.GetBytes("java");
+            string relative = "jdk/bin/" + consoleExe;
+            string files = "{\"files\":{\"" + relative + "\":{\"type\":\"file\",\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(binary) + "\",\"size\":" + binary.Length + "}}}}}";
+            http.Texts["https://bmclapi2.bangbang93.com/v1/packages/rt/manifest.json"] = files;
+            http.Texts[manifestUrl] = files;
+            http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = binary;
+            http.Blobs[rawUrl] = binary;
+
+            var manager = new JavaManager(http, _javaRoot);
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(_javaRoot, "java-runtime-gamma", "jdk", "bin", consoleExe), exe);
+        }
+
+        [Fact]
+        public async Task MajorVersionMapsToComponentWhenJsonOmitsIt()
+        {
+            var http = new FakeHttpClient();
+            string platformKey = JavaRuntime.PlatformKey();
+            string manifestUrl = "https://piston-meta.mojang.com/v1/packages/legacy/manifest.json";
+            string runtimeJson = "{"
+                + "\"" + platformKey + "\":{\"jre-legacy\":[{\"version\":{\"name\":\"1.8.0_202\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}"
+                + "}";
+            http.Texts["https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] = runtimeJson;
+
+            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+            string rawUrl = "https://piston-data.mojang.com/v1/objects/java8";
+            byte[] binary = Encoding.UTF8.GetBytes("java8");
+            string relative = "jre8/bin/" + consoleExe;
+            string files = "{\"files\":{\"" + relative + "\":{\"type\":\"file\",\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(binary) + "\",\"size\":" + binary.Length + "}}}}}";
+            http.Texts["https://bmclapi2.bangbang93.com/v1/packages/legacy/manifest.json"] = files;
+            http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java8"] = binary;
+
+            var manager = new JavaManager(http, _javaRoot);
+            var info = VersionInfo.FromJson("1.12.2", JNode.Parse(
+                "{\"id\":\"1.12.2\",\"javaVersion\":{\"majorVersion\":8}}"));
+            string exe = await manager.ResolveAsync(info, null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(_javaRoot, "jre-legacy", "jre8", "bin", consoleExe), exe);
+        }
+
+        [Fact]
+        public async Task FallsBackToSystemProbeWhenDownloadFails()
+        {
+            var http = new FakeHttpClient();
+            string systemJava = Path.Combine(_dir, "system-java");
+            var manager = new JavaManager(http, _javaRoot, null, () => Task.FromResult(systemJava));
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(systemJava, exe);
+        }
+
+        [Fact]
+        public async Task ThrowsLocalizedErrorWhenNothingWorks()
+        {
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, _javaRoot, null, () => Task.FromResult<string>(null));
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None));
+
+            Assert.Equal(L.Game.JavaNotFound, error.Message);
+        }
+
+        private static VersionInfo InfoWithComponent(string component)
+        {
+            return VersionInfo.FromJson("1.20.1", JNode.Parse(
+                "{\"id\":\"1.20.1\",\"javaVersion\":{\"component\":\"" + component + "\",\"majorVersion\":21}}"));
+        }
+    }
+}

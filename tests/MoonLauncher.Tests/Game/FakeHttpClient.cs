@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Json;
+
+namespace MoonLauncher.Tests.Game
+{
+    internal sealed class FakeHttpClient : IHttpClient
+    {
+        public readonly Dictionary<string, string> Texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, byte[]> Blobs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, JNode> PostResponses = new Dictionary<string, JNode>(StringComparer.OrdinalIgnoreCase);
+        public readonly List<string> RequestedUrls = new List<string>();
+        public readonly List<JNode> PostedBodies = new List<JNode>();
+
+        public async Task<JNode> GetJsonAsync(string url)
+        {
+            string text = await GetStringAsync(url).ConfigureAwait(false);
+            return JNode.Parse(text);
+        }
+
+        public Task<string> GetStringAsync(string url)
+        {
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(url);
+            }
+
+            string text;
+            return Texts.TryGetValue(url, out text)
+                ? Task.FromResult(text)
+                : Task.FromException<string>(new System.Net.Http.HttpRequestException("no fake text for " + url));
+        }
+
+        public Task<byte[]> GetBytesAsync(string url)
+        {
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(url);
+            }
+
+            byte[] blob;
+            return Blobs.TryGetValue(url, out blob)
+                ? Task.FromResult(blob)
+                : Task.FromException<byte[]>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
+        }
+
+        public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+        {
+            byte[] blob;
+            if (!Blobs.TryGetValue(url, out blob))
+            {
+                return Task.FromException(new System.Net.Http.HttpRequestException("no fake blob for " + url));
+            }
+
+            string fullPath = Path.GetFullPath(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
+            File.WriteAllBytes(fullPath, blob);
+            if (progress != null)
+            {
+                progress.Report(blob.Length);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+        {
+            return GetJsonAsync(url);
+        }
+
+        public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+        {
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(url);
+                PostedBodies.Add(body);
+            }
+
+            JNode response;
+            return PostResponses.TryGetValue(url, out response)
+                ? Task.FromResult(response)
+                : Task.FromException<JNode>(new System.Net.Http.HttpRequestException("no fake post for " + url));
+        }
+
+        public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+        {
+            return Task.FromException<JNode>(new NotSupportedException());
+        }
+    }
+}

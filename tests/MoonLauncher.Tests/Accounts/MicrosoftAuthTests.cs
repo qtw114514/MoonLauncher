@@ -1,0 +1,311 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using Xunit;
+
+namespace MoonLauncher.Tests.Accounts
+{
+    public class MicrosoftAuthTests
+    {
+        private const string ProfileId = "069a79f444e94726a5befca90e38aaf5";
+
+        private static FakeAccountHttp HttpWithChain()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"message\":\"go\","
+                + "\"interval\":0,\"expires_in\":900}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_pending\"}"));
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_pending\"}"));
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\","
+                + "\"token_type\":\"Bearer\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            http.Enqueue(MicrosoftAuth.XstsUrl, "{\"Token\":\"xsts-token\","
+                + "\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\",\"xid\":\"253327479\"}]}}");
+            http.Enqueue(MicrosoftAuth.McLoginUrl, "{\"access_token\":\"mc-token\",\"expires_in\":86400}");
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Notch\"}");
+            return http;
+        }
+
+        [Fact]
+        public async Task FullDeviceCodeFlowBuildsAccount()
+        {
+            var http = HttpWithChain();
+            var auth = new MicrosoftAuth(http);
+
+            DeviceCode code = await auth.BeginAsync("client-id-1", CancellationToken.None);
+
+            Assert.Equal("ABCD-EFGH", code.UserCode);
+            Assert.Equal("https://www.microsoft.com/link", code.VerificationUri);
+            Assert.Equal("client-id-1", code.ClientId);
+
+            MicrosoftAccount account = await auth.CompleteAsync(code, null, CancellationToken.None);
+
+            Assert.Equal("Notch", account.UserName);
+            Assert.Equal("mc-token", account.AccessToken);
+            Assert.Equal("ms-refresh", account.RefreshToken);
+            Assert.Equal("xsts-token", account.XstsToken);
+            Assert.Equal("uhs-1", account.XstsUhs);
+            Assert.Equal("253327479", account.Xuid);
+            Assert.True(account.ExpiresAtUtc > DateTime.UtcNow.AddHours(20));
+
+            IGameSession session = account.ToSession();
+            Assert.Equal("Notch", session.PlayerName);
+            Assert.Equal("msa", session.UserType);
+            Assert.Equal("069a79f4-44e9-4726-a5be-fca90e38aaf5", session.Uuid);
+            Assert.Equal("mc-token", session.AccessToken);
+            Assert.Equal("253327479", session.Xuid);
+        }
+
+        [Fact]
+        public async Task SlowDownExtendsPollingInterval()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"slow_down\"}"));
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            http.Enqueue(MicrosoftAuth.XstsUrl, "{\"Token\":\"xsts-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            http.Enqueue(MicrosoftAuth.McLoginUrl, "{\"access_token\":\"mc-token\",\"expires_in\":86400}");
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Alex\"}");
+
+            var code = new DeviceCode
+            {
+                Code = "dc-1",
+                ClientId = "client-id-1",
+                IntervalSeconds = 0,
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(5),
+            };
+
+            MicrosoftAccount account = await new MicrosoftAuth(http).CompleteAsync(code, null, CancellationToken.None);
+
+            Assert.Equal("Alex", account.UserName);
+        }
+
+        [Fact]
+        public async Task DeclinedStopsPolling()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_declined\"}"));
+
+            var code = NewCode();
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(code, null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.Declined, ex.Message);
+            Assert.False(ex.NeedsRelogin);
+            Assert.Single(http.RequestedUrls.FindAll(u => u == MicrosoftAuth.TokenUrl));
+        }
+
+        [Fact]
+        public async Task ExpiredTokenStopsPolling()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"expired_token\"}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.Expired, ex.Message);
+        }
+
+        [Fact]
+        public async Task DeviceCodeDeadlineStopsBeforeAnyPoll()
+        {
+            var http = new FakeAccountHttp();
+            DeviceCode code = NewCode();
+            code.ExpiresAtUtc = DateTime.UtcNow.AddSeconds(-1);
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(code, null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.Expired, ex.Message);
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task XstsErrorWithoutXboxProfileMapsMessage()
+        {
+            var http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916233}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.NoXboxProfile, ex.Message);
+        }
+
+        [Fact]
+        public async Task XstsErrorChildAccountMapsMessage()
+        {
+            var http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916235}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.ChildAccount, ex.Message);
+        }
+
+        [Fact]
+        public async Task UnknownXstsErrorMentionsCode()
+        {
+            var http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916227}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(string.Format(L.Accounts.Microsoft.XstsRejected, "XErr 2148916227"), ex.Message);
+        }
+
+        [Fact]
+        public async Task EmptyEntitlementsMeansNotOwned()
+        {
+            var http = HttpThroughXsts();
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[]}");
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.NotOwned, ex.Message);
+        }
+
+        [Fact]
+        public async Task RefreshFailureWithInvalidGrantNeedsRelogin()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"invalid_grant\"}"));
+
+            var account = new MicrosoftAccount { RefreshToken = "old-refresh" };
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).RefreshAsync(account, "client-id-1", CancellationToken.None));
+
+            Assert.True(ex.NeedsRelogin);
+            Assert.Equal(L.Accounts.Microsoft.Relogin, ex.Message);
+        }
+
+        [Fact]
+        public async Task RefreshWithoutRefreshTokenNeedsRelogin()
+        {
+            var http = new FakeAccountHttp();
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).RefreshAsync(new MicrosoftAccount(), "client-id-1", CancellationToken.None));
+
+            Assert.True(ex.NeedsRelogin);
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task RefreshRewritesTokensOnlyAfterWholeChainSucceeds()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access-2\",\"refresh_token\":\"ms-refresh-2\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-9\"}]}}");
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916233}"));
+
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = "mc-token-1",
+                RefreshToken = "ms-refresh-1",
+                XstsToken = "xsts-1",
+                XstsUhs = "uhs-1",
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1),
+            };
+
+            await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).RefreshAsync(account, "client-id-1", CancellationToken.None));
+
+            // 整条链失败，旧令牌原样保留
+            Assert.Equal("mc-token-1", account.AccessToken);
+            Assert.Equal("ms-refresh-1", account.RefreshToken);
+            Assert.Equal("xsts-1", account.XstsToken);
+            Assert.Equal("uhs-1", account.XstsUhs);
+        }
+
+        [Fact]
+        public async Task RefreshSuccessUpdatesAccount()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access-2\",\"refresh_token\":\"ms-refresh-2\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-2\"}]}}");
+            http.Enqueue(MicrosoftAuth.XstsUrl, "{\"Token\":\"xsts-token-2\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-2\",\"xid\":\"42\"}]}}");
+            http.Enqueue(MicrosoftAuth.McLoginUrl, "{\"access_token\":\"mc-token-2\",\"expires_in\":86400}");
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Alex\"}");
+
+            var account = new MicrosoftAccount
+            {
+                Id = "keep-this-id",
+                RefreshToken = "ms-refresh-1",
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1),
+            };
+
+            await new MicrosoftAuth(http).RefreshAsync(account, "client-id-1", CancellationToken.None);
+
+            Assert.Equal("keep-this-id", account.Id);
+            Assert.Equal("Alex", account.UserName);
+            Assert.Equal("mc-token-2", account.AccessToken);
+            Assert.Equal("ms-refresh-2", account.RefreshToken);
+            Assert.Equal("xsts-token-2", account.XstsToken);
+            Assert.Equal("uhs-2", account.XstsUhs);
+            Assert.Equal("42", account.Xuid);
+            Assert.True(account.ExpiresAtUtc > DateTime.UtcNow.AddHours(20));
+        }
+
+        [Fact]
+        public async Task BeginWithoutClientIdShowsGuidanceAndSkipsNetwork()
+        {
+            var http = new FakeAccountHttp();
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).BeginAsync("   ", CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.ClientIdMissing, ex.Message);
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        private static DeviceCode NewCode()
+        {
+            return new DeviceCode
+            {
+                Code = "dc-1",
+                ClientId = "client-id-1",
+                IntervalSeconds = 0,
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(5),
+            };
+        }
+
+        // 编排到 XBL 之前的公共前缀：token 成功 + XBL 成功
+        private static FakeAccountHttp HttpThroughXbl()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, "{\"Token\":\"xbl-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            return http;
+        }
+
+        private static FakeAccountHttp HttpThroughXsts()
+        {
+            FakeAccountHttp http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, "{\"Token\":\"xsts-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs-1\"}]}}");
+            http.Enqueue(MicrosoftAuth.McLoginUrl, "{\"access_token\":\"mc-token\",\"expires_in\":86400}");
+            return http;
+        }
+    }
+}

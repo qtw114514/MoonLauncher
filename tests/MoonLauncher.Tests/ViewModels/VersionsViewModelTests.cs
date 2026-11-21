@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Tests.Game;
+using MoonLauncher.ViewModels.Game;
+using Xunit;
+
+namespace MoonLauncher.Tests.ViewModels
+{
+    public class VersionsViewModelTests : IDisposable
+    {
+        private const string McVersion = "1.20.4";
+
+        private readonly string _dir;
+
+        public VersionsViewModelTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-versions-vm-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            L.UseCulture(L.FallbackCulture);
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public async Task InstallWithoutSelectionShowsMessage()
+        {
+            var dialogs = new FakeDialogService();
+            VersionsViewModel viewModel = CreateViewModel(dialogs, new FakeInstallService());
+
+            await viewModel.InstallAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Equal(L.Versions.SelectVersionFirst, shown.Item2);
+            Assert.False(viewModel.IsInstalling);
+        }
+
+        [Fact]
+        public async Task InstallMapsProgressAndRefreshesInstalled()
+        {
+            var dialogs = new FakeDialogService();
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                {
+                    progress.Report(new InstallProgressInfo { Stage = "stage-a", Ratio = 0.4 });
+                    progress.Report(new InstallProgressInfo { Stage = "stage-b", Ratio = 1 });
+                    WriteVersionJson(mcVersion);
+                    return Task.CompletedTask;
+                },
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            viewModel.SelectedAvailableVersion = new VersionEntry { Id = McVersion, Type = "release" };
+
+            await viewModel.InstallAsync();
+
+            Assert.False(viewModel.IsInstalling);
+            Assert.Equal("stage-b", viewModel.InstallStage);
+            Assert.Equal(100, viewModel.InstallPercent);
+            var call = Assert.Single(installService.InstallCalls);
+            Assert.Equal(VersionLoader.Vanilla, call.Item1);
+            Assert.Equal(McVersion, call.Item2);
+            Assert.True(call.Item3 == null);
+            var row = Assert.Single(viewModel.Installed);
+            Assert.Equal(McVersion, row.Id);
+            Assert.True(row.IsComplete);
+            Assert.Equal(L.Versions.LoaderNone, row.LoaderLabel);
+            Assert.Empty(dialogs.Messages);
+        }
+
+        [Fact]
+        public async Task InstallWithLoaderPassesLoaderVersion()
+        {
+            var dialogs = new FakeDialogService();
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                {
+                    WriteVersionJson(mcVersion);
+                    return Task.CompletedTask;
+                },
+                ListHandler = (loader, mcVersion, ct) => Task.FromResult(new List<string> { "0.15.0", "0.14.0" }),
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            viewModel.SelectedAvailableVersion = new VersionEntry { Id = McVersion, Type = "release" };
+            viewModel.SelectedLoader = viewModel.LoaderChoices[2];
+            await WaitForLoaderVersions(viewModel);
+
+            Assert.True(viewModel.HasLoaderSelected);
+            Assert.Equal(3, viewModel.LoaderVersions.Count);
+            Assert.Equal(L.Versions.LoaderLatest, viewModel.LoaderVersions[0].Label);
+            viewModel.SelectedLoaderVersion = viewModel.LoaderVersions[2];
+
+            await viewModel.InstallAsync();
+
+            var call = Assert.Single(installService.InstallCalls);
+            Assert.Equal(VersionLoader.NeoForge, call.Item1);
+            Assert.Equal("0.14.0", call.Item3);
+        }
+
+        [Fact]
+        public async Task InstallFailureShowsDialogAndStopsInstalling()
+        {
+            var dialogs = new FakeDialogService();
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                    Task.FromException(new InvalidOperationException("boom")),
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            viewModel.SelectedAvailableVersion = new VersionEntry { Id = McVersion, Type = "release" };
+
+            await viewModel.InstallAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Equal("boom", shown.Item2);
+            Assert.False(viewModel.IsInstalling);
+            Assert.Empty(viewModel.Installed);
+        }
+
+        [Fact]
+        public async Task CancelInstallMarksCancelled()
+        {
+            var dialogs = new FakeDialogService();
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                {
+                    progress.Report(new InstallProgressInfo { Stage = "stage-a", Ratio = 0.1 });
+                    return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                },
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            viewModel.SelectedAvailableVersion = new VersionEntry { Id = McVersion, Type = "release" };
+
+            Task running = viewModel.InstallAsync();
+            viewModel.CancelInstallCommand.Execute(null);
+            await running;
+
+            Assert.False(viewModel.IsInstalling);
+            Assert.Equal(L.Versions.InstallCancelled, viewModel.StatusText);
+            Assert.Empty(viewModel.Installed);
+        }
+
+        [Fact]
+        public async Task DeleteConfirmedRemovesVersion()
+        {
+            WriteVersionJson(McVersion);
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            var installService = new FakeInstallService
+            {
+                DeleteHandler = id =>
+                {
+                    string versionDir = Path.Combine(_dir, "game", "versions", id);
+                    Directory.Delete(versionDir, true);
+                },
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            var row = Assert.Single(viewModel.Installed);
+
+            await viewModel.DeleteVersionAsync();
+
+            Assert.Equal(McVersion, Assert.Single(installService.DeleteCalls));
+            Assert.Empty(viewModel.Installed);
+        }
+
+        [Fact]
+        public async Task DeleteCancelledKeepsVersion()
+        {
+            WriteVersionJson(McVersion);
+            var dialogs = new FakeDialogService { ConfirmResult = false };
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+
+            await viewModel.DeleteVersionAsync();
+
+            Assert.Empty(installService.DeleteCalls);
+            Assert.Single(viewModel.Installed);
+        }
+
+        [Fact]
+        public void OpenFolderUsesVersionDirectory()
+        {
+            WriteVersionJson(McVersion);
+            var shell = new FakeShellService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService(), shell);
+
+            viewModel.OpenFolderCommand.Execute(null);
+
+            string opened = Assert.Single(shell.OpenedFolders);
+            Assert.Equal(Path.Combine(_dir, "game", "versions", McVersion), opened);
+        }
+
+        [Fact]
+        public void ApplyFilterReleaseKeepsOnlyReleases()
+        {
+            var entries = Manifest();
+
+            List<VersionEntry> filtered = VersionsViewModel.ApplyFilter(entries, "release", string.Empty);
+
+            Assert.Equal(2, filtered.Count);
+            Assert.All(filtered, e => Assert.Equal("release", e.Type));
+        }
+
+        [Fact]
+        public void ApplyFilterSnapshotKeepsOnlySnapshots()
+        {
+            var entries = Manifest();
+
+            List<VersionEntry> filtered = VersionsViewModel.ApplyFilter(entries, "snapshot", string.Empty);
+
+            var entry = Assert.Single(filtered);
+            Assert.Equal("24w01a", entry.Id);
+        }
+
+        [Fact]
+        public void ApplyFilterSearchMatchesIdCaseInsensitively()
+        {
+            var entries = Manifest();
+
+            List<VersionEntry> filtered = VersionsViewModel.ApplyFilter(entries, "all", "1.20");
+
+            Assert.Equal(2, filtered.Count);
+            Assert.Equal("1.20.4", filtered[0].Id);
+            Assert.Equal("1.20.3", filtered[1].Id);
+        }
+
+        [Fact]
+        public void ApplyFilterCombinesTypeAndSearch()
+        {
+            var entries = Manifest();
+
+            List<VersionEntry> filtered = VersionsViewModel.ApplyFilter(entries, "release", "1.20.3");
+
+            var entry = Assert.Single(filtered);
+            Assert.Equal("1.20.3", entry.Id);
+        }
+
+        private static List<VersionEntry> Manifest()
+        {
+            return new List<VersionEntry>
+            {
+                new VersionEntry { Id = "1.20.4", Type = "release" },
+                new VersionEntry { Id = "1.20.3", Type = "release" },
+                new VersionEntry { Id = "24w01a", Type = "snapshot" },
+            };
+        }
+
+        private static async Task WaitForLoaderVersions(VersionsViewModel viewModel)
+        {
+            for (int i = 0; i < 100 && viewModel.IsLoadingLoaderVersions; i++)
+            {
+                await Task.Delay(10);
+            }
+        }
+
+        private void WriteVersionJson(string versionId)
+        {
+            string versionDir = Path.Combine(_dir, "game", "versions", versionId);
+            Directory.CreateDirectory(versionDir);
+            File.WriteAllText(Path.Combine(versionDir, versionId + ".json"), "{\"id\":\"" + versionId + "\"}");
+            File.WriteAllText(Path.Combine(versionDir, versionId + ".jar"), string.Empty);
+        }
+
+        private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService, FakeShellService shell = null)
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(gameDir);
+            return new VersionsViewModel(
+                new InlineDispatcher(),
+                new GameRepo(gameDir),
+                new VersionList(new FakeHttpClient(), null, null),
+                installService,
+                shell ?? new FakeShellService(),
+                dialogs);
+        }
+
+        private sealed class InlineDispatcher : IUiDispatcher
+        {
+            public bool IsUiThread
+            {
+                get { return true; }
+            }
+
+            public void Post(Action action)
+            {
+                action();
+            }
+
+            public void Send(Action action)
+            {
+                action();
+            }
+        }
+
+        private sealed class FakeInstallService : IInstallService
+        {
+            public readonly List<Tuple<VersionLoader, string, string>> InstallCalls =
+                new List<Tuple<VersionLoader, string, string>>();
+            public readonly List<string> DeleteCalls = new List<string>();
+
+            public Func<VersionLoader, string, string, IProgress<InstallProgressInfo>, CancellationToken, Task> InstallHandler;
+            public Func<VersionLoader, string, CancellationToken, Task<List<string>>> ListHandler;
+            public Action<string> DeleteHandler;
+
+            public Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
+                if (InstallHandler == null)
+                {
+                    return Task.CompletedTask;
+                }
+
+                return InstallHandler(loader, mcVersion, loaderVersion, progress, cancellationToken);
+            }
+
+            public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                if (ListHandler == null)
+                {
+                    return Task.FromResult(new List<string>());
+                }
+
+                return ListHandler(loader, mcVersion, cancellationToken);
+            }
+
+            public Task DeleteVersionAsync(string versionId)
+            {
+                DeleteCalls.Add(versionId);
+                if (DeleteHandler != null)
+                {
+                    DeleteHandler(versionId);
+                }
+
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeShellService : IShellService
+        {
+            public readonly List<string> OpenedFolders = new List<string>();
+
+            public void OpenUrl(string url)
+            {
+            }
+
+            public void OpenFolder(string path)
+            {
+                OpenedFolders.Add(path);
+            }
+
+            public Task<bool> RegisterProtocolAsync(string scheme)
+            {
+                return Task.FromResult(false);
+            }
+
+            public bool TryMoveToRecycle(string path)
+            {
+                return false;
+            }
+        }
+
+        private sealed class FakeDialogService : IDialogService
+        {
+            public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+            public readonly List<Tuple<string, string>> Confirms = new List<Tuple<string, string>>();
+            public bool ConfirmResult;
+
+            public Task ShowMessageAsync(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowConfirmAsync(string title, string message)
+            {
+                Confirms.Add(Tuple.Create(title, message));
+                return Task.FromResult(ConfirmResult);
+            }
+
+            public Task ShowCrashAsync(CrashReport report)
+            {
+                return Task.CompletedTask;
+            }
+        }
+    }
+}
