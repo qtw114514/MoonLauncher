@@ -285,6 +285,15 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="StrokeThickness" Value="1.9" />
     <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.ver-gear:pointerover Path.gear-icon">
+    <Setter Property="RenderTransform" Value="rotate(35deg)" />
   </Style>
   <Style Selector="Button.ver-gear:pointerover Path.gear-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />

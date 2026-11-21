@@ -9,7 +9,8 @@
             <TextBlock Classes="more-title" Text="{Binding Title}" />
             <TextBlock Classes="more-sub" Text="{Binding Subtitle}" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="dl-tasks" VerticalAlignment="Bottom"
+          <Button Grid.Column="1" Classes="dl-tasks" Classes.open="{Binding $parent[Window].DataContext.IsTaskDrawerOpen}"
+                  VerticalAlignment="Bottom"
                   Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />

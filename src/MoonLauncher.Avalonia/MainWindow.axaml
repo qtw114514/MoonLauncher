@@ -166,8 +166,8 @@
           </Button>
         </StackPanel>
 
-        <Grid IsVisible="{Binding IsTaskDrawerOpen}">
-          <Border Classes="dl-drawer-scrim" />
+        <Grid Classes="dl-drawer-layer" Classes.open="{Binding IsTaskDrawerOpen}" IsHitTestVisible="{Binding IsTaskDrawerOpen}">
+          <Border Classes="dl-drawer-scrim" PointerPressed="OnTaskDrawerScrimPressed" />
           <Border Classes="dl-drawer">
             <Grid RowDefinitions="58,*">
               <Border Classes="dl-drawer-head">
@@ -231,7 +231,7 @@
           </Border>
         </Grid>
 
-        <Border Classes="dl-toast" IsVisible="{Binding IsToastVisible}">
+        <Border Classes="dl-toast" Classes.open="{Binding IsToastVisible}" Classes.warn="{Binding IsToastWarning}" IsHitTestVisible="False">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Data="{DynamicResource Icon.Info}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding ToastText}" VerticalAlignment="Center" />
@@ -241,6 +241,7 @@
 
       </Grid>
     </Grid>
+    <!-- 安装 Minecraft 弹窗 -->
     <Grid x:Name="InstallLayer" Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="660">
@@ -339,6 +340,7 @@
       </Border>
     </Grid>
 
+    <!-- 导入整合包弹窗 -->
     <Grid x:Name="ImportLayer" Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">
@@ -374,6 +376,7 @@
       </Border>
     </Grid>
 
+    <!-- 资源详情弹窗 -->
     <Grid x:Name="DetailLayer" Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
@@ -459,6 +462,7 @@
       </Border>
     </Grid>
 
+    <!-- 启动器日志弹窗 -->
     <Grid x:Name="LogLayer" Classes="dl-layer" Classes.open="{Binding More.IsLogDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-wide" Width="680" MaxHeight="560">
@@ -487,6 +491,7 @@
       </Border>
     </Grid>
 
+    <!-- 下载源诊断弹窗 -->
     <Grid x:Name="SourcesLayer" Classes="dl-layer" Classes.open="{Binding More.IsSourcesDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
@@ -523,6 +528,7 @@
       </Border>
     </Grid>
 
+    <!-- 账户管理弹窗 -->
     <Grid x:Name="AccountLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsAccountDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
@@ -570,6 +576,7 @@
       </Border>
     </Grid>
 
+    <!-- 分析崩溃日志弹窗 -->
     <Grid x:Name="CrashLayer" Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
@@ -708,5 +715,56 @@
       </Border>
     </Grid>
 
+    <Grid x:Name="LocalContentLayer" Classes="dl-layer" Classes.open="{Binding Content.IsLocalDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.LocalDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseLocalDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <Grid RowDefinitions="Auto,Auto">
+              <TextBlock Classes="dl-field-hint" Text="{Binding Content.LocalHintLabel}" />
+              <ScrollViewer Grid.Row="1" MaxHeight="360" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Content.LocalItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Enabled, Mode=OneWay}"
+                                      Command="{Binding $parent[Window].DataContext.Content.ToggleLocalCommand}"
+                                      CommandParameter="{Binding}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Classes="acct-opt-name" Text="{Binding DisplayName}" />
+                          <TextBlock Classes="acct-opt-type" Text="{Binding FileName}" />
+                          <TextBlock Classes="acct-opt-type" Text="{Binding Version}"
+                                     IsVisible="{Binding Version, Converter={StaticResource StringNotEmptyConverter}}" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="dl-mini" Content="{Binding $parent[Window].DataContext.Content.DeleteLabel}"
+                                Command="{Binding $parent[Window].DataContext.Content.DeleteLocalCommand}"
+                                CommandParameter="{Binding}" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <TextBlock Grid.Row="1" Classes="acct-dialog-empty" Margin="0,12,0,0" Text="{Binding Content.LocalEmptyLabel}"
+                         IsVisible="{Binding Content.HasNoLocalItems}" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.LocalRefreshLabel}"
+                    Command="{Binding Content.RefreshLocalCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.LocalCloseLabel}"
+                    Command="{Binding Content.CloseLocalDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="SystemDialogHost" IsHitTestVisible="False" />
   </Grid>
 </Window>

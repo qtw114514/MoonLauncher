@@ -182,9 +182,9 @@
                         <TextBlock Classes="st-row-hint" Text="{Binding WindowSizeHint}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
-                        <TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowWidth, Mode=TwoWay}" />
+                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowWidth, Mode=TwoWay}" /></Border>
                         <TextBlock Classes="st-inline-x" Text="×" />
-                        <TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowHeight, Mode=TwoWay}" />
+                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowHeight, Mode=TwoWay}" /></Border>
                         <ToggleButton Classes="dl-switch" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding FullscreenLabel}" VerticalAlignment="Center" />
                       </StackPanel>
@@ -192,7 +192,7 @@
                     </Border>
                     <StackPanel Classes="st-field">
                       <TextBlock Classes="st-field-label" Text="{Binding WindowTitleLabel}" />
-                      <TextBox Classes="dl-input" Text="{Binding WindowTitle, Mode=TwoWay}" Watermark="{Binding WindowTitleHint}" />
+                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding WindowTitle, Mode=TwoWay}" Watermark="{Binding WindowTitleHint}" /></Border>
                       <TextBlock Classes="st-field-hint" Text="{Binding WindowTitleNote}" />
                     </StackPanel>
                   </StackPanel>
@@ -256,7 +256,7 @@
                         <TextBlock Classes="st-row-hint" Text="{Binding SpeedLimitHint}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
-                        <TextBox Classes="dl-input st-input-short" Width="112" Text="{Binding SpeedLimit, Mode=TwoWay}" />
+                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-short" Width="112" Text="{Binding SpeedLimit, Mode=TwoWay}" /></Border>
                         <TextBlock Classes="st-unit" Text="KB/s" />
                       </StackPanel>
                       </Grid>
@@ -528,13 +528,13 @@
                   <StackPanel>
                     <StackPanel Classes="st-field">
                       <TextBlock Classes="st-field-label" Text="{Binding ClientIdLabel}" />
-                      <TextBox Classes="dl-input" Text="{Binding MicrosoftClientId, Mode=TwoWay}" Watermark="{Binding ApiClientIdPlaceholder}" />
+                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding MicrosoftClientId, Mode=TwoWay}" Watermark="{Binding ApiClientIdPlaceholder}" /></Border>
                       <TextBlock Classes="st-field-hint" Text="{Binding ApiClientIdHint}" />
                     </StackPanel>
                     <StackPanel Classes="st-field">
                       <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
-                      <TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"
-                               Watermark="{Binding ApiCurseforgeKeyPlaceholder}" PasswordChar="●" />
+                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"
+                               Watermark="{Binding ApiCurseforgeKeyPlaceholder}" PasswordChar="●" /></Border>
                       <TextBlock Classes="st-field-hint" Text="{Binding ApiCurseforgeKeyHint}" />
                     </StackPanel>
                     <Border Classes="st-note">

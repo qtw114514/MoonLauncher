@@ -24,6 +24,12 @@ namespace MoonLauncher.ViewModels.Ui
         private bool _isTaskDrawerOpen;
         private bool _hasActiveTasks;
         private TasksViewModel _tasks;
+        private VersionsViewModel _download;
+        private ContentViewModel _content;
+        private MoreViewModel _more;
+        private SettingsViewModel _settings;
+        private bool _isToastWarning;
+
         private string _toastText = string.Empty;
         private bool _isToastVisible;
         private int _toastSequence;
@@ -290,9 +296,30 @@ namespace MoonLauncher.ViewModels.Ui
             _pageFactories[pageKey] = factory;
         }
 
-        public async Task ShowToastAsync(string message)
+        public bool IsToastWarning
+        {
+            get { return _isToastWarning; }
+            private set
+            {
+                if (_isToastWarning == value)
+                {
+                    return;
+                }
+
+                _isToastWarning = value;
+                RaisePropertyChanged("IsToastWarning");
+            }
+        }
+
+        public Task ShowToastAsync(string message)
+        {
+            return ShowToastAsync(message, false);
+        }
+
+        public async Task ShowToastAsync(string message, bool warning)
         {
             int sequence = ++_toastSequence;
+            IsToastWarning = warning;
             ToastText = message ?? string.Empty;
             IsToastVisible = true;
             await Task.Delay(TimeSpan.FromSeconds(ThemeTokens.NotificationSeconds)).ConfigureAwait(false);

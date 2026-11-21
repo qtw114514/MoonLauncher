@@ -331,6 +331,11 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorAccountOptionHover = "#0DFFFFFF";
         public const string ColorAccountCurrentText = "#9FB0FF";
         public const string ColorAccountAvatarText = "#F2FFFFFF";
+        public const string ColorMirrorTagBackground = "#0F93A7FF";
+        public const string ColorMirrorTagBorder = "#2993A7FF";
+        public const string ColorMirrorTagText = "#FF9FB0FF";
+        public const string ColorNoteStrong = "#FFCBD6F5";
+        public const string ColorToastWarn = "#FFD9B45F";
         public const string ColorNoBlurTopbar = "#F708090D";
         public const string ColorNoBlurDialog = "#FE10131B";
         public const string ColorNoBlurDrawer = "#FE0B0D13";
@@ -375,6 +380,7 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDlSelectArrow = "#FF79839A";
         public const string ColorDlTasksActiveBackground = "#1A93A7FF";
         public const string ColorDlTasksActiveBorder = "#4D93A7FF";
+        public const string ColorDlTasksActiveText = "#FFE6ECFA";
         public const string ColorDlBadgePopBackground = "#2E93A7FF";
         public const string ColorDlBadgePopBorder = "#4D93A7FF";
         public const string ColorDlBadgePopText = "#FFCFD9FF";
@@ -387,6 +393,7 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorTaskProgressEnd = "#FF93A7FF";
         public const string ColorToastBackground = "#F512161F";
         public const string ColorToastBorder = "#17FFFFFF";
+        public const string ColorDialogScrim = "#9E04060B";
 
         public const double CornerRadiusAccount = 14;
         public const double CornerRadiusVersionBox = 14;

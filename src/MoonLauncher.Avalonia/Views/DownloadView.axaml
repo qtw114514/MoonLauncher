@@ -70,7 +70,8 @@
                          Watermark="{Binding DownloadSearchHint}" />
               </Grid>
             </Border>
-            <Button Classes="dl-tasks" Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
+            <Button Classes="dl-tasks" Classes.open="{Binding $parent[Window].DataContext.IsTaskDrawerOpen}"
+                    Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />
                 <TextBlock Text="下载任务" VerticalAlignment="Center" />
@@ -180,8 +181,8 @@
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
-                  <TextBox Classes="dl-input" Text="{Binding Content.SearchText, Mode=TwoWay}"
-                           Watermark="{Binding Content.SearchPlaceholder}" />
+                  <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding Content.SearchText, Mode=TwoWay}"
+                           Watermark="{Binding Content.SearchPlaceholder}" /></Border>
                   <Button Grid.Column="1" Classes="dl-searchbtn" Margin="8,0,0,0"
                           Content="{Binding Content.SearchLabel}" Command="{Binding Content.SearchCommand}" />
                 </Grid>

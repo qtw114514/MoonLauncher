@@ -56,11 +56,12 @@ namespace MoonLauncher.ViewModels.Settings
                     case UpdateStatusKind.Available:
                         return string.Format(L.SettingsUi.UpdateAvailableFormat, _updateVersion);
                     case UpdateStatusKind.NoUpdate:
-                        return L.SettingsUi.NoUpdateAvailable;
+                        return L.SettingsUi.NoUpdateAvailable + " · v" + AppVersion;
                     case UpdateStatusKind.Failed:
                         return L.SettingsUi.UpdateCheckFailed;
                     default:
-                        return string.Format(L.SettingsUi.CurrentVersionFormat, AppVersion);
+                        return string.Format(L.SettingsUi.CurrentVersionFormat, "v" + AppVersion)
+                            + " · " + L.SettingsUi.UpdateNotChecked;
                 }
             }
         }

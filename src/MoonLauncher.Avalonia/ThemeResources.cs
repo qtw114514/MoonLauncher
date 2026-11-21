@@ -82,6 +82,11 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.AccountOptionHover", ThemeTokens.ColorAccountOptionHover);
             AddBrush(r, "Brush.AccountCurrentText", ThemeTokens.ColorAccountCurrentText);
             AddBrush(r, "Brush.AccountAvatarText", ThemeTokens.ColorAccountAvatarText);
+            AddBrush(r, "Brush.MirrorTagBackground", ThemeTokens.ColorMirrorTagBackground);
+            AddBrush(r, "Brush.MirrorTagBorder", ThemeTokens.ColorMirrorTagBorder);
+            AddBrush(r, "Brush.MirrorTagText", ThemeTokens.ColorMirrorTagText);
+            AddBrush(r, "Brush.NoteStrong", ThemeTokens.ColorNoteStrong);
+            AddBrush(r, "Brush.ToastWarn", ThemeTokens.ColorToastWarn);
             AddBrush(r, "Brush.NoBlurTopbar", ThemeTokens.ColorNoBlurTopbar);
             AddBrush(r, "Brush.NoBlurDialog", ThemeTokens.ColorNoBlurDialog);
             AddBrush(r, "Brush.NoBlurDrawer", ThemeTokens.ColorNoBlurDrawer);
@@ -121,6 +126,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.DlSelectText", ThemeTokens.ColorDlSelectText);
             AddBrush(r, "Brush.DlTasksActiveBackground", ThemeTokens.ColorDlTasksActiveBackground);
             AddBrush(r, "Brush.DlTasksActiveBorder", ThemeTokens.ColorDlTasksActiveBorder);
+            AddBrush(r, "Brush.DlTasksActiveText", ThemeTokens.ColorDlTasksActiveText);
             AddBrush(r, "Brush.DlBadgePopBackground", ThemeTokens.ColorDlBadgePopBackground);
             AddBrush(r, "Brush.DlBadgePopBorder", ThemeTokens.ColorDlBadgePopBorder);
             AddBrush(r, "Brush.DlBadgePopText", ThemeTokens.ColorDlBadgePopText);
@@ -131,6 +137,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.TaskTrack", ThemeTokens.ColorTaskTrack);
             AddBrush(r, "Brush.ToastBackground", ThemeTokens.ColorToastBackground);
             AddBrush(r, "Brush.ToastBorder", ThemeTokens.ColorToastBorder);
+            AddBrush(r, "Brush.DialogScrim", ThemeTokens.ColorDialogScrim);
             AddBrush(r, "Brush.NoteBackground", ThemeTokens.ColorNoteBackground);
             AddBrush(r, "Brush.NoteBorder", ThemeTokens.ColorNoteBorder);
             AddBrush(r, "Brush.NoteText", ThemeTokens.ColorNoteText);
@@ -467,6 +474,9 @@ namespace MoonLauncher.Avalonia
                 Child(0, 2, 7, 0, "#3D000000", false));
             r["Shadow.DlFilter"] = Shadows(Child(0, 1, 0, 0, "#09FFFFFF", true));
             r["Shadow.DlPillActive"] = Shadows(Child(0, 1, 0, 0, "#0DFFFFFF", true));
+            r["Shadow.FocusInset"] = Shadows(Child(0, 0, 0, 2, "#8093A7FF", true));
+            r["Shadow.FocusStrong"] = Shadows(Child(0, 0, 0, 2, "#E6A3B2FF", false));
+            r["Shadow.FocusOuter"] = Shadows(Child(0, 0, 0, 3, "#1F93A7FF", false));
             r["Shadow.Drawer"] = Shadows(Child(-24, 0, 60, 0, "#80000000", false));
             r["Shadow.Dialog"] = Shadows(
                 Child(0, 24, 64, 0, "#9E000000", false),

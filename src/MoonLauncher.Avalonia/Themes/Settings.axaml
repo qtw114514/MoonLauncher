@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="using:Avalonia.Data.Converters">
   <!-- 左栏 -->
   <Style Selector="Border.st-rail">
     <Setter Property="Background" Value="{DynamicResource Brush.DlRail}" />
@@ -514,6 +515,23 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorder}" />
   </Style>
 
+  <!-- 输入框 focus 光晕容器 -->
+  <Style Selector="Border.input-wrap">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.input-wrap:focus-within">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FieldFocus}" />
+  </Style>
+  <Style Selector="Border.input-wrap TextBox.dl-input">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+
   <!-- 账户卡 -->
   <Style Selector="Border.st-account">
     <Setter Property="Padding" Value="10" />
@@ -597,4 +615,5 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+
 </Styles>

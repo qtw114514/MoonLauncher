@@ -160,6 +160,11 @@
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.mr-faq-q.open Path.mr-faq-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />

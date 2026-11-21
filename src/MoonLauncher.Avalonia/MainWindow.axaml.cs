@@ -28,6 +28,9 @@ namespace MoonLauncher.Avalonia
         private ItemsControl _navList;
         private CancellationTokenSource _pillAnimation;
         private bool _pillPositioned;
+        private readonly Dictionary<string, IInputElement> _dialogReturnFocus = new Dictionary<string, IInputElement>();
+        private readonly List<INotifyPropertyChanged> _dialogSources = new List<INotifyPropertyChanged>();
+        private MainViewModel _dialogMain;
 
         public MainWindow()
         {
@@ -92,7 +95,175 @@ namespace MoonLauncher.Avalonia
                 _entries.Add(entry);
             }
 
+            HookDialogFocus(viewModel);
             Dispatcher.UIThread.Post(UpdateTabPill, DispatcherPriority.Loaded);
+        }
+
+        // 纯视觉：弹窗打开时聚焦首个可交互控件，关闭时把焦点还给打开前的控件
+        private void HookDialogFocus(MainViewModel viewModel)
+        {
+            if (_dialogMain != null)
+            {
+                _dialogMain.PropertyChanged -= OnMainViewModelPropertyChanged;
+            }
+
+            for (int i = 0; i < _dialogSources.Count; i++)
+            {
+                _dialogSources[i].PropertyChanged -= OnDialogSourcePropertyChanged;
+            }
+
+            _dialogSources.Clear();
+            _dialogMain = viewModel;
+            _dialogMain.PropertyChanged += OnMainViewModelPropertyChanged;
+            SubscribeDialogSource(viewModel.Download);
+            SubscribeDialogSource(viewModel.Content);
+            SubscribeDialogSource(viewModel.More);
+            SubscribeDialogSource(viewModel.Settings);
+        }
+
+        private void OnMainViewModelPropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (_dialogMain == null)
+            {
+                return;
+            }
+
+            if (args.PropertyName == "Download")
+            {
+                SubscribeDialogSource(_dialogMain.Download);
+            }
+            else if (args.PropertyName == "Content")
+            {
+                SubscribeDialogSource(_dialogMain.Content);
+            }
+            else if (args.PropertyName == "More")
+            {
+                SubscribeDialogSource(_dialogMain.More);
+            }
+            else if (args.PropertyName == "Settings")
+            {
+                SubscribeDialogSource(_dialogMain.Settings);
+            }
+        }
+
+        private void SubscribeDialogSource(INotifyPropertyChanged source)
+        {
+            if (source == null || _dialogSources.Contains(source))
+            {
+                return;
+            }
+
+            source.PropertyChanged += OnDialogSourcePropertyChanged;
+            _dialogSources.Add(source);
+        }
+
+        private void OnDialogSourcePropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            string name = args.PropertyName;
+            if (string.IsNullOrEmpty(name) || !name.EndsWith("DialogOpen", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string layerName = DialogLayerName(name);
+            if (layerName == null)
+            {
+                return;
+            }
+
+            var property = sender.GetType().GetProperty(name);
+            bool open = property != null && property.GetValue(sender, null) is bool value && value;
+            if (open)
+            {
+                Dispatcher.UIThread.Post(() => FocusDialog(layerName, name), DispatcherPriority.Loaded);
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() => RestoreDialogFocus(name), DispatcherPriority.Loaded);
+            }
+        }
+
+        private static string DialogLayerName(string propertyName)
+        {
+            switch (propertyName)
+            {
+                case "IsInstallDialogOpen":
+                    return "InstallLayer";
+                case "IsImportDialogOpen":
+                    return "ImportLayer";
+                case "IsDetailDialogOpen":
+                    return "DetailLayer";
+                case "IsCrashDialogOpen":
+                    return "CrashLayer";
+                case "IsLogDialogOpen":
+                    return "LogLayer";
+                case "IsSourcesDialogOpen":
+                    return "SourcesLayer";
+                case "IsAccountDialogOpen":
+                    return "AccountLayer";
+                case "IsMirrorDialogOpen":
+                    return "MirrorLayer";
+                default:
+                    return null;
+            }
+        }
+
+        private void FocusDialog(string layerName, string key)
+        {
+            Grid layer = this.FindControl<Grid>(layerName);
+            if (layer == null)
+            {
+                return;
+            }
+
+            if (!_dialogReturnFocus.ContainsKey(key))
+            {
+                _dialogReturnFocus[key] = FocusManager == null ? null : FocusManager.GetFocusedElement();
+            }
+
+            InputElement fallback = null;
+            foreach (Visual visual in layer.GetVisualDescendants())
+            {
+                var input = visual as InputElement;
+                if (input == null || input is ScrollViewer)
+                {
+                    continue;
+                }
+
+                if (!input.Focusable || !input.IsEffectivelyEnabled || !input.IsEffectivelyVisible)
+                {
+                    continue;
+                }
+
+                if (input is TextBox || input is ComboBox || input is ListBox)
+                {
+                    input.Focus();
+                    return;
+                }
+
+                if (fallback == null)
+                {
+                    fallback = input;
+                }
+            }
+
+            if (fallback != null)
+            {
+                fallback.Focus();
+            }
+        }
+
+        private void RestoreDialogFocus(string key)
+        {
+            IInputElement previous;
+            if (_dialogReturnFocus.TryGetValue(key, out previous))
+            {
+                _dialogReturnFocus.Remove(key);
+                if (previous != null)
+                {
+                    previous.Focus();
+                }
+            }
         }
 
         private void OnEntryPropertyChanged(object sender, PropertyChangedEventArgs args)
@@ -304,6 +475,90 @@ namespace MoonLauncher.Avalonia
         private void OnCloseClick(object sender, RoutedEventArgs args)
         {
             Close();
+        }
+
+        // 纯视觉：点击遮罩关闭最上层弹窗
+        private void OnLayerScrimPressed(object sender, PointerPressedEventArgs args)
+        {
+            if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            var viewModel = DataContext as MainViewModel;
+            var scrim = sender as Border;
+            var layer = scrim == null ? null : scrim.Parent as Grid;
+            if (viewModel == null || layer == null)
+            {
+                return;
+            }
+
+            switch (layer.Name)
+            {
+                case "InstallLayer":
+                    if (viewModel.Download != null)
+                    {
+                        viewModel.Download.CloseInstallDialog();
+                    }
+
+                    break;
+                case "ImportLayer":
+                    if (viewModel.Content != null)
+                    {
+                        viewModel.Content.CloseImportDialog();
+                    }
+
+                    break;
+                case "DetailLayer":
+                    if (viewModel.Content != null)
+                    {
+                        viewModel.Content.CloseDetailDialog();
+                    }
+
+                    break;
+                case "CrashLayer":
+                    if (viewModel.More != null)
+                    {
+                        viewModel.More.CloseCrashDialog();
+                    }
+
+                    break;
+                case "LogLayer":
+                    if (viewModel.More != null)
+                    {
+                        viewModel.More.CloseLogDialog();
+                    }
+
+                    break;
+                case "SourcesLayer":
+                    if (viewModel.More != null)
+                    {
+                        viewModel.More.CloseSourcesDialog();
+                    }
+
+                    break;
+                case "AccountLayer":
+                    if (viewModel.Settings != null)
+                    {
+                        viewModel.Settings.CloseAccountDialog();
+                    }
+
+                    break;
+            }
+        }
+
+        private void OnTaskDrawerScrimPressed(object sender, PointerPressedEventArgs args)
+        {
+            if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            var viewModel = DataContext as MainViewModel;
+            if (viewModel != null)
+            {
+                viewModel.CloseTasksCommand.Execute(null);
+            }
         }
 
         private void ToggleMaximize()

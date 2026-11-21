@@ -230,7 +230,7 @@
       </Transitions>
     </Setter>
   </Style>
-  <Style Selector="ListBox.versions ListBoxItem">
+  <Style Selector="ListBoxItem.ver">
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.18" />
@@ -351,7 +351,7 @@
     <Setter Property="RenderTransform" Value="translateX(16px)" />
   </Style>
 
-  <Style Selector="Window:not(.reduced-motion) Border.st-card">
+  <Style Selector="Border.st-card">
     <Style.Animations>
       <Animation Duration="0:0:0.42" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -359,7 +359,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Window:not(.reduced-motion) Border.dl-game">
+  <Style Selector="Border.dl-game">
     <Style.Animations>
       <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -367,7 +367,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Window:not(.reduced-motion) Border.dl-res">
+  <Style Selector="Border.dl-res">
     <Style.Animations>
       <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -375,7 +375,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Window:not(.reduced-motion) Border.dl-task">
+  <Style Selector="Border.dl-task">
     <Style.Animations>
       <Animation Duration="0:0:0.28" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -461,7 +461,7 @@
   <Style Selector="Button.mp-log-btn:focus-visible /template/ Border">
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
   </Style>
-  <Style Selector="ListBox.versions ListBoxItem:focus-visible /template/ Border">
+  <Style Selector="ListBoxItem.ver:focus-visible /template/ Border">
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
   </Style>
   <Style Selector="Button.ver-gear:focus-visible Path.gear-icon">
