@@ -1,6 +1,48 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:widgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="widgets:ClockWidget">
+      <Border Classes="card" Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Classes="caption" />
+          <TextBlock Text="{Binding TimeText}" FontSize="26" FontFamily="{DynamicResource FontFamily.Mono}" />
+          <TextBlock Text="{Binding DateText}" Classes="caption" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="widgets:LatestWidget">
+      <Border Classes="card" Margin="0,0,0,12">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Title}" Classes="caption" />
+          <TextBlock Text="{Binding DisplayText}" Classes="h3" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}" IsVisible="{Binding IsInstalling}" />
+          <TextBlock Text="{Binding InstallStage}" Classes="caption" />
+          <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="widgets:CountdownWidget">
+      <Border Classes="card" Margin="0,0,0,12">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Title}" Classes="caption" />
+          <TextBox Text="{Binding CustomText, Mode=TwoWay}" />
+          <TextBox Text="{Binding TargetDateText, Mode=TwoWay}" />
+          <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Brush.Accent}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="widgets:PlaytimeWidget">
+      <Border Classes="card" Margin="0,0,0,12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding Title}" Classes="caption" />
+          <TextBlock Text="{Binding VersionId}" Classes="caption" />
+          <TextBlock Text="{Binding Text}" FontSize="21" FontFamily="{DynamicResource FontFamily.Mono}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <Grid ColumnDefinitions="360,18,*" Margin="22,18,22,22">
     <StackPanel Grid.Column="0" Spacing="12">
       <Border Classes="card">
@@ -64,6 +106,7 @@
     </StackPanel>
 
     <StackPanel Grid.Column="2" Spacing="12">
+      <ItemsControl ItemsSource="{Binding WidgetHost.Widgets}" />
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock Text="{Binding Title}" Classes="h2" />

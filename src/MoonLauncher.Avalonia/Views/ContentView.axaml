@@ -1,13 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.ContentView">
-  <Grid RowDefinitions="Auto,Auto,*" Margin="18,16">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="18,16">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
       <StackPanel>
         <TextBlock Text="{Binding Title}" Classes="h2" />
         <TextBlock Text="{Binding Subtitle}" Classes="caption" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+        <TextBox Width="110" Text="{Binding ExportName, Mode=TwoWay}" Watermark="{Binding ExportNameLabel}" />
+        <TextBox Width="90" Text="{Binding ExportVersion, Mode=TwoWay}" Watermark="{Binding ExportVersionLabel}" />
+        <TextBox Width="130" Text="{Binding ExportSummary, Mode=TwoWay}" Watermark="{Binding ExportSummaryLabel}" />
         <Button Content="{Binding ImportModpackLabel}" Command="{Binding ImportModpackCommand}" />
         <Button Content="{Binding ExportModpackLabel}" Command="{Binding ExportModpackCommand}" />
       </StackPanel>
@@ -67,5 +70,30 @@
         </Grid>
       </Border>
     </Grid>
+
+    <Border Grid.Row="3" Classes="card" IsVisible="{Binding SupportsLocalContent}" Margin="0,12,0,0" MaxHeight="200">
+      <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding LocalContentLabel}" Classes="h3" />
+          <Button Grid.Column="1" Content="{Binding RefreshLocalLabel}" Command="{Binding RefreshLocalCommand}" />
+        </Grid>
+        <ListBox Grid.Row="1" ItemsSource="{Binding LocalItems}" MaxHeight="150">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel>
+                  <TextBlock Text="{Binding DisplayName}" />
+                  <TextBlock Text="{Binding FileName}" Classes="caption" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="{Binding $parent[UserControl].DataContext.EnableLabel}"
+                        Command="{Binding $parent[UserControl].DataContext.ToggleLocalCommand}" CommandParameter="{Binding}" Margin="0,0,6,0" />
+                <Button Grid.Column="2" Content="{Binding $parent[UserControl].DataContext.DeleteLabel}"
+                        Command="{Binding $parent[UserControl].DataContext.DeleteLocalCommand}" CommandParameter="{Binding}" Classes="danger" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
   </Grid>
 </UserControl>

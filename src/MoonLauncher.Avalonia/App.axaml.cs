@@ -22,6 +22,7 @@ using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
+using MoonLauncher.ViewModels.Ui.Widgets;
 using Settings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Avalonia
@@ -103,6 +104,14 @@ namespace MoonLauncher.Avalonia
                 filePicker,
                 shell,
                 navigation);
+            var widgetSettings = new WidgetSettingsAdapter(settings);
+            var widgetRegistry = new WidgetRegistry(
+                widgetSettings,
+                versionList,
+                installService,
+                null,
+                () => home.SelectedVersion == null ? null : home.SelectedVersion.Id);
+            home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 
             var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs);
