@@ -37,6 +37,15 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void StartsWithoutStatusLine()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+
+            Assert.False(viewModel.HasStatusText);
+            Assert.Equal(string.Empty, viewModel.StatusText);
+        }
+
+        [Fact]
         public async Task LaunchWithoutVersionShowsEntry()
         {
             var dialogs = new FakeDialogService();

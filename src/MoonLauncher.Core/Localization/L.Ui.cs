@@ -169,6 +169,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.news.title"); }
             }
 
+            public static string NewsHeadline
+            {
+                get { return Localizer.Get(_culture, "ui.news.headline"); }
+            }
+
             public static string NewsAction
             {
                 get { return Localizer.Get(_culture, "ui.news.action"); }

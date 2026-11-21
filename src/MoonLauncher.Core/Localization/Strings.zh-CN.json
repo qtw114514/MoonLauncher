@@ -215,7 +215,8 @@
     "cancel": "取消",
     "installDone": "安装完成：{0}",
     "installCancelled": "安装已取消",
-    "selectVersionFirst": "先在列表里选择一个要安装的版本"
+    "selectVersionFirst": "先在列表里选择一个要安装的版本",
+    "vanillaLabel": "原版"
   },
   "accountsUi": {
     "title": "账户",
@@ -396,7 +397,8 @@
     "news": {
       "title": "Minecraft 资讯",
       "action": "打开 Minecraft 官网",
-      "description": "前往 Minecraft 官网查看 Java 版新闻、版本公告与更新说明。"
+      "description": "前往 Minecraft 官网查看 Java 版新闻、版本公告与更新说明。",
+      "headline": "Minecraft Java Edition 26.3"
     },
     "scriptExport": {
       "title": "导出启动脚本",

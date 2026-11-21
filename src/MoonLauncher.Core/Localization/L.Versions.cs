@@ -74,6 +74,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.stateIncomplete"); }
             }
 
+            public static string VanillaLabel
+            {
+                get { return Localizer.Get(_culture, "versions.vanillaLabel"); }
+            }
+
             public static string LoaderNone
             {
                 get { return Localizer.Get(_culture, "versions.loaderNone"); }

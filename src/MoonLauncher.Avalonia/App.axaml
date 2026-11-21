@@ -10,10 +10,16 @@
     <conv:ZeroToBoolConverter x:Key="ZeroToBoolConverter" />
     <conv:SwitchAlignmentConverter x:Key="SwitchAlignmentConverter" />
     <conv:SwitchBrushConverter x:Key="SwitchBrushConverter" />
+    <conv:VersionLoaderLetterConverter x:Key="LoaderLetterConverter" />
+    <conv:VersionLoaderBrushConverter x:Key="LoaderBrushConverter" />
+    <conv:VersionLoaderLabelConverter x:Key="LoaderLabelConverter" />
+    <conv:VersionNameConverter x:Key="VersionNameConverter" />
+    <conv:HeroHeightConverter x:Key="HeroHeightConverter" />
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Styles.axaml" />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Shell.axaml" />
+    <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Launch.axaml" />
   </Application.Styles>
 </Application>

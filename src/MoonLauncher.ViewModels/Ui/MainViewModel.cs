@@ -53,6 +53,7 @@ namespace MoonLauncher.ViewModels.Ui
             ViewAllTasksCommand = new RelayCommand(ShowAllTasks, null);
             CloseTasksCommand = new RelayCommand(() => IsTaskDrawerOpen = false, null);
             CloseOverlaysCommand = new RelayCommand(CloseOverlays, null);
+            OpenAccountDialogCommand = new RelayCommand(OpenAccountDialog, null);
 
             NavItems = new List<NavigationEntry>
             {
@@ -86,6 +87,8 @@ namespace MoonLauncher.ViewModels.Ui
         public RelayCommand CloseTasksCommand { get; private set; }
 
         public RelayCommand CloseOverlaysCommand { get; private set; }
+
+        public RelayCommand OpenAccountDialogCommand { get; private set; }
 
         public string Title
         {
@@ -337,6 +340,14 @@ namespace MoonLauncher.ViewModels.Ui
         private void CloseSearch()
         {
             IsSearchOpen = false;
+        }
+
+        private void OpenAccountDialog()
+        {
+            if (Settings != null)
+            {
+                Settings.OpenAccountDialog();
+            }
         }
 
         private void CloseOverlays()

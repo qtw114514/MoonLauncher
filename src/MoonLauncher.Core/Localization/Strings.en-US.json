@@ -215,7 +215,8 @@
     "cancel": "Cancel",
     "installDone": "Installed: {0}",
     "installCancelled": "Installation cancelled",
-    "selectVersionFirst": "Select a version to install from the list first"
+    "selectVersionFirst": "Select a version to install from the list first",
+    "vanillaLabel": "Vanilla"
   },
   "accountsUi": {
     "title": "Accounts",
@@ -396,7 +397,8 @@
     "news": {
       "title": "Minecraft news",
       "action": "Open Minecraft website",
-      "description": "Visit the official Minecraft website for Java Edition news, release notes, and update announcements."
+      "description": "Visit the official Minecraft website for Java Edition news, release notes, and update announcements.",
+      "headline": "Minecraft Java Edition 26.3"
     },
     "scriptExport": {
       "title": "Export launch script",

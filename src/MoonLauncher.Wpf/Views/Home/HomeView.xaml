@@ -253,6 +253,7 @@
                     </StackPanel>
                 </Border>
                 <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,0,0,16"
+                           Visibility="{Binding HasStatusText, Converter={StaticResource BooleanToVisibilityConverter}}"
                            Foreground="{DynamicResource Brush.TextTertiary}" />
             </StackPanel>
         </ScrollViewer>

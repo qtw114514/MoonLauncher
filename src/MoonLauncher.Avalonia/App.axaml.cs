@@ -160,7 +160,38 @@ namespace MoonLauncher.Avalonia
                 shell,
                 dialogs));
 
-            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(
+            var settingsViewModel = new SettingsViewModel(
+                dispatcher,
+                settings,
+                shell,
+                filePicker,
+                updateFacade,
+                javaFacade,
+                navigation,
+                accountService);
+            mainViewModel.AttachSettings(settingsViewModel);
+            mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
+
+            mainViewModel.RegisterPage(PageKeys.More, () =>
+            {
+                var more = new MoreViewModel(
+                    dispatcher,
+                    maintenance,
+                    updateFacade,
+                    filePicker,
+                    dialogs,
+                    notifications,
+                    shell,
+                    clipboard);
+                mainViewModel.AttachMore(more);
+                return more;
+            });
+
+            // 后端工厂留到功能阶段接线。selector 只在有账户时被调用，返回 null 表示联机不可用
+            var multiplayerBackends = new MultiplayerBackendSelector(
+                account => null,
+                account => null);
+            var multiplayer = new MultiplayerViewModel(
                 dispatcher,
                 settings,
                 shell,
