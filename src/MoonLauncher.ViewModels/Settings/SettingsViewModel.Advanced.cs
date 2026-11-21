@@ -20,6 +20,7 @@ namespace MoonLauncher.ViewModels.Settings
             private set
             {
                 _javaRuntimes = value ?? new List<JavaRuntimeOption>();
+                RaisePropertyChanged("JavaRuntimeItems");
                 RaisePropertyChanged("JavaRuntimes");
             }
         }

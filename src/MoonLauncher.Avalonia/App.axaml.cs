@@ -201,7 +201,8 @@ namespace MoonLauncher.Avalonia
                 filePicker,
                 updateFacade,
                 javaFacade,
-                navigation));
+                navigation,
+                accountService));
 
             mainViewModel.RegisterPage(PageKeys.More, () => new MoreViewModel(
                 dispatcher,

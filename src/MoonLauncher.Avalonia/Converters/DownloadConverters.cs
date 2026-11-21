@@ -202,4 +202,95 @@ namespace MoonLauncher.Avalonia.Converters
             throw new NotSupportedException();
         }
     }
+
+    public sealed class DetailByLineConverter : IMultiValueConverter
+    {
+        public object Convert(IList<object> values, Type targetType, object parameter, CultureInfo culture)
+        {
+            string author = values.Count > 0 ? values[0] as string : null;
+            object sourceValue = values.Count > 1 ? values[1] : null;
+            string source = string.Empty;
+            if (sourceValue is ContentSource contentSource)
+            {
+                source = contentSource == ContentSource.CurseForge ? "CurseForge" : "Modrinth";
+            }
+
+            if (string.IsNullOrEmpty(author))
+            {
+                return source;
+            }
+
+            return string.IsNullOrEmpty(source) ? author : author + " · " + source;
+        }
+    }
+
+    public sealed class SourceStatusConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            SourceConnectivityResult result = value as SourceConnectivityResult;
+            if (result == null)
+            {
+                return string.Empty;
+            }
+
+            if (!result.IsReachable)
+            {
+                return L.More.SourceUnreachable;
+            }
+
+            return L.More.SourceReachable + " · " + result.LatencyMilliseconds + " ms";
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    public sealed class StringNotEmptyConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return !string.IsNullOrEmpty(value as string);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    public sealed class FirstNonEmptyConverter : IMultiValueConverter
+    {
+        public object Convert(IList<object> values, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (values != null)
+            {
+                for (int i = 0; i < values.Count; i++)
+                {
+                    string text = values[i] as string;
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        return text;
+                    }
+                }
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public sealed class BoolToOpacityConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return value is bool && (bool)value ? 1.0 : 0.42;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
 }

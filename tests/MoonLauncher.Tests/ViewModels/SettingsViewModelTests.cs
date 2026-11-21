@@ -72,7 +72,27 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("abc", settings.GetString(Core.Accounts.AccountService.MicrosoftClientIdKey, string.Empty));
         }
 
-        private SettingsViewModel CreateViewModel(CoreSettings settings)
+
+        [Fact]
+        public void AccountCardRefreshesAfterSwitch()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            var service = new AccountService(store, settings);
+            store.Add(new OfflineAccount("Steve"));
+            store.Add(new OfflineAccount("Alex"));
+            var viewModel = CreateViewModel(settings, service);
+            var changed = new List<string>();
+            viewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+            service.SelectedAccount = store.List()[1];
+
+            Assert.Equal("Alex", viewModel.AccountName);
+            Assert.Contains("AccountName", changed);
+        }
+
+        [Fact]
+        public void MirrorDialogRejectsInvalidUrl()
         {
             return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService());
         }

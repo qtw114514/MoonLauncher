@@ -26,47 +26,100 @@
         "homeUrl": "Home URL",
         "imageFileFilter": "Image files|*.png;*.jpg;*.jpeg;*.webp",
         "pickBackground": "Pick background",
-        "themeColor": "Theme color"
+        "themeColor": "Theme color",
+        "lead": "Keep the moonlight base colors; adjust only motion and material strength.",
+        "motion": "Motion",
+        "motionHint": "Reduced turns off list entrances and most transitions.",
+        "motionFull": "Full",
+        "motionReduced": "Reduced",
+        "glow": "Background glow",
+        "glowHint": "The cool radial glow at the top; turning it off leaves a pure black background.",
+        "blur": "Frosted glass",
+        "blurHint": "Turning it off removes background blur from the top bar, menus and drawers.",
+        "reset": "Restore default appearance",
+        "resetDone": "Default appearance restored"
       },
       "arguments": {
-        "game": "Game arguments",
-        "jvm": "JVM arguments",
-        "reset": "Reset"
+        "game": "Extra game arguments",
+        "jvm": "Extra JVM arguments",
+        "reset": "Restore defaults",
+        "title": "JVM / game arguments",
+        "lead": "For advanced users only; all fields are empty by default. The launcher already handles memory and required arguments. Leave these empty unless you know what to do; bad arguments can stop the game from starting.",
+        "jvmPlaceholder": "e.g. -XX:+UseZGC (usually unnecessary)",
+        "gamePlaceholder": "e.g. --width 1920 --height 1080",
+        "warning": "Arguments are passed to Java and the game as-is; a wrong combination can prevent the game from starting. Note the original values before editing.",
+        "resetDone": "JVM and game arguments reset"
       },
       "components": "Components",
       "download": {
-        "gameSource": "Game source",
-        "modSource": "Mod source",
+        "gameSource": "Game file source",
+        "modSource": "Mod / modpack source",
         "source": {
-          "mirrorFirst": "Mirror first",
-          "officialFirst": "Official first",
+          "mirrorFirst": "Mirror first, fall back to official",
+          "officialFirst": "Official first, fall back to mirrors",
           "officialOnly": "Official only"
         },
-        "speedLimit": "Speed limit"
+        "speedLimit": "Speed limit",
+        "gameSourceHint": "The order in which mirrors and the official source are tried.",
+        "modSourceHint": "Default source and fallback policy for community resources.",
+        "speedLimitHint": "0 means no total download speed limit."
       },
       "java": {
-        "add": "Add",
-        "automatic": "Auto",
+        "add": "Add manually",
+        "automatic": "Auto (recommended)",
         "download": "Download Java",
         "fileFilter": "Java executable|java",
         "global": "Global Java",
         "restoreAutomatic": "Restore auto",
-        "scan": "Scan Java"
+        "scan": "Rescan",
+        "lead": "The launcher picks Java per version (8 for 1.16 and older, 17 for 1.17-1.20.4, 21 from 1.20.5, 25 for 26.x) and downloads it from Mojang when missing.",
+        "globalHint": "When empty or set to auto, a runtime is matched to each version’s needs.",
+        "bits64": "· 64-bit",
+        "sourceScan": "Auto-detected",
+        "addManually": "Add manually",
+        "scanning": "Scanning…",
+        "scanDoneFormat": "Scan complete: found {0} Java runtimes",
+        "restoreDone": "Java set back to automatic",
+        "downloadAdded": "Java download task added"
       },
       "launch": {
         "afterLaunch": "After launch",
         "afterLaunchOption": {
           "close": "Close launcher",
-          "hide": "Hide launcher",
-          "minimize": "Minimize",
-          "none": "Do nothing"
+          "hide": "Hide launcher (restore after the game exits)",
+          "minimize": "Minimize launcher",
+          "none": "Leave unchanged"
         },
-        "autoMemory": "Auto memory",
-        "windowTitle": "Window title"
+        "autoMemory": "Allocate game memory automatically",
+        "windowTitle": "Game window title",
+        "basicTitle": "Basic launch",
+        "isolationHint": "Whether mods, worlds and configs are kept per-version.",
+        "afterLaunchHint": "What the launcher window does once the game starts.",
+        "autoMemoryHint": "Estimated from free memory and the number of installed mods.",
+        "windowSize": "Game window size",
+        "windowSizeHint": "Initial window size applied at launch.",
+        "windowTitleHint": "Leave empty to keep it unchanged; {version} is supported",
+        "windowTitleNote": "Only changes the game window title bar; version files are not modified."
       },
       "mirrors": {
-        "bmclapi": "BMCLAPI mirror",
-        "mcim": "MCIM mirror"
+        "bmclapi": "BMCLAPI",
+        "mcim": "MCIM",
+        "title": "Custom mirrors",
+        "lead": "Each official URL can map to several mirrors; downloads try them in order and skip failing ones. Turning a mirror off stops using it.",
+        "hint": "Mirrors only change the download route; file verification is unchanged.",
+        "add": "Add mirror",
+        "bmclapiDesc": "Minecraft game files and loaders · bmclapi2.bangbang93.com",
+        "mcimDesc": "Modrinth / CurseForge community resource mirror · mod.mcimirror.top",
+        "addTitle": "Add custom mirror",
+        "name": "Mirror name",
+        "namePlaceholder": "My mirror",
+        "url": "Mirror URL",
+        "urlPlaceholder": "https://mirror.example.com/",
+        "addNote": "Mirrors only change the download route; files are still fully verified.",
+        "urlInvalid": "Enter a mirror URL starting with http(s)://",
+        "addedFormat": "Mirror added: {0}",
+        "defaultName": "Custom mirror",
+        "customTag": "Custom"
       },
       "mode": {
         "advanced": "Advanced",
@@ -77,12 +130,12 @@
         "account": "Accounts",
         "api": "API",
         "appearance": "Appearance",
-        "arguments": "Arguments",
+        "arguments": "JVM / game arguments",
         "download": "Download",
         "java": "Java",
         "launch": "Launch",
-        "mirrors": "Mirrors",
-        "update": "Updates",
+        "mirrors": "Custom mirrors",
+        "update": "Update check",
         "updateAdvanced": "Updates & sources"
       },
       "subtitle": "Adjust launcher behavior",
@@ -94,10 +147,35 @@
         "checking": "Checking for updates",
         "currentVersionFormat": "Current version {0}",
         "failed": "Update check failed",
-        "noUpdate": "Up to date"
+        "noUpdate": "Up to date",
+        "statusLabel": "Version status",
+        "notChecked": "Not checked yet",
+        "autoCheckHint": "Only the signed feed is checked; nothing is downloaded automatically."
       },
       "updateAdvanced": {
         "sources": "Update sources"
+      },
+      "save": {
+        "hint": "Changes are saved automatically",
+        "done": "Saved"
+      },
+      "commonTitle": "Common settings",
+      "commonSubtitle": "Everyday launch, downloads and UI preferences.",
+      "advancedTitle": "Advanced settings",
+      "advancedSubtitle": "Java, launch arguments, mirrors and update sources.",
+      "backToMore": "More tools",
+      "account": {
+        "title": "Account management",
+        "manage": "Manage accounts",
+        "lead": "Add, switch, or remove Microsoft, offline and third-party accounts. The launch page shows the current account immediately.",
+        "none": "Not signed in"
+      },
+      "api": {
+        "clientIdHint": "Paste the Azure app’s client ID. If unsure, leave it empty; offline and third-party accounts still work.",
+        "curseforgeKeyPlaceholder": "Leave empty to reach CurseForge through the MCIM mirror",
+        "curseforgeKeyHint": "Request one for free at console.curseforge.com. With a key, the official source works and CurseForge search works even when the mirror is down.",
+        "privacyNote": "These values stay in local settings and are never uploaded to a central server.",
+        "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       }
     }
   },
@@ -434,20 +512,20 @@
       "general": "General",
       "language": "Language",
       "download": "Downloads",
-      "threads": "Download threads",
+      "threads": "Concurrent downloads",
       "accounts": "Accounts",
-      "clientId": "Microsoft Client ID",
+      "clientId": "Microsoft sign-in client ID",
       "curseforgeKey": "CurseForge API Key",
       "launch": "Launch",
-      "memory": "Default memory (MB)",
+      "memory": "Game memory",
       "javaPath": "Java path",
       "isolation": "Version isolation",
       "isolationOption": {
-        "none": "Off",
-        "modded": "Isolate modded versions only",
+        "none": "No isolation (share .minecraft)",
+        "modded": "Isolate modded versions only (recommended)",
         "all": "Isolate all versions"
       },
-      "fullscreen": "Run in fullscreen",
+      "fullscreen": "Fullscreen",
       "windowWidth": "Window width",
       "windowHeight": "Window height",
       "about": "About",

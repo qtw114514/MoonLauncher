@@ -351,7 +351,7 @@
     <Setter Property="RenderTransform" Value="translateX(16px)" />
   </Style>
 
-  <Style Selector="Border.st-card">
+  <Style Selector="Window:not(.reduced-motion) Border.st-card">
     <Style.Animations>
       <Animation Duration="0:0:0.42" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -359,7 +359,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Border.dl-game">
+  <Style Selector="Window:not(.reduced-motion) Border.dl-game">
     <Style.Animations>
       <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -367,7 +367,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Border.dl-res">
+  <Style Selector="Window:not(.reduced-motion) Border.dl-res">
     <Style.Animations>
       <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
@@ -375,7 +375,7 @@
       </Animation>
     </Style.Animations>
   </Style>
-  <Style Selector="Border.dl-task">
+  <Style Selector="Window:not(.reduced-motion) Border.dl-task">
     <Style.Animations>
       <Animation Duration="0:0:0.28" FillMode="Both" Easing="CubicEaseOut">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>

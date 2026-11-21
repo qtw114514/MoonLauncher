@@ -325,4 +325,7 @@
   <Style Selector="ScrollBar /template/ Thumb:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ScrollBarHover}" />
   </Style>
+  <Style Selector="Window.no-blur Border.topbar">
+    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurTopbar}" />
+  </Style>
 </Styles>

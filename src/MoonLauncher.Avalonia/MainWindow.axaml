@@ -17,7 +17,9 @@
         SystemDecorations="None"
         CanResize="True"
         TransparencyLevelHint="Transparent"
-        Background="Transparent">
+        Background="Transparent"
+        Classes.no-blur="{Binding Settings.BlurEnabled, Converter={StaticResource BoolNotConverter}}"
+        Classes.reduced-motion="{Binding Settings.IsMotionReduced}">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+K" Command="{Binding OpenSearchCommand}" />
     <KeyBinding Gesture="Escape" Command="{Binding CloseOverlaysCommand}" />
@@ -34,9 +36,12 @@
 
   <Grid>
     <Border Background="{DynamicResource Brush.Background}" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowTop}" IsHitTestVisible="False" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowLeft}" IsHitTestVisible="False" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowRight}" IsHitTestVisible="False" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowTop}" IsHitTestVisible="False"
+            IsVisible="{Binding Settings.GlowEnabled}" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowLeft}" IsHitTestVisible="False"
+            IsVisible="{Binding Settings.GlowEnabled}" />
+    <Border Background="{DynamicResource Brush.BackgroundGlowRight}" IsHitTestVisible="False"
+            IsVisible="{Binding Settings.GlowEnabled}" />
 
     <Grid RowDefinitions="60,*">
       <Border Grid.Row="0" Classes="topbar" PointerPressed="OnTitleBarPressed">

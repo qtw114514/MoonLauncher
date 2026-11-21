@@ -26,47 +26,100 @@
         "homeUrl": "主页地址",
         "imageFileFilter": "图片文件|*.png;*.jpg;*.jpeg;*.webp",
         "pickBackground": "选择背景图",
-        "themeColor": "主题色"
+        "themeColor": "主题色",
+        "lead": "保持月光主题的底色，只调整动效与材质强度。",
+        "motion": "动态效果",
+        "motionHint": "精简会关闭列表入场与大部分过渡。",
+        "motionFull": "完整",
+        "motionReduced": "精简",
+        "glow": "背景光晕",
+        "glowHint": "顶部的冷色径向光晕，关闭后为纯黑底。",
+        "blur": "毛玻璃背景",
+        "blurHint": "关闭后顶栏、菜单与抽屉不再使用背景模糊。",
+        "reset": "恢复默认外观",
+        "resetDone": "已恢复默认外观"
       },
       "arguments": {
-        "game": "游戏参数",
-        "jvm": "JVM 参数",
-        "reset": "恢复默认"
+        "game": "额外游戏参数",
+        "jvm": "额外 JVM 参数",
+        "reset": "恢复默认值",
+        "title": "JVM / 游戏参数",
+        "lead": "仅供高级用户追加启动参数，默认均为空。启动器已自动处理内存和必要参数；不熟悉时请留空，错误参数可能导致游戏无法启动。",
+        "jvmPlaceholder": "例如 -XX:+UseZGC（一般不用填）",
+        "gamePlaceholder": "例如 --width 1920 --height 1080",
+        "warning": "参数会原样传给 Java 与游戏进程，错误的组合可能导致无法启动。修改前建议记录原始值。",
+        "resetDone": "JVM 与游戏参数已恢复默认值"
       },
       "components": "组件",
       "download": {
-        "gameSource": "游戏下载源",
-        "modSource": "Mod 下载源",
+        "gameSource": "游戏文件下载源",
+        "modSource": "Mod / 整合包下载源",
         "source": {
-          "mirrorFirst": "镜像优先",
-          "officialFirst": "官方优先",
-          "officialOnly": "仅官方"
+          "mirrorFirst": "镜像优先，失败自动换官方",
+          "officialFirst": "官方优先，失败自动换镜像",
+          "officialOnly": "只用官方源"
         },
-        "speedLimit": "下载限速"
+        "speedLimit": "限速",
+        "gameSourceHint": "镜像与官方源的尝试顺序。",
+        "modSourceHint": "社区资源的默认来源与回退策略。",
+        "speedLimitHint": "0 表示不限制总下载速度。"
       },
       "java": {
-        "add": "添加",
-        "automatic": "自动选择",
+        "add": "手动添加",
+        "automatic": "自动选择（推荐）",
         "download": "下载 Java",
         "fileFilter": "Java 可执行文件|java",
         "global": "全局 Java",
         "restoreAutomatic": "恢复自动",
-        "scan": "扫描 Java"
+        "scan": "重新扫描",
+        "lead": "启动时会按版本需要自动挑选 Java（1.16 及以前用 8，1.17~1.20.4 用 17，1.20.5 起用 21，26.x 用 25），没有就自动从 Mojang 官方下载。",
+        "globalHint": "留空或自动选择时按版本需要匹配运行时。",
+        "bits64": "· 64 位",
+        "sourceScan": "自动扫描",
+        "addManually": "手动添加",
+        "scanning": "扫描中…",
+        "scanDoneFormat": "扫描完成：发现 {0} 个 Java 运行时",
+        "restoreDone": "已恢复自动选择 Java",
+        "downloadAdded": "已添加 Java 下载任务"
       },
       "launch": {
-        "afterLaunch": "启动后",
+        "afterLaunch": "启动游戏后",
         "afterLaunchOption": {
           "close": "关闭启动器",
-          "hide": "隐藏启动器",
-          "minimize": "最小化",
-          "none": "不操作"
+          "hide": "隐藏启动器（游戏退出后恢复）",
+          "minimize": "最小化启动器",
+          "none": "保持不变"
         },
-        "autoMemory": "自动内存",
-        "windowTitle": "窗口标题"
+        "autoMemory": "自动分配游戏内存",
+        "windowTitle": "游戏窗口标题",
+        "basicTitle": "基础启动",
+        "isolationHint": "决定 Mod、存档与配置是否随版本独立。",
+        "afterLaunchHint": "启动器窗口在游戏开始后的行为。",
+        "autoMemoryHint": "按空闲内存与已装 Mod 数量估算。",
+        "windowSize": "游戏窗口大小",
+        "windowSizeHint": "启动时应用的初始窗口尺寸。",
+        "windowTitleHint": "留空不修改，可用 {version}",
+        "windowTitleNote": "只影响游戏窗口标题栏，不会改写版本文件。"
       },
       "mirrors": {
-        "bmclapi": "BMCLAPI 镜像",
-        "mcim": "MCIM 镜像"
+        "bmclapi": "BMCLAPI",
+        "mcim": "MCIM",
+        "title": "自定义镜像",
+        "lead": "每个官方地址都可以映射到多个镜像，下载时按顺序尝试、自动避开失败的。关掉某个镜像等于不再使用它。",
+        "hint": "镜像仅影响下载，不改变文件校验。",
+        "add": "添加镜像",
+        "bmclapiDesc": "Minecraft 游戏文件与加载器 · bmclapi2.bangbang93.com",
+        "mcimDesc": "Modrinth / CurseForge 社区资源镜像 · mod.mcimirror.top",
+        "addTitle": "添加自定义镜像",
+        "name": "镜像名称",
+        "namePlaceholder": "我的镜像",
+        "url": "镜像地址",
+        "urlPlaceholder": "https://mirror.example.com/",
+        "addNote": "镜像只影响下载线路，文件仍然会做完整校验。",
+        "urlInvalid": "请输入以 http(s):// 开头的镜像地址",
+        "addedFormat": "已添加镜像：{0}",
+        "defaultName": "自定义镜像",
+        "customTag": "自定义"
       },
       "mode": {
         "advanced": "高级",
@@ -77,12 +130,12 @@
         "account": "账户",
         "api": "API",
         "appearance": "外观",
-        "arguments": "参数",
+        "arguments": "JVM / 游戏参数",
         "download": "下载",
         "java": "Java",
         "launch": "启动",
-        "mirrors": "镜像",
-        "update": "更新",
+        "mirrors": "自定义镜像",
+        "update": "更新检查",
         "updateAdvanced": "更新与源"
       },
       "subtitle": "调整启动器行为",
@@ -94,10 +147,35 @@
         "checking": "正在检查更新",
         "currentVersionFormat": "当前版本 {0}",
         "failed": "检查更新失败",
-        "noUpdate": "已是最新版本"
+        "noUpdate": "已是最新版本",
+        "statusLabel": "版本状态",
+        "notChecked": "尚未检查更新",
+        "autoCheckHint": "只检查签名清单，不会自动下载。"
       },
       "updateAdvanced": {
         "sources": "更新源"
+      },
+      "save": {
+        "hint": "更改自动保存",
+        "done": "已保存"
+      },
+      "commonTitle": "常用设置",
+      "commonSubtitle": "日常启动、下载与界面偏好。",
+      "advancedTitle": "高级设置",
+      "advancedSubtitle": "Java、启动参数、镜像与更新源。",
+      "backToMore": "更多工具",
+      "account": {
+        "title": "账户管理",
+        "manage": "管理账户",
+        "lead": "添加、切换或移除微软正版、离线及外置登录账户。切换后启动页会同步显示当前账户。",
+        "none": "未登录"
+      },
+      "api": {
+        "clientIdHint": "填写 Azure 应用的 Client ID；不确定时留空即可，仍可使用离线账户或外置登录。",
+        "curseforgeKeyPlaceholder": "留空则通过 MCIM 镜像访问 CurseForge",
+        "curseforgeKeyHint": "在 console.curseforge.com 免费申请。填写后官方源可用，镜像不可用时也能搜索 CurseForge。",
+        "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。",
+        "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       }
     }
   },
@@ -434,20 +512,20 @@
       "general": "常规",
       "language": "语言",
       "download": "下载",
-      "threads": "下载线程数",
+      "threads": "同时下载数",
       "accounts": "账户",
-      "clientId": "微软 Client ID",
+      "clientId": "微软登录 Client ID",
       "curseforgeKey": "CurseForge API Key",
       "launch": "启动",
-      "memory": "默认内存 (MB)",
+      "memory": "游戏内存",
       "javaPath": "Java 路径",
       "isolation": "版本隔离",
       "isolationOption": {
-        "none": "不隔离",
-        "modded": "仅隔离加载器版本",
-        "all": "隔离所有版本"
+        "none": "都不隔离（共用 .minecraft）",
+        "modded": "仅隔离装了 Mod 的版本（推荐）",
+        "all": "所有版本都隔离"
       },
-      "fullscreen": "全屏运行",
+      "fullscreen": "全屏",
       "windowWidth": "窗口宽度",
       "windowHeight": "窗口高度",
       "about": "关于",

@@ -46,6 +46,15 @@ namespace MoonLauncher.ViewModels.Settings
 
                 _selectedSection = value;
                 RaisePropertyChanged("SelectedSection");
+                RaisePropertyChanged("IsLaunchSection");
+                RaisePropertyChanged("IsDownloadSection");
+                RaisePropertyChanged("IsAccountSection");
+                RaisePropertyChanged("IsAppearanceSection");
+                RaisePropertyChanged("IsUpdateSection");
+                RaisePropertyChanged("IsJavaSection");
+                RaisePropertyChanged("IsArgumentsSection");
+                RaisePropertyChanged("IsMirrorsSection");
+                RaisePropertyChanged("IsApiSection");
             }
         }
 
@@ -105,6 +114,8 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("SelectedMode");
             RaisePropertyChanged("IsCommonMode");
             RaisePropertyChanged("IsAdvancedMode");
+            RaisePropertyChanged("HeadTitle");
+            RaisePropertyChanged("HeadSubtitle");
         }
 
         private static string NormalizeSection(string section)

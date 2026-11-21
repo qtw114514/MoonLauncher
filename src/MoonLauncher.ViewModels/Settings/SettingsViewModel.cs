@@ -46,7 +46,8 @@ namespace MoonLauncher.ViewModels.Settings
             IFilePickerService filePicker,
             IUpdateFacade updates,
             IJavaSettingsFacade java,
-            INavigationService navigation = null)
+            INavigationService navigation = null,
+            AccountService accounts = null)
             : base(dispatcher)
         {
             if (settings == null)
@@ -85,6 +86,7 @@ namespace MoonLauncher.ViewModels.Settings
             _windowWidth = settings.GetInt("launch.windowWidth", 1280);
             _windowHeight = settings.GetInt("launch.windowHeight", 720);
 
+            InitializeUiSettings(accounts);
             InitializeExtendedSettings();
             OpenWebsiteCommand = new RelayCommand(() => _shell.OpenUrl(WebsiteUrl), null);
             ManageAccountsCommand = new RelayCommand(() => _navigation?.NavigateTo(PageKeys.Accounts), () => _navigation != null);

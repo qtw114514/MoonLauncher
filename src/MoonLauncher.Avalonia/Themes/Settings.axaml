@@ -63,19 +63,10 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.st-mode-btn.active">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
-  </Style>
-  <Style Selector="Button.st-mode-btn.active:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-  </Style>
-  <Style Selector="Border.st-mode-pill">
-    <Setter Property="CornerRadius" Value="7" />
     <Setter Property="Background" Value="{DynamicResource Brush.DlPillActive}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlPillActiveBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlPillActive}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
   </Style>
 
   <Style Selector="Border.st-divider">
@@ -114,19 +105,10 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.st-nav-item.active">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
-  </Style>
-  <Style Selector="Button.st-nav-item.active:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-  </Style>
-  <Style Selector="Border.st-nav-pill">
-    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
   </Style>
   <Style Selector="Button.st-nav-item.active Path.st-nav-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
@@ -181,12 +163,14 @@
   <!-- 右侧 -->
   <Style Selector="TextBlock.st-head-title">
     <Setter Property="FontSize" Value="20" />
+    <Setter Property="LineHeight" Value="25" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="0.2" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
   </Style>
   <Style Selector="TextBlock.st-head-sub">
     <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="LineHeight" Value="18.4" />
     <Setter Property="LetterSpacing" Value="0.1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
     <Setter Property="Margin" Value="0,5,0,0" />
@@ -295,11 +279,6 @@
   </Style>
 
   <!-- 操作区与按钮 -->
-  <Style Selector="StackPanel.st-actions Button.dl-btn-primary">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="13,0" />
-    <Setter Property="FontSize" Value="12" />
-  </Style>
   <Style Selector="StackPanel.st-actions">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="8" />
@@ -307,7 +286,6 @@
   </Style>
   <Style Selector="Button.dl-btn">
     <Setter Property="Height" Value="32" />
-    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="9" />
     <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />
@@ -336,20 +314,14 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-btn-primary">
-    <Setter Property="Height" Value="36" />
-    <Setter Property="Padding" Value="18,0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.BtnPrimary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BtnPrimaryBorder}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.BtnPrimaryText}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="Button.dl-btn-primary /template/ Border">
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.BtnPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.DlGet}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetText}" />
   </Style>
   <Style Selector="Button.dl-btn-primary:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.BtnPrimaryHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BtnPrimaryBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.BtnPrimaryText}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.DlGetBackgroundHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorderHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetTextHover}" />
   </Style>
   <Style Selector="Button.dl-btn:disabled">
     <Setter Property="Opacity" Value="0.55" />
@@ -431,22 +403,48 @@
   </Style>
   <Style Selector="TextBlock.st-range-label">
     <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
-  <Style Selector="Slider.st-range:disabled">
-    <Setter Property="Opacity" Value="0.42" />
-  </Style>
   <Style Selector="Slider.st-range">
-    <Setter Property="Margin" Value="0,8,0,0" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Height" Value="18" />
     <Setter Property="MinHeight" Value="18" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.SliderFill}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.SliderTrack}" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Height="18" Background="{DynamicResource Brush.Transparent}">
+          <Track Name="PART_Track" Orientation="Horizontal"
+                 Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value}" VerticalAlignment="Center" Height="18">
+            <Track.Thumb>
+              <Thumb />
+            </Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ProgressBar.st-range-bar">
+    <Setter Property="Height" Value="4" />
+    <Setter Property="MinHeight" Value="4" />
+    <Setter Property="MaxHeight" Value="4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SliderTrack}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.SliderFill}" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
   <Style Selector="Slider.st-range /template/ Thumb">
     <Setter Property="Width" Value="13" />
     <Setter Property="Height" Value="13" />
+    <Setter Property="RenderTransform" Value="scale(1)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
     <Setter Property="Template">
       <ControlTemplate>
         <Border Width="13" Height="13" CornerRadius="999"
@@ -455,6 +453,9 @@
                 BoxShadow="{DynamicResource Shadow.SearchFocus}" />
       </ControlTemplate>
     </Setter>
+  </Style>
+  <Style Selector="Slider.st-range /template/ Thumb:pointerover">
+    <Setter Property="RenderTransform" Value="scale(1.08)" />
   </Style>
   <Style Selector="TextBlock.st-range-value">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
@@ -493,6 +494,19 @@
   </Style>
   <Style Selector="TextBox.dl-input:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.SearchHover}" />
+  </Style>
+  <Style Selector="TextBox.st-textarea">
+    <Setter Property="MinHeight" Value="80" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="LineHeight" Value="19.55" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBox.st-textarea:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SearchFocusBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FieldFocus}" />
   </Style>
   <Style Selector="TextBox.dl-input:focus">
     <Setter Property="Background" Value="{DynamicResource Brush.SearchFocus}" />
