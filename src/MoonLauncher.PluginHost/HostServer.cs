@@ -1,0 +1,274 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Plugins;
+
+namespace MoonLauncher.PluginHost;
+
+internal sealed class HostServer
+{
+    private const int ProtocolVersion = 1;
+    private const int CompatibleLauncherMajor = 0;
+
+    private readonly Stream _input;
+    private readonly Stream _output;
+    private readonly int _announcedProtocol;
+    private IPlugin? _plugin;
+    private string? _pluginId;
+
+    public HostServer(Stream input, Stream output, int announcedProtocol)
+    {
+        _input = input;
+        _output = output;
+        _announcedProtocol = announcedProtocol;
+    }
+
+    public async Task RunAsync()
+    {
+        while (true)
+        {
+            byte[]? frame = await HostFrame.ReadAsync(_input);
+            if (frame == null)
+            {
+                return;
+            }
+
+            long? id = null;
+            try
+            {
+                JsonObject request = ParseRequest(frame, out long requestId);
+                id = requestId;
+                string method = request["method"]!.GetValue<string>();
+                JsonObject parameters = request["params"]!.AsObject();
+                JsonNode? result = await HandleAsync(method, parameters);
+                await WriteAsync(new JsonObject
+                {
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = requestId,
+                    ["result"] = result,
+                });
+
+                if (method == "plugin.shutdown")
+                {
+                    return;
+                }
+            }
+            catch (RpcException ex)
+            {
+                await WriteErrorAsync(id, ex.Code, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex);
+                if (id == null)
+                {
+                    throw;
+                }
+
+                await WriteErrorAsync(id, -32000, ex.Message);
+            }
+        }
+    }
+
+    private async Task<JsonNode?> HandleAsync(string method, JsonObject parameters)
+    {
+        switch (method)
+        {
+            case "host.handshake":
+                if (_plugin != null || _pluginId != null)
+                {
+                    throw new RpcException(-32600, "handshake must be the first request");
+                }
+
+                Handshake(parameters, _announcedProtocol);
+                _pluginId = string.Empty;
+                return new JsonObject { ["protocol"] = ProtocolVersion };
+            case "plugin.load":
+                if (_pluginId == null || _plugin != null)
+                {
+                    throw new RpcException(-32600, "plugin.load requires one completed handshake");
+                }
+
+                await LoadAsync(parameters);
+                return new JsonObject { ["loaded"] = true };
+            case "plugin.invoke":
+                if (_plugin == null)
+                {
+                    throw new RpcException(-32600, "plugin is not loaded");
+                }
+
+                return await InvokeAsync(parameters);
+            case "plugin.shutdown":
+                if (_plugin != null)
+                {
+                    Fields(parameters, "params");
+                    await _plugin.ShutdownAsync();
+                }
+
+                return null;
+            default:
+                throw new RpcException(-32601, "method not found");
+        }
+    }
+
+    private static void Handshake(JsonObject parameters, int announcedProtocol)
+    {
+        Fields(parameters, "params", "protocol", "launcherVersion");
+        int protocol = parameters["protocol"]!.GetValue<int>();
+        string launcherVersion = parameters["launcherVersion"]!.GetValue<string>();
+        string majorText = launcherVersion.Split('.')[0];
+        if (!int.TryParse(majorText, out int major))
+        {
+            throw new RpcException(-32602, "invalid launcher version");
+        }
+
+        if (protocol != ProtocolVersion || announcedProtocol != ProtocolVersion || major != CompatibleLauncherMajor)
+        {
+            throw new RpcException(-32001, "protocol version is incompatible; upgrade MoonLauncher and PluginHost");
+        }
+    }
+
+    private async Task LoadAsync(JsonObject parameters)
+    {
+        Fields(parameters, "params", "assembly", "pluginId");
+        string assemblyPath = Path.GetFullPath(parameters["assembly"]!.GetValue<string>());
+        string pluginId = parameters["pluginId"]!.GetValue<string>();
+        if (!File.Exists(assemblyPath) || !string.Equals(Path.GetExtension(assemblyPath), ".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new RpcException(-32602, "plugin assembly does not exist");
+        }
+
+        var context = new PluginAssemblyLoadContext(assemblyPath);
+        Assembly assembly = context.LoadFromAssemblyPath(assemblyPath);
+        foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
+        {
+            if (reference.Name != null && reference.Name.StartsWith("MoonLauncher.", StringComparison.Ordinal)
+                && reference.Name != typeof(IPlugin).Assembly.GetName().Name)
+            {
+                throw new RpcException(-32000, "plugin references a forbidden host assembly: " + reference.Name);
+            }
+        }
+
+        Type[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            throw new RpcException(-32000, "plugin types could not be loaded: " + ex.LoaderExceptions[0]?.Message);
+        }
+
+        List<Type> implementations = types.Where(type => type is { IsAbstract: false, IsInterface: false }
+            && typeof(IPlugin).IsAssignableFrom(type)).ToList();
+        if (implementations.Count != 1)
+        {
+            throw new RpcException(-32000, "plugin must contain exactly one IPlugin implementation");
+        }
+
+        object instance = Activator.CreateInstance(implementations[0])
+            ?? throw new RpcException(-32000, "plugin constructor returned no instance");
+        var plugin = (IPlugin)instance;
+        await plugin.InitializeAsync(new HostPluginContext(pluginId, Path.GetDirectoryName(assemblyPath)!));
+        _plugin = plugin;
+        _pluginId = pluginId;
+    }
+
+    private async Task<JsonNode?> InvokeAsync(JsonObject parameters)
+    {
+        Fields(parameters, "params", "method", "argumentsJson");
+        string method = parameters["method"]!.GetValue<string>();
+        string argumentsJson = parameters["argumentsJson"]!.GetValue<string>();
+        using (JsonDocument ignored = JsonDocument.Parse(argumentsJson))
+        {
+        }
+
+        string result = await _plugin!.InvokeAsync(method, argumentsJson);
+        return JsonNode.Parse(result ?? "null");
+    }
+
+    private static JsonObject ParseRequest(byte[] frame, out long id)
+    {
+        JsonObject root;
+        try
+        {
+            root = JsonNode.Parse(new UTF8Encoding(false, true).GetString(frame))?.AsObject()
+                ?? throw new RpcException(-32600, "request must be an object");
+        }
+        catch (Exception ex) when (ex is JsonException or DecoderFallbackException or InvalidOperationException)
+        {
+            throw new RpcException(-32700, "invalid JSON request");
+        }
+
+        Fields(root, "request", "jsonrpc", "id", "method", "params");
+        if (root["jsonrpc"]!.GetValue<string>() != "2.0"
+            || !root["method"]!.GetValue<string>().Any()
+            || root["params"] is not JsonObject)
+        {
+            throw new RpcException(-32600, "invalid JSON-RPC request");
+        }
+
+        try
+        {
+            id = root["id"]!.GetValue<long>();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        {
+            throw new RpcException(-32600, "invalid request id");
+        }
+
+        if (id <= 0)
+        {
+            throw new RpcException(-32600, "invalid request id");
+        }
+
+        return root;
+    }
+
+    private static void Fields(JsonObject value, string path, params string[] required)
+    {
+        var allowed = new HashSet<string>(required, StringComparer.Ordinal);
+        foreach (KeyValuePair<string, JsonNode?> pair in value)
+        {
+            if (!allowed.Contains(pair.Key))
+            {
+                throw new RpcException(-32600, path + " contains unknown field " + pair.Key);
+            }
+        }
+
+        foreach (string name in required)
+        {
+            if (value[name] == null)
+            {
+                throw new RpcException(-32602, path + "." + name + " is required");
+            }
+        }
+    }
+
+    private Task WriteErrorAsync(long? id, int code, string message)
+    {
+        return WriteAsync(new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = id,
+            ["error"] = new JsonObject
+            {
+                ["code"] = code,
+                ["message"] = message,
+            },
+        });
+    }
+
+    private Task WriteAsync(JsonObject response)
+    {
+        byte[] bytes = new UTF8Encoding(false).GetBytes(response.ToJsonString());
+        return HostFrame.WriteAsync(_output, bytes);
+    }
+}
