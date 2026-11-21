@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Localization;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Content
@@ -19,7 +20,33 @@ namespace MoonLauncher.ViewModels.Content
 
         public string DisplayName
         {
-            get { return Id; }
+            get
+            {
+                string loader;
+                switch (Loader)
+                {
+                    case VersionLoader.Fabric:
+                        loader = L.Versions.LoaderFabric;
+                        break;
+                    case VersionLoader.Forge:
+                        loader = L.Versions.LoaderForge;
+                        break;
+                    case VersionLoader.NeoForge:
+                        loader = L.Versions.LoaderNeoForge;
+                        break;
+                    case VersionLoader.Quilt:
+                        loader = L.Versions.LoaderQuilt;
+                        break;
+                    case VersionLoader.OptiFine:
+                        loader = L.Versions.LoaderOptiFine;
+                        break;
+                    default:
+                        loader = L.Versions.LoaderVanilla;
+                        break;
+                }
+
+                return string.IsNullOrEmpty(Id) ? loader : Id + " · " + loader;
+            }
         }
     }
 

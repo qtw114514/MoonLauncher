@@ -216,7 +216,12 @@
     "installDone": "安装完成：{0}",
     "installCancelled": "安装已取消",
     "selectVersionFirst": "先在列表里选择一个要安装的版本",
-    "vanillaLabel": "原版"
+    "vanillaLabel": "原版",
+    "installTitle": "安装 Minecraft",
+    "countFormat": "共 {0} 个版本",
+    "noSearchResults": "没有匹配的版本",
+    "noSearchResultsHint": "试试其他版本号，或切换上方的版本类型。",
+    "searchHint": "搜索版本号"
   },
   "accountsUi": {
     "title": "账户",
@@ -279,9 +284,9 @@
       "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod"
     },
     "ui": {
-      "allLoaders": "全部加载器",
-      "allSources": "全部来源",
-      "allVersions": "全部版本",
+      "allLoaders": "全部",
+      "allSources": "全部",
+      "allVersions": "全部",
       "cancel": "取消",
       "close": "关闭",
       "curseForge": "CurseForge",
@@ -298,7 +303,7 @@
       "exportSucceeded": "已导出到 {0}",
       "exportSummary": "整合包简介",
       "exportVersion": "整合包版本",
-      "gameVersion": "游戏版本",
+      "gameVersion": "版本",
       "importFailed": "导入失败",
       "importModpack": "导入整合包",
       "importSucceeded": "已导入「{0}」",
@@ -332,7 +337,7 @@
         "mod": "Mod",
         "modpack": "整合包",
         "resourcePack": "资源包",
-        "shader": "光影"
+        "shader": "光影包"
       },
       "selectFile": "选择文件",
       "selectTarget": "选择目标版本",
@@ -350,7 +355,28 @@
       "target": "目标",
       "targetIndependentHint": "这个类型不依赖版本",
       "title": "内容",
-      "sortLabel": "排序"
+      "sortLabel": "排序",
+      "minecraft": "Minecraft",
+      "installTo": "安装到",
+      "targetHint": "资源将安装到所选实例；目标独立于当前启动实例。",
+      "resultCountFormat": "{0} 个结果",
+      "emptySearch": "没有找到匹配的资源",
+      "emptySearchHint": "请修改关键词、来源或筛选条件。",
+      "searchPlaceholder": "搜索资源，如：钠、机械动力、JEI",
+      "importModpackFile": "导入整合包文件",
+      "downloadCountFormat": "下载 {0}",
+      "downloadCountWan": "{0} 万",
+      "downloadCountYi": "{0} 亿",
+      "downloadCountMillion": "{0}M",
+      "downloadCountBillion": "{0}B",
+      "description": {
+        "game": "选择版本与类型，安装前可配置加载器与目标位置。",
+        "mod": "搜索社区 Mod，确认适配版本后安装到指定实例。",
+        "modpack": "获取一键整合包，或从本地导入 .mrpack / .zip 文件。",
+        "resourcePack": "替换材质与界面外观，按游戏版本筛选适配文件。",
+        "shader": "为游戏添加光影效果，安装后可在游戏内切换。",
+        "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。"
+      }
     }
   },
   "ui": {
@@ -379,7 +405,7 @@
     "errorTitle": "出错了",
     "home": {
       "title": "主页",
-      "version": "游戏版本",
+      "version": "版本列表",
       "account": "账户",
       "memory": "内存 (MB)",
       "launch": "启动游戏",

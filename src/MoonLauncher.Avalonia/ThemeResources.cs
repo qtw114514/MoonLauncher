@@ -68,17 +68,6 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.WidgetBorder", ThemeTokens.ColorWidgetBorder);            AddBrush(r, "Brush.DlRailTop", ThemeTokens.ColorDlRailTop);
             AddBrush(r, "Brush.DlTitle", ThemeTokens.ColorDlTitle);
             AddBrush(r, "Brush.DlBadgeText", ThemeTokens.ColorDlBadgeText);
-            AddBrush(r, "Brush.DlBadgeTextHover", ThemeTokens.ColorDlBadgeTextHover);
-            AddBrush(r, "Brush.BtnPrimaryText", ThemeTokens.ColorPrimaryText);
-            AddBrush(r, "Brush.BtnPrimaryBorder", ThemeTokens.ColorPrimaryBorder);
-            AddBrush(r, "Brush.BtnPrimaryBorderHover", ThemeTokens.ColorPrimaryBorderHover);
-            AddLinear(r, "Brush.BtnPrimary", ThemeTokens.ColorPrimaryTop, ThemeTokens.ColorPrimaryMid, ThemeTokens.ColorPrimaryBottom, 0.52);
-            AddLinear(r, "Brush.BtnPrimaryHover", "#FF9FB0FF", "#FF8798F8", "#FF7A88EC", 0.52);
-            AddBrush(r, "Brush.DlBadgeBorderHover", ThemeTokens.ColorDlBadgeBorderHover);
-            AddBrush(r, "Brush.DlGetBackgroundHover", ThemeTokens.ColorDlGetBackgroundHover);
-            AddBrush(r, "Brush.DlGetBorderHover", ThemeTokens.ColorDlGetBorderHover);
-            AddBrush(r, "Brush.DlGetTextHover", ThemeTokens.ColorDlGetTextHover);
-
             AddBrush(r, "Brush.DlBadgeBorder", ThemeTokens.ColorDlBadgeBorder);
             AddBrush(r, "Brush.DlRowName", ThemeTokens.ColorDlRowName);
             AddBrush(r, "Brush.DlSub", ThemeTokens.ColorDlSub);
@@ -101,40 +90,9 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.DlSelectText", ThemeTokens.ColorDlSelectText);
             AddBrush(r, "Brush.DlTasksActiveBackground", ThemeTokens.ColorDlTasksActiveBackground);
             AddBrush(r, "Brush.DlTasksActiveBorder", ThemeTokens.ColorDlTasksActiveBorder);
-            AddBrush(r, "Brush.DlTasksActiveText", ThemeTokens.ColorDlTasksActiveText);
             AddBrush(r, "Brush.DlBadgePopBackground", ThemeTokens.ColorDlBadgePopBackground);
             AddBrush(r, "Brush.DlBadgePopBorder", ThemeTokens.ColorDlBadgePopBorder);
             AddBrush(r, "Brush.DlBadgePopText", ThemeTokens.ColorDlBadgePopText);
-            AddBrush(r, "Brush.DrawerBackground", ThemeTokens.ColorDrawerBackground);
-            AddBrush(r, "Brush.DrawerBorder", ThemeTokens.ColorDrawerBorder);
-            AddBrush(r, "Brush.DrawerScrim", ThemeTokens.ColorDrawerScrim);
-            AddBrush(r, "Brush.TaskBackground", ThemeTokens.ColorTaskBackground);
-            AddBrush(r, "Brush.TaskTrack", ThemeTokens.ColorTaskTrack);
-            AddBrush(r, "Brush.ToastBackground", ThemeTokens.ColorToastBackground);
-            AddBrush(r, "Brush.ToastBorder", ThemeTokens.ColorToastBorder);
-            AddBrush(r, "Brush.DialogScrim", ThemeTokens.ColorDialogScrim);
-            AddBrush(r, "Brush.NoteBackground", ThemeTokens.ColorNoteBackground);
-            AddBrush(r, "Brush.NoteBorder", ThemeTokens.ColorNoteBorder);
-            AddBrush(r, "Brush.NoteText", ThemeTokens.ColorNoteText);
-            AddBrush(r, "Brush.NoteWarnBackground", ThemeTokens.ColorNoteWarnBackground);
-            AddBrush(r, "Brush.NoteWarnBorder", ThemeTokens.ColorNoteWarnBorder);
-            AddBrush(r, "Brush.NoteWarnText", ThemeTokens.ColorNoteWarnText);
-            AddBrush(r, "Brush.NoteWarnIcon", ThemeTokens.ColorNoteWarnIcon);
-            AddBrush(r, "Brush.SwitchTrack", ThemeTokens.ColorSwitchTrack);
-            AddBrush(r, "Brush.SwitchTrackChecked", ThemeTokens.ColorSwitchTrackChecked);
-            AddBrush(r, "Brush.SwitchBorderChecked", ThemeTokens.ColorSwitchBorderChecked);
-            AddBrush(r, "Brush.SwitchThumb", ThemeTokens.ColorSwitchThumb);
-            AddBrush(r, "Brush.SwitchThumbChecked", ThemeTokens.ColorSwitchThumbChecked);
-            AddBrush(r, "Brush.SegActive", ThemeTokens.ColorSegActive);
-            AddBrush(r, "Brush.SegActiveText", ThemeTokens.ColorSegActiveText);
-            AddBrush(r, "Brush.SliderThumb", ThemeTokens.ColorSliderThumb);
-            AddBrush(r, "Brush.SliderTrack", ThemeTokens.ColorSliderTrack);
-            AddBrush(r, "Brush.SliderFill", ThemeTokens.ColorSliderFill);
-            AddBrush(r, "Brush.RangeValue", ThemeTokens.ColorRangeValue);
-            AddBrush(r, "Brush.SaveIdleDot", ThemeTokens.ColorSaveIdleDot);
-            AddBrush(r, "Brush.SaveDone", ThemeTokens.ColorSaveDone);
-            AddBrush(r, "Brush.SaveDoneDot", ThemeTokens.ColorSaveDoneDot);
-            AddBrush(r, "Brush.LineSoft", ThemeTokens.ColorSurface);
 
             AddBrush(r, "Brush.BrandGlow", ThemeTokens.ColorBrandGlow);
             AddBrush(r, "Brush.VersionBadgeText", ThemeTokens.ColorVersionBadgeText);
@@ -321,8 +279,6 @@ namespace MoonLauncher.Avalonia
                 new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeMiddle), 0.76),
                 new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeEnd), 1));
             r["Brush.NewsGrid"] = CreateGridBrush(64, ThemeTokens.ColorNewsGridLine);
-            r["Brush.NewsGridFade"] = CreateRadialFade(ThemeTokens.ColorNewsGridFade);
-            r["Brush.TaskProgress"] = CreateHorizontalGradient(ThemeTokens.ColorTaskProgressStart, ThemeTokens.ColorTaskProgressEnd);
             r["Brush.DlRail"] = CreateVerticalGradient(ThemeTokens.ColorDlRailTop, ThemeTokens.ColorDlRailBottom);
             r["Brush.DlListbox"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlListbox));
             r["Brush.DlBadge"] = CreateDiagonalGradient(ThemeTokens.ColorDlBadgeTop, ThemeTokens.ColorDlBadgeBottom, 160);
@@ -338,11 +294,6 @@ namespace MoonLauncher.Avalonia
                 Child(0, 2, 7, 0, "#3D000000", false));
             r["Shadow.DlFilter"] = Shadows(Child(0, 1, 0, 0, "#09FFFFFF", true));
             r["Shadow.DlPillActive"] = Shadows(Child(0, 1, 0, 0, "#0DFFFFFF", true));
-            r["Shadow.FocusInset"] = Shadows(Child(0, 0, 0, 2, "#8093A7FF", true));
-            r["Shadow.FocusStrong"] = Shadows(Child(0, 0, 0, 2, "#E6A3B2FF", false));
-            r["Shadow.BtnPrimary"] = Shadows(Child(0, 1, 0, 0, "#3DFFFFFF", true), Child(0, -1, 0, 0, "#29000000", true), Child(0, 5, 18, 0, "#386E87FF", false));
-            r["Shadow.FocusOuter"] = Shadows(Child(0, 0, 0, 3, "#1F93A7FF", false));
-            r["Shadow.Drawer"] = Shadows(Child(-24, 0, 60, 0, "#80000000", false));
             r["Shadow.Dialog"] = Shadows(
                 Child(0, 24, 64, 0, "#9E000000", false),
                 Child(0, 4, 14, 0, "#66000000", false),
@@ -507,6 +458,33 @@ namespace MoonLauncher.Avalonia
                 DestinationRect = new RelativeRect(0, 0, size, size, RelativeUnit.Absolute),
                 Stretch = Stretch.None,
             };
+        }
+
+        private static LinearGradientBrush CreateVerticalGradient(string start, string end)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            return brush;
+        }
+
+        private static LinearGradientBrush CreateDiagonalGradient(string start, string end, double degrees)
+        {
+            double radians = degrees * Math.PI / 180.0;
+            double dx = Math.Sin(radians);
+            double dy = -Math.Cos(radians);
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0.5 - dx * 0.5, 0.5 - dy * 0.5, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0.5 + dx * 0.5, 0.5 + dy * 0.5, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
+            return brush;
         }
 
         private static void AddStops(IResourceDictionary r, string key, bool horizontal, params GradientStop[] stops)

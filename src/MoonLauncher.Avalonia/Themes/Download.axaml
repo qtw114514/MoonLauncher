@@ -67,18 +67,9 @@
   </Style>
   <Style Selector="Button.dl-nav-item.active">
     <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
-  </Style>
-  <Style Selector="Button.dl-nav-item.active:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-  </Style>
-  <Style Selector="Border.dl-nav-pill">
-    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Button.dl-nav-item Path.dl-nav-icon">
     <Setter Property="Width" Value="15" />
@@ -199,7 +190,6 @@
   </Style>
   <Style Selector="Button.dl-tasks">
     <Setter Property="Height" Value="34" />
-    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />

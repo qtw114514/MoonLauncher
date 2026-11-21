@@ -146,6 +146,7 @@ namespace MoonLauncher.Avalonia
                 dialogs,
                 shell);
             versions.AttachContent(content);
+            versions.SelectSection("game");
             mainViewModel.RegisterPage(PageKeys.Download, () => versions);
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
             mainViewModel.RegisterPage(PageKeys.Content, () => content);

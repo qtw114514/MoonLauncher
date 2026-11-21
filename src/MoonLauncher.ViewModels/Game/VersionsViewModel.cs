@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
@@ -97,6 +98,8 @@ namespace MoonLauncher.ViewModels.Game
                 new FilterOption(FilterAll, () => L.Versions.FilterAllLabel),
             };
             _selectedFilter = _typeFilters[0];
+            _selectedFilter.IsSelected = true;
+            _filter = _selectedFilter.Value;
 
             _loaderChoices = new List<LoaderOption>
             {
@@ -158,7 +161,16 @@ namespace MoonLauncher.ViewModels.Game
 
         public void AttachContent(ContentViewModel content)
         {
+            if (_content != null)
+            {
+                _content.PropertyChanged -= OnContentPropertyChanged;
+            }
+
             Content = content;
+            if (_content != null)
+            {
+                _content.PropertyChanged += OnContentPropertyChanged;
+            }
         }
 
         public string DownloadSection
@@ -175,6 +187,8 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("DownloadSection");
                 RaisePropertyChanged("IsGameDownload");
                 RaisePropertyChanged("IsResourceDownload");
+                RaisePropertyChanged("DownloadTitle");
+                RaisePropertyChanged("DownloadSubtitle");
             }
         }
 
@@ -186,6 +200,95 @@ namespace MoonLauncher.ViewModels.Game
         public bool IsResourceDownload
         {
             get { return !IsGameDownload; }
+        }
+
+        public string DownloadTitle
+        {
+            get
+            {
+                if (IsGameDownload)
+                {
+                    return L.Versions.InstallTitle;
+                }
+
+                return Content == null ? L.Versions.Title : Content.SectionTitle;
+            }
+        }
+
+        public string DownloadSubtitle
+        {
+            get
+            {
+                if (IsGameDownload)
+                {
+                    return L.ContentUi.DescriptionGame;
+                }
+
+                return Content == null ? L.ContentUi.Subtitle : Content.SectionDescription;
+            }
+        }
+
+        public string DownloadPageTitle
+        {
+            get { return L.Ui.NavDownload; }
+        }
+
+        public string DownloadGroupGame
+        {
+            get { return L.ContentUi.SectionGame; }
+        }
+
+        public string DownloadGroupResources
+        {
+            get { return L.Ui.NavContent; }
+        }
+
+        public string DownloadMinecraftLabel
+        {
+            get { return L.ContentUi.Minecraft; }
+        }
+        public string DownloadSearchHint
+        {
+            get { return L.Versions.SearchHint; }
+        }
+
+        public string NoSearchResultsText
+        {
+            get { return L.Versions.NoSearchResults; }
+        }
+
+        public string NoSearchResultsHint
+        {
+            get { return L.Versions.NoSearchResultsHint; }
+        }
+
+
+        public string GameCountText
+        {
+            get
+            {
+                int count = _availableVersions == null ? 0 : _availableVersions.Count;
+                return string.Format(L.Versions.CountFormat, count);
+            }
+        }
+
+        public string ResourceCountText
+        {
+            get
+            {
+                int count = Content == null || Content.Results == null ? 0 : Content.Results.Count;
+                return string.Format(L.ContentUi.ResultCountFormat, count);
+            }
+        }
+
+        public bool HasGameVersions
+        {
+            get { return _availableVersions != null && _availableVersions.Count > 0; }
+        }
+
+        public bool IsGameEmpty
+        {
+            get { return IsGameDownload && !HasGameVersions && !IsLoadingManifest; }
         }
 
         public void SelectSection(string section)
@@ -250,6 +353,8 @@ namespace MoonLauncher.ViewModels.Game
         {
             get { return IsInstalling ? L.Versions.Installing : L.Versions.Install; }
         }
+
+        public string InstallActionLabel { get { return L.Versions.Install; } }
 
         public string CancelLabel
         {
@@ -316,6 +421,11 @@ namespace MoonLauncher.ViewModels.Game
 
                 _selectedFilter = value;
                 _filter = value == null ? FilterAll : value.Value;
+                for (int i = 0; i < _typeFilters.Count; i++)
+                {
+                    _typeFilters[i].IsSelected = ReferenceEquals(_typeFilters[i], value);
+                }
+
                 RaisePropertyChanged("SelectedFilter");
                 ApplyManifestFilter();
             }
@@ -399,6 +509,7 @@ namespace MoonLauncher.ViewModels.Game
 
                 _isLoadingManifest = value;
                 RaisePropertyChanged("IsLoadingManifest");
+                RaisePropertyChanged("IsGameEmpty");
                 RefreshManifestCommand.RaiseCanExecuteChanged();
             }
         }
@@ -431,6 +542,7 @@ namespace MoonLauncher.ViewModels.Game
                 _isInstalling = value;
                 RaisePropertyChanged("IsInstalling");
                 RaisePropertyChanged("InstallLabel");
+            RaisePropertyChanged("InstallActionLabel");
                 CancelInstallCommand.RaiseCanExecuteChanged();
             }
         }
@@ -653,9 +765,36 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        private void OnContentPropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == "Results")
+            {
+                RaisePropertyChanged("ResourceCountText");
+            }
+            else if (args.PropertyName == "SelectedSection")
+            {
+                RaisePropertyChanged("DownloadTitle");
+                RaisePropertyChanged("DownloadSubtitle");
+                RaisePropertyChanged("ResourceCountText");
+            }
+        }
+
         protected override void RefreshLocalized()
         {
             RaisePropertyChanged("Title");
+            RaisePropertyChanged("DownloadTitle");
+            RaisePropertyChanged("DownloadSubtitle");
+            RaisePropertyChanged("DownloadPageTitle");
+            RaisePropertyChanged("DownloadGroupGame");
+            RaisePropertyChanged("DownloadGroupResources");
+            RaisePropertyChanged("DownloadMinecraftLabel");
+            RaisePropertyChanged("DownloadSearchHint");
+            RaisePropertyChanged("NoSearchResultsText");
+            RaisePropertyChanged("NoSearchResultsHint");
+            RaisePropertyChanged("GameCountText");
+            RaisePropertyChanged("ResourceCountText");
+            RaisePropertyChanged("HasGameVersions");
+            RaisePropertyChanged("IsGameEmpty");
             RaisePropertyChanged("InstalledSectionLabel");
             RaisePropertyChanged("AvailableSectionLabel");
             RaisePropertyChanged("OpenFolderLabel");
@@ -666,6 +805,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("LoaderLabelText");
             RaisePropertyChanged("LoaderVersionLabel");
             RaisePropertyChanged("InstallLabel");
+            RaisePropertyChanged("InstallActionLabel");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("InstallStage");
@@ -711,6 +851,9 @@ namespace MoonLauncher.ViewModels.Game
             string previousId = _selectedAvailableVersion == null ? null : _selectedAvailableVersion.Id;
             _availableVersions = filtered;
             RaisePropertyChanged("AvailableVersions");
+            RaisePropertyChanged("GameCountText");
+            RaisePropertyChanged("HasGameVersions");
+            RaisePropertyChanged("IsGameEmpty");
             _selectedAvailableVersion = VersionList.FindById(filtered, previousId);
             RaisePropertyChanged("SelectedAvailableVersion");
             InstallCommand.RaiseCanExecuteChanged();
@@ -868,9 +1011,10 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public sealed class FilterOption
+        public sealed class FilterOption : ViewModelBase
         {
             private readonly Func<string> _label;
+            private bool _isSelected;
 
             internal FilterOption(string value, Func<string> label)
             {
@@ -883,6 +1027,21 @@ namespace MoonLauncher.ViewModels.Game
             public string Label
             {
                 get { return _label(); }
+            }
+
+            public bool IsSelected
+            {
+                get { return _isSelected; }
+                set
+                {
+                    if (_isSelected == value)
+                    {
+                        return;
+                    }
+
+                    _isSelected = value;
+                    RaisePropertyChanged("IsSelected");
+                }
             }
         }
 

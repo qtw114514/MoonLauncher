@@ -204,33 +204,17 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
   </Style>
-  <Style Selector="ListBoxItem.ver">
-    <Setter Property="Padding" Value="8,7" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Margin" Value="0,0,0,3" />
-    <Setter Property="MinHeight" Value="46" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            VerticalContentAlignment="Center" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
+  <Style Selector="ListBoxItem:selected TextBlock.ver-name">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.VerNameActive}" />
   </Style>
-  <Style Selector="ListBoxItem.ver:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.VersionRowHover}" />
+  <Style Selector="ListBoxItem:selected TextBlock.ver-sub">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.VerSubActive}" />
   </Style>
-  <Style Selector="ListBoxItem.ver:selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.VersionActiveRow}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
+  <Style Selector="ListBoxItem:pointerover Button.ver-gear">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Button.ver-gear">
+    <Setter Property="Opacity" Value="0.72" />
   </Style>
   <Style Selector="Border.ver-icon">
     <Setter Property="Width" Value="30" />
@@ -253,17 +237,11 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
-  <Style Selector="ListBoxItem.ver:selected TextBlock.ver-name">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerNameActive}" />
-  </Style>
   <Style Selector="TextBlock.ver-sub">
     <Setter Property="FontSize" Value="10.5" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.VerSub}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
-  </Style>
-  <Style Selector="ListBoxItem.ver:selected TextBlock.ver-sub">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerSubActive}" />
   </Style>
   <Style Selector="Button.ver-gear">
     <Setter Property="Width" Value="24" />
@@ -283,10 +261,7 @@
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector="ListBoxItem.ver:pointerover Button.ver-gear">
-    <Setter Property="Opacity" Value="0.72" />
-  </Style>
-  <Style Selector="ListBoxItem.ver:selected Button.ver-gear">
+  <Style Selector="Button.ver-gear.selected">
     <Setter Property="Opacity" Value="0.72" />
   </Style>
   <Style Selector="Button.ver-gear:pointerover">

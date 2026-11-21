@@ -53,6 +53,25 @@ namespace MoonLauncher.Core.Localization
             public static string InstallSucceeded { get { return Localizer.Get(_culture, "content.ui.installSucceeded"); } }
             public static string InstallFailed { get { return Localizer.Get(_culture, "content.ui.installFailed"); } }
             public static string ImportModpack { get { return Localizer.Get(_culture, "content.ui.importModpack"); } }
+            public static string Minecraft { get { return Localizer.Get(_culture, "content.ui.minecraft"); } }
+            public static string ImportModpackFile { get { return Localizer.Get(_culture, "content.ui.importModpackFile"); } }
+            public static string InstallTo { get { return Localizer.Get(_culture, "content.ui.installTo"); } }
+            public static string TargetHint { get { return Localizer.Get(_culture, "content.ui.targetHint"); } }
+            public static string ResultCountFormat { get { return Localizer.Get(_culture, "content.ui.resultCountFormat"); } }
+            public static string EmptySearch { get { return Localizer.Get(_culture, "content.ui.emptySearch"); } }
+            public static string EmptySearchHint { get { return Localizer.Get(_culture, "content.ui.emptySearchHint"); } }
+            public static string SearchPlaceholder { get { return Localizer.Get(_culture, "content.ui.searchPlaceholder"); } }
+            public static string DownloadCountFormat { get { return Localizer.Get(_culture, "content.ui.downloadCountFormat"); } }
+            public static string DownloadCountWan { get { return Localizer.Get(_culture, "content.ui.downloadCountWan"); } }
+            public static string DownloadCountYi { get { return Localizer.Get(_culture, "content.ui.downloadCountYi"); } }
+            public static string DownloadCountMillion { get { return Localizer.Get(_culture, "content.ui.downloadCountMillion"); } }
+            public static string DownloadCountBillion { get { return Localizer.Get(_culture, "content.ui.downloadCountBillion"); } }
+            public static string DescriptionGame { get { return Localizer.Get(_culture, "content.ui.description.game"); } }
+            public static string DescriptionMod { get { return Localizer.Get(_culture, "content.ui.description.mod"); } }
+            public static string DescriptionModpack { get { return Localizer.Get(_culture, "content.ui.description.modpack"); } }
+            public static string DescriptionResourcePack { get { return Localizer.Get(_culture, "content.ui.description.resourcePack"); } }
+            public static string DescriptionShader { get { return Localizer.Get(_culture, "content.ui.description.shader"); } }
+            public static string DescriptionDataPack { get { return Localizer.Get(_culture, "content.ui.description.dataPack"); } }
             public static string ExportModpack { get { return Localizer.Get(_culture, "content.ui.exportModpack"); } }
             public static string ImportSucceeded { get { return Localizer.Get(_culture, "content.ui.importSucceeded"); } }
             public static string ImportFailed { get { return Localizer.Get(_culture, "content.ui.importFailed"); } }

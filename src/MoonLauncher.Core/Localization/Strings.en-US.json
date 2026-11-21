@@ -216,7 +216,12 @@
     "installDone": "Installed: {0}",
     "installCancelled": "Installation cancelled",
     "selectVersionFirst": "Select a version to install from the list first",
-    "vanillaLabel": "Vanilla"
+    "vanillaLabel": "Vanilla",
+    "installTitle": "Install Minecraft",
+    "countFormat": "{0} versions",
+    "noSearchResults": "No matching versions",
+    "noSearchResultsHint": "Try another version number, or switch the version type above.",
+    "searchHint": "Search version"
   },
   "accountsUi": {
     "title": "Accounts",
@@ -279,9 +284,9 @@
       "duplicate": "A file named {0} already exists. Resolve the duplicate mod first"
     },
     "ui": {
-      "allLoaders": "All loaders",
-      "allSources": "All sources",
-      "allVersions": "All versions",
+      "allLoaders": "All",
+      "allSources": "All",
+      "allVersions": "All",
       "cancel": "Cancel",
       "close": "Close",
       "curseForge": "CurseForge",
@@ -298,7 +303,7 @@
       "exportSucceeded": "Exported to {0}",
       "exportSummary": "Pack summary",
       "exportVersion": "Pack version",
-      "gameVersion": "Game version",
+      "gameVersion": "Version",
       "importFailed": "Import failed",
       "importModpack": "Import modpack",
       "importSucceeded": "Imported \"{0}\"",
@@ -332,7 +337,7 @@
         "mod": "Mods",
         "modpack": "Modpacks",
         "resourcePack": "Resource packs",
-        "shader": "Shaders"
+        "shader": "Shader packs"
       },
       "selectFile": "Select file",
       "selectTarget": "Select target",
@@ -350,7 +355,28 @@
       "target": "Target",
       "targetIndependentHint": "This type does not depend on a version",
       "title": "Content",
-      "sortLabel": "Sort"
+      "sortLabel": "Sort",
+      "minecraft": "Minecraft",
+      "installTo": "Install to",
+      "targetHint": "Resources install into the selected instance; the target is independent of the instance being launched.",
+      "resultCountFormat": "{0} results",
+      "emptySearch": "No matching resources",
+      "emptySearchHint": "Change the keyword, source, or filters.",
+      "searchPlaceholder": "Search resources, e.g. Sodium, Create, JEI",
+      "importModpackFile": "Import modpack file",
+      "downloadCountFormat": "{0} downloads",
+      "downloadCountWan": "{0}K",
+      "downloadCountYi": "{0}B",
+      "downloadCountMillion": "{0}M",
+      "downloadCountBillion": "{0}B",
+      "description": {
+        "game": "Pick a version and type; configure the loader and target before installing.",
+        "mod": "Search community mods, check compatibility, then install into the chosen instance.",
+        "modpack": "Grab a one-click modpack, or import a local .mrpack / .zip file.",
+        "resourcePack": "Replace textures and UI visuals; filter files by game version.",
+        "shader": "Add shader effects; switch them in-game after installing.",
+        "dataPack": "Extend world generation, advancements and gameplay for vanilla saves."
+      }
     }
   },
   "ui": {
@@ -379,7 +405,7 @@
     "errorTitle": "Something went wrong",
     "home": {
       "title": "Home",
-      "version": "Game version",
+      "version": "Version list",
       "account": "Account",
       "memory": "Memory (MB)",
       "launch": "Launch",

@@ -9,6 +9,31 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.title"); }
             }
 
+            public static string InstallTitle
+            {
+                get { return Localizer.Get(_culture, "versions.installTitle"); }
+            }
+
+            public static string CountFormat
+            {
+                get { return Localizer.Get(_culture, "versions.countFormat"); }
+            }
+
+            public static string SearchHint
+            {
+                get { return Localizer.Get(_culture, "versions.searchHint"); }
+            }
+
+            public static string NoSearchResults
+            {
+                get { return Localizer.Get(_culture, "versions.noSearchResults"); }
+            }
+
+            public static string NoSearchResultsHint
+            {
+                get { return Localizer.Get(_culture, "versions.noSearchResultsHint"); }
+            }
+
             public static string InstalledSection
             {
                 get { return Localizer.Get(_culture, "versions.installed"); }

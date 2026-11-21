@@ -1,0 +1,485 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Button.dl-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-get">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-pill">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-tasks">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-mini">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-searchbtn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.st-mode-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.st-seg-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.st-nav-item">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.st-rail-back">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-nav-item">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-import">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tab">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.win-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.btn-ghost">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.play-primary">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.news-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mr-faq-q">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-tact">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.acct-menu-item">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.acct-more">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.ver-gear">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dock-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.versions ListBoxItem">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.dl-pills ListBoxItem">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBox.dl-select">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.dl-switch">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-drawer-clear">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-x">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-tasks.open">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.dock-btn">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dock-btn:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-1px)" />
+  </Style>
+
+  <Style Selector="Button.dl-tasks.open">
+    <Setter Property="Background" Value="{DynamicResource Brush.DlTasksActiveBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlTasksActiveBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTasksActiveText}" />
+  </Style>
+  <Style Selector="Button.dl-tasks.open Path.dl-tasks-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Slider.st-range /template/ Thumb">
+    <Setter Property="RenderTransform" Value="scale(1)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Slider.st-range:pointerover /template/ Thumb">
+    <Setter Property="RenderTransform" Value="scale(1.08)" />
+  </Style>
+
+  <Style Selector="ToggleButton.dl-switch /template/ Border#thumb">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="RenderTransform" Value="translateX(0px)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
+        <BrushTransition Property="Background" Duration="0:0:0.2" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.dl-switch:checked /template/ Border#thumb">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="RenderTransform" Value="translateX(16px)" />
+  </Style>
+
+  <Style Selector="Border.st-card">
+    <Style.Animations>
+      <Animation Duration="0:0:0.42" FillMode="Both" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Border.dl-game">
+    <Style.Animations>
+      <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Border.dl-res">
+    <Style.Animations>
+      <Animation Duration="0:0:0.38" FillMode="Both" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Border.dl-task">
+    <Style.Animations>
+      <Animation Duration="0:0:0.28" FillMode="Both" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <Style Selector="Button.dl-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.dl-get:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.tab:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.dock-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DockFocus}" />
+  </Style>
+  <Style Selector="Button.dl-nav-item:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.st-nav-item:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.st-mode-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.mr-faq-q:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.dl-tact:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.dl-x:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.btn-ghost:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+
+  <Style Selector="Button.dl-btn:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.btn-ghost:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.news-btn:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.dl-import:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.dl-get:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.mp-primary:pressed /template/ Border#mpPrimarySurface">
+    <Setter Property="RenderTransform" Value="translateY(1px) scale(0.997)" />
+  </Style>
+  <Style Selector="Button.play-primary:pressed /template/ Border">
+    <Setter Property="RenderTransform" Value="translateY(1px) scale(0.997)" />
+  </Style>
+  <Style Selector="Button.dock-btn:pressed">
+    <Setter Property="RenderTransform" Value="translateY(0px)" />
+  </Style>
+
+  <Style Selector="Button.dl-import:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.dl-tasks:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.dl-searchbtn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.dl-mini:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.dl-pill:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.mp-log-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="ListBox.versions ListBoxItem:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  </Style>
+  <Style Selector="Button.ver-gear:focus-visible Path.gear-icon">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.st-rail-back:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.st-seg-btn:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusInset}" />
+  </Style>
+  <Style Selector="Button.mp-primary:focus-visible /template/ Border#mpPrimarySurface">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusStrong}" />
+  </Style>
+  <Style Selector="Button.play-primary:focus-visible /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusStrong}" />
+  </Style>
+</Styles>

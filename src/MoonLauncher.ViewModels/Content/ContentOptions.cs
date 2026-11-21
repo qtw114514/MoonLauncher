@@ -21,9 +21,10 @@ namespace MoonLauncher.ViewModels.Content
         public const string Newest = "newest";
     }
 
-    public sealed class ContentFilterOption
+    public sealed class ContentFilterOption : ViewModelBase
     {
         private readonly Func<string> _label;
+        private bool _isSelected;
 
         public ContentFilterOption(string value, Func<string> label)
         {
@@ -38,6 +39,20 @@ namespace MoonLauncher.ViewModels.Content
             get { return _label(); }
         }
 
+        public bool IsSelected
+        {
+            get { return _isSelected; }
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                RaisePropertyChanged("IsSelected");
+            }
+        }
     }
 
     public sealed class ContentLoaderOption

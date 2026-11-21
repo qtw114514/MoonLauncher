@@ -107,7 +107,7 @@
 
       <Border Grid.Row="6" Classes="verbox">
         <Grid>
-          <ListBox Classes="versions" ItemsSource="{Binding FilteredVersions}"
+          <ListBox Classes="versions" ItemContainerTheme="{StaticResource VersionItemTheme}" ItemsSource="{Binding FilteredVersions}"
                    SelectedItem="{Binding SelectedVersion, Mode=TwoWay}">
             <ListBox.ItemTemplate>
               <DataTemplate>
@@ -126,7 +126,7 @@
                     </TextBlock>
                     <TextBlock Classes="ver-sub" Text="{Binding Loader, Converter={StaticResource LoaderLabelConverter}}" />
                   </StackPanel>
-                  <Button Grid.Column="2" Classes="ver-gear"
+                  <Button Grid.Column="2" Classes="ver-gear" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}"
                           Command="{Binding $parent[UserControl].DataContext.OpenVersionSettingsCommand}">
                     <Path Classes="gear-icon" Data="{DynamicResource Icon.Gear}" />
                   </Button>

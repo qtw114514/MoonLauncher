@@ -25,6 +25,7 @@ namespace MoonLauncher.ViewModels.Content
         private readonly IShellService _shell;
 
         private readonly List<ContentFilterOption> _sections;
+        private readonly IList<ContentFilterOption> _resourceSections;
         private readonly List<ContentFilterOption> _sources;
         private readonly List<ContentFilterOption> _sorts;
         private readonly List<ContentLoaderOption> _loaders;
@@ -136,6 +137,12 @@ namespace MoonLauncher.ViewModels.Content
                 new ContentFilterOption(ContentSection.Shader, () => L.ContentUi.SectionShader),
                 new ContentFilterOption(ContentSection.DataPack, () => L.ContentUi.SectionDataPack),
             };
+            _resourceSections = new List<ContentFilterOption>();
+            for (int i = 1; i < _sections.Count; i++)
+            {
+                _resourceSections.Add(_sections[i]);
+            }
+
             _sources = new List<ContentFilterOption>
             {
                 new ContentFilterOption(string.Empty, () => L.ContentUi.AllSources),
@@ -242,10 +249,18 @@ namespace MoonLauncher.ViewModels.Content
         public string DetailsLabel { get { return L.ContentUi.Details; } }
         public string CloseLabel { get { return L.ContentUi.Close; } }
         public string InstallLabel { get { return IsInstalling ? L.ContentUi.Installing : L.ContentUi.Install; } }
+
+        public string InstallActionLabel { get { return L.ContentUi.Install; } }
         public string CancelLabel { get { return L.ContentUi.Cancel; } }
         public string OpenWebsiteLabel { get { return L.ContentUi.OpenWebsite; } }
         public string McmodIntroLabel { get { return L.ContentUi.McmodIntro; } }
         public string ImportModpackLabel { get { return L.ContentUi.ImportModpack; } }
+        public string ImportModpackFileLabel { get { return L.ContentUi.ImportModpackFile; } }
+        public string InstallToLabel { get { return L.ContentUi.InstallTo; } }
+        public string TargetHint { get { return L.ContentUi.TargetHint; } }
+        public string SearchPlaceholder { get { return L.ContentUi.SearchPlaceholder; } }
+        public string EmptySearchLabel { get { return L.ContentUi.EmptySearch; } }
+        public string EmptySearchHint { get { return L.ContentUi.EmptySearchHint; } }
         public string ExportModpackLabel { get { return L.ContentUi.ExportModpack; } }
         public string LocalContentLabel { get { return L.ContentUi.LocalContent; } }
         public string RefreshLocalLabel { get { return L.ContentUi.RefreshLocal; } }
@@ -290,6 +305,28 @@ namespace MoonLauncher.ViewModels.Content
                         return L.ContentUi.SectionDataPack;
                     default:
                         return L.ContentUi.SectionMod;
+                }
+            }
+        }
+
+        public string SectionDescription
+        {
+            get
+            {
+                switch (SelectedSection)
+                {
+                    case ContentSection.Game:
+                        return L.ContentUi.DescriptionGame;
+                    case ContentSection.Modpack:
+                        return L.ContentUi.DescriptionModpack;
+                    case ContentSection.ResourcePack:
+                        return L.ContentUi.DescriptionResourcePack;
+                    case ContentSection.Shader:
+                        return L.ContentUi.DescriptionShader;
+                    case ContentSection.DataPack:
+                        return L.ContentUi.DescriptionDataPack;
+                    default:
+                        return L.ContentUi.DescriptionMod;
                 }
             }
         }
@@ -351,6 +388,11 @@ namespace MoonLauncher.ViewModels.Content
             CancelToken(_searchCts);
             IsSearching = false;
             SelectedSection = section;
+            for (int i = 0; i < _sections.Count; i++)
+            {
+                _sections[i].IsSelected = _sections[i].Value == section;
+            }
+
             RefreshWorlds();
             RefreshLocalContent();
             SearchCommand.RaiseCanExecuteChanged();
@@ -377,6 +419,8 @@ namespace MoonLauncher.ViewModels.Content
         }
 
         public IList<ContentFilterOption> Sections { get { return _sections; } }
+        public IList<ContentFilterOption> ResourceSections { get { return _resourceSections; } }
+        public ContentFilterOption GameSection { get { return _sections[0]; } }
         public IList<ContentFilterOption> Sources { get { return _sources; } }
         public IList<ContentFilterOption> Sorts { get { return _sorts; } }
         public IList<ContentLoaderOption> Loaders { get { return _loaders; } }
@@ -668,6 +712,7 @@ namespace MoonLauncher.ViewModels.Content
                 _isInstalling = value;
                 RaisePropertyChanged("IsInstalling");
                 RaisePropertyChanged("InstallLabel");
+                RaisePropertyChanged("InstallActionLabel");
                 InstallCommand.RaiseCanExecuteChanged();
                 CancelInstallCommand.RaiseCanExecuteChanged();
             }
@@ -1040,6 +1085,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Title");
             RaisePropertyChanged("Subtitle");
             RaisePropertyChanged("SectionTitle");
+            RaisePropertyChanged("SectionDescription");
             RaisePropertyChanged("SearchLabel");
             RaisePropertyChanged("SearchHint");
             RaisePropertyChanged("SourceLabel");
@@ -1051,10 +1097,17 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("DetailsLabel");
             RaisePropertyChanged("CloseLabel");
             RaisePropertyChanged("InstallLabel");
+            RaisePropertyChanged("InstallActionLabel");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("OpenWebsiteLabel");
             RaisePropertyChanged("McmodIntroLabel");
             RaisePropertyChanged("ImportModpackLabel");
+            RaisePropertyChanged("ImportModpackFileLabel");
+            RaisePropertyChanged("InstallToLabel");
+            RaisePropertyChanged("TargetHint");
+            RaisePropertyChanged("SearchPlaceholder");
+            RaisePropertyChanged("EmptySearchLabel");
+            RaisePropertyChanged("EmptySearchHint");
             RaisePropertyChanged("ExportModpackLabel");
             RaisePropertyChanged("LocalContentLabel");
             RaisePropertyChanged("RefreshLocalLabel");
@@ -1066,6 +1119,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("ExportSummaryLabel");
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("Sections");
+            RaisePropertyChanged("SectionDescription");
             RaisePropertyChanged("Sources");
             RaisePropertyChanged("Sorts");
             RaisePropertyChanged("Loaders");
@@ -1166,6 +1220,7 @@ namespace MoonLauncher.ViewModels.Content
         private void RaiseSectionProperties()
         {
             RaisePropertyChanged("SectionTitle");
+            RaisePropertyChanged("SectionDescription");
             RaisePropertyChanged("IsGameSection");
             RaisePropertyChanged("IsResourceSection");
             RaisePropertyChanged("IsDataPackSection");

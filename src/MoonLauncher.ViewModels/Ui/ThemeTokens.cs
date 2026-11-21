@@ -212,11 +212,6 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDlBadgeBottom = "#0D93A7FF";
         public const string ColorDlBadgeBorder = "#2E93A7FF";
         public const string ColorDlBadgeBorderHover = "#5793A7FF";
-        public const string ColorPrimaryTop = "#FF93A4F7";
-        public const string ColorPrimaryMid = "#FF7C8DF2";
-        public const string ColorPrimaryBottom = "#FF6A79E6";
-        public const string ColorPrimaryText = "#FF0A0E1A";
-        public const string ColorPrimaryBorderHover = "#33FFFFFF";
         public const string ColorDlRowName = "#FFE6EBF7";
         public const string ColorDlSub = "#FF79839A";
         public const string ColorDlGetBackground = "#1793A7FF";
@@ -246,20 +241,9 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDlSelectArrow = "#FF79839A";
         public const string ColorDlTasksActiveBackground = "#1A93A7FF";
         public const string ColorDlTasksActiveBorder = "#4D93A7FF";
-        public const string ColorDlTasksActiveText = "#FFE6ECFA";
         public const string ColorDlBadgePopBackground = "#2E93A7FF";
         public const string ColorDlBadgePopBorder = "#4D93A7FF";
         public const string ColorDlBadgePopText = "#FFCFD9FF";
-        public const string ColorDrawerBackground = "#F90B0D13";
-        public const string ColorDrawerBorder = "#13FFFFFF";
-        public const string ColorDrawerScrim = "#7304060B";
-        public const string ColorTaskBackground = "#06FFFFFF";
-        public const string ColorTaskTrack = "#12FFFFFF";
-        public const string ColorTaskProgressStart = "#FF7C8DF2";
-        public const string ColorTaskProgressEnd = "#FF93A7FF";
-        public const string ColorToastBackground = "#F512161F";
-        public const string ColorToastBorder = "#17FFFFFF";
-        public const string ColorDialogScrim = "#9E04060B";
 
         public const double CornerRadiusAccount = 14;
         public const double CornerRadiusVersionBox = 14;

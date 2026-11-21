@@ -250,6 +250,75 @@ namespace MoonLauncher.Tests.ViewModels.Content
             return new SearchHit { Source = source, ProjectId = id, Name = name, Downloads = downloads };
         }
 
+
+
+        [Fact]
+        public void OpenDetailDialogSelectsResultAndCloses()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            var hit = new SearchHit
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = "sodium",
+                Name = "Sodium",
+                Author = "jellysquid3",
+                Description = "Rendering engine",
+                Downloads = 32800000,
+            };
+
+            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
+
+            Assert.True(harness.ViewModel.IsDetailDialogOpen);
+            Assert.Same(hit, harness.ViewModel.SelectedResult);
+            Assert.Contains(target.McVersion, harness.ViewModel.DetailNoteText);
+
+            harness.ViewModel.CloseDetailDialogCommand.Execute(null);
+
+            Assert.False(harness.ViewModel.IsDetailDialogOpen);
+        }
+
+        [Fact]
+        public async Task ConfirmImportWithoutPathKeepsDialogOpenAndFlagsError()
+        {
+            var harness = new Harness();
+            harness.ViewModel.OpenImportDialog();
+            harness.ViewModel.ImportPackPath = "   ";
+
+            await harness.ViewModel.ConfirmImportAsync();
+
+            Assert.True(harness.ViewModel.IsImportDialogOpen);
+            Assert.True(harness.ViewModel.HasImportPathError);
+            Assert.Null(harness.Modpacks.ImportTarget);
+        }
+
+        [Fact]
+        public async Task ConfirmImportWithPathImportsIntoSelectedTarget()
+        {
+            var harness = new Harness();
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            harness.ViewModel.OpenImportDialog();
+            harness.ViewModel.ImportPackPath = "C:/packs/example.mrpack";
+
+            await harness.ViewModel.ConfirmImportAsync();
+
+            Assert.False(harness.ViewModel.IsImportDialogOpen);
+            Assert.False(harness.ViewModel.HasImportPathError);
+            Assert.Equal(target.Id, harness.Modpacks.ImportTarget);
+        }
+
+
+        [Fact]
+        public void ContentTargetDisplayNameIncludesLoader()
+        {
+            var target = new ContentTarget { Id = "1.21.4", McVersion = "1.21.4", Loader = VersionLoader.Fabric };
+
+            Assert.Equal("1.21.4 · Fabric", target.DisplayName);
+        }
+
         private sealed class Harness
         {
             public Harness(params FakeProvider[] providers)
