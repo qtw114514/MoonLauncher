@@ -1,0 +1,293 @@
+namespace MoonLauncher.Core.Localization
+{
+    public static partial class L
+    {
+        public static class Ui
+        {
+            public static string NavHome
+            {
+                get { return Localizer.Get(_culture, "ui.nav.home"); }
+            }
+
+            public static string NavVersions
+            {
+                get { return Localizer.Get(_culture, "ui.nav.versions"); }
+            }
+
+            public static string NavAccounts
+            {
+                get { return Localizer.Get(_culture, "ui.nav.accounts"); }
+            }
+
+            public static string NavContent
+            {
+                get { return Localizer.Get(_culture, "ui.nav.content"); }
+            }
+
+            public static string NavSettings
+            {
+                get { return Localizer.Get(_culture, "ui.nav.settings"); }
+            }
+
+            public static string NavTasks
+            {
+                get { return Localizer.Get(_culture, "ui.nav.tasks"); }
+            }
+
+            public static string NavDownload
+            {
+                get { return Localizer.Get(_culture, "ui.nav.download"); }
+            }
+
+            public static string NavMultiplayer
+            {
+                get { return Localizer.Get(_culture, "ui.nav.multiplayer"); }
+            }
+
+            public static string NavMore
+            {
+                get { return Localizer.Get(_culture, "ui.nav.more"); }
+            }
+
+            public static string GlobalSearchHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.hint"); }
+            }
+
+            public static string GlobalSearchEmpty
+            {
+                get { return Localizer.Get(_culture, "ui.search.empty"); }
+            }
+
+            public static string SearchLaunchHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.launchHint"); }
+            }
+
+            public static string SearchDownloadHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.downloadHint"); }
+            }
+
+            public static string SearchSettingsHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.settingsHint"); }
+            }
+
+            public static string SearchMoreHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.moreHint"); }
+            }
+
+            public static string TasksTitle
+            {
+                get { return Localizer.Get(_culture, "ui.tasks.title"); }
+            }
+
+            public static string ErrorTitle
+            {
+                get { return Localizer.Get(_culture, "ui.errorTitle"); }
+            }
+
+            public static string HomeTitle
+            {
+                get { return Localizer.Get(_culture, "ui.home.title"); }
+            }
+
+            public static string HomeVersion
+            {
+                get { return Localizer.Get(_culture, "ui.home.version"); }
+            }
+
+            public static string HomeAccount
+            {
+                get { return Localizer.Get(_culture, "ui.home.account"); }
+            }
+
+            public static string HomeMemory
+            {
+                get { return Localizer.Get(_culture, "ui.home.memory"); }
+            }
+
+            public static string HomeLaunch
+            {
+                get { return Localizer.Get(_culture, "ui.home.launch"); }
+            }
+
+            public static string HomeLaunching
+            {
+                get { return Localizer.Get(_culture, "ui.home.launching"); }
+            }
+
+            public static string HomeRunning
+            {
+                get { return Localizer.Get(_culture, "ui.home.running"); }
+            }
+
+            public static string HomeLaunchCancelled
+            {
+                get { return Localizer.Get(_culture, "ui.home.launchCancelled"); }
+            }
+
+            public static string HomeExportScript
+            {
+                get { return Localizer.Get(_culture, "ui.home.exportScript"); }
+            }
+
+            public static string HomeNoVersion
+            {
+                get { return Localizer.Get(_culture, "ui.home.noVersion"); }
+            }
+
+            public static string HomeNoAccount
+            {
+                get { return Localizer.Get(_culture, "ui.home.noAccount"); }
+            }
+
+            public static string HomeExportDone
+            {
+                get { return Localizer.Get(_culture, "ui.home.exportDone"); }
+            }
+
+            public static string HomeKillGame
+            {
+                get { return Localizer.Get(_culture, "ui.home.killGame"); }
+            }
+
+            public static string HomeNewAccount
+            {
+                get { return Localizer.Get(_culture, "ui.home.newAccount"); }
+            }
+
+            public static string HomeVersionSettings
+            {
+                get { return Localizer.Get(_culture, "ui.home.versionSettings"); }
+            }
+
+            public static string NewsTitle
+            {
+                get { return Localizer.Get(_culture, "ui.news.title"); }
+            }
+
+            public static string NewsAction
+            {
+                get { return Localizer.Get(_culture, "ui.news.action"); }
+            }
+
+            public static string NewsDescription
+            {
+                get { return Localizer.Get(_culture, "ui.news.description"); }
+            }
+
+            public static string ScriptExportTitle
+            {
+                get { return Localizer.Get(_culture, "ui.scriptExport.title"); }
+            }
+
+            public static string ScriptExportWarning
+            {
+                get { return Localizer.Get(_culture, "ui.scriptExport.warning"); }
+            }
+
+            public static string SettingsGeneral
+            {
+                get { return Localizer.Get(_culture, "ui.settings.general"); }
+            }
+
+            public static string SettingsLanguage
+            {
+                get { return Localizer.Get(_culture, "ui.settings.language"); }
+            }
+
+            public static string SettingsDownload
+            {
+                get { return Localizer.Get(_culture, "ui.settings.download"); }
+            }
+
+            public static string SettingsThreads
+            {
+                get { return Localizer.Get(_culture, "ui.settings.threads"); }
+            }
+
+            public static string SettingsAccounts
+            {
+                get { return Localizer.Get(_culture, "ui.settings.accounts"); }
+            }
+
+            public static string SettingsClientId
+            {
+                get { return Localizer.Get(_culture, "ui.settings.clientId"); }
+            }
+
+            public static string SettingsCurseforgeKey
+            {
+                get { return Localizer.Get(_culture, "ui.settings.curseforgeKey"); }
+            }
+
+            public static string SettingsLaunch
+            {
+                get { return Localizer.Get(_culture, "ui.settings.launch"); }
+            }
+
+            public static string SettingsMemory
+            {
+                get { return Localizer.Get(_culture, "ui.settings.memory"); }
+            }
+
+            public static string SettingsJavaPath
+            {
+                get { return Localizer.Get(_culture, "ui.settings.javaPath"); }
+            }
+
+            public static string SettingsIsolation
+            {
+                get { return Localizer.Get(_culture, "ui.settings.isolation"); }
+            }
+
+            public static string IsolationNone
+            {
+                get { return Localizer.Get(_culture, "ui.settings.isolationOption.none"); }
+            }
+
+            public static string IsolationModded
+            {
+                get { return Localizer.Get(_culture, "ui.settings.isolationOption.modded"); }
+            }
+
+            public static string IsolationAll
+            {
+                get { return Localizer.Get(_culture, "ui.settings.isolationOption.all"); }
+            }
+
+            public static string SettingsFullscreen
+            {
+                get { return Localizer.Get(_culture, "ui.settings.fullscreen"); }
+            }
+
+            public static string SettingsWindowWidth
+            {
+                get { return Localizer.Get(_culture, "ui.settings.windowWidth"); }
+            }
+
+            public static string SettingsWindowHeight
+            {
+                get { return Localizer.Get(_culture, "ui.settings.windowHeight"); }
+            }
+
+            public static string SettingsAbout
+            {
+                get { return Localizer.Get(_culture, "ui.settings.about"); }
+            }
+
+            public static string SettingsVersion
+            {
+                get { return Localizer.Get(_culture, "ui.settings.version"); }
+            }
+
+            public static string SettingsWebsite
+            {
+                get { return Localizer.Get(_culture, "ui.settings.website"); }
+            }
+        }
+    }
+}

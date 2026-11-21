@@ -1,0 +1,153 @@
+namespace MoonLauncher.Core.Localization
+{
+    public static partial class L
+    {
+        public static class AccountsUi
+        {
+            public static string Title
+            {
+                get { return Localizer.Get(_culture, "accountsUi.title"); }
+            }
+
+            public static string ListSection
+            {
+                get { return Localizer.Get(_culture, "accountsUi.list"); }
+            }
+
+            public static string EmptyHint
+            {
+                get { return Localizer.Get(_culture, "accountsUi.empty"); }
+            }
+
+            public static string KindOffline
+            {
+                get { return Localizer.Get(_culture, "accountsUi.kindOffline"); }
+            }
+
+            public static string KindMicrosoft
+            {
+                get { return Localizer.Get(_culture, "accountsUi.kindMicrosoft"); }
+            }
+
+            public static string KindYggdrasil
+            {
+                get { return Localizer.Get(_culture, "accountsUi.kindYggdrasil"); }
+            }
+
+            public static string ExpiredBadge
+            {
+                get { return Localizer.Get(_culture, "accountsUi.expiredBadge"); }
+            }
+
+            public static string Relogin
+            {
+                get { return Localizer.Get(_culture, "accountsUi.relogin"); }
+            }
+
+            public static string Delete
+            {
+                get { return Localizer.Get(_culture, "accountsUi.delete"); }
+            }
+
+            public static string DeleteTitle
+            {
+                get { return Localizer.Get(_culture, "accountsUi.deleteTitle"); }
+            }
+
+            public static string DeleteConfirm
+            {
+                get { return Localizer.Get(_culture, "accountsUi.deleteConfirm"); }
+            }
+
+            public static string Removed
+            {
+                get { return Localizer.Get(_culture, "accountsUi.removed"); }
+            }
+
+            public static string Added
+            {
+                get { return Localizer.Get(_culture, "accountsUi.added"); }
+            }
+
+            public static string OfflineSection
+            {
+                get { return Localizer.Get(_culture, "accountsUi.offlineSection"); }
+            }
+
+            public static string OfflineName
+            {
+                get { return Localizer.Get(_culture, "accountsUi.offlineName"); }
+            }
+
+            public static string OfflineAdd
+            {
+                get { return Localizer.Get(_culture, "accountsUi.offlineAdd"); }
+            }
+
+            public static string MicrosoftSection
+            {
+                get { return Localizer.Get(_culture, "accountsUi.microsoftSection"); }
+            }
+
+            public static string MicrosoftGuide
+            {
+                get { return Localizer.Get(_culture, "accountsUi.microsoftGuide"); }
+            }
+
+            public static string MicrosoftStart
+            {
+                get { return Localizer.Get(_culture, "accountsUi.microsoftStart"); }
+            }
+
+            public static string DeviceCodeTitle
+            {
+                get { return Localizer.Get(_culture, "accountsUi.deviceCodeTitle"); }
+            }
+
+            public static string DeviceCodeHint
+            {
+                get { return Localizer.Get(_culture, "accountsUi.deviceCodeHint"); }
+            }
+
+            public static string UserCode
+            {
+                get { return Localizer.Get(_culture, "accountsUi.userCode"); }
+            }
+
+            public static string OpenVerification
+            {
+                get { return Localizer.Get(_culture, "accountsUi.openVerification"); }
+            }
+
+            public static string MicrosoftCancel
+            {
+                get { return Localizer.Get(_culture, "accountsUi.microsoftCancel"); }
+            }
+
+            public static string YggdrasilSection
+            {
+                get { return Localizer.Get(_culture, "accountsUi.yggdrasilSection"); }
+            }
+
+            public static string BaseUrl
+            {
+                get { return Localizer.Get(_culture, "accountsUi.baseUrl"); }
+            }
+
+            public static string UserName
+            {
+                get { return Localizer.Get(_culture, "accountsUi.userName"); }
+            }
+
+            public static string Password
+            {
+                get { return Localizer.Get(_culture, "accountsUi.password"); }
+            }
+
+            public static string YggdrasilAdd
+            {
+                get { return Localizer.Get(_culture, "accountsUi.yggdrasilAdd"); }
+            }
+        }
+    }
+}

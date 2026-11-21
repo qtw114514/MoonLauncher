@@ -1,0 +1,324 @@
+{
+  "app": {
+    "title": "MoonLauncher",
+    "status": {
+      "ready": "就绪"
+    }
+  },
+  "settings": {
+    "corruptReset": "设置文件已损坏，已备份为 settings.json.bak 并重新开始",
+    "saveFailed": "设置保存失败，本次更改可能不会保留"
+  },
+  "http": {
+    "allSourcesFailed": "所有下载源都不可用，请检查网络连接后重试"
+  },
+  "game": {
+    "install": {
+      "stageManifest": "正在获取版本清单",
+      "stageVersionJson": "正在下载版本信息",
+      "stageClient": "正在下载游戏核心",
+      "stageLibraries": "正在下载游戏依赖库",
+      "stageNatives": "正在解压原生库",
+      "stageAssetIndex": "正在下载资源索引",
+      "stageAssets": "正在下载游戏资源",
+      "versionNotFound": "官方版本列表中找不到这个版本",
+      "versionJsonMissing": "找不到版本描述文件",
+      "parentVersionMissing": "这个版本依赖的原版还没有安装",
+      "checksumMismatch": "文件校验失败，已停止安装",
+      "noDownloadSource": "这个文件没有可用的下载地址"
+    },
+    "versionManifestInvalid": "版本清单格式不正确",
+    "launch": {
+      "startFailed": "游戏进程启动失败",
+      "abnormalExit": "游戏异常退出",
+      "scriptTokenWarning": "此启动脚本包含游戏访问令牌，请勿分享给他人"
+    },
+    "loaders": {
+      "stageInstaller": "正在下载加载器安装器",
+      "listFailed": "获取加载器版本列表失败",
+      "noVersionForMc": "这个加载器没有适配该游戏版本的版本",
+      "versionNotFound": "找不到这个加载器版本",
+      "profileMissing": "安装器文件不完整，缺少 install_profile.json",
+      "installerChecksumUnavailable": "拿不到安装器的校验值，已停止安装",
+      "downloadsPageChanged": "OptiFine 下载页解析失败，官网页面格式可能已变更",
+      "notSupported": "暂不支持安装这个加载器",
+      "processorFailed": "加载器处理器执行失败，安装已停止",
+      "processorOutputInvalid": "加载器处理器的输出无法识别，安装已停止"
+    },
+    "java": {
+      "stageIndex": "正在获取 Java 运行时信息",
+      "stageDownload": "正在下载 Java 运行时",
+      "notFound": "没有找到能运行这个版本的 Java，自动下载也失败了"
+    }
+  },
+  "accounts": {
+    "microsoft": {
+      "clientIdMissing": "还没有配置微软登录用的 Client ID。MoonLauncher 不内置任何人的 Client ID：请先在 Azure 门户注册应用（受支持的账户类型选“个人 Microsoft 账户”，并开启“允许公共客户端流”），再到 Mojang 的申请表（https://aka.ms/mce-reviewappid）为该应用申请 Minecraft API 权限，审核通过后把应用程序（客户端）ID 填到设置里。在此之前可以先用离线账户或外置登录。",
+      "clientIdRejected": "这个 Client ID 不被微软接受，请检查是否已开启“允许公共客户端流”、账户类型是否为个人 Microsoft 账户",
+      "waitingUser": "请在打开的页面中输入设备代码，完成微软账号授权",
+      "stageXbox": "正在登录 Xbox Live",
+      "stageXsts": "正在申请 XSTS 授权",
+      "stageMinecraft": "正在登录 Minecraft 服务",
+      "expired": "设备代码已过期，请重新登录",
+      "declined": "你拒绝了授权，登录已取消",
+      "relogin": "微软登录已失效（可能修改过密码或撤销了授权），请重新登录",
+      "badResponse": "微软服务返回了无法识别的结果",
+      "notOwned": "该账号没有购买 Minecraft Java 版，或还没有创建游戏角色",
+      "noXboxProfile": "该微软账号没有 Xbox 档案，请先到 xbox.com 创建",
+      "childAccount": "这是未成年人账号，需要家长把它加入 Microsoft 家庭组后才能登录",
+      "xstsRejected": "Xbox Live 拒绝了授权（{0}）",
+      "requestFailed": "微软登录请求失败：{0}"
+    },
+    "yggdrasil": {
+      "emptyInput": "请填写认证服务器地址、账号和密码",
+      "noProfile": "这个账号下还没有角色，请先到皮肤站网页上创建一个",
+      "loginFailed": "外置登录失败：{0}",
+      "loginFailedUnexpected": "认证服务器没有返回令牌，登录失败",
+      "relogin": "外置登录已失效，请重新输入密码登录"
+    },
+    "offline": {
+      "invalidName": "名字不能为空、不能包含空格且不能超过 16 个字符"
+    },
+    "store": {
+      "saveFailed": "账户保存失败，本次更改可能不会保留",
+      "loadFailed": "读取账户列表失败，已从空列表开始"
+    }
+  },
+  "versions": {
+    "title": "版本",
+    "installed": "已安装",
+    "installNew": "安装新版本",
+    "openFolder": "打开目录",
+    "delete": "删除",
+    "deleteTitle": "删除版本",
+    "deleteConfirm": "确定要删除版本「{0}」吗？这个版本的游戏文件会被移除。",
+    "deleted": "已删除版本：{0}",
+    "typeRelease": "正式版",
+    "typeSnapshot": "快照版",
+    "typeLegacy": "远古版",
+    "typeFools": "愚人节版",
+    "stateComplete": "完整",
+    "stateIncomplete": "缺少文件",
+    "loaderNone": "无",
+    "loaderForge": "Forge",
+    "loaderNeoForge": "NeoForge",
+    "loaderFabric": "Fabric",
+    "loaderQuilt": "Quilt",
+    "loaderOptiFine": "OptiFine",
+    "filterAll": "全部",
+    "search": "搜索",
+    "refreshManifest": "获取版本清单",
+    "manifestLoading": "正在获取版本清单…",
+    "manifestFailed": "获取版本清单失败：{0}",
+    "loader": "加载器",
+    "loaderVersion": "加载器版本",
+    "loaderLatest": "最新",
+    "loaderVersionsFailed": "获取加载器版本列表失败：{0}",
+    "install": "安装",
+    "installing": "正在安装…",
+    "cancel": "取消",
+    "installDone": "安装完成：{0}",
+    "installCancelled": "安装已取消",
+    "selectVersionFirst": "先在列表里选择一个要安装的版本"
+  },
+  "accountsUi": {
+    "title": "账户",
+    "list": "已有账户",
+    "empty": "还没有账户，用下面的方式添加",
+    "kindOffline": "离线",
+    "kindMicrosoft": "微软",
+    "kindYggdrasil": "外置",
+    "expiredBadge": "需要重新登录",
+    "relogin": "重新登录",
+    "delete": "删除",
+    "deleteTitle": "删除账户",
+    "deleteConfirm": "确定删除账户「{0}」吗？",
+    "removed": "已删除账户：{0}",
+    "added": "已添加账户：{0}",
+    "offlineSection": "添加离线账户",
+    "offlineName": "游戏名",
+    "offlineAdd": "添加",
+    "microsoftSection": "添加微软账户",
+    "microsoftGuide": "还没有配置微软登录用的 Client ID。请先到「设置 → 账户」里填写应用程序（客户端）ID，然后再回来添加微软账户；在此之前可以先用离线账户或外置登录。",
+    "microsoftStart": "开始登录",
+    "deviceCodeTitle": "输入设备代码",
+    "deviceCodeHint": "打开下面的验证页面，输入设备代码完成授权",
+    "userCode": "设备代码",
+    "openVerification": "打开验证页面",
+    "microsoftCancel": "取消",
+    "yggdrasilSection": "添加外置登录",
+    "baseUrl": "认证服务器地址",
+    "userName": "账号",
+    "password": "密码",
+    "yggdrasilAdd": "登录"
+  },
+  "content": {
+    "search": {
+      "noResults": "没有找到相关内容。换个关键词试试，中文俗称会先转换成英文搜索词再搜"
+    },
+    "sourceDisabled": "这个内容源当前不可用",
+    "curseforge": {
+      "keyMissing": "未填写 CurseForge API Key，CurseForge 源已禁用。可在设置里填写自己的 Key 后启用"
+    },
+    "pack": {
+      "invalid": "无法识别的整合包格式：既不是 Modrinth（.mrpack）也不是 CurseForge 整合包",
+      "targetMissing": "目标版本「{0}」还没有安装",
+      "gameMissing": "这个整合包需要 Minecraft {0}，请先安装该版本",
+      "loaderMissing": "这个整合包需要 {0} 加载器，请给目标版本安装对应的加载器",
+      "pathUnsafe": "整合包包含非法路径，已停止导入：{0}",
+      "noDownloadUrl": "整合包里的 {0} 拿不到下载地址",
+      "stageExtract": "解压覆盖文件",
+      "stageResolve": "正在获取 CurseForge 文件信息",
+      "stageDownload": "正在下载整合包文件（{0}/{1}）"
+    },
+    "downloadFailed": "下载失败：{0}",
+    "export": {
+      "done": "导出完成：{0} 个文件引用下载地址，{1} 个文件打包进 overrides"
+    },
+    "datapack": {
+      "invalid": "不是有效的数据包：zip 根目录下缺少 pack.mcmeta"
+    },
+    "mod": {
+      "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod"
+    }
+  },
+  "ui": {
+    "nav": {
+      "home": "启动",
+      "versions": "版本",
+      "accounts": "账户",
+      "content": "社区资源",
+      "download": "下载",
+      "multiplayer": "联机",
+      "settings": "设置",
+      "more": "更多",
+      "tasks": "任务"
+    },
+    "search": {
+      "hint": "全局搜索功能……",
+      "empty": "没有找到匹配的功能",
+      "launchHint": "启动 · 当前实例",
+      "downloadHint": "下载 · 游戏与社区资源",
+      "settingsHint": "设置 · 自动保存",
+      "moreHint": "更多 · 维护工具"
+    },
+    "tasks": {
+      "title": "下载任务"
+    },
+    "errorTitle": "出错了",
+    "home": {
+      "title": "主页",
+      "version": "游戏版本",
+      "account": "账户",
+      "memory": "内存 (MB)",
+      "launch": "启动游戏",
+      "launching": "正在启动…",
+      "running": "游戏运行中",
+      "launchCancelled": "已取消启动",
+      "exportScript": "导出启动脚本",
+      "noVersion": "还没有安装任何游戏版本，请先到「版本」页安装",
+      "noAccount": "还没有可用的账户，请先到「账户」页添加",
+      "exportDone": "启动脚本已导出到：{0}",
+      "killGame": "结束游戏",
+      "newAccount": "新建账号",
+      "versionSettings": "版本设置"
+    },
+    "news": {
+      "title": "Minecraft 资讯",
+      "action": "打开 Minecraft 官网",
+      "description": "前往 Minecraft 官网查看 Java 版新闻、版本公告与更新说明。"
+    },
+    "scriptExport": {
+      "title": "导出启动脚本",
+      "warning": "启动脚本里包含你的游戏访问令牌，拿到脚本的人可以用你的身份登录游戏。确定要导出吗？"
+    },
+    "settings": {
+      "general": "常规",
+      "language": "语言",
+      "download": "下载",
+      "threads": "下载线程数",
+      "accounts": "账户",
+      "clientId": "微软 Client ID",
+      "curseforgeKey": "CurseForge API Key",
+      "launch": "启动",
+      "memory": "默认内存 (MB)",
+      "javaPath": "Java 路径",
+      "isolation": "版本隔离",
+      "isolationOption": {
+        "none": "不隔离",
+        "modded": "仅隔离加载器版本",
+        "all": "隔离所有版本"
+      },
+      "fullscreen": "全屏运行",
+      "windowWidth": "窗口宽度",
+      "windowHeight": "窗口高度",
+      "about": "关于",
+      "version": "版本",
+      "website": "访问官网"
+    }
+  },
+  "crash": {
+    "title": "崩溃分析",
+    "actor": {
+      "game": "游戏",
+      "mod": "某个 Mod（{0}）"
+    },
+    "message": {
+      "memory": "分配给游戏的内存不够用",
+      "memoryReserve": "分配给游戏的内存超过了系统当前能提供的量",
+      "javaRequired": "{0}需要 Java {1} 或更高版本",
+      "javaRequiredUnknown": "游戏或 Mod 需要 Java {0} 或更高版本",
+      "dependencyMissing": "「{0}」缺少前置 Mod「{1}」",
+      "dependencyVersion": "「{0}」需要「{1}」{2}，但当前版本不满足",
+      "dependencyUnknown": "有 Mod 缺少前置，或前置版本不满足要求",
+      "duplicateMod": "Mod「{0}」被重复安装",
+      "mixinConflict": "「{0}」的代码注入（Mixin）失败，可能与游戏版本或其他 Mod 不兼容",
+      "mixinUnknown": "某个 Mod 的代码注入（Mixin）失败，可能与游戏版本或其他 Mod 不兼容",
+      "graphics": "显卡驱动不支持游戏需要的 OpenGL 版本，或驱动已损坏",
+      "unknown": "无法从日志中识别出具体的崩溃原因"
+    },
+    "suggestion": {
+      "memoryIncrease": "在启动器设置中调高游戏内存（原版建议 2–4 GB，大型整合包建议 6–8 GB）",
+      "memoryDecrease": "在启动器设置中调低游戏内存，并关闭其他占用内存的程序",
+      "autoPickJava": "在设置中把 Java 改为「自动选择」，让启动器自动选择合适的 Java 版本",
+      "installDependency": "安装缺失的前置 Mod「{0}」，注意选择与当前游戏版本和加载器匹配的版本",
+      "updateDependency": "把「{0}」更新到满足要求的版本",
+      "resolveDependencies": "按照日志里的提示安装缺少的前置 Mod，或更换版本不兼容的 Mod",
+      "removeDuplicate": "打开 mods 文件夹，删除重复的「{0}」，同一个 Mod 只保留一个版本",
+      "updateOrRemoveMod": "更新或暂时移除「{0}」，确认它适配当前的 Minecraft 版本和加载器",
+      "updateDriver": "到显卡厂商官网下载并安装最新的显卡驱动",
+      "dedicatedGpu": "笔记本电脑请在系统设置中让游戏使用独立显卡运行",
+      "checkRecentMods": "回想最近安装或更新过哪个 Mod，先把它移出 mods 文件夹再试",
+      "shareLog": "如果以上方法都不奏效，把日志文件发给其他人帮忙分析"
+    }
+  },
+  "updates": {
+    "invalidFeed": "更新清单格式不正确，已拒绝",
+    "signatureNotTrusted": "更新清单的签名不受信任，已拒绝",
+    "noTrustedKeys": "还没有信任任何更新公钥，请先导入公钥",
+    "fingerprintRequired": "必须提供公钥指纹",
+    "fingerprintMismatch": "公钥指纹与预期不符，已拒绝",
+    "invalidTrustStore": "可信钥匙文件格式不正确",
+    "invalidRevisionStore": "更新版本记录文件格式不正确",
+    "allSourcesFailed": "所有更新源都不可用",
+    "channelMismatch": "更新清单的渠道与当前设置不一致",
+    "revisionRollback": "更新清单的版本低于已接受的版本，已拒绝",
+    "downloadValidationFailed": "更新文件下载或校验失败",
+    "sizeMismatch": "更新文件大小与清单不符",
+    "hashMismatch": "更新文件 SHA-256 与清单不符",
+    "archiveRequiresExtraction": "这个更新包需要解压后才能安装",
+    "helperStartFailed": "启动更新辅助程序失败",
+    "unsupportedArchive": "不支持的更新包格式",
+    "stagingExists": "更新暂存目录已存在",
+    "archiveTooLarge": "更新包过大或条目过多，已拒绝",
+    "archiveLinksRejected": "更新包包含符号链接，已拒绝",
+    "archiveRatioRejected": "更新包压缩比异常，已拒绝",
+    "archiveSpecialFileRejected": "更新包包含特殊文件，已拒绝",
+    "archivePathRejected": "更新包包含不安全的路径，已拒绝",
+    "invalidArchive": "更新包已损坏或格式不正确",
+    "permissionApplyFailed": "设置文件权限失败",
+    "payloadExecutableMismatch": "更新包中的可执行文件与当前程序不匹配",
+    "macAppRequired": "macOS 更新包必须包含 .app",
+    "stagingVolumeMismatch": "更新暂存目录与目标不在同一磁盘分区"
+  }
+}

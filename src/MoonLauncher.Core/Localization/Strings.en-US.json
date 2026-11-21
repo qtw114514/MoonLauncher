@@ -1,0 +1,324 @@
+{
+  "app": {
+    "title": "MoonLauncher",
+    "status": {
+      "ready": "Ready"
+    }
+  },
+  "settings": {
+    "corruptReset": "The settings file was corrupted. It was backed up as settings.json.bak and rebuilt from scratch.",
+    "saveFailed": "Failed to save settings. Your changes may not persist."
+  },
+  "http": {
+    "allSourcesFailed": "All download sources are unreachable. Check your network connection and try again."
+  },
+  "game": {
+    "install": {
+      "stageManifest": "Fetching version list",
+      "stageVersionJson": "Downloading version info",
+      "stageClient": "Downloading game client",
+      "stageLibraries": "Downloading libraries",
+      "stageNatives": "Extracting native libraries",
+      "stageAssetIndex": "Downloading asset index",
+      "stageAssets": "Downloading game assets",
+      "versionNotFound": "This version was not found in the official version list",
+      "versionJsonMissing": "Version description file is missing",
+      "parentVersionMissing": "The vanilla version required by this version is not installed",
+      "checksumMismatch": "File checksum mismatch. Installation aborted",
+      "noDownloadSource": "No download URL is available for this file"
+    },
+    "versionManifestInvalid": "The version manifest format is invalid",
+    "launch": {
+      "startFailed": "Failed to start the game process",
+      "abnormalExit": "The game exited abnormally",
+      "scriptTokenWarning": "This launch script contains a game access token. Do not share it with anyone"
+    },
+    "loaders": {
+      "stageInstaller": "Downloading the loader installer",
+      "listFailed": "Failed to fetch the loader version list",
+      "noVersionForMc": "This loader has no builds for the selected game version",
+      "versionNotFound": "The specified loader version was not found",
+      "profileMissing": "The installer file is incomplete (install_profile.json is missing)",
+      "installerChecksumUnavailable": "Could not verify the installer checksum. Installation aborted",
+      "downloadsPageChanged": "Failed to parse the OptiFine download page. Its format may have changed",
+      "notSupported": "Installing this loader is not supported",
+      "processorFailed": "The loader processor failed. Installation aborted",
+      "processorOutputInvalid": "The loader processor returned unrecognized output. Installation aborted"
+    },
+    "java": {
+      "stageIndex": "Fetching Java runtime info",
+      "stageDownload": "Downloading Java runtime",
+      "notFound": "No Java runtime able to run this version was found, and automatic download failed"
+    }
+  },
+  "accounts": {
+    "microsoft": {
+      "clientIdMissing": "No Microsoft Client ID is configured yet. MoonLauncher does not ship with anyone's Client ID: register an app in the Azure portal (supported account type: personal Microsoft accounts, and enable \"Allow public client flows\"), then request Minecraft API access for it via Mojang's review form (https://aka.ms/mce-reviewapp). After approval, paste the application (client) ID into the settings. You can use an offline or third-party account in the meantime.",
+      "clientIdRejected": "Microsoft rejected this Client ID. Check that \"Allow public client flows\" is enabled and the account type supports personal Microsoft accounts",
+      "waitingUser": "Enter the device code on the opened page to authorize your Microsoft account",
+      "stageXbox": "Signing in to Xbox Live",
+      "stageXsts": "Requesting XSTS authorization",
+      "stageMinecraft": "Signing in to Minecraft services",
+      "expired": "The device code has expired. Please sign in again",
+      "declined": "You declined the authorization. Sign-in cancelled",
+      "relogin": "The Microsoft sign-in is no longer valid (password changed or authorization revoked). Please sign in again",
+      "badResponse": "Microsoft services returned an unrecognized response",
+      "notOwned": "This account does not own Minecraft: Java Edition, or has no game profile yet",
+      "noXboxProfile": "This Microsoft account has no Xbox profile. Create one at xbox.com first",
+      "childAccount": "This is a child account. A parent must add it to a Microsoft family group before it can sign in",
+      "xstsRejected": "Xbox Live rejected the authorization ({0})",
+      "requestFailed": "Microsoft sign-in request failed: {0}"
+    },
+    "yggdrasil": {
+      "emptyInput": "Please fill in the authentication server address, account, and password",
+      "noProfile": "This account has no character yet. Create one on the skin station website first",
+      "loginFailed": "Third-party sign-in failed: {0}",
+      "loginFailedUnexpected": "The authentication server returned no token. Sign-in failed",
+      "relogin": "The third-party sign-in is no longer valid. Please sign in with your password again"
+    },
+    "offline": {
+      "invalidName": "The name must not be empty, must not contain whitespace, and must be at most 16 characters"
+    },
+    "store": {
+      "saveFailed": "Failed to save accounts. Your changes may not persist",
+      "loadFailed": "Failed to read the account list. Starting with an empty list"
+    }
+  },
+  "versions": {
+    "title": "Versions",
+    "installed": "Installed",
+    "installNew": "Install a new version",
+    "openFolder": "Open folder",
+    "delete": "Delete",
+    "deleteTitle": "Delete version",
+    "deleteConfirm": "Delete version \"{0}\"? Its game files will be removed.",
+    "deleted": "Deleted version: {0}",
+    "typeRelease": "Release",
+    "typeSnapshot": "Snapshot",
+    "typeLegacy": "Legacy",
+    "typeFools": "April Fools",
+    "stateComplete": "Complete",
+    "stateIncomplete": "Files missing",
+    "loaderNone": "None",
+    "loaderForge": "Forge",
+    "loaderNeoForge": "NeoForge",
+    "loaderFabric": "Fabric",
+    "loaderQuilt": "Quilt",
+    "loaderOptiFine": "OptiFine",
+    "filterAll": "All",
+    "search": "Search",
+    "refreshManifest": "Fetch version list",
+    "manifestLoading": "Fetching the version list…",
+    "manifestFailed": "Failed to fetch the version list: {0}",
+    "loader": "Loader",
+    "loaderVersion": "Loader version",
+    "loaderLatest": "Latest",
+    "loaderVersionsFailed": "Failed to fetch loader versions: {0}",
+    "install": "Install",
+    "installing": "Installing…",
+    "cancel": "Cancel",
+    "installDone": "Installed: {0}",
+    "installCancelled": "Installation cancelled",
+    "selectVersionFirst": "Select a version to install from the list first"
+  },
+  "accountsUi": {
+    "title": "Accounts",
+    "list": "Existing accounts",
+    "empty": "No accounts yet. Add one below",
+    "kindOffline": "Offline",
+    "kindMicrosoft": "Microsoft",
+    "kindYggdrasil": "Third-party",
+    "expiredBadge": "Sign-in required",
+    "relogin": "Sign in again",
+    "delete": "Delete",
+    "deleteTitle": "Delete account",
+    "deleteConfirm": "Delete account \"{0}\"?",
+    "removed": "Removed account: {0}",
+    "added": "Added account: {0}",
+    "offlineSection": "Add an offline account",
+    "offlineName": "Username",
+    "offlineAdd": "Add",
+    "microsoftSection": "Add a Microsoft account",
+    "microsoftGuide": "No Microsoft Client ID is configured yet. Fill in the application (client) ID under Settings → Accounts first, then come back here. You can use an offline or third-party account in the meantime.",
+    "microsoftStart": "Sign in",
+    "deviceCodeTitle": "Enter the device code",
+    "deviceCodeHint": "Open the verification page below and enter the device code to authorize",
+    "userCode": "Device code",
+    "openVerification": "Open verification page",
+    "microsoftCancel": "Cancel",
+    "yggdrasilSection": "Add a third-party account",
+    "baseUrl": "Authentication server URL",
+    "userName": "Account",
+    "password": "Password",
+    "yggdrasilAdd": "Sign in"
+  },
+  "content": {
+    "search": {
+      "noResults": "Nothing found. Try another keyword; Chinese nicknames are translated to English search terms first"
+    },
+    "sourceDisabled": "This content source is currently unavailable",
+    "curseforge": {
+      "keyMissing": "No CurseForge API key configured, so the CurseForge source is disabled. Add your own key in settings to enable it"
+    },
+    "pack": {
+      "invalid": "Unrecognized modpack format: neither Modrinth (.mrpack) nor a CurseForge pack",
+      "targetMissing": "The target version \"{0}\" is not installed yet",
+      "gameMissing": "This modpack requires Minecraft {0}. Please install that version first",
+      "loaderMissing": "This modpack requires the {0} loader. Please install the matching loader for the target version",
+      "pathUnsafe": "The modpack contains an unsafe path and the import was stopped: {0}",
+      "noDownloadUrl": "No download URL is available for {0} in the modpack",
+      "stageExtract": "Extracting override files",
+      "stageResolve": "Fetching CurseForge file info",
+      "stageDownload": "Downloading modpack files ({0}/{1})"
+    },
+    "downloadFailed": "Download failed: {0}",
+    "export": {
+      "done": "Export finished: {0} files referenced by download URL, {1} files packed into overrides"
+    },
+    "datapack": {
+      "invalid": "Not a valid data pack: pack.mcmeta is missing at the zip root"
+    },
+    "mod": {
+      "duplicate": "A file named {0} already exists. Resolve the duplicate mod first"
+    }
+  },
+  "ui": {
+    "nav": {
+      "home": "Launch",
+      "versions": "Versions",
+      "accounts": "Accounts",
+      "content": "Community resources",
+      "download": "Download",
+      "multiplayer": "Multiplayer",
+      "settings": "Settings",
+      "more": "More",
+      "tasks": "Tasks"
+    },
+    "search": {
+      "hint": "Search features…",
+      "empty": "No matching features",
+      "launchHint": "Launch · Current instance",
+      "downloadHint": "Download · Games and community resources",
+      "settingsHint": "Settings · Saved automatically",
+      "moreHint": "More · Maintenance tools"
+    },
+    "tasks": {
+      "title": "Download tasks"
+    },
+    "errorTitle": "Something went wrong",
+    "home": {
+      "title": "Home",
+      "version": "Game version",
+      "account": "Account",
+      "memory": "Memory (MB)",
+      "launch": "Launch",
+      "launching": "Launching…",
+      "running": "Game running",
+      "launchCancelled": "Launch cancelled",
+      "exportScript": "Export launch script",
+      "noVersion": "No game version installed yet. Install one on the Versions page first",
+      "noAccount": "No account available yet. Add one on the Accounts page first",
+      "exportDone": "Launch script exported to: {0}",
+      "killGame": "Stop game",
+      "newAccount": "New account",
+      "versionSettings": "Version settings"
+    },
+    "news": {
+      "title": "Minecraft news",
+      "action": "Open Minecraft website",
+      "description": "Visit the official Minecraft website for Java Edition news, release notes, and update announcements."
+    },
+    "scriptExport": {
+      "title": "Export launch script",
+      "warning": "The launch script contains your game access token. Anyone who gets this file can log in as you. Export anyway?"
+    },
+    "settings": {
+      "general": "General",
+      "language": "Language",
+      "download": "Downloads",
+      "threads": "Download threads",
+      "accounts": "Accounts",
+      "clientId": "Microsoft Client ID",
+      "curseforgeKey": "CurseForge API Key",
+      "launch": "Launch",
+      "memory": "Default memory (MB)",
+      "javaPath": "Java path",
+      "isolation": "Version isolation",
+      "isolationOption": {
+        "none": "Off",
+        "modded": "Isolate modded versions only",
+        "all": "Isolate all versions"
+      },
+      "fullscreen": "Run in fullscreen",
+      "windowWidth": "Window width",
+      "windowHeight": "Window height",
+      "about": "About",
+      "version": "Version",
+      "website": "Visit website"
+    }
+  },
+  "crash": {
+    "title": "Crash Analysis",
+    "actor": {
+      "game": "The game",
+      "mod": "A mod ({0})"
+    },
+    "message": {
+      "memory": "The memory allocated to the game is not enough",
+      "memoryReserve": "The memory allocated to the game exceeds what the system can currently provide",
+      "javaRequired": "{0} requires Java {1} or newer",
+      "javaRequiredUnknown": "The game or a mod requires Java {0} or newer",
+      "dependencyMissing": "\"{0}\" is missing the required mod \"{1}\"",
+      "dependencyVersion": "\"{0}\" requires \"{1}\" {2}, but the installed version does not satisfy it",
+      "dependencyUnknown": "A mod is missing a dependency, or the dependency version does not match",
+      "duplicateMod": "Mod \"{0}\" is installed more than once",
+      "mixinConflict": "Mixin injection from \"{0}\" failed; it may be incompatible with this game version or another mod",
+      "mixinUnknown": "A mod's Mixin injection failed; it may be incompatible with this game version or another mod",
+      "graphics": "The graphics driver does not support the OpenGL version the game needs, or the driver is broken",
+      "unknown": "Could not identify the crash cause from the log"
+    },
+    "suggestion": {
+      "memoryIncrease": "Raise the game memory in the launcher settings (2-4 GB for vanilla, 6-8 GB for large modpacks)",
+      "memoryDecrease": "Lower the game memory in the launcher settings and close other memory-hungry programs",
+      "autoPickJava": "Switch Java to \"Auto\" in settings so the launcher picks a suitable Java version",
+      "installDependency": "Install the missing mod \"{0}\", choosing the build matching your game version and loader",
+      "updateDependency": "Update \"{0}\" to a version that satisfies the requirement",
+      "resolveDependencies": "Follow the log to install missing dependency mods, or replace incompatible ones",
+      "removeDuplicate": "Open the mods folder and remove the duplicate \"{0}\"; keep only one version of each mod",
+      "updateOrRemoveMod": "Update or temporarily remove \"{0}\" and make sure it matches your Minecraft version and loader",
+      "updateDriver": "Download and install the latest graphics driver from the GPU vendor's website",
+      "dedicatedGpu": "On a laptop, set the game to run on the dedicated GPU in system settings",
+      "checkRecentMods": "Think about which mod you installed or updated recently, then move it out of the mods folder and try again",
+      "shareLog": "If none of the above works, share the log file with someone for help"
+    }
+  },
+  "updates": {
+    "invalidFeed": "The update feed is malformed and was rejected",
+    "signatureNotTrusted": "The update feed signature is not trusted and was rejected",
+    "noTrustedKeys": "No trusted update key has been imported yet",
+    "fingerprintRequired": "A public key fingerprint is required",
+    "fingerprintMismatch": "The public key fingerprint does not match and was rejected",
+    "invalidTrustStore": "The trusted key file is malformed",
+    "invalidRevisionStore": "The update revision record is malformed",
+    "allSourcesFailed": "All update sources are unavailable",
+    "channelMismatch": "The update feed channel does not match the current setting",
+    "revisionRollback": "The update feed revision is older than the accepted one and was rejected",
+    "downloadValidationFailed": "Failed to download or verify the update package",
+    "sizeMismatch": "The update package size does not match the feed",
+    "hashMismatch": "The update package SHA-256 does not match the feed",
+    "archiveRequiresExtraction": "This update package must be extracted before installation",
+    "helperStartFailed": "Failed to start the update helper",
+    "unsupportedArchive": "Unsupported update package format",
+    "stagingExists": "The update staging directory already exists",
+    "archiveTooLarge": "The update package is too large or has too many entries and was rejected",
+    "archiveLinksRejected": "The update package contains symbolic links and was rejected",
+    "archiveRatioRejected": "The update package has an abnormal compression ratio and was rejected",
+    "archiveSpecialFileRejected": "The update package contains special files and was rejected",
+    "archivePathRejected": "The update package contains an unsafe path and was rejected",
+    "invalidArchive": "The update package is corrupt or malformed",
+    "permissionApplyFailed": "Failed to apply file permissions",
+    "payloadExecutableMismatch": "The executable in the update package does not match the current program",
+    "macAppRequired": "The macOS update package must contain a .app bundle",
+    "stagingVolumeMismatch": "The update staging directory and the target are on different volumes"
+  }
+}

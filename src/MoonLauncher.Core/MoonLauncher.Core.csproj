@@ -8,6 +8,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+    <InternalsVisibleTo Include="MoonLauncher.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/Strings.*.json" WithCulture="false" />
+    <EmbeddedResource Include="Content/zh-search-terms.json" WithCulture="false" />
   </ItemGroup>
 
 </Project>
