@@ -6,6 +6,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Ui.More;
 using MoonLauncher.ViewModels.Ui.Tasks;
 
 namespace MoonLauncher.ViewModels.Ui
@@ -28,6 +29,7 @@ namespace MoonLauncher.ViewModels.Ui
         private TasksViewModel _tasks;
         private VersionsViewModel _download;
         private ContentViewModel _content;
+        private MoreViewModel _more;
         private string _toastText = string.Empty;
         private bool _isToastVisible;
         private int _toastSequence;
@@ -279,6 +281,21 @@ namespace MoonLauncher.ViewModels.Ui
             Content = content;
         }
 
+        public MoreViewModel More
+        {
+            get { return _more; }
+            private set
+            {
+                _more = value;
+                RaisePropertyChanged("More");
+            }
+        }
+
+        public void AttachMore(MoreViewModel more)
+        {
+            More = more;
+        }
+
         public void AttachTasks(TasksViewModel tasks)
         {
             if (Tasks != null)
@@ -433,6 +450,16 @@ namespace MoonLauncher.ViewModels.Ui
             if (Content != null && Content.IsDetailDialogOpen)
             {
                 Content.CloseDetailDialog();
+            }
+
+            if (More != null && More.IsLogDialogOpen)
+            {
+                More.CloseLogDialog();
+            }
+
+            if (More != null && More.IsSourcesDialogOpen)
+            {
+                More.CloseSourcesDialog();
             }
         }
 

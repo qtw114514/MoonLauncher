@@ -196,4 +196,50 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,10,0,0" />
   </Style>
+
+  <Style Selector="Border.dl-dialog-wide">
+    <Setter Property="Width" Value="680" />
+  </Style>
+  <Style Selector="Border.mr-log">
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MrLogBackground}" />
+  </Style>
+  <Style Selector="Border.mr-log SelectableTextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="19.8" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+  </Style>
+  <Style Selector="Border.mr-src">
+    <Setter Property="Padding" Value="2,10" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+  </Style>
+  <Style Selector="TextBlock.mr-src-name">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mr-src-status">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="16.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.mr-src-dot">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Danger}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.mr-src-dot.ok">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+  </Style>
 </Styles>

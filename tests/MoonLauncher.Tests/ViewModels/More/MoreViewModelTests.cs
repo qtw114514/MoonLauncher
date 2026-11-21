@@ -48,7 +48,35 @@ namespace MoonLauncher.Tests.ViewModels.More
 
             Assert.Equal(1, harness.Maintenance.LogReadCount);
             Assert.Equal("recent log", harness.ViewModel.LauncherLogText);
-            Assert.Equal("recent log", Assert.Single(harness.Dialogs.Messages).Item2);
+            Assert.True(harness.ViewModel.IsLogDialogOpen);
+            Assert.Empty(harness.Dialogs.Messages);
+
+            harness.ViewModel.CloseLogDialogCommand.Execute(null);
+
+            Assert.False(harness.ViewModel.IsLogDialogOpen);
+        }
+
+        [Fact]
+        public async Task CopyDiagnosticsPutsLauncherLogOnClipboard()
+        {
+            var harness = new Harness();
+            harness.Maintenance.LogText = "recent log";
+            await harness.ViewModel.ViewLauncherLogAsync();
+
+            harness.ViewModel.CopyLogCommand.Execute(null);
+
+            Assert.Equal("recent log", harness.Clipboard.Text);
+            Assert.Single(harness.Notifications.Messages);
+        }
+
+        private sealed class FakeClipboardService : IClipboardService
+        {
+            public string Text { get; private set; }
+
+            public void SetText(string text)
+            {
+                Text = text;
+            }
         }
 
         [Fact]
@@ -78,7 +106,11 @@ namespace MoonLauncher.Tests.ViewModels.More
 
             Assert.Equal(2, harness.ViewModel.SourceResults.Count);
             Assert.True(harness.ViewModel.HasSourceResults);
-            Assert.Single(harness.Notifications.Messages);
+            Assert.True(harness.ViewModel.IsSourcesDialogOpen);
+
+            harness.ViewModel.CloseSourcesDialogCommand.Execute(null);
+
+            Assert.False(harness.ViewModel.IsSourcesDialogOpen);
         }
 
         [Fact]
@@ -146,8 +178,9 @@ namespace MoonLauncher.Tests.ViewModels.More
                 Dialogs = new FakeDialogService();
                 Notifications = new FakeNotificationService();
                 Shell = new FakeShellService();
+                Clipboard = new FakeClipboardService();
                 ViewModel = new MoreViewModel(
-                    new InlineDispatcher(), Maintenance, Updates, Picker, Dialogs, Notifications, Shell);
+                    new InlineDispatcher(), Maintenance, Updates, Picker, Dialogs, Notifications, Shell, Clipboard);
             }
 
             public MoreViewModel ViewModel { get; private set; }
@@ -157,6 +190,7 @@ namespace MoonLauncher.Tests.ViewModels.More
             public FakeDialogService Dialogs { get; private set; }
             public FakeNotificationService Notifications { get; private set; }
             public FakeShellService Shell { get; private set; }
+            public FakeClipboardService Clipboard { get; private set; }
         }
 
         private sealed class FakeMaintenanceService : IMaintenanceService

@@ -19,6 +19,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         private readonly IDialogService _dialogs;
         private readonly INotificationService _notifications;
         private readonly IShellService _shell;
+        private readonly IClipboardService _clipboard;
 
         private string _selectedSection = "maintenance";
         private string _launcherLogText = string.Empty;
@@ -28,6 +29,8 @@ namespace MoonLauncher.ViewModels.Ui.More
         private StatusKind _statusKind;
         private object _statusArgument;
         private object _secondStatusArgument;
+        private bool _isLogDialogOpen;
+        private bool _isSourcesDialogOpen;
 
         public MoreViewModel(
             IUiDispatcher dispatcher,
@@ -36,7 +39,8 @@ namespace MoonLauncher.ViewModels.Ui.More
             IFilePickerService filePicker,
             IDialogService dialogs,
             INotificationService notifications,
-            IShellService shell)
+            IShellService shell,
+            IClipboardService clipboard = null)
             : base(dispatcher)
         {
             if (maintenance == null)
@@ -75,6 +79,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             _dialogs = dialogs;
             _notifications = notifications;
             _shell = shell;
+            _clipboard = clipboard;
 
             AnalyzeCrashCommand = new AsyncRelayCommand(AnalyzeCrashAsync, null);
             ViewLauncherLogCommand = new AsyncRelayCommand(ViewLauncherLogAsync, null);
@@ -83,6 +88,9 @@ namespace MoonLauncher.ViewModels.Ui.More
             OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, null);
             OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
+            CloseLogDialogCommand = new RelayCommand(CloseLogDialog, null);
+            CopyLogCommand = new RelayCommand(CopyLog, null);
+            CloseSourcesDialogCommand = new RelayCommand(CloseSourcesDialog, null);
             ShowTasksCommand = new RelayCommand(() => SelectSection("tasks"), null);
             BackToMoreCommand = new RelayCommand(() => SelectSection("maintenance"), null);
             InitializeDesign();
@@ -102,7 +110,51 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public RelayCommand OpenDataDirectoryCommand { get; private set; }
 
+        public RelayCommand CloseLogDialogCommand { get; private set; }
+
+        public RelayCommand CloseSourcesDialogCommand { get; private set; }
+
+        public RelayCommand CopyLogCommand { get; private set; }
+
         public RelayCommand ShowTasksCommand { get; private set; }
+
+        public bool IsLogDialogOpen
+        {
+            get { return _isLogDialogOpen; }
+            private set
+            {
+                if (_isLogDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isLogDialogOpen = value;
+                RaisePropertyChanged("IsLogDialogOpen");
+            }
+        }
+
+        public bool IsSourcesDialogOpen
+        {
+            get { return _isSourcesDialogOpen; }
+            private set
+            {
+                if (_isSourcesDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isSourcesDialogOpen = value;
+                RaisePropertyChanged("IsSourcesDialogOpen");
+            }
+        }
+
+        public string LogDialogTitle { get { return L.More.LauncherLogTitle; } }
+
+        public string SourcesDialogTitle { get { return L.More.SourcesTitle; } }
+
+        public string DialogCloseLabel { get { return L.Ui.CommonDone; } }
+
+        public string CopyDiagnosticsLabel { get { return L.More.CopyDiagnostics; } }
 
         public RelayCommand BackToMoreCommand { get; private set; }
 
@@ -283,13 +335,38 @@ namespace MoonLauncher.ViewModels.Ui.More
             }
         }
 
+        public void CopyLog()
+        {
+            if (_clipboard == null || string.IsNullOrEmpty(LauncherLogText))
+            {
+                return;
+            }
+
+            _clipboard.SetText(LauncherLogText);
+            _notifications.Show(L.More.LauncherLogTitle, L.More.LogCopied);
+        }
+
+        public void CloseLogDialog()
+        {
+            IsLogDialogOpen = false;
+        }
+
+        public void CloseSourcesDialog()
+        {
+            IsSourcesDialogOpen = false;
+        }
+
         public async Task ViewLauncherLogAsync()
         {
             try
             {
                 LauncherLogText = await _maintenance.ReadLauncherLogAsync().ConfigureAwait(false);
-                string text = LauncherLogText.Length == 0 ? L.More.LogEmpty : LauncherLogText;
-                await _dialogs.ShowMessageAsync(L.More.LauncherLogTitle, text).ConfigureAwait(false);
+                if (LauncherLogText.Length == 0)
+                {
+                    LauncherLogText = L.More.LogEmpty;
+                }
+
+                IsLogDialogOpen = true;
             }
             catch (Exception)
             {
@@ -326,7 +403,7 @@ namespace MoonLauncher.ViewModels.Ui.More
                 }
 
                 SetStatus(StatusKind.SourcesTested, reachable, SourceResults.Count);
-                _notifications.Show(L.More.SourcesTitle, StatusText);
+                IsSourcesDialogOpen = true;
             }
             catch (Exception)
             {

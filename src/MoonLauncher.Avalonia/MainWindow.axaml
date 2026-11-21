@@ -476,5 +476,73 @@
       </Border>
     </Grid>
 
+    <!-- 启动器日志弹窗 -->
+    <Grid Classes="dl-layer" Classes.open="{Binding More.IsLogDialogOpen}"
+          IsHitTestVisible="{Binding More.IsLogDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" />
+      <Border Classes="dl-dialog dl-dialog-wide" Width="680" MaxHeight="560">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding More.LogDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding More.CloseLogDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <ScrollViewer Grid.Row="1" MaxHeight="400" VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <Border Classes="dl-dialog-body">
+              <Border Classes="mr-log">
+                <SelectableTextBlock Text="{Binding More.LauncherLogText}" />
+              </Border>
+            </Border>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding More.CopyDiagnosticsLabel}"
+                    Command="{Binding More.CopyLogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.DialogCloseLabel}"
+                    Command="{Binding More.CloseLogDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- 下载源诊断弹窗 -->
+    <Grid Classes="dl-layer" Classes.open="{Binding More.IsSourcesDialogOpen}"
+          IsHitTestVisible="{Binding More.IsSourcesDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" />
+      <Border Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding More.SourcesDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding More.CloseSourcesDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <ItemsControl ItemsSource="{Binding More.SourceResults}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="mr-src">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="mr-src-name" Text="{Binding SourceName}" />
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Ellipse Classes="mr-src-dot" Classes.ok="{Binding IsReachable}" />
+                        <TextBlock Classes="mr-src-status"
+                                   Text="{Binding Converter={StaticResource SourceStatusConverter}}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding More.DialogCloseLabel}"
+                    Command="{Binding More.CloseSourcesDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
   </Grid>
 </Window>

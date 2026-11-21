@@ -565,7 +565,8 @@
       "ok": "OK",
       "cancel": "Cancel",
       "close": "Close",
-      "checking": "Checking…"
+      "checking": "Checking…",
+      "done": "Done"
     }
   },
   "crash": {
@@ -706,7 +707,11 @@
       "description": "Task queue"
     },
     "updateAvailable": "New version {0} available",
-    "subtitle": "Maintenance tools, update info and FAQ."
+    "subtitle": "Maintenance tools, update info and FAQ.",
+    "sourceReachable": "Reachable",
+    "sourceUnreachable": "Unreachable",
+    "copyDiagnostics": "Copy diagnostics",
+    "logCopied": "Diagnostic log copied to clipboard"
   },
   "tasks": {
     "action": {

@@ -565,7 +565,8 @@
       "ok": "确定",
       "cancel": "取消",
       "close": "关闭",
-      "checking": "检查中…"
+      "checking": "检查中…",
+      "done": "完成"
     }
   },
   "crash": {
@@ -706,7 +707,11 @@
       "description": "任务队列"
     },
     "updateAvailable": "发现新版本 {0}",
-    "subtitle": "维护工具、更新信息与常见问题。"
+    "subtitle": "维护工具、更新信息与常见问题。",
+    "sourceReachable": "可达",
+    "sourceUnreachable": "连接失败",
+    "copyDiagnostics": "复制诊断",
+    "logCopied": "诊断日志已复制到剪贴板"
   },
   "tasks": {
     "action": {

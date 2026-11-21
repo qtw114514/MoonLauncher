@@ -298,6 +298,7 @@ namespace MoonLauncher.Core.Localization
             public static string CommonCancel { get { return Localizer.Get(_culture, "ui.common.cancel"); } }
             public static string CommonChecking { get { return Localizer.Get(_culture, "ui.common.checking"); } }
             public static string CommonClose { get { return Localizer.Get(_culture, "ui.common.close"); } }
+            public static string CommonDone { get { return Localizer.Get(_culture, "ui.common.done"); } }
         }
     }
 }

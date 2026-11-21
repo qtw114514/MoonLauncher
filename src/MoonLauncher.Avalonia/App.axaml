@@ -21,8 +21,6 @@
     <conv:DownloadsTextConverter x:Key="DownloadsTextConverter" />
     <conv:DetailByLineConverter x:Key="DetailByLineConverter" />
     <conv:SourceStatusConverter x:Key="SourceStatusConverter" />
-    <conv:StringNotEmptyConverter x:Key="StringNotEmptyConverter" />
-    <conv:FirstNonEmptyConverter x:Key="FirstNonEmptyConverter" />
     <conv:SectionIconConverter x:Key="SectionIconConverter" />
     <conv:FirstGameVersionConverter x:Key="FirstGameVersionConverter" />
     <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
