@@ -1,4 +1,19 @@
+using System.IO;
 using System.Windows;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Game.Loaders;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.ViewModels.Accounts;
+using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Settings;
+using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.Wpf.Services;
+using Settings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Wpf
 {
@@ -7,6 +22,84 @@ namespace MoonLauncher.Wpf
         public App()
         {
             InitializeComponent();
+        }
+
+        // 组合根：手工组装单例，容器禁止；页面代码后置因此保持只有 InitializeComponent()
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            AppPaths.EnsureDirectories();
+            Log.UseFile(AppPaths.LogFile);
+
+            var settings = new Settings();
+            L.UseCulture(settings.GetString("ui.language", L.FallbackCulture));
+
+            IUiDispatcher dispatcher = new UiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            var http = new NetHttpClient();
+            var downloader = new RacingDownloader();
+            var gameRepo = new GameRepo();
+            var accountStore = new AccountStore(settings, new DpapiAccountCipher(), Path.Combine(AppPaths.ConfigDir, "accounts.json"));
+            var accountService = new AccountService(accountStore, settings);
+            var microsoftAuth = new MicrosoftAuth(http);
+            var yggdrasilAuth = new YggdrasilAuth(http);
+            var javaManager = new JavaManager(http, AppPaths.JavaDir, settings, null);
+            var launchService = new LaunchService(AppPaths.GameDir);
+            var crashAnalyzer = new CrashAnalyzer();
+
+            // 镜像表经 settings 注入各服务（MirrorSet 读 mirrors.* 键）；下载器与安装器共用
+            var gameInstaller = new GameInstaller(http, downloader, AppPaths.GameDir, settings);
+            var loaderInstaller = new LoaderInstaller(http, downloader, AppPaths.GameDir, settings);
+
+            // 版本页 / 账户页的组合根适配；VM 只依赖 ViewModels 里的接口
+            var versionList = new VersionList(http, settings, downloader);
+            IAvatarService avatarService = new AvatarService(http);
+
+            INavigationService navigation = new NavigationService();
+            var dialogs = new DialogService();
+            var filePicker = new FilePickerService();
+            IShellService shell = new ShellService();
+            var clipboard = new ClipboardService();
+            var notifications = new NotificationService(dispatcher);
+            var imageDecoder = new ImageDecoder();
+            IInstallService installService = new InstallService(http, downloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+
+            var mainViewModel = new MainViewModel(dispatcher, navigation);
+            mainViewModel.RegisterPage(PageKeys.Home, () => new HomeViewModel(
+                dispatcher,
+                gameRepo,
+                accountService,
+                microsoftAuth,
+                launchService,
+                javaManager,
+                crashAnalyzer,
+                settings,
+                dialogs,
+                filePicker));
+            mainViewModel.RegisterPage(PageKeys.Versions, () => new VersionsViewModel(
+                dispatcher,
+                gameRepo,
+                versionList,
+                installService,
+                shell,
+                dialogs));
+            mainViewModel.RegisterPage(PageKeys.Accounts, () => new AccountsViewModel(
+                dispatcher,
+                accountService,
+                microsoftAuth,
+                yggdrasilAuth,
+                avatarService,
+                imageDecoder,
+                shell,
+                dialogs));
+            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(dispatcher, settings, shell));
+            navigation.NavigateTo(PageKeys.Home);
+
+            var window = new MainWindow();
+            window.DataContext = mainViewModel;
+            window.Show();
+
+            Exit += (sender, args) => settings.SaveNow();
         }
     }
 }

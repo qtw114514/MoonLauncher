@@ -1,0 +1,192 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Accounts.AccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:markup="clr-namespace:MoonLauncher.Wpf.Markup"
+             xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{StaticResource Thickness.Page}">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="{x:Static vmui:ThemeTokens.FontSizeTitle}"
+                       Foreground="{StaticResource Brush.TextPrimary}"
+                       Margin="{StaticResource Thickness.BlockBottom}" />
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <TextBlock Text="{Binding ListSectionLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                               Foreground="{StaticResource Brush.TextPrimary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <TextBlock Text="{Binding EmptyHintLabel}"
+                               Visibility="{Binding Accounts.Count, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <ListBox ItemsSource="{Binding Accounts}"
+                             SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource ListRowContainer}"
+                             Background="{StaticResource Brush.Transparent}"
+                             BorderThickness="0"
+                             MaxHeight="280">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Grid.Column="0"
+                                           Source="{Binding Avatar, Converter={StaticResource BytesToImageConverter}}"
+                                           Visibility="{Binding HasAvatar, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                           Width="32" Height="32"
+                                           Margin="{StaticResource Thickness.ItemRight}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding UserName}"
+                                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding TypeLabel}"
+                                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                                   Foreground="{StaticResource Brush.TextSecondary}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding ExpiredBadgeLabel}"
+                                               Visibility="{Binding NeedsRelogin, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                               Foreground="{StaticResource Brush.Accent}"
+                                               VerticalAlignment="Center"
+                                               Margin="{StaticResource Thickness.ItemRight}" />
+                                    <Button Grid.Column="3"
+                                            Content="{Binding ReloginLabel}"
+                                            Visibility="{Binding NeedsRelogin, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Command="{Binding DataContext.AddMicrosoftCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            VerticalAlignment="Center"
+                                            Margin="{StaticResource Thickness.ItemRight}" />
+                                    <Button Grid.Column="4"
+                                            Content="{Binding DeleteLabel}"
+                                            Command="{Binding DataContext.DeleteAccountCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <TextBlock Text="{Binding OfflineSectionLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                               Foreground="{StaticResource Brush.TextPrimary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <TextBlock Text="{Binding OfflineNameLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.CaptionBottom}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Text="{Binding OfflineName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="240"
+                                 Margin="{StaticResource Thickness.ItemRight}" />
+                        <Button Content="{Binding OfflineAddLabel}"
+                                Command="{Binding AddOfflineCommand}"
+                                Style="{StaticResource AccentButton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <TextBlock Text="{Binding MicrosoftSectionLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                               Foreground="{StaticResource Brush.TextPrimary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <StackPanel Visibility="{Binding ShowMicrosoftGuide, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding MicrosoftGuideText}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Thickness.BlockBottom}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding IsWaitingDeviceCode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding DeviceCodeTitleLabel}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                   Foreground="{StaticResource Brush.TextPrimary}"
+                                   Margin="{StaticResource Thickness.CaptionBottom}" />
+                        <TextBlock Text="{Binding DeviceCodeHintLabel}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Thickness.CaptionBottom}" />
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Thickness.BlockBottom}">
+                            <TextBlock Text="{Binding UserCodeLabel}"
+                                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource Thickness.ItemRight}" />
+                            <TextBlock Text="{Binding ActiveDeviceCode.UserCode}"
+                                       FontSize="{x:Static vmui:ThemeTokens.FontSizeTitle}"
+                                       Foreground="{StaticResource Brush.Accent}"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource Thickness.ItemRight}" />
+                            <Button Content="{Binding OpenVerificationLabel}"
+                                    Command="{Binding OpenVerificationCommand}"
+                                    VerticalAlignment="Center"
+                                    Margin="{StaticResource Thickness.ItemRight}" />
+                            <Button Content="{Binding MicrosoftCancelLabel}"
+                                    Command="{Binding CancelMicrosoftCommand}"
+                                    VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding MicrosoftStatusText}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding IsWaitingDeviceCode, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <Button Content="{Binding MicrosoftStartLabel}"
+                                Command="{Binding AddMicrosoftCommand}"
+                                Style="{StaticResource AccentButton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <TextBlock Text="{Binding YggdrasilSectionLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                               Foreground="{StaticResource Brush.TextPrimary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <TextBlock Text="{Binding BaseUrlLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.CaptionBottom}" />
+                    <TextBox Text="{Binding YggdrasilBaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="{StaticResource Thickness.BlockBottom}" />
+                    <TextBlock Text="{Binding UserNameLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.CaptionBottom}" />
+                    <TextBox Text="{Binding YggdrasilUserName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="{StaticResource Thickness.BlockBottom}" />
+                    <TextBlock Text="{Binding PasswordLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.CaptionBottom}" />
+                    <StackPanel Orientation="Horizontal" Margin="{StaticResource Thickness.BlockBottom}">
+                        <PasswordBox Width="240"
+                                     markup:PasswordBoxBinding.Password="{Binding YggdrasilPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="{StaticResource Thickness.ItemRight}" />
+                        <Button Content="{Binding YggdrasilAddLabel}"
+                                Command="{Binding AddYggdrasilCommand}"
+                                Style="{StaticResource AccentButton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding StatusText}"
+                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                       Foreground="{StaticResource Brush.TextSecondary}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,171 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Content.ContentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="22,18,22,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock Text="{Binding SectionTitle}" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+            <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+        </StackPanel>
+        <Border Grid.Row="1" Style="{DynamicResource Style.Card}" Padding="16" Margin="0,0,0,10">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding TargetLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                        <ComboBox Width="240" Margin="8,0,0,0" ItemsSource="{Binding Targets}" DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedTarget, Mode=TwoWay}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" Width="160" ItemsSource="{Binding Sources}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedSource, Mode=TwoWay}" />
+                </Grid>
+                <TextBlock Text="{Binding TargetIndependentHint}" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding SearchHint}" />
+                    <Button Grid.Column="1" Content="{Binding SearchLabel}" Command="{Binding SearchCommand}" Style="{DynamicResource PrimaryButton}" Margin="8,0,0,0" />
+                </Grid>
+                <WrapPanel Margin="0,8,0,0">
+                    <ComboBox Width="140" Margin="0,0,8,0" ItemsSource="{Binding GameVersions}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedGameVersion, Mode=TwoWay}" ToolTip="{Binding GameVersionLabel}" />
+                    <ComboBox Width="140" Margin="0,0,8,0" ItemsSource="{Binding Loaders}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedLoader, Mode=TwoWay}" ToolTip="{Binding LoaderLabel}" />
+                    <ComboBox Width="140" ItemsSource="{Binding Sorts}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedSort, Mode=TwoWay}" ToolTip="{Binding SortLabel}" />
+                    <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding Worlds}" DisplayMemberPath="Name"
+                              SelectedItem="{Binding SelectedWorld, Mode=TwoWay}"
+                              Visibility="{Binding IsDataPackSection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Results}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{DynamicResource Style.Card}" Padding="12" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
+                                        <Path Style="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="12,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding Author}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <Button Content="{Binding DataContext.DetailsLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Style="{DynamicResource SmallButton}" />
+                                        <Button Content="{Binding DataContext.InstallLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Style="{DynamicResource GhostButton}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Text="{Binding NoResults}" Padding="36" TextAlignment="Center" TextWrapping="Wrap"
+                       Visibility="{Binding IsResultEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"
+                       Foreground="{DynamicResource Brush.TextTertiary}" />
+            <ProgressBar IsIndeterminate="True" VerticalAlignment="Top"
+                         Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Border Style="{DynamicResource Style.Card}" Padding="16" Margin="0" Width="760" MaxHeight="560"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Brush.Dialog}"
+                    Visibility="{Binding IsDetailsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock Text="{Binding Details.Name}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <Button Content="{Binding CloseLabel}" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource IconButton}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Details.Description}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            <TextBlock Text="{Binding Details.Author}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
+                            <TextBlock Text="{Binding Details.Body}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            <ItemsControl ItemsSource="{Binding Files}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,4">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                <TextBlock Text="{Binding FileName}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                <RadioButton Content="{Binding FileName}" GroupName="InstallFile"
+                                                             IsChecked="{Binding DataContext.SelectedFile, RelativeSource={RelativeSource AncestorType=ItemsControl}, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding}}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,8,0,0"
+                                    Visibility="{Binding HasMcmodIntro, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{Binding McmodIntro.Text}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="{Binding OpenWebsiteLabel}" Command="{Binding OpenProjectWebsiteCommand}" />
+                        <Button Content="{Binding McmodIntroLabel}" Command="{Binding LoadMcmodIntroCommand}" />
+                        <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Style="{DynamicResource PrimaryButton}" />
+                        <Button Content="{Binding CancelLabel}" Command="{Binding CancelInstallCommand}" Style="{DynamicResource GhostButton}"
+                                Visibility="{Binding IsInstalling, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}"
+                             Visibility="{Binding IsInstalling, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="{Binding ImportModpackLabel}" Command="{Binding ImportModpackCommand}" />
+                <Button Content="{Binding ExportModpackLabel}" Command="{Binding ExportModpackCommand}" />
+                <Button Content="{Binding RefreshLocalLabel}" Command="{Binding RefreshLocalCommand}" />
+            </StackPanel>
+        </Grid>
+        <Border Grid.Row="4" Style="{DynamicResource Style.Card}" Padding="12" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock Text="{Binding LocalContentLabel}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                <ItemsControl ItemsSource="{Binding LocalItems}" MaxHeight="180">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <ToggleButton Style="{DynamicResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}"
+                                              Command="{Binding DataContext.ToggleLocalCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              CommandParameter="{Binding}" />
+                                <StackPanel Grid.Column="1" Margin="8,0">
+                                    <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="{Binding DataContext.DeleteLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        Command="{Binding DataContext.DeleteLocalCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" Style="{DynamicResource DangerButton}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding ExportName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ExportNameLabel}" Margin="0,0,6,0" />
+                    <TextBox Grid.Column="1" Text="{Binding ExportVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ExportVersionLabel}" Margin="0,0,6,0" />
+                    <TextBox Grid.Column="2" Text="{Binding ExportSummary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ExportSummaryLabel}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

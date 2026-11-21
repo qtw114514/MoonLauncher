@@ -1,0 +1,117 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Download.DownloadView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="160" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Padding="12,18,12,14" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0"
+                Background="{DynamicResource Brush.Card}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <ItemsControl ItemsSource="{Binding Content.Sections}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Label}" Style="{DynamicResource GhostButton}" HorizontalContentAlignment="Left"
+                                    Command="{Binding DataContext.SelectDownloadSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Value}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Grid.Row="1" Content="{Binding Content.ImportModpackLabel}" Command="{Binding Content.ImportModpackCommand}" />
+            </Grid>
+        </Border>
+        <Grid Grid.Column="1" Visibility="{Binding IsGameDownload, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="22,18,22,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="{Binding AvailableSectionLabel}" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                    <TextBlock Text="{Binding InstalledSectionLabel}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBox Width="200" Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{Binding SearchLabel}" />
+                    <Button Content="{Binding RefreshManifestLabel}" Command="{Binding RefreshManifestCommand}" Margin="8,0,0,0" />
+                </StackPanel>
+            </Grid>
+            <Border Grid.Row="1" Style="{DynamicResource Style.Card}" Padding="12,6" Margin="0,0,10,0">
+                <ItemsControl ItemsSource="{Binding TypeFilters}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Content="{Binding Label}" Style="{DynamicResource Pill}" GroupName="VersionType"
+                                         IsChecked="{Binding DataContext.SelectedFilter, RelativeSource={RelativeSource AncestorType=ItemsControl}, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding}}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding AvailableVersions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{DynamicResource Style.Card}" Padding="12" Margin="0,0,0,8">
+                                <Grid MinHeight="52">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
+                                        <TextBlock Text="MC" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"
+                                                   Foreground="{DynamicResource Brush.Accent}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Id}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding Type}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="{Binding DataContext.InstallLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            Style="{DynamicResource PrimaryButton}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Border Grid.Row="3" Style="{DynamicResource Style.Card}" Padding="16" Margin="0,10,0,0">
+                <StackPanel>
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding LoaderLabelText}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
+                        <ComboBox Grid.Column="1" Width="220" ItemsSource="{Binding LoaderChoices}" DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedLoader, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid Margin="0,4" Visibility="{Binding HasLoaderSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding LoaderVersionLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
+                        <ComboBox Grid.Column="1" Width="220" ItemsSource="{Binding LoaderVersions}" DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedLoaderVersion, Mode=TwoWay}" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}" Margin="0,8,0,0"
+                                 Visibility="{Binding IsInstalling, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock Text="{Binding InstallStage}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    <Button Content="{Binding CancelLabel}" Command="{Binding CancelInstallCommand}" Style="{DynamicResource GhostButton}"
+                            Visibility="{Binding IsInstalling, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Row="4" Style="{DynamicResource Style.Card}" Padding="12" Margin="0,10,0,0">
+                <Grid>
+                    <ComboBox ItemsSource="{Binding Installed}" DisplayMemberPath="Id" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" Width="280"
+                              HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{Binding OpenFolderLabel}" Command="{Binding OpenFolderCommand}" />
+                        <Button Content="{Binding DeleteLabel}" Command="{Binding DeleteVersionCommand}" Style="{DynamicResource DangerButton}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Grid.Row="5" Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+        </Grid>
+        <ContentPresenter Grid.Column="1" Content="{Binding Content}"
+                          Visibility="{Binding IsResourceDownload, Converter={StaticResource BooleanToVisibilityConverter}}" />
+    </Grid>
+</UserControl>

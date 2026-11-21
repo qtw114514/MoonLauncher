@@ -1,0 +1,188 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Versions.VersionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{StaticResource Thickness.Page}">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="{x:Static vmui:ThemeTokens.FontSizeTitle}"
+                       Foreground="{StaticResource Brush.TextPrimary}"
+                       Margin="{StaticResource Thickness.BlockBottom}" />
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <Grid Margin="{StaticResource Thickness.BlockBottom}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding InstalledSectionLabel}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                   Foreground="{StaticResource Brush.TextPrimary}"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Content="{Binding OpenFolderLabel}"
+                                Command="{Binding OpenFolderCommand}"
+                                IsEnabled="{Binding SelectedVersion, Converter={StaticResource NullToBoolConverter}}"
+                                Margin="{StaticResource Thickness.ItemRight}" />
+                        <Button Grid.Column="2"
+                                Content="{Binding DeleteLabel}"
+                                Command="{Binding DeleteVersionCommand}"
+                                IsEnabled="{Binding SelectedVersion, Converter={StaticResource NullToBoolConverter}}" />
+                    </Grid>
+                    <StackPanel Visibility="{Binding IsInstalling, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Margin="{StaticResource Thickness.BlockBottom}">
+                        <TextBlock Text="{Binding InstallStage}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   Margin="{StaticResource Thickness.CaptionBottom}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ProgressBar Grid.Column="0"
+                                         Value="{Binding InstallPercent}"
+                                         Height="8"
+                                         VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding InstallPercent, StringFormat={}{0}%}"
+                                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="{StaticResource Thickness.ItemLeft}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Installed}"
+                             SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource ListRowContainer}"
+                             Background="{StaticResource Brush.Transparent}"
+                             BorderThickness="0"
+                             MaxHeight="260">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="1*" />
+                                        <ColumnDefinition Width="1*" />
+                                        <ColumnDefinition Width="1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Id}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding TypeLabel}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                               Foreground="{StaticResource Brush.TextSecondary}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding LoaderLabel}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                               Foreground="{StaticResource Brush.TextSecondary}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding StateLabel}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                               Foreground="{StaticResource Brush.TextSecondary}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Style.Card}"
+                    Margin="{StaticResource Thickness.BlockBottom}">
+                <StackPanel>
+                    <TextBlock Text="{Binding AvailableSectionLabel}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                               Foreground="{StaticResource Brush.TextPrimary}"
+                               Margin="{StaticResource Thickness.BlockBottom}" />
+                    <Grid Margin="{StaticResource Thickness.BlockBottom}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox Grid.Column="0"
+                                  ItemsSource="{Binding TypeFilters}"
+                                  DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedFilter, Mode=TwoWay}"
+                                  Width="110"
+                                  Margin="{StaticResource Thickness.ItemRight}" />
+                        <TextBox Grid.Column="1"
+                                 Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="{StaticResource Thickness.ItemRight}" />
+                        <Button Grid.Column="2"
+                                Content="{Binding RefreshManifestLabel}"
+                                Command="{Binding RefreshManifestCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding ManifestLoadingLabel}"
+                               Visibility="{Binding IsLoadingManifest, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="{StaticResource Thickness.CaptionBottom}" />
+                    <ListBox ItemsSource="{Binding AvailableVersions}"
+                             SelectedItem="{Binding SelectedAvailableVersion, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource ListRowContainer}"
+                             Background="{StaticResource Brush.Transparent}"
+                             BorderThickness="0"
+                             MaxHeight="220"
+                             Margin="{StaticResource Thickness.BlockBottom}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Id}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Type}"
+                                               FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                               Foreground="{StaticResource Brush.TextSecondary}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid Margin="{StaticResource Thickness.BlockBottom}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="{StaticResource Thickness.ItemRight}">
+                            <TextBlock Text="{Binding LoaderLabelText}"
+                                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="{StaticResource Thickness.CaptionBottom}" />
+                            <ComboBox ItemsSource="{Binding LoaderChoices}"
+                                      DisplayMemberPath="Label"
+                                      SelectedItem="{Binding SelectedLoader, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding LoaderVersionLabel}"
+                                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="{StaticResource Thickness.CaptionBottom}" />
+                            <ComboBox ItemsSource="{Binding LoaderVersions}"
+                                      DisplayMemberPath="Label"
+                                      SelectedItem="{Binding SelectedLoaderVersion, Mode=TwoWay}"
+                                      IsEnabled="{Binding HasLoaderSelected}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{Binding InstallLabel}"
+                                Command="{Binding InstallCommand}"
+                                Style="{StaticResource AccentButton}" />
+                        <Button Content="{Binding CancelLabel}"
+                                Command="{Binding CancelInstallCommand}"
+                                IsEnabled="{Binding IsInstalling}"
+                                Margin="{StaticResource Thickness.ItemLeft}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding StatusText}"
+                       FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
+                       Foreground="{StaticResource Brush.TextSecondary}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

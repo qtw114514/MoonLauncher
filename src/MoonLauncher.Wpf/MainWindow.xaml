@@ -1,6 +1,236 @@
 <Window x:Class="MoonLauncher.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Height="450" Width="800">
-    <Grid />
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:sys="clr-namespace:System.Windows;assembly=PresentationFramework"
+        xmlns:vmgame="clr-namespace:MoonLauncher.ViewModels.Game;assembly=MoonLauncher.ViewModels"
+        xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
+        xmlns:vms="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
+        xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
+        xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
+        xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
+        xmlns:accounts="clr-namespace:MoonLauncher.Wpf.Views.Accounts"
+        xmlns:home="clr-namespace:MoonLauncher.Wpf.Views.Home"
+        xmlns:settings="clr-namespace:MoonLauncher.Wpf.Views.Settings"
+        xmlns:download="clr-namespace:MoonLauncher.Wpf.Views.Download"
+        xmlns:content="clr-namespace:MoonLauncher.Wpf.Views.Content"
+        xmlns:more="clr-namespace:MoonLauncher.Wpf.Views.Ui.More"
+        Title="{Binding Title}"
+        Width="1280" Height="720" MinWidth="560" MinHeight="480"
+        WindowStyle="None" AllowsTransparency="True" Background="{DynamicResource Brush.Transparent}"
+        FontFamily="{DynamicResource FontFamily.Default}">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="60" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="6" />
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vmgame:HomeViewModel}">
+            <home:HomeView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmgame:VersionsViewModel}">
+            <download:DownloadView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmcontent:ContentViewModel}">
+            <content:ContentView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmaccounts:AccountsViewModel}">
+            <accounts:AccountsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vms:SettingsViewModel}">
+            <settings:SettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmmore:MoreViewModel}">
+            <more:MoreView />
+        </DataTemplate>
+    </Window.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="K" Modifiers="Control" Command="{Binding OpenSearchCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding CloseOverlaysCommand}" />
+    </Window.InputBindings>
+    <Border Margin="14" CornerRadius="12" BorderBrush="{DynamicResource Brush.LineStrong}"
+            BorderThickness="1" Background="{DynamicResource Brush.Background}" SnapsToDevicePixels="True">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="CornerRadius" Value="0" />
+                        <Setter Property="BorderThickness" Value="0" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <Grid ClipToBounds="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="60" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1">
+                <Grid Margin="22,0,12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Style="{DynamicResource Icon.Moon}" Width="22" Height="22" />
+                        <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
+                                BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                                Background="{DynamicResource Brush.VersionBadgeBackground}">
+                            <TextBlock Text="{Binding VersionText}" FontFamily="{DynamicResource FontFamily.Mono}"
+                                       FontSize="10.5" Foreground="{DynamicResource Brush.VersionBadgeText}" />
+                        </Border>
+                    </StackPanel>
+                    <Border Grid.Column="1" HorizontalAlignment="Center" Padding="4" CornerRadius="20"
+                            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                            Background="{DynamicResource Brush.Card}">
+                        <ItemsControl ItemsSource="{Binding NavItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Style="{DynamicResource TopTab}" Content="{Binding Label}"
+                                                  IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="SearchBox" Width="248" Height="34" Margin="0,0,6,0" Padding="13,0"
+                                CornerRadius="17" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                                Background="{DynamicResource Brush.SearchBackground}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Path Style="{DynamicResource Icon.Search}" Width="14" Height="14"
+                                      Stroke="{DynamicResource Brush.TextDisabled}" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding GlobalSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="{Binding SearchHint}" VerticalContentAlignment="Center"
+                                         Background="{DynamicResource Brush.Transparent}" BorderThickness="0" />
+                            </Grid>
+                        </Border>
+                        <Button Style="{DynamicResource IconButton}" Command="{Binding ShowTasksCommand}"
+                                Visibility="{Binding HasActiveTasks, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Style="{DynamicResource Icon.Download}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                        </Button>
+                        <Button Style="{DynamicResource IconButton}" Command="{x:Static sys:SystemCommands.MinimizeWindowCommand}"
+                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Style="{DynamicResource Icon.Minimize}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                        </Button>
+                        <Button Style="{DynamicResource IconButton}" Command="{x:Static sys:SystemCommands.MaximizeWindowCommand}"
+                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Style="{DynamicResource Icon.Maximize}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                        </Button>
+                        <Button Style="{DynamicResource WindowCloseButton}" Command="{x:Static sys:SystemCommands.CloseWindowCommand}"
+                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Style="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <ContentPresenter Grid.Row="1" Content="{Binding CurrentView}" />
+            <Popup IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding ElementName=SearchBox}"
+                   Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
+                <Border Width="306" MaxHeight="310" Padding="5" CornerRadius="12"
+                        BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
+                        Background="{DynamicResource Brush.Dialog}">
+                    <Grid>
+                        <ListBox ItemsSource="{Binding SearchResults}" Background="{DynamicResource Brush.Transparent}"
+                                 BorderThickness="0" ItemContainerStyle="{DynamicResource ListRowContainer}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{DynamicResource GhostButton}" HorizontalContentAlignment="Left"
+                                            Command="{Binding DataContext.ExecuteSearchResultCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
+                                   Visibility="{Binding IsSearchEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                    </Grid>
+                </Border>
+            </Popup>
+            <Grid Grid.Row="1" Visibility="{Binding IsTaskDrawerOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Border Background="{DynamicResource Brush.Scrim}" />
+                <Border Width="400" HorizontalAlignment="Right" BorderBrush="{DynamicResource Brush.Line}"
+                        BorderThickness="1,0,0,0" Background="{DynamicResource Brush.Background}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="48" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="14,6">
+                            <TextBlock Text="{Binding TasksTitle}" FontSize="15" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextPrimary}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="{Binding TasksTitle}" Style="{DynamicResource GhostButton}"
+                                        Command="{Binding ViewAllTasksCommand}" />
+                                <Button Style="{DynamicResource IconButton}" Command="{Binding CloseTasksCommand}">
+                                    <Path Style="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}" Margin="14">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{DynamicResource Style.Card}" Padding="12" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding Detail}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Margin="0,8,0,4" />
+                                                <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                    <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Style="{DynamicResource SmallButton}" />
+                                                    <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Style="{DynamicResource SmallButton}" />
+                                                    <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Style="{DynamicResource SmallButton}" />
+                                                    <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Style="{DynamicResource SmallButton}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+            <Border Grid.Row="1" Style="{DynamicResource Toast}" HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom" Margin="0,0,0,24" Padding="18,9" MaxWidth="720"
+                    Visibility="{Binding IsToastVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{DynamicResource Icon.Info}" Stroke="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="{Binding ToastText}" Margin="8,0,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

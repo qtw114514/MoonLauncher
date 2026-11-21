@@ -6,6 +6,7 @@
     <RootNamespace>MoonLauncher.Wpf</RootNamespace>
     <AssemblyName>MoonLauncher.Wpf</AssemblyName>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <StartupObject>MoonLauncher.Wpf.Bootstrap</StartupObject>
@@ -15,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
     <ProjectReference Include="../MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
+    <Reference Include="Microsoft.VisualBasic" />
   </ItemGroup>
 
   <Target Name="EmbedDependencies" DependsOnTargets="ResolveAssemblyReferences" BeforeTargets="SplitResourcesByCulture">
