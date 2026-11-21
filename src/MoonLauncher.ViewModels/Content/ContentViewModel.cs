@@ -185,7 +185,6 @@ namespace MoonLauncher.ViewModels.Content
 
             _ready = true;
             RefreshTargets();
-            RefreshLocalContent();
         }
 
         public ContentViewModel(
