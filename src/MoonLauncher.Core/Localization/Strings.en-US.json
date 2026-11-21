@@ -185,6 +185,18 @@
         "curseforgeKeyHint": "Request one for free at console.curseforge.com. With a key, the official source works and CurseForge search works even when the mirror is down.",
         "privacyNote": "These values stay in local settings and are never uploaded to a central server.",
         "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      },
+      "mirror": {
+        "dialogTitle": "Add custom mirror",
+        "nameLabel": "Mirror name",
+        "namePlaceholder": "My mirror",
+        "urlLabel": "Mirror URL",
+        "urlPlaceholder": "https://mirror.example.com/",
+        "note": "Mirrors only change the download route; files are still fully verified.",
+        "error": "Enter a mirror URL starting with http(s)://",
+        "fallbackName": "Custom mirror",
+        "confirmLabel": "Add",
+        "addedToast": "Mirror added: {0}"
       }
     }
   },

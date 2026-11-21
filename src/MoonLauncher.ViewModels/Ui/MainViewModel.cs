@@ -310,6 +310,14 @@ namespace MoonLauncher.ViewModels.Ui
 
         public void AttachSettings(SettingsViewModel settings)
         {
+            if (settings != null)
+            {
+                settings.ToastRequested = message =>
+                {
+                    var ignored = ShowToastAsync(message);
+                };
+            }
+
             Settings = settings;
         }
 
@@ -517,6 +525,11 @@ namespace MoonLauncher.ViewModels.Ui
             if (Settings != null && Settings.IsNewAccountDialogOpen)
             {
                 Settings.CloseNewAccountDialog();
+            }
+
+            if (Settings != null && Settings.IsMirrorDialogOpen)
+            {
+                Settings.CloseMirrorDialog();
             }
         }
 

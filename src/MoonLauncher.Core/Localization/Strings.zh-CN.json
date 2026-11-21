@@ -185,6 +185,18 @@
         "curseforgeKeyHint": "在 console.curseforge.com 免费申请。填写后官方源可用，镜像不可用时也能搜索 CurseForge。",
         "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。",
         "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      },
+      "mirror": {
+        "dialogTitle": "添加自定义镜像",
+        "nameLabel": "镜像名称",
+        "namePlaceholder": "我的镜像",
+        "urlLabel": "镜像地址",
+        "urlPlaceholder": "https://mirror.example.com/",
+        "note": "镜像只影响下载线路，文件仍然会做完整校验。",
+        "error": "请输入以 http(s):// 开头的镜像地址",
+        "fallbackName": "自定义镜像",
+        "confirmLabel": "添加",
+        "addedToast": "已添加镜像：{0}"
       }
     }
   },

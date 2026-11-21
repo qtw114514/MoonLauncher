@@ -150,6 +150,16 @@ namespace MoonLauncher.Core.Localization
             public static string MirrorsAddedFormat { get { return Localizer.Get(_culture, "settings.ui.mirrors.addedFormat"); } }
             public static string MirrorsDefaultName { get { return Localizer.Get(_culture, "settings.ui.mirrors.defaultName"); } }
             public static string MirrorsCustomTag { get { return Localizer.Get(_culture, "settings.ui.mirrors.customTag"); } }
+            public static string MirrorDialogTitle { get { return Localizer.Get(_culture, "settings.ui.mirror.dialogTitle"); } }
+            public static string MirrorNameLabel { get { return Localizer.Get(_culture, "settings.ui.mirror.nameLabel"); } }
+            public static string MirrorNamePlaceholder { get { return Localizer.Get(_culture, "settings.ui.mirror.namePlaceholder"); } }
+            public static string MirrorUrlLabel { get { return Localizer.Get(_culture, "settings.ui.mirror.urlLabel"); } }
+            public static string MirrorUrlPlaceholder { get { return Localizer.Get(_culture, "settings.ui.mirror.urlPlaceholder"); } }
+            public static string MirrorNote { get { return Localizer.Get(_culture, "settings.ui.mirror.note"); } }
+            public static string MirrorError { get { return Localizer.Get(_culture, "settings.ui.mirror.error"); } }
+            public static string MirrorFallbackName { get { return Localizer.Get(_culture, "settings.ui.mirror.fallbackName"); } }
+            public static string MirrorConfirm { get { return Localizer.Get(_culture, "settings.ui.mirror.confirmLabel"); } }
+            public static string MirrorAddedToast { get { return Localizer.Get(_culture, "settings.ui.mirror.addedToast"); } }
             public static string ApiClientIdPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.clientIdPlaceholder"); } }
             public static string ApiClientIdHint { get { return Localizer.Get(_culture, "settings.ui.api.clientIdHint"); } }
             public static string ApiCurseforgeKeyPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyPlaceholder"); } }

@@ -96,9 +96,6 @@ namespace MoonLauncher.ViewModels.Settings
             OpenMirrorDialogCommand = new RelayCommand(OpenMirrorDialog, null);
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
-            OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
-            CloseNewAccountDialogCommand = new RelayCommand(CloseNewAccountDialog, null);
-            ConfirmNewAccountCommand = new RelayCommand(ConfirmNewAccount, null);
         }
 
         public RelayCommand OpenWebsiteCommand { get; private set; }
@@ -110,9 +107,6 @@ namespace MoonLauncher.ViewModels.Settings
         public RelayCommand OpenMirrorDialogCommand { get; private set; }
         public RelayCommand CloseMirrorDialogCommand { get; private set; }
         public RelayCommand ConfirmMirrorCommand { get; private set; }
-        public RelayCommand OpenNewAccountDialogCommand { get; private set; }
-        public RelayCommand CloseNewAccountDialogCommand { get; private set; }
-        public RelayCommand ConfirmNewAccountCommand { get; private set; }
 
         public IList<string> Languages
         {

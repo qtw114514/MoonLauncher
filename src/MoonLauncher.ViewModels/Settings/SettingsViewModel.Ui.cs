@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Ui;
 
@@ -19,9 +20,6 @@ namespace MoonLauncher.ViewModels.Settings
         private string _mirrorName = string.Empty;
         private string _mirrorUrl = string.Empty;
         private bool _hasMirrorUrlError;
-        private bool _isNewAccountDialogOpen;
-        private string _newAccountName = string.Empty;
-        private bool _hasNewAccountError;
         private string _motionMode = MotionFullValue;
         private bool _glowEnabled = true;
         private bool _blurEnabled = true;
@@ -412,6 +410,8 @@ namespace MoonLauncher.ViewModels.Settings
         public string MirrorAddLabel { get { return L.SettingsUi.MirrorConfirm; } }
         public string MirrorCancelLabel { get { return L.Ui.CommonCancel; } }
 
+        public Action<string> ToastRequested { get; set; }
+
         public void OpenMirrorDialog()
         {
             MirrorName = string.Empty;
@@ -448,6 +448,10 @@ namespace MoonLauncher.ViewModels.Settings
             CustomMirrorStore.Save(_settings, mirrors);
             RefreshCustomMirrors();
             IsMirrorDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.SettingsUi.MirrorAddedToast, name));
+            }
         }
 
         private void RefreshCustomMirrors()
@@ -456,18 +460,59 @@ namespace MoonLauncher.ViewModels.Settings
             IList<CustomMirror> mirrors = CustomMirrorStore.Read(_settings);
             for (int i = 0; i < mirrors.Count; i++)
             {
-                rows.Add(new MirrorRow(L.SettingsUi.MirrorsCustomTag, mirrors[i]));
+                rows.Add(new MirrorRow(L.SettingsUi.MirrorsCustomTag, mirrors[i], OnMirrorEnabledChanged));
             }
 
             CustomMirrors = rows;
         }
 
+        private void OnMirrorEnabledChanged(MirrorRow row, bool enabled)
+        {
+            IList<CustomMirror> mirrors = CustomMirrorStore.Read(_settings);
+            for (int i = 0; i < mirrors.Count; i++)
+            {
+                if (string.Equals(mirrors[i].Url, row.Url, StringComparison.Ordinal)
+                    && string.Equals(mirrors[i].Name, row.Name, StringComparison.Ordinal))
+                {
+                    mirrors[i].Enabled = enabled;
+                }
+            }
+
+            CustomMirrorStore.Save(_settings, mirrors);
+        }
+
         public sealed class MirrorRow
         {
-            internal MirrorRow(string tag, CustomMirror mirror)
+            private readonly Action<MirrorRow, bool> _enabledChanged;
+
+            internal MirrorRow(string tag, CustomMirror mirror, Action<MirrorRow, bool> enabledChanged)
             {
                 Tag = tag;
                 Mirror = mirror;
+                _enabledChanged = enabledChanged;
+            }
+
+            public bool Enabled
+            {
+                get { return Mirror != null && Mirror.Enabled; }
+                set
+                {
+                    if (Mirror == null || Mirror.Enabled == value)
+                    {
+                        return;
+                    }
+
+                    Mirror.Enabled = value;
+                    if (_enabledChanged != null)
+                    {
+                        _enabledChanged(this, value);
+                    }
+                }
+            }
+
+            public string Url
+            {
+                get { return Mirror == null ? string.Empty : Mirror.Url; }
             }
 
             internal CustomMirror Mirror { get; private set; }
@@ -585,6 +630,176 @@ namespace MoonLauncher.ViewModels.Settings
             IsNewAccountDialogOpen = false;
         }
 
+        public bool IsMirrorDialogOpen
+        {
+            get { return _isMirrorDialogOpen; }
+            private set
+            {
+                if (_isMirrorDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isMirrorDialogOpen = value;
+                RaisePropertyChanged("IsMirrorDialogOpen");
+            }
+        }
+
+        public string MirrorName
+        {
+            get { return _mirrorName; }
+            set
+            {
+                if (string.Equals(_mirrorName, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _mirrorName = value ?? string.Empty;
+                RaisePropertyChanged("MirrorName");
+            }
+        }
+
+        public string MirrorUrl
+        {
+            get { return _mirrorUrl; }
+            set
+            {
+                if (string.Equals(_mirrorUrl, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _mirrorUrl = value ?? string.Empty;
+                _hasMirrorUrlError = false;
+                RaisePropertyChanged("MirrorUrl");
+                RaisePropertyChanged("HasMirrorUrlError");
+            }
+        }
+
+        public bool HasMirrorUrlError
+        {
+            get { return _hasMirrorUrlError; }
+            private set
+            {
+                if (_hasMirrorUrlError == value)
+                {
+                    return;
+                }
+
+                _hasMirrorUrlError = value;
+                RaisePropertyChanged("HasMirrorUrlError");
+            }
+        }
+
+        public IList<MirrorRow> CustomMirrors
+        {
+            get { return _customMirrors; }
+            private set
+            {
+                _customMirrors = value ?? new List<MirrorRow>();
+                RaisePropertyChanged("CustomMirrors");
+                RaisePropertyChanged("HasCustomMirrors");
+            }
+        }
+
+        public bool HasCustomMirrors
+        {
+            get { return _customMirrors.Count > 0; }
+        }
+
+        public string MirrorDialogTitle { get { return L.SettingsUi.MirrorDialogTitle; } }
+        public string MirrorNameLabelText { get { return L.SettingsUi.MirrorNameLabel; } }
+        public string MirrorNamePlaceholderText { get { return L.SettingsUi.MirrorNamePlaceholder; } }
+        public string MirrorUrlLabelText { get { return L.SettingsUi.MirrorUrlLabel; } }
+        public string MirrorUrlPlaceholderText { get { return L.SettingsUi.MirrorUrlPlaceholder; } }
+        public string MirrorNoteText { get { return L.SettingsUi.MirrorNote; } }
+        public string MirrorErrorText { get { return L.SettingsUi.MirrorError; } }
+        public string MirrorAddLabel { get { return L.SettingsUi.MirrorConfirm; } }
+        public string MirrorCancelLabel { get { return L.Ui.CommonCancel; } }
+
+        public void OpenMirrorDialog()
+        {
+            MirrorName = string.Empty;
+            MirrorUrl = string.Empty;
+            HasMirrorUrlError = false;
+            RefreshCustomMirrors();
+            IsMirrorDialogOpen = true;
+        }
+
+        public void CloseMirrorDialog()
+        {
+            IsMirrorDialogOpen = false;
+        }
+
+        public void ConfirmMirror()
+        {
+            string url = (MirrorUrl ?? string.Empty).Trim();
+            Uri parsed;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed)
+                || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+            {
+                HasMirrorUrlError = true;
+                return;
+            }
+
+            string name = (MirrorName ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                name = L.SettingsUi.MirrorFallbackName;
+            }
+
+            IList<CustomMirror> mirrors = CustomMirrorStore.Read(_settings);
+            mirrors.Add(new CustomMirror { Name = name, Url = url });
+            CustomMirrorStore.Save(_settings, mirrors);
+            RefreshCustomMirrors();
+            IsMirrorDialogOpen = false;
+        }
+
+        private void RefreshCustomMirrors()
+        {
+            var rows = new List<MirrorRow>();
+            IList<CustomMirror> mirrors = CustomMirrorStore.Read(_settings);
+            for (int i = 0; i < mirrors.Count; i++)
+            {
+                rows.Add(new MirrorRow(L.SettingsUi.MirrorsCustomTag, mirrors[i]));
+            }
+
+            CustomMirrors = rows;
+        }
+
+        public sealed class MirrorRow
+        {
+            internal MirrorRow(string tag, CustomMirror mirror)
+            {
+                Tag = tag;
+                Mirror = mirror;
+            }
+
+            internal CustomMirror Mirror { get; private set; }
+
+            public string Tag { get; private set; }
+
+            public string Name
+            {
+                get { return Mirror == null ? string.Empty : Mirror.Name; }
+            }
+
+            public string Host
+            {
+                get
+                {
+                    if (Mirror == null || string.IsNullOrEmpty(Mirror.Url))
+                    {
+                        return string.Empty;
+                    }
+
+                    Uri parsed;
+                    return Uri.TryCreate(Mirror.Url, UriKind.Absolute, out parsed) ? parsed.Host : Mirror.Url;
+                }
+            }
+        }
+
         public JavaRuntimeOption SelectedJavaRuntime
         {
             get
@@ -622,11 +837,6 @@ namespace MoonLauncher.ViewModels.Settings
         private void InitializeUiSettings(AccountService accounts)
         {
             _accountService = accounts;
-            if (_accountService != null)
-            {
-                _accountService.Store.Changed += OnAccountsChanged;
-            }
-
             RefreshCustomMirrors();
             _motionMode = _settings.GetString("ui.motion", MotionFullValue);
             _glowEnabled = _settings.GetBool("ui.glow", true);

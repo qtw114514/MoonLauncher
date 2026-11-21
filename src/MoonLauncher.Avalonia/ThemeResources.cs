@@ -82,6 +82,13 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.AccountOptionHover", ThemeTokens.ColorAccountOptionHover);
             AddBrush(r, "Brush.AccountCurrentText", ThemeTokens.ColorAccountCurrentText);
             AddBrush(r, "Brush.AccountAvatarText", ThemeTokens.ColorAccountAvatarText);
+            AddBrush(r, "Brush.MirrorTagBackground", ThemeTokens.ColorMirrorTagBackground);
+            AddBrush(r, "Brush.MirrorTagBorder", ThemeTokens.ColorMirrorTagBorder);
+            AddBrush(r, "Brush.MirrorTagText", ThemeTokens.ColorMirrorTagText);
+            AddBrush(r, "Brush.NoBlurTopbar", ThemeTokens.ColorNoBlurTopbar);
+            AddBrush(r, "Brush.NoBlurDialog", ThemeTokens.ColorNoBlurDialog);
+            AddBrush(r, "Brush.NoBlurDrawer", ThemeTokens.ColorNoBlurDrawer);
+            AddBrush(r, "Brush.NoBlurToast", ThemeTokens.ColorNoBlurToast);
             AddLinear(r, "Brush.AccountAvatarOffline", ThemeTokens.ColorAccountOfflineTop, ThemeTokens.ColorAccountOfflineBottom, 0, 0, 0, 1);
             AddLinear(r, "Brush.AccountAvatarMicrosoft", ThemeTokens.ColorAccountMicrosoftTop, ThemeTokens.ColorAccountMicrosoftBottom, 0, 0, 0, 1);
             AddLinear(r, "Brush.AccountAvatarYggdrasil", ThemeTokens.ColorAccountYggdrasilTop, ThemeTokens.ColorAccountYggdrasilBottom, 0, 0, 0, 1);

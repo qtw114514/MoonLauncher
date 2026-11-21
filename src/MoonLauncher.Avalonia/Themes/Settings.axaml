@@ -672,6 +672,18 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
   </Style>
 
+  <Style Selector="Border.st-mirror-tag">
+    <Setter Property="Padding" Value="5,1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MirrorTagBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MirrorTagBackground}" />
+  </Style>
+  <Style Selector="Border.st-mirror-tag TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MirrorTagText}" />
+  </Style>
   <Style Selector="TextBlock.acct-dialog-note">
     <Setter Property="Margin" Value="0,10,0,0" />
     <Setter Property="FontSize" Value="11" />

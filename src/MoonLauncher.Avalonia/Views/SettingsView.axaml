@@ -491,7 +491,8 @@
                     <TextBlock Classes="st-card-lead" Text="{Binding MirrorsLead}" />
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,2">
                       <TextBlock Classes="st-row-hint" Text="{Binding MirrorsHint}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="dl-btn" Content="{Binding MirrorsAdd}" Margin="18,0,0,0" />
+                      <Button Grid.Column="1" Classes="dl-btn" Content="{Binding MirrorsAdd}" Margin="18,0,0,0"
+                              Command="{Binding OpenMirrorDialogCommand}" />
                     </Grid>
                     <Border Classes="st-mirror">
                       <Grid ColumnDefinitions="*,Auto">
@@ -511,6 +512,27 @@
                         <ToggleButton Grid.Column="1" Classes="dl-switch" IsChecked="{Binding McimEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
                       </Grid>
                     </Border>
+                    <ItemsControl ItemsSource="{Binding CustomMirrors}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Classes="st-mirror">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <StackPanel Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                  <TextBlock Classes="st-mirror-name" Text="{Binding Name}" />
+                                  <Border Classes="st-mirror-tag" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Tag}" />
+                                  </Border>
+                                </StackPanel>
+                                <TextBlock Classes="st-mirror-sub" Text="{Binding Host}" />
+                              </StackPanel>
+                              <ToggleButton Grid.Column="1" Classes="dl-switch"
+                                            IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </Border>
               </StackPanel>

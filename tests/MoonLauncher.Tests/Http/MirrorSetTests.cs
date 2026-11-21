@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
@@ -67,9 +68,69 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void DisabledCustomMirrorIsNotUsed()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            CustomMirrorStore.Save(settings, new List<CustomMirror>
+            {
+                new CustomMirror { Name = "Off", Url = "https://off.example.com", Enabled = false },
+                new CustomMirror { Name = "On", Url = "https://on.example.com", Enabled = true },
+            });
+
+            var manifests = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+
+            Assert.DoesNotContain("https://off.example.com", manifests);
+            Assert.Contains("https://on.example.com", manifests);
+            Assert.False(CustomMirrorStore.Read(settings)[0].Enabled);
+        }
+
+        [Fact]
+        public void DisabledBuiltinMirrorsAreFiltered()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("mirrors.bmclapi", false);
+            settings.Set("mirrors.mcim", false);
+
+            var manifests = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+            var assets = MirrorSet.Sources(MirrorSet.GroupAssets, settings);
+
+            Assert.DoesNotContain(manifests, url => url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.Contains("https://piston-meta.mojang.com", manifests);
+            Assert.DoesNotContain(assets, url => url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.DoesNotContain(assets, url => url.IndexOf("mcimirror", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.Contains("https://resources.download.minecraft.net", assets);
+        }
+
+        [Fact]
         public void UnknownGroupHasNoSources()
         {
             Assert.Empty(MirrorSet.Sources("no-such-group"));
         }
+
+        [Fact]
+        public void CustomMirrorsAreStoredAndInsertedAfterFirstBuiltin()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            CustomMirrorStore.Save(settings, new List<CustomMirror>
+            {
+                new CustomMirror { Name = "Mine", Url = "https://mirror.example.com/" },
+            });
+
+            IList<CustomMirror> stored = CustomMirrorStore.Read(settings);
+            IList<string> manifests = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+
+            Assert.Single(stored);
+            Assert.Equal("Mine", stored[0].Name);
+            Assert.Equal("https://mirror.example.com/", stored[0].Url);
+            Assert.Equal("https://bmclapi2.bangbang93.com", manifests[0]);
+            Assert.Equal("https://mirror.example.com", manifests[1]);
+            Assert.Contains("https://piston-meta.mojang.com", manifests);
+            Assert.True(stored[0].Enabled);
+        }
+
+
     }
 }

@@ -586,13 +586,6 @@ namespace MoonLauncher.Avalonia
                     }
 
                     break;
-                case "NewAccountLayer":
-                    if (viewModel.Settings != null)
-                    {
-                        viewModel.Settings.CloseNewAccountDialog();
-                    }
-
-                    break;
             }
         }
 
