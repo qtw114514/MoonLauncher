@@ -6,6 +6,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui.More;
 using MoonLauncher.ViewModels.Ui.Tasks;
 
@@ -30,6 +31,7 @@ namespace MoonLauncher.ViewModels.Ui
         private VersionsViewModel _download;
         private ContentViewModel _content;
         private MoreViewModel _more;
+        private SettingsViewModel _settings;
         private string _toastText = string.Empty;
         private bool _isToastVisible;
         private int _toastSequence;
@@ -296,6 +298,21 @@ namespace MoonLauncher.ViewModels.Ui
             More = more;
         }
 
+        public SettingsViewModel Settings
+        {
+            get { return _settings; }
+            private set
+            {
+                _settings = value;
+                RaisePropertyChanged("Settings");
+            }
+        }
+
+        public void AttachSettings(SettingsViewModel settings)
+        {
+            Settings = settings;
+        }
+
         public void AttachTasks(TasksViewModel tasks)
         {
             if (Tasks != null)
@@ -460,6 +477,41 @@ namespace MoonLauncher.ViewModels.Ui
             if (More != null && More.IsSourcesDialogOpen)
             {
                 More.CloseSourcesDialog();
+            }
+
+            if (Settings != null && Settings.IsAccountDialogOpen)
+            {
+                Accounts.CloseManagerDialog();
+            }
+
+            if (Accounts != null && Accounts.IsAddDialogOpen)
+            {
+                Accounts.CloseAddDialog();
+            }
+
+            if (Home != null && Home.IsAccountMenuOpen)
+            {
+                Home.IsAccountMenuOpen = false;
+            }
+
+            if (Home != null && Home.IsInstanceDialogOpen)
+            {
+                Home.CloseInstanceDialog();
+            }
+
+            if (Content != null && Content.IsLocalDialogOpen)
+            {
+                Content.CloseLocalDialog();
+            }
+
+            if (Settings != null && Settings.IsMirrorDialogOpen)
+            {
+                Settings.CloseMirrorDialog();
+            }
+
+            if (Settings != null && Settings.IsNewAccountDialogOpen)
+            {
+                Settings.CloseNewAccountDialog();
             }
         }
 

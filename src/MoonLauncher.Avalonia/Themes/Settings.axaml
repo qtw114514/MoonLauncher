@@ -616,4 +616,72 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+
+  <Style Selector="Button.acct-opt">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountOptionBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.acct-opt:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountOptionHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+  </Style>
+  <Style Selector="Border.acct-opt-avatar">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountAvatarYggdrasil}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.acct-opt-avatar.offline">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountAvatarOffline}" />
+  </Style>
+  <Style Selector="Border.acct-opt-avatar.microsoft">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountAvatarMicrosoft}" />
+  </Style>
+  <Style Selector="Border.acct-opt-avatar.yggdrasil">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountAvatarYggdrasil}" />
+  </Style>
+  <Style Selector="TextBlock.acct-opt-initial">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccountAvatarText}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.acct-opt-current">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccountCurrentText}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.acct-opt-name">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.acct-opt-type">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+  </Style>
+
+  <Style Selector="TextBlock.acct-dialog-note">
+    <Setter Property="Margin" Value="0,10,0,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+  </Style>
+  <Style Selector="TextBlock.acct-dialog-empty">
+    <Setter Property="Margin" Value="0,8,0,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+  </Style>
 </Styles>

@@ -104,6 +104,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.home.account"); }
             }
 
+            public static string HomeSwitchAccount
+            {
+                get { return Localizer.Get(_culture, "ui.home.switchAccount"); }
+            }
+
             public static string HomeMemory
             {
                 get { return Localizer.Get(_culture, "ui.home.memory"); }

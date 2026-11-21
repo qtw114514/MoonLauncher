@@ -168,7 +168,16 @@
         "title": "账户管理",
         "manage": "管理账户",
         "lead": "添加、切换或移除微软正版、离线及外置登录账户。切换后启动页会同步显示当前账户。",
-        "none": "未登录"
+        "none": "未登录",
+        "dialogTitle": "账户管理",
+        "dialogNote": "切换账户后，启动页与联机将使用新账户。",
+        "dialogEmpty": "还没有账户。",
+        "current": "当前",
+        "newTitle": "新建账号",
+        "newNameLabel": "游戏名",
+        "newNamePlaceholder": "输入游戏名",
+        "newHint": "离线账户仅用于单机与局域网联机。",
+        "newConfirm": "创建"
       },
       "api": {
         "clientIdHint": "填写 Azure 应用的 Client ID；不确定时留空即可，仍可使用离线账户或外置登录。",
@@ -525,7 +534,8 @@
       "exportDone": "启动脚本已导出到：{0}",
       "killGame": "结束游戏",
       "newAccount": "新建账号",
-      "versionSettings": "版本设置"
+      "versionSettings": "版本设置",
+      "switchAccount": "切换其他账号"
     },
     "news": {
       "title": "Minecraft 资讯",

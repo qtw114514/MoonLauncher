@@ -100,7 +100,75 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Empty(dialogs.Messages);
         }
 
-        private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion, bool addAccount = false)
+        [Fact]
+        public void AccountManagerCommandClosesMenuAndRequestsDialog()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            bool requested = false;
+            viewModel.OpenAccountManagerRequested = () => requested = true;
+            viewModel.ToggleAccountMenuCommand.Execute(null);
+            Assert.True(viewModel.IsAccountMenuOpen);
+
+            viewModel.OpenAccountManagerCommand.Execute(null);
+
+            Assert.False(viewModel.IsAccountMenuOpen);
+            Assert.True(requested);
+        }
+
+        [Fact]
+        public void InstanceDialogShowsSelectedVersion()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
+            InstalledVersion version = Assert.Single(viewModel.Versions);
+
+            viewModel.OpenInstanceDialogCommand.Execute(version);
+
+            Assert.True(viewModel.IsInstanceDialogOpen);
+            Assert.Equal("1.20", viewModel.InstanceName);
+            Assert.Equal(L.Versions.LoaderVanilla, viewModel.InstanceLoaderText);
+            Assert.Equal(L.Versions.StateIncomplete, viewModel.InstanceStateText);
+            Assert.EndsWith(Path.Combine("versions", "1.20"), viewModel.InstancePath);
+
+            viewModel.CloseInstanceDialogCommand.Execute(null);
+
+            Assert.False(viewModel.IsInstanceDialogOpen);
+        }
+
+        [Fact]
+        public async Task InstanceDialogDeleteCallsInstallService()
+        {
+            var installService = new FakeInstallService();
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            HomeViewModel viewModel = CreateViewModel(dialogs, new FakeFilePickerService(), installVersion: true,
+                installService: installService);
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+            viewModel.OpenInstanceDialogCommand.Execute(viewModel.Versions[0]);
+
+            await viewModel.DeleteInstanceAsync();
+
+            Assert.Single(installService.DeleteCalls);
+            Assert.Equal("1.20", installService.DeleteCalls[0]);
+            Assert.False(viewModel.IsInstanceDialogOpen);
+            Assert.Equal(string.Format(L.Versions.Deleted, "1.20"), toast);
+        }
+
+        [Fact]
+        public void InstanceDialogOpenFolderUsesVersionDir()
+        {
+            var shell = new FakeShellService();
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: true, shell: shell);
+            viewModel.OpenInstanceDialogCommand.Execute(viewModel.Versions[0]);
+
+            viewModel.OpenInstanceFolderCommand.Execute(null);
+
+            Assert.Single(shell.OpenedFolders);
+            Assert.EndsWith(Path.Combine("versions", "1.20"), shell.OpenedFolders[0]);
+        }
+
+        private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
+            bool addAccount = false, IInstallService installService = null, IShellService shell = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);

@@ -93,6 +93,15 @@ namespace MoonLauncher.Core.Localization
             public static string ModSourceHint { get { return Localizer.Get(_culture, "settings.ui.download.modSourceHint"); } }
             public static string SpeedLimitHint { get { return Localizer.Get(_culture, "settings.ui.download.speedLimitHint"); } }
             public static string AccountNone { get { return Localizer.Get(_culture, "settings.ui.account.none"); } }
+            public static string AccountDialogTitle { get { return Localizer.Get(_culture, "settings.ui.account.dialogTitle"); } }
+            public static string AccountDialogNote { get { return Localizer.Get(_culture, "settings.ui.account.dialogNote"); } }
+            public static string AccountDialogEmpty { get { return Localizer.Get(_culture, "settings.ui.account.dialogEmpty"); } }
+            public static string AccountCurrent { get { return Localizer.Get(_culture, "settings.ui.account.current"); } }
+            public static string AccountNewTitle { get { return Localizer.Get(_culture, "settings.ui.account.newTitle"); } }
+            public static string AccountNewNameLabel { get { return Localizer.Get(_culture, "settings.ui.account.newNameLabel"); } }
+            public static string AccountNewNamePlaceholder { get { return Localizer.Get(_culture, "settings.ui.account.newNamePlaceholder"); } }
+            public static string AccountNewHint { get { return Localizer.Get(_culture, "settings.ui.account.newHint"); } }
+            public static string AccountNewConfirm { get { return Localizer.Get(_culture, "settings.ui.account.newConfirm"); } }
             public static string AccountTitle { get { return Localizer.Get(_culture, "settings.ui.account.title"); } }
             public static string AccountManage { get { return Localizer.Get(_culture, "settings.ui.account.manage"); } }
             public static string AccountLead { get { return Localizer.Get(_culture, "settings.ui.account.lead"); } }

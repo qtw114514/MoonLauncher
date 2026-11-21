@@ -77,12 +77,37 @@
   </Style>
   <Style Selector="Border.acct-menu">
     <Setter Property="Width" Value="178" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(-5px) scale(0.975)" />
+    <Setter Property="RenderTransformOrigin" Value="100%,0%" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
     <Setter Property="Padding" Value="5" />
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Menu}" />
     <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccountMenuBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.AccountMenu}" />
+  </Style>
+  <Style Selector="Border.acct-menu.open">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+  <Style Selector="Button.acct-dismiss">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource Brush.Transparent}" />
+      </ControlTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.acct-menu-item">
     <Setter Property="Padding" Value="9,8" />
@@ -180,9 +205,9 @@
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FieldFocus}" />
   </Style>
   <Style Selector="Border.listhead-search Path.listhead-icon">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="12" />
-    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="StrokeThickness" Value="2.1" />

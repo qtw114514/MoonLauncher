@@ -169,9 +169,9 @@
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.SearchFocus}" />
   </Style>
   <Style Selector="Border.dl-search Path.dl-search-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
-    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="StrokeThickness" Value="1.9" />

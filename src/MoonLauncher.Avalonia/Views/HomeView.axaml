@@ -71,25 +71,6 @@
                   Command="{Binding ToggleAccountMenuCommand}">
             <Path Classes="acct-caret" Data="{DynamicResource Icon.CaretDown}" />
           </Button>
-          <Popup IsOpen="{Binding IsAccountMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #AccountButton}"
-                 Placement="BottomEdgeAlignedRight" VerticalOffset="6" IsLightDismissEnabled="True">
-            <Border Classes="acct-menu">
-              <StackPanel>
-                <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.OpenAccountDialogCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="9">
-                    <Path Classes="menu-icon" Data="{DynamicResource Icon.Switch}" />
-                    <TextBlock Text="{Binding AccountLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-                <Button Classes="acct-menu-item" Command="{Binding NewAccountCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="9">
-                    <Path Classes="menu-icon" Data="{DynamicResource Icon.Plus}" />
-                    <TextBlock Text="{Binding NewAccountLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </Border>
-          </Popup>
         </Grid>
       </Border>
 
@@ -99,7 +80,10 @@
         <TextBlock Classes="listhead-title" Text="{Binding VersionLabel}" />
         <Border Grid.Column="1" Classes="listhead-search" Margin="10,0,0,0">
           <Grid ColumnDefinitions="Auto,*">
-            <Path Classes="listhead-icon" Data="{DynamicResource Icon.Search}" />
+            <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+              <Path Classes="listhead-icon" Width="24" Height="24" Stretch="None"
+                    Data="{DynamicResource Icon.Search}" />
+            </Viewbox>
             <TextBox Grid.Column="1" Text="{Binding VersionSearchText, Mode=TwoWay}" Watermark="{Binding VersionSearchHint}" />
           </Grid>
         </Border>
@@ -140,7 +124,8 @@
         </Grid>
       </Border>
 
-      <Button Grid.Row="8" Classes="btn-ghost" Command="{Binding OpenVersionSettingsCommand}">
+      <Button Grid.Row="8" Classes="btn-ghost" HorizontalAlignment="Stretch"
+              Command="{Binding OpenVersionSettingsCommand}">
         <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
           <Path Classes="btn-ghost-icon" Data="{DynamicResource Icon.Gear}" />
           <TextBlock Text="{Binding VersionSettingsLabel}" VerticalAlignment="Center" />
@@ -225,5 +210,27 @@
                    Foreground="{DynamicResource Brush.TextDim}" />
       </StackPanel>
     </ScrollViewer>
+
+    <Button Grid.Column="0" Grid.ColumnSpan="3" Classes="acct-dismiss"
+            IsVisible="{Binding IsAccountMenuOpen}" Focusable="False"
+            Command="{Binding ToggleAccountMenuCommand}" />
+    <Border Grid.Column="0" Classes="acct-menu" Classes.open="{Binding IsAccountMenuOpen}"
+            Width="178" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,9,0"
+            IsHitTestVisible="{Binding IsAccountMenuOpen}" ZIndex="20">
+      <StackPanel>
+        <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Path Classes="menu-icon" Data="{DynamicResource Icon.Switch}" />
+            <TextBlock Text="{Binding AccountLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenAddDialogCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Path Classes="menu-icon" Data="{DynamicResource Icon.Plus}" />
+            <TextBlock Text="{Binding NewAccountLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
   </Grid>
 </UserControl>

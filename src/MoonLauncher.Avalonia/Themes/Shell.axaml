@@ -118,7 +118,7 @@
     <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Width" Duration="0:0:0.34" />
+        <DoubleTransition Property="Width" Duration="0:0:0.34" Easing="{DynamicResource Ease.Out}" />
         <BrushTransition Property="Background" Duration="0:0:0.22" />
         <BrushTransition Property="BorderBrush" Duration="0:0:0.22" />
       </Transitions>
@@ -135,9 +135,9 @@
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.SearchFocus}" />
   </Style>
   <Style Selector="Border.search Path.search-icon">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
-    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="StrokeThickness" Value="1.9" />

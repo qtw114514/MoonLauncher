@@ -327,6 +327,16 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDlNoteBackground = "#0D93A7FF";
         public const string ColorDlNoteBorder = "#1F93A7FF";
         public const string ColorMrLogBackground = "#47000000";
+        public const string ColorAccountOptionBackground = "#05FFFFFF";
+        public const string ColorAccountOptionHover = "#0DFFFFFF";
+        public const string ColorAccountCurrentText = "#9FB0FF";
+        public const string ColorAccountAvatarText = "#F2FFFFFF";
+        public const string ColorAccountOfflineTop = "#FFB57B4A";
+        public const string ColorAccountOfflineBottom = "#FF8A5B32";
+        public const string ColorAccountMicrosoftTop = "#FF6F8DFF";
+        public const string ColorAccountMicrosoftBottom = "#FF3F57C9";
+        public const string ColorAccountYggdrasilTop = "#FF74D6A6";
+        public const string ColorAccountYggdrasilBottom = "#FF2F9F72";
         public const string ColorPrimaryTop = "#FF93A4F7";
         public const string ColorPrimaryMid = "#FF7C8DF2";
         public const string ColorPrimaryBottom = "#FF6A79E6";

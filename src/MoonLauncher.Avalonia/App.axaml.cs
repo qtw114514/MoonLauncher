@@ -140,6 +140,10 @@ namespace MoonLauncher.Avalonia
                 null,
                 () => home.SelectedVersion == null ? null : home.SelectedVersion.Id);
             home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
+            home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            home.OpenAccountManagerRequested = () => accounts.OpenManager();
+            home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
+            mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 
             var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs, taskService);
@@ -178,46 +182,20 @@ namespace MoonLauncher.Avalonia
                 shell,
                 dialogs));
 
-            var settingsViewModel = new SettingsViewModel(
-                dispatcher,
-                settings,
-                shell,
-                filePicker,
-                updateFacade,
-                javaFacade,
-                navigation,
-                accountService);
-            mainViewModel.AttachSettings(settingsViewModel);
-            mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
-
-            mainViewModel.RegisterPage(PageKeys.More, () =>
+            mainViewModel.RegisterPage(PageKeys.Settings, () =>
             {
-                var more = new MoreViewModel(
+                var settingsViewModel = new SettingsViewModel(
                     dispatcher,
-                    maintenance,
-                    updateFacade,
-                    filePicker,
-                    dialogs,
-                    notifications,
+                    settings,
                     shell,
-                    clipboard);
-                mainViewModel.AttachMore(more);
-                return more;
+                    filePicker,
+                    updateFacade,
+                    javaFacade,
+                    navigation,
+                    accountService);
+                mainViewModel.AttachSettings(settingsViewModel);
+                return settingsViewModel;
             });
-
-            // 后端工厂留到功能阶段接线。selector 只在有账户时被调用，返回 null 表示联机不可用
-            var multiplayerBackends = new MultiplayerBackendSelector(
-                account => null,
-                account => null);
-            var multiplayer = new MultiplayerViewModel(
-                dispatcher,
-                settings,
-                shell,
-                filePicker,
-                updateFacade,
-                javaFacade,
-                navigation,
-                accountService));
 
             mainViewModel.RegisterPage(PageKeys.More, () =>
             {

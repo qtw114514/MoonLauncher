@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Settings;
 using Xunit;
@@ -74,27 +76,96 @@ namespace MoonLauncher.Tests.ViewModels
 
 
         [Fact]
-        public void AccountCardRefreshesAfterSwitch()
+        public void AccountDialogOpensAndClosesWithoutAccountService()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
-            var service = new AccountService(store, settings);
-            store.Add(new OfflineAccount("Steve"));
-            store.Add(new OfflineAccount("Alex"));
-            var viewModel = CreateViewModel(settings, service);
-            var changed = new List<string>();
-            viewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+            var viewModel = CreateViewModel(settings);
 
-            service.SelectedAccount = store.List()[1];
+            viewModel.OpenAccountDialogCommand.Execute(null);
 
-            Assert.Equal("Alex", viewModel.AccountName);
-            Assert.Contains("AccountName", changed);
+            Assert.True(viewModel.IsAccountDialogOpen);
+            Assert.Empty(viewModel.AccountOptions);
+            Assert.False(viewModel.HasAccountOptions);
+
+            viewModel.CloseAccountDialogCommand.Execute(null);
+
+            Assert.False(viewModel.IsAccountDialogOpen);
         }
+
 
         [Fact]
         public void MirrorDialogRejectsInvalidUrl()
         {
-            return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService());
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var viewModel = CreateViewModel(settings);
+            viewModel.OpenMirrorDialogCommand.Execute(null);
+            viewModel.MirrorUrl = "ftp://mirror.example.com";
+
+            viewModel.ConfirmMirrorCommand.Execute(null);
+
+            Assert.True(viewModel.IsMirrorDialogOpen);
+            Assert.True(viewModel.HasMirrorUrlError);
+            Assert.Empty(CustomMirrorStore.Read(settings));
+        }
+
+        [Fact]
+        public void MirrorDialogSavesCustomMirror()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var viewModel = CreateViewModel(settings);
+            viewModel.OpenMirrorDialogCommand.Execute(null);
+            viewModel.MirrorName = "Mine";
+            viewModel.MirrorUrl = "https://mirror.example.com/";
+
+            viewModel.ConfirmMirrorCommand.Execute(null);
+
+            Assert.False(viewModel.IsMirrorDialogOpen);
+            Assert.Single(viewModel.CustomMirrors);
+            Assert.Equal("Mine", viewModel.CustomMirrors[0].Name);
+            IList<CustomMirror> stored = CustomMirrorStore.Read(settings);
+            Assert.Single(stored);
+            Assert.Equal("https://mirror.example.com/", stored[0].Url);
+        }
+
+
+        [Fact]
+        public void NewAccountDialogCreatesOfflineAccount()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            var service = new AccountService(store, settings);
+            var viewModel = CreateViewModel(settings, service);
+            viewModel.OpenNewAccountDialogCommand.Execute(null);
+            viewModel.NewAccountName = "Steve";
+
+            viewModel.ConfirmNewAccountCommand.Execute(null);
+
+            Assert.False(viewModel.IsNewAccountDialogOpen);
+            Assert.Single(store.List());
+            Assert.Equal("Steve", service.SelectedAccount.UserName);
+            Assert.Single(viewModel.AccountOptions);
+        }
+
+        [Fact]
+        public void NewAccountDialogRejectsInvalidName()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            var service = new AccountService(store, settings);
+            var viewModel = CreateViewModel(settings, service);
+            viewModel.OpenNewAccountDialogCommand.Execute(null);
+            viewModel.NewAccountName = "bad name";
+
+            viewModel.ConfirmNewAccountCommand.Execute(null);
+
+            Assert.True(viewModel.IsNewAccountDialogOpen);
+            Assert.True(viewModel.HasNewAccountError);
+            Assert.Empty(store.List());
+        }
+
+        private SettingsViewModel CreateViewModel(CoreSettings settings, AccountService accounts = null)
+        {
+            return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService(), null, null, null, null, accounts);
         }
 
         private sealed class InlineDispatcher : IUiDispatcher
@@ -112,6 +183,21 @@ namespace MoonLauncher.Tests.ViewModels
             public void Send(Action action)
             {
                 action();
+            }
+        }
+
+        private sealed class PlainCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                protectedText = plainText;
+                return true;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                plainText = protectedText;
+                return true;
             }
         }
 

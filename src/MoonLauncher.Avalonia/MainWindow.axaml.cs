@@ -579,6 +579,20 @@ namespace MoonLauncher.Avalonia
                     }
 
                     break;
+                case "MirrorLayer":
+                    if (viewModel.Settings != null)
+                    {
+                        viewModel.Settings.CloseMirrorDialog();
+                    }
+
+                    break;
+                case "NewAccountLayer":
+                    if (viewModel.Settings != null)
+                    {
+                        viewModel.Settings.CloseNewAccountDialog();
+                    }
+
+                    break;
             }
         }
 

@@ -291,7 +291,7 @@
                           </StackPanel>
                         </StackPanel>
                         <Button Grid.Column="2" Classes="dl-btn" Content="{Binding AccountManage}"
-                                Command="{Binding ManageAccountsCommand}" VerticalAlignment="Center" />
+                                Command="{Binding OpenAccountDialogCommand}" VerticalAlignment="Center" />
                       </Grid>
                     </Border>
                     <TextBlock Classes="st-card-lead" Text="{Binding AccountLead}" Margin="0,10,0,0" />

@@ -90,11 +90,29 @@ namespace MoonLauncher.ViewModels.Settings
             InitializeExtendedSettings();
             OpenWebsiteCommand = new RelayCommand(() => _shell.OpenUrl(WebsiteUrl), null);
             ManageAccountsCommand = new RelayCommand(() => _navigation?.NavigateTo(PageKeys.Accounts), () => _navigation != null);
+            OpenAccountDialogCommand = new RelayCommand(OpenAccountDialog, null);
+            CloseAccountDialogCommand = new RelayCommand(CloseAccountDialog, null);
+            SelectAccountCommand = new RelayCommand(parameter => SelectAccountOption(parameter as SettingsViewModel.AccountOption), null);
+            OpenMirrorDialogCommand = new RelayCommand(OpenMirrorDialog, null);
+            CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
+            ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
+            OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
+            CloseNewAccountDialogCommand = new RelayCommand(CloseNewAccountDialog, null);
+            ConfirmNewAccountCommand = new RelayCommand(ConfirmNewAccount, null);
         }
 
         public RelayCommand OpenWebsiteCommand { get; private set; }
 
         public RelayCommand ManageAccountsCommand { get; private set; }
+        public RelayCommand OpenAccountDialogCommand { get; private set; }
+        public RelayCommand CloseAccountDialogCommand { get; private set; }
+        public RelayCommand SelectAccountCommand { get; private set; }
+        public RelayCommand OpenMirrorDialogCommand { get; private set; }
+        public RelayCommand CloseMirrorDialogCommand { get; private set; }
+        public RelayCommand ConfirmMirrorCommand { get; private set; }
+        public RelayCommand OpenNewAccountDialogCommand { get; private set; }
+        public RelayCommand CloseNewAccountDialogCommand { get; private set; }
+        public RelayCommand ConfirmNewAccountCommand { get; private set; }
 
         public IList<string> Languages
         {

@@ -135,6 +135,13 @@ namespace MoonLauncher.ViewModels.Game
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             OpenNewsCommand = new RelayCommand(() => _shell?.OpenUrl("https://www.minecraft.net"), () => _shell != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
+            OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
+            OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
+            OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(parameter as InstalledVersion), null);
+            CloseInstanceDialogCommand = new RelayCommand(CloseInstanceDialog, null);
+            OpenInstanceFolderCommand = new RelayCommand(OpenInstanceFolder, () => _shell != null && _instanceVersion != null);
+            DeleteInstanceCommand = new AsyncRelayCommand(DeleteInstanceAsync, () => _installService != null && _instanceVersion != null);
+            OpenInstanceLaunchSettingsCommand = new RelayCommand(OpenInstanceLaunchSettings, () => _navigation != null);
 
             RefreshInstalledVersions();
             RefreshAccounts();
@@ -164,6 +171,26 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand OpenNewsCommand { get; private set; }
 
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
+
+        public RelayCommand OpenAccountManagerCommand { get; private set; }
+
+        public RelayCommand OpenNewAccountDialogCommand { get; private set; }
+
+        public Action OpenAccountManagerRequested { get; set; }
+
+        public Action OpenNewAccountRequested { get; set; }
+
+        public RelayCommand OpenInstanceDialogCommand { get; private set; }
+
+        public RelayCommand CloseInstanceDialogCommand { get; private set; }
+
+        public RelayCommand OpenInstanceFolderCommand { get; private set; }
+
+        public AsyncRelayCommand DeleteInstanceCommand { get; private set; }
+
+        public RelayCommand OpenInstanceLaunchSettingsCommand { get; private set; }
+
+        public Action<string> ToastRequested { get; set; }
 
         public string Title
         {

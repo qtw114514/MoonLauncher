@@ -28,7 +28,10 @@
           <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
           <Border Grid.Column="1" Classes="mp-search" Margin="10,0,0,0">
             <Grid ColumnDefinitions="Auto,*">
-              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Search}" />
+              <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                <Path Classes="mp-search-icon" Width="24" Height="24" Stretch="None"
+                      Data="{DynamicResource Icon.Search}" />
+              </Viewbox>
               <TextBox Grid.Column="1" Watermark="{Binding FriendSearchPlaceholder}" />
             </Grid>
           </Border>
