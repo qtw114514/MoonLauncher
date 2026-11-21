@@ -427,6 +427,24 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
   </Style>
 
+  <Style Selector="Slider /template/ Thumb">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+  </Style>
+  <Style Selector="ScrollBar /template/ Thumb">
+    <Setter Property="Background" Value="{DynamicResource Brush.ScrollBar}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Progress}" />
+  </Style>
+  <Style Selector="ProgressBar /template/ Border#PART_Indicator">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Progress}" />
+  </Style>
+  <Style Selector="ProgressBar /template/ Border#PART_Track">
+    <Setter Property="Background" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Progress}" />
+  </Style>
+
   <Style Selector="ToolTip">
     <Setter Property="MaxWidth" Value="{DynamicResource Size.ToastMaxWidth}" />
     <Setter Property="Padding" Value="{DynamicResource Thickness.Toast}" />
