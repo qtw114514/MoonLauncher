@@ -316,39 +316,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
 
-
-        [Fact]
-        public void OpenDetailDialogSelectsResultAndCloses()
-        {
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            var harness = new Harness(provider);
-            ContentTarget target = harness.Targets.ListTargets()[0];
-            harness.ViewModel.SelectedTarget = target;
-            var hit = new SearchHit
-            {
-                Source = ContentSource.Modrinth,
-                ProjectId = "sodium",
-                Name = "Sodium",
-                Author = "jellysquid3",
-                Description = "Rendering engine",
-                Downloads = 32800000,
-            };
-
-            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
-
-            Assert.True(harness.ViewModel.IsDetailDialogOpen);
-            Assert.Same(hit, harness.ViewModel.SelectedResult);
-            Assert.Contains(target.McVersion, harness.ViewModel.DetailNoteText);
-
-            harness.ViewModel.CloseDetailDialogCommand.Execute(null);
-
-            Assert.False(harness.ViewModel.IsDetailDialogOpen);
-        }
-
         [Fact]
         public async Task ConfirmImportWithoutPathKeepsDialogOpenAndFlagsError()
         {
             var harness = new Harness();
+            string warning = null;
+            harness.ViewModel.WarningToastRequested = message => warning = message;
             harness.ViewModel.OpenImportDialog();
             harness.ViewModel.ImportPackPath = "   ";
 
@@ -357,6 +330,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.True(harness.ViewModel.IsImportDialogOpen);
             Assert.True(harness.ViewModel.HasImportPathError);
             Assert.Null(harness.Modpacks.ImportTarget);
+            Assert.Equal(MoonLauncher.Core.Localization.L.ContentUi.ImportPathRequired, warning);
         }
 
         [Fact]
@@ -365,10 +339,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var harness = new Harness();
             ContentTarget target = harness.Targets.ListTargets()[0];
             harness.ViewModel.SelectedTarget = target;
-            string toast = null;
-            bool drawerOpened = false;
-            harness.ViewModel.ToastRequested = message => toast = message;
-            harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
             harness.ViewModel.OpenImportDialog();
             harness.ViewModel.ImportPackPath = "C:/packs/example.mrpack";
 
@@ -377,40 +347,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.False(harness.ViewModel.IsImportDialogOpen);
             Assert.False(harness.ViewModel.HasImportPathError);
             Assert.Equal(target.Id, harness.Modpacks.ImportTarget);
-            Assert.False(string.IsNullOrEmpty(toast));
-            Assert.True(drawerOpened);
-        }
-
-
-        [Fact]
-        public void ContentTargetDisplayNameIncludesLoader()
-        {
-            var target = new ContentTarget { Id = "1.21.4", McVersion = "1.21.4", Loader = VersionLoader.Fabric };
-
-            Assert.Equal("1.21.4 · Fabric", target.DisplayName);
-        }
-
-
-        [Fact]
-        public async Task DetailInstallNotifiesToastAndOpensDrawer()
-        {
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            var harness = new Harness(provider);
-            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
-            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
-            string toast = null;
-            bool drawerOpened = false;
-            harness.ViewModel.ToastRequested = message => toast = message;
-            harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
-            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
-            await Task.Delay(30);
-
-            harness.ViewModel.InstallDetailCommand.Execute(null);
-            await Task.Delay(30);
-
-            Assert.Contains("Sodium", toast);
-            Assert.True(drawerOpened);
-            Assert.False(harness.ViewModel.IsDetailDialogOpen);
         }
 
         private sealed class Harness

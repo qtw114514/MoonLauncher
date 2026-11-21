@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Ui.Tasks;
 
@@ -26,6 +27,7 @@ namespace MoonLauncher.ViewModels.Ui
         private bool _hasActiveTasks;
         private TasksViewModel _tasks;
         private VersionsViewModel _download;
+        private ContentViewModel _content;
         private string _toastText = string.Empty;
         private bool _isToastVisible;
         private int _toastSequence;
@@ -257,6 +259,21 @@ namespace MoonLauncher.ViewModels.Ui
             Download = download;
         }
 
+        public ContentViewModel Content
+        {
+            get { return _content; }
+            private set
+            {
+                _content = value;
+                RaisePropertyChanged("Content");
+            }
+        }
+
+        public void AttachContent(ContentViewModel content)
+        {
+            Content = content;
+        }
+
         public void AttachTasks(TasksViewModel tasks)
         {
             if (Tasks != null)
@@ -401,6 +418,11 @@ namespace MoonLauncher.ViewModels.Ui
             if (Download != null && Download.IsInstallDialogOpen)
             {
                 Download.CloseInstallDialog();
+            }
+
+            if (Content != null && Content.IsImportDialogOpen)
+            {
+                Content.CloseImportDialog();
             }
         }
 

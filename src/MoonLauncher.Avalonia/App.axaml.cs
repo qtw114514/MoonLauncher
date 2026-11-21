@@ -161,10 +161,6 @@ namespace MoonLauncher.Avalonia
                 shell,
                 taskService);
             versions.AttachContent(content);
-            versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            content.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            content.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
-            versions.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachContent(content);
             versions.SelectSection("game");
             mainViewModel.AttachDownload(versions);

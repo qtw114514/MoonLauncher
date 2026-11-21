@@ -11,6 +11,9 @@ namespace MoonLauncher.ViewModels.Content
     public sealed partial class ContentViewModel
     {
         private bool _isImporting;
+        private bool _isImportDialogOpen;
+        private string _importPackPath = string.Empty;
+        private bool _hasImportPathError;
         private bool _isExporting;
         private string _operationProgress = string.Empty;
         private string _exportName = string.Empty;
@@ -306,20 +309,15 @@ namespace MoonLauncher.ViewModels.Content
             if (packPath.Length == 0)
             {
                 HasImportPathError = true;
+                if (WarningToastRequested != null)
+                {
+                    WarningToastRequested(L.ContentUi.ImportPathRequired);
+                }
+
                 return;
             }
 
             IsImportDialogOpen = false;
-            if (ToastRequested != null)
-            {
-                ToastRequested(L.ContentUi.ImportAddedToast);
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
             await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
         }
 

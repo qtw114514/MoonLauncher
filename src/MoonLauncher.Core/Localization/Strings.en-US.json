@@ -466,7 +466,14 @@
         "resourcePack": "Replace textures and UI visuals; filter files by game version.",
         "shader": "Add shader effects; switch them in-game after installing.",
         "dataPack": "Extend world generation, advancements and gameplay for vanilla saves."
-      }
+      },
+      "importDialogTitle": "Import modpack file",
+      "importPathLabel": "Modpack path",
+      "importPathHint": "Supports Modrinth .mrpack, MultiMC / CurseForge ZIP, and archives with launch configs.",
+      "importPathPlaceholder": "e.g. D:\\Downloads\\example.mrpack",
+      "importPathRequired": "Enter a modpack file path first",
+      "importCancel": "Cancel",
+      "importConfirm": "Import"
     }
   },
   "ui": {

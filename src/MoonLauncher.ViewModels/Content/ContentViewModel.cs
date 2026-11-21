@@ -188,6 +188,9 @@ namespace MoonLauncher.ViewModels.Content
             OpenProjectWebsiteCommand = new RelayCommand(OpenProjectWebsite, () => Details != null && !string.IsNullOrEmpty(Details.WebUrl) && _shell != null);
             OpenMcmodWebsiteCommand = new RelayCommand(OpenMcmodWebsite, () => McmodIntro != null && !string.IsNullOrEmpty(McmodIntro.Url) && _shell != null);
             ImportModpackCommand = new AsyncRelayCommand(ImportModpackAsync, () => SelectedTarget != null && !IsImporting);
+            OpenImportDialogCommand = new RelayCommand(OpenImportDialog, null);
+            CloseImportDialogCommand = new RelayCommand(CloseImportDialog, null);
+            ConfirmImportCommand = new AsyncRelayCommand(ConfirmImportAsync, null);
             ExportModpackCommand = new AsyncRelayCommand(ExportModpackAsync, () => SelectedTarget != null && !IsExporting);
             RefreshTargetsCommand = new AsyncRelayCommand(RefreshTargetsAsync, null);
             RefreshLocalCommand = new AsyncRelayCommand(RefreshLocalContentAsync, null);
@@ -244,6 +247,8 @@ namespace MoonLauncher.ViewModels.Content
         public Action<string> ToastRequested { get; set; }
 
         public Action OpenTaskDrawerRequested { get; set; }
+
+        public Action<string> WarningToastRequested { get; set; }
 
         public bool IsImportDialogOpen
         {

@@ -466,7 +466,14 @@
         "resourcePack": "替换材质与界面外观，按游戏版本筛选适配文件。",
         "shader": "为游戏添加光影效果，安装后可在游戏内切换。",
         "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。"
-      }
+      },
+      "importDialogTitle": "导入整合包文件",
+      "importPathLabel": "整合包路径",
+      "importPathHint": "支持 Modrinth .mrpack、MultiMC / CurseForge ZIP，以及包含启动配置的压缩包。",
+      "importPathPlaceholder": "例如 D:\\Downloads\\example.mrpack",
+      "importPathRequired": "请先填写整合包文件路径",
+      "importCancel": "取消",
+      "importConfirm": "导入"
     }
   },
   "ui": {

@@ -800,6 +800,7 @@
     <Setter Property="FontSize" Value="11" />
     <Setter Property="LineHeight" Value="17" />
     <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
   </Style>
   <Style Selector="TextBlock.dl-switch-label">
@@ -843,5 +844,14 @@
     <Setter Property="Height" Value="34" />
     <Setter Property="Padding" Value="16,0" />
     <Setter Property="FontSize" Value="12.5" />
+  </Style>
+
+  <Style Selector="Border.dl-dialog-sm">
+    <Setter Property="Width" Value="440" />
+  </Style>
+  <Style Selector="TextBlock.dl-field-error">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
   </Style>
 </Styles>

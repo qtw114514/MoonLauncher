@@ -341,5 +341,42 @@
       </Border>
     </Grid>
 
+    <!-- 导入整合包弹窗 -->
+    <Grid Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}"
+          IsHitTestVisible="{Binding Content.IsImportDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" />
+      <Border Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.ImportDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseImportDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel Classes="dl-section">
+              <TextBlock Classes="dl-section-title" Text="{Binding Content.ImportPathLabel}" />
+              <Border Classes="input-wrap">
+                <TextBox Classes="dl-input" Height="36"
+                         Text="{Binding Content.ImportPackPath, Mode=TwoWay}"
+                         Watermark="{Binding Content.ImportPathPlaceholder}" />
+              </Border>
+              <TextBlock Classes="dl-field-error" IsVisible="{Binding Content.HasImportPathError}"
+                         Text="{Binding Content.ImportPathRequired}" />
+              <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportPathHint}" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.ImportCancelLabel}"
+                    Command="{Binding Content.CloseImportDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.ImportConfirmLabel}"
+                    Command="{Binding Content.ConfirmImportCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
   </Grid>
 </Window>
