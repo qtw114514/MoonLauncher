@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
@@ -9,6 +10,7 @@ namespace MoonLauncher.ViewModels
     {
         private readonly Func<object, Task> _execute;
         private readonly Predicate<object> _canExecute;
+        private readonly SynchronizationContext _context;
         private bool _isRunning;
 
         public AsyncRelayCommand(Func<Task> execute, Func<bool> canExecute)
@@ -25,6 +27,7 @@ namespace MoonLauncher.ViewModels
 
             _execute = execute;
             _canExecute = canExecute;
+            _context = SynchronizationContext.Current;
         }
 
         public event EventHandler CanExecuteChanged;
@@ -61,6 +64,17 @@ namespace MoonLauncher.ViewModels
         }
 
         public void RaiseCanExecuteChanged()
+        {
+            if (_context != null && !ReferenceEquals(SynchronizationContext.Current, _context))
+            {
+                _context.Post(state => RaiseCanExecuteChangedCore(), null);
+                return;
+            }
+
+            RaiseCanExecuteChangedCore();
+        }
+
+        private void RaiseCanExecuteChangedCore()
         {
             var handler = CanExecuteChanged;
             if (handler != null)
