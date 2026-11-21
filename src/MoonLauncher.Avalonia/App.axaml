@@ -111,5 +111,6 @@
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Download.axaml" />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Multiplayer.axaml" />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Settings.axaml" />
+    <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/More.axaml" />
   </Application.Styles>
 </Application>

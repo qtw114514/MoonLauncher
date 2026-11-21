@@ -61,6 +61,7 @@ namespace MoonLauncher.Tests.ViewModels.More
 
             Assert.Same(harness.Maintenance.CleanupResult, harness.ViewModel.CleanupResult);
             Assert.Single(harness.Notifications.Messages);
+            Assert.Equal(string.Empty, harness.ViewModel.UpdateStatusText);
         }
 
         [Fact]
@@ -96,6 +97,7 @@ namespace MoonLauncher.Tests.ViewModels.More
             Assert.Equal(1, harness.Updates.CallCount);
             Assert.Same(result, harness.ViewModel.UpdateResult);
             Assert.Single(harness.Notifications.Messages);
+            Assert.NotEqual(string.Empty, harness.ViewModel.UpdateStatusText);
         }
 
         [Fact]

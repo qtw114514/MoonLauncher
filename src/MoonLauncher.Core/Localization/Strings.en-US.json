@@ -535,7 +535,8 @@
     "common": {
       "ok": "OK",
       "cancel": "Cancel",
-      "close": "Close"
+      "close": "Close",
+      "checking": "Checking…"
     }
   },
   "crash": {
@@ -608,54 +609,75 @@
       "description": "Launcher information",
       "openDataDirectory": "Open data directory",
       "projectHome": "Project home",
-      "tagline": "A simple Minecraft launcher",
+      "tagline": "A clean Minecraft launcher",
       "title": "About",
-      "versionFormat": "Version {0}"
+      "versionFormat": "Version {0}",
+      "sectionTitle": "Updates and about",
+      "intro": "A desktop launcher built around Minecraft version management, resource installation and reliable launching. It supports version isolation, community resources and everyday tools, with a clean UI that keeps common actions within reach.",
+      "legalFormat": "{0} · GPL-3.0 · Not affiliated with Mojang or Microsoft; Minecraft is a trademark of Mojang AB."
     },
     "acknowledgements": {
       "content": "Thanks to Mojang, Fabric, Forge, NeoForge, Modrinth, CurseForge and all open-source projects.",
-      "title": "Acknowledgements"
+      "title": "Acknowledgements",
+      "projects": "BMCLAPI (bangbang93) · MCIM mirror · Modrinth · CurseForge · authlib-injector (yushijinhun) · Fabric · Quilt · Forge · NeoForge · Mojang."
     },
     "analyzeCrash": {
-      "button": "Analyze latest log",
-      "description": "Parse the latest crash log and suggest fixes",
-      "title": "Crash analysis"
+      "button": "Analyze crash log",
+      "description": "Pick a log or crash report to analyze against the current version and mod list.",
+      "title": "Analyze a crash manually"
     },
     "cache": {
-      "button": "Clean cache",
-      "description": "Clean download cache and temporary files",
-      "title": "Cache"
+      "button": "Clean cache and temp files",
+      "description": "Clean temp files plus icon and skin caches; game files are untouched.",
+      "title": "Cache and temp files"
     },
     "cacheCleaned": "Cleaned {0} files",
     "faq": {
       "content": "If download or launch fails, check the launcher log and game log, then verify network, Java and account state.",
-      "title": "FAQ"
+      "title": "FAQ",
+      "downloadSlow": {
+        "question": "Downloads are slow or failing?",
+        "answer": "Switch between \"Mirror first\" and \"Official first\" under Settings → Download, or turn off unreachable mirrors. Every file is verified, so switching sources cannot give you a corrupted file."
+      },
+      "javaMismatch": {
+        "question": "The game says the Java version does not match?",
+        "answer": "Pick the matching runtime under Settings → Advanced → Java. The launcher matches Java to the game version automatically: 8 up to 1.16, 17 for 1.17–1.20.4, 21 from 1.20.5."
+      },
+      "modNotWorking": {
+        "question": "An installed mod has no effect?",
+        "answer": "Check that the mod matches the target instance’s game version and loader; some mods also need dependencies such as Fabric API. Restart the game after installing."
+      },
+      "crashOnStart": {
+        "question": "The game crashes or will not start?",
+        "answer": "Open More → Analyze crash manually, or check the launcher log. Common causes are a Java version mismatch, mod conflicts, or too little memory."
+      }
     },
     "launcherLog": {
-      "button": "View log",
-      "description": "Show launcher log",
+      "button": "View launcher log",
+      "description": "Review recent runs, or open the log folder for the full file.",
       "title": "Launcher log"
     },
     "logEmpty": "Log is empty",
     "logFileFilter": "Logs|*.log",
     "maintenance": {
-      "description": "Logs, cache and source checks",
-      "title": "Maintenance"
+      "description": "Logs, cache and download source checks",
+      "title": "Maintenance tools"
     },
     "noUpdate": "Up to date",
     "operationFailed": "Operation failed",
     "sources": {
-      "button": "Test connectivity",
-      "description": "Check official and mirror sources",
-      "official": "Official",
-      "title": "Download sources"
+      "button": "Test download source connectivity",
+      "description": "Test connectivity for the official source, configured mirrors and community sites.",
+      "official": "Mojang official source",
+      "title": "Download source diagnostics"
     },
     "sourcesTested": "Tested {0} sources",
     "tasks": {
       "back": "Back",
       "description": "Task queue"
     },
-    "updateAvailable": "New version {0} available"
+    "updateAvailable": "New version {0} available",
+    "subtitle": "Maintenance tools, update info and FAQ."
   },
   "tasks": {
     "action": {

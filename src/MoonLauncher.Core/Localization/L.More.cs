@@ -4,23 +4,36 @@ namespace MoonLauncher.Core.Localization
     {
         public static class More
         {
+            public static string Subtitle { get { return Localizer.Get(_culture, "more.subtitle"); } }
             public static string MaintenanceTitle { get { return Localizer.Get(_culture, "more.maintenance.title"); } }
             public static string MaintenanceDescription { get { return Localizer.Get(_culture, "more.maintenance.description"); } }
             public static string AnalyzeCrashTitle { get { return Localizer.Get(_culture, "more.analyzeCrash.title"); } }
             public static string AnalyzeCrashDescription { get { return Localizer.Get(_culture, "more.analyzeCrash.description"); } }
             public static string AnalyzeCrashButton { get { return Localizer.Get(_culture, "more.analyzeCrash.button"); } }
-            public static string LauncherLogTitle { get { return Localizer.Get(_culture, "more.launcherLog.title"); } }
             public static string LauncherLogDescription { get { return Localizer.Get(_culture, "more.launcherLog.description"); } }
             public static string ViewLogButton { get { return Localizer.Get(_culture, "more.launcherLog.button"); } }
             public static string CacheTitle { get { return Localizer.Get(_culture, "more.cache.title"); } }
             public static string CacheDescription { get { return Localizer.Get(_culture, "more.cache.description"); } }
             public static string CleanCacheButton { get { return Localizer.Get(_culture, "more.cache.button"); } }
             public static string SourcesTitle { get { return Localizer.Get(_culture, "more.sources.title"); } }
-            public static string OfficialSourceName { get { return Localizer.Get(_culture, "more.sources.official"); } }
             public static string SourcesDescription { get { return Localizer.Get(_culture, "more.sources.description"); } }
             public static string TestSourcesButton { get { return Localizer.Get(_culture, "more.sources.button"); } }
-            public static string AboutTitle { get { return Localizer.Get(_culture, "more.about.title"); } }
+            public static string OfficialSourceName { get { return Localizer.Get(_culture, "more.sources.official"); } }
+            public static string AboutSectionTitle { get { return Localizer.Get(_culture, "more.about.sectionTitle"); } }
             public static string AboutTagline { get { return Localizer.Get(_culture, "more.about.tagline"); } }
+            public static string AboutIntro { get { return Localizer.Get(_culture, "more.about.intro"); } }
+            public static string LegalFormat { get { return Localizer.Get(_culture, "more.about.legalFormat"); } }
+            public static string AcknowledgementsProjects { get { return Localizer.Get(_culture, "more.acknowledgements.projects"); } }
+            public static string FaqDownloadSlowQuestion { get { return Localizer.Get(_culture, "more.faq.downloadSlow.question"); } }
+            public static string FaqDownloadSlowAnswer { get { return Localizer.Get(_culture, "more.faq.downloadSlow.answer"); } }
+            public static string FaqJavaMismatchQuestion { get { return Localizer.Get(_culture, "more.faq.javaMismatch.question"); } }
+            public static string FaqJavaMismatchAnswer { get { return Localizer.Get(_culture, "more.faq.javaMismatch.answer"); } }
+            public static string FaqModNotWorkingQuestion { get { return Localizer.Get(_culture, "more.faq.modNotWorking.question"); } }
+            public static string FaqModNotWorkingAnswer { get { return Localizer.Get(_culture, "more.faq.modNotWorking.answer"); } }
+            public static string FaqCrashQuestion { get { return Localizer.Get(_culture, "more.faq.crashOnStart.question"); } }
+            public static string FaqCrashAnswer { get { return Localizer.Get(_culture, "more.faq.crashOnStart.answer"); } }
+            public static string LauncherLogTitle { get { return Localizer.Get(_culture, "more.launcherLog.title"); } }
+            public static string AboutTitle { get { return Localizer.Get(_culture, "more.about.title"); } }
             public static string AboutDescription { get { return Localizer.Get(_culture, "more.about.description"); } }
             public static string VersionFormat { get { return Localizer.Get(_culture, "more.about.versionFormat"); } }
             public static string ProjectHomeButton { get { return Localizer.Get(_culture, "more.about.projectHome"); } }

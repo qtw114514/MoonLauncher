@@ -9,7 +9,7 @@ using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.ViewModels.Ui.More
 {
-    public sealed class MoreViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    public sealed partial class MoreViewModel : LocalizedViewModelBase, ISectionAwareViewModel
     {
         public const string ProjectUrl = "https://github.com/qtw114514/MoonLauncher";
 
@@ -85,6 +85,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
             ShowTasksCommand = new RelayCommand(() => SelectSection("tasks"), null);
             BackToMoreCommand = new RelayCommand(() => SelectSection("maintenance"), null);
+            InitializeDesign();
         }
 
         public AsyncRelayCommand AnalyzeCrashCommand { get; private set; }
@@ -242,6 +243,22 @@ namespace MoonLauncher.ViewModels.Ui.More
             }
         }
 
+        public string UpdateStatusText
+        {
+            get
+            {
+                switch (_statusKind)
+                {
+                    case StatusKind.UpdateAvailable:
+                        return string.Format(L.More.UpdateAvailable, _statusArgument);
+                    case StatusKind.NoUpdate:
+                        return L.More.NoUpdate;
+                    default:
+                        return string.Empty;
+                }
+            }
+        }
+
         public void SelectSection(string section)
         {
             SelectedSection = string.Equals(section, "tasks", StringComparison.Ordinal) ? "tasks" : "maintenance";
@@ -375,6 +392,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("TasksTitle");
             RaisePropertyChanged("TasksDescription");
             RaisePropertyChanged("BackToMoreButtonText");
+            RefreshDesignLabels();
             RaisePropertyChanged("StatusText");
         }
 
@@ -384,6 +402,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             _statusArgument = argument;
             _secondStatusArgument = secondArgument;
             RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("UpdateStatusText");
         }
 
         private Task ShowOperationFailed()

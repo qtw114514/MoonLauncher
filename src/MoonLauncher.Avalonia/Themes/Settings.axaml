@@ -286,6 +286,7 @@
   </Style>
   <Style Selector="Button.dl-btn">
     <Setter Property="Height" Value="32" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="9" />
     <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />

@@ -535,7 +535,8 @@
     "common": {
       "ok": "确定",
       "cancel": "取消",
-      "close": "关闭"
+      "close": "关闭",
+      "checking": "检查中…"
     }
   },
   "crash": {
@@ -608,54 +609,75 @@
       "description": "启动器信息",
       "openDataDirectory": "打开数据目录",
       "projectHome": "项目主页",
-      "tagline": "简单的 Minecraft 启动器",
+      "tagline": "简洁的 Minecraft 启动器",
       "title": "关于",
-      "versionFormat": "版本 {0}"
+      "versionFormat": "版本 {0}",
+      "sectionTitle": "更新与关于",
+      "intro": "一个专注于 Minecraft 版本管理、资源安装与稳定启动的桌面启动器。支持多版本隔离、社区资源与常用工具，界面保持简洁，常用功能都能快速找到。",
+      "legalFormat": "{0} · GPL-3.0 · 与 Mojang、Microsoft 无关；Minecraft 是 Mojang AB 的商标。"
     },
     "acknowledgements": {
       "content": "感谢 Mojang、Fabric、Forge、NeoForge、Modrinth、CurseForge 与所有开源项目。",
-      "title": "致谢"
+      "title": "致谢",
+      "projects": "BMCLAPI（bangbang93）· MCIM 镜像 · Modrinth · CurseForge · authlib-injector（yushijinhun）· Fabric · Quilt · Forge · NeoForge · Mojang。"
     },
     "analyzeCrash": {
-      "button": "分析最近日志",
-      "description": "解析最近的崩溃日志并给出建议",
-      "title": "崩溃分析"
+      "button": "分析崩溃日志",
+      "description": "选择日志或崩溃报告，结合当前版本与 Mod 列表分析。",
+      "title": "手动分析崩溃"
     },
     "cache": {
-      "button": "清理缓存",
-      "description": "清理下载缓存与临时文件",
-      "title": "缓存"
+      "button": "清理缓存与临时文件",
+      "description": "清理临时文件、图标与皮肤缓存，不影响游戏文件。",
+      "title": "缓存与临时文件"
     },
     "cacheCleaned": "已清理 {0} 个文件",
     "faq": {
       "content": "下载或启动失败时，先查看启动器日志与游戏日志；确认网络、Java 与账户状态。",
-      "title": "常见问题"
+      "title": "常见问题",
+      "downloadSlow": {
+        "question": "下载很慢 / 失败？",
+        "answer": "去 设置 → 下载 里切换「镜像优先 / 官方优先」，或者关掉连不上的镜像。所有文件都带校验，换源不会下到坏文件。"
+      },
+      "javaMismatch": {
+        "question": "启动游戏提示 Java 版本不匹配？",
+        "answer": "到 设置 → 高级 → Java 选择对应运行时。启动器会按游戏版本自动匹配：1.16 及以前用 8，1.17~1.20.4 用 17，1.20.5 起用 21。"
+      },
+      "modNotWorking": {
+        "question": "安装的 Mod 没有生效？",
+        "answer": "先确认安装目标实例与 Mod 的适配版本、加载器一致；部分 Mod 还需要 Fabric API 等前置依赖。装好后重启游戏再检查。"
+      },
+      "crashOnStart": {
+        "question": "游戏崩溃或无法启动怎么办？",
+        "answer": "打开 更多 → 手动分析崩溃，或查看启动器日志。常见原因是 Java 版本不匹配、Mod 冲突或内存分配不足。"
+      }
     },
     "launcherLog": {
-      "button": "查看日志",
-      "description": "打开启动器日志内容",
+      "button": "查看启动器日志",
+      "description": "查看最近的运行日志，或打开日志目录获取完整文件。",
       "title": "启动器日志"
     },
     "logEmpty": "日志为空",
     "logFileFilter": "日志|*.log",
     "maintenance": {
       "description": "日志、缓存与下载源检查",
-      "title": "维护"
+      "title": "维护工具"
     },
     "noUpdate": "已是最新版本",
     "operationFailed": "操作失败",
     "sources": {
-      "button": "测试连通性",
-      "description": "检查官方与镜像源是否可用",
-      "official": "官方",
-      "title": "下载源"
+      "button": "测试下载源连通性",
+      "description": "测试官方源、已配置镜像及社区资源站的连通性。",
+      "official": "Mojang 官方源",
+      "title": "下载源诊断"
     },
     "sourcesTested": "已完成 {0} 个源测试",
     "tasks": {
       "back": "返回",
       "description": "任务队列"
     },
-    "updateAvailable": "发现新版本 {0}"
+    "updateAvailable": "发现新版本 {0}",
+    "subtitle": "维护工具、更新信息与常见问题。"
   },
   "tasks": {
     "action": {
