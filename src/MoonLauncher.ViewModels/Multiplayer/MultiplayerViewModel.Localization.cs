@@ -30,6 +30,25 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string CloseRoomLabel { get { return L.MultiplayerUi.CloseRoom; } }
         public string ConnectionLogLabel { get { return L.MultiplayerUi.ConnectionLog; } }
         public string RegisterProtocolLabel { get { return L.MultiplayerUi.RegisterProtocol; } }
+        public string CoreTitleLabel { get { return L.MultiplayerUi.CoreTitle; } }
+        public string CoreDownloadActionLabel { get { return L.MultiplayerUi.CoreDownloadAction; } }
+        public string CoreDownloadLabel { get { return L.MultiplayerUi.CoreDownload; } }
+        public string FriendSearchPlaceholder { get { return L.MultiplayerUi.FriendSearchPlaceholder; } }
+        public string FriendSearchEmptyLabel { get { return L.MultiplayerUi.FriendSearchEmpty; } }
+        public string FriendOnlineLabel { get { return L.MultiplayerUi.FriendOnline; } }
+        public string FriendOfflineLabel { get { return L.MultiplayerUi.FriendOffline; } }
+        public string NoInstanceStateLabel { get { return L.MultiplayerUi.NoInstanceState; } }
+        public string RoomCreatedLabel { get { return L.MultiplayerUi.RoomCreated; } }
+        public string RoomDisclaimerLabel { get { return L.MultiplayerUi.RoomDisclaimer; } }
+        public string LaunchInstanceLabel { get { return L.MultiplayerUi.LaunchInstance; } }
+        public string LaunchGameLabel { get { return L.MultiplayerUi.LaunchGame; } }
+        public string NoInstanceSelectedLabel { get { return L.MultiplayerUi.NoInstanceSelected; } }
+        public string JoinInviteLabel { get { return L.MultiplayerUi.JoinInviteLabel; } }
+        public string JoinInvitePlaceholder { get { return L.MultiplayerUi.JoinInvitePlaceholder; } }
+        public string JoinInviteHintLabel { get { return L.MultiplayerUi.JoinInviteHint; } }
+        public string LogNotConnectedLabel { get { return L.MultiplayerUi.LogNotConnected; } }
+        public string MultiplayerSettingsLabel { get { return L.MultiplayerUi.MultiplayerSettings; } }
+        public string PlaceholderTagLabel { get { return L.MultiplayerUi.PlaceholderTag; } }
 
         protected override void RefreshLocalized()
         {
@@ -59,6 +78,25 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("CloseRoomLabel");
             RaisePropertyChanged("ConnectionLogLabel");
             RaisePropertyChanged("RegisterProtocolLabel");
+            RaisePropertyChanged("CoreTitleLabel");
+            RaisePropertyChanged("CoreDownloadActionLabel");
+            RaisePropertyChanged("CoreDownloadLabel");
+            RaisePropertyChanged("FriendSearchPlaceholder");
+            RaisePropertyChanged("FriendSearchEmptyLabel");
+            RaisePropertyChanged("FriendOnlineLabel");
+            RaisePropertyChanged("FriendOfflineLabel");
+            RaisePropertyChanged("NoInstanceStateLabel");
+            RaisePropertyChanged("RoomCreatedLabel");
+            RaisePropertyChanged("RoomDisclaimerLabel");
+            RaisePropertyChanged("LaunchInstanceLabel");
+            RaisePropertyChanged("LaunchGameLabel");
+            RaisePropertyChanged("NoInstanceSelectedLabel");
+            RaisePropertyChanged("JoinInviteLabel");
+            RaisePropertyChanged("JoinInvitePlaceholder");
+            RaisePropertyChanged("JoinInviteHintLabel");
+            RaisePropertyChanged("LogNotConnectedLabel");
+            RaisePropertyChanged("MultiplayerSettingsLabel");
+            RaisePropertyChanged("PlaceholderTagLabel");
             RaisePropertyChanged("BackendDisplayName");
             RaisePropertyChanged("BackendStatusText");
             RaisePropertyChanged("StatusText");

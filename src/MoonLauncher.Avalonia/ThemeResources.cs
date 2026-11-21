@@ -199,8 +199,102 @@ namespace MoonLauncher.Avalonia
             r["Size.Progress"] = ThemeTokens.SizeProgress;
             r["Size.ToastMaxWidth"] = ThemeTokens.SizeToastMaxWidth;
             AddDesignResources(r);
+            AddMultiplayerResources(r);
             IconResources.Add(r);
             return r;
+        }
+
+        private static void AddMultiplayerResources(IResourceDictionary r)
+        {
+            AddBrush(r, "Brush.MpTitle", ThemeTokens.ColorMpTitle);
+            AddBrush(r, "Brush.MpCard", ThemeTokens.ColorMpCardBackground);
+            AddBrush(r, "Brush.MpCardBorder", ThemeTokens.ColorMpCardBorder);
+            AddBrush(r, "Brush.MpCardHeadTitle", ThemeTokens.ColorMpCardHeadTitle);
+            AddLinear(r, "Brush.MpCoreCard", ThemeTokens.ColorMpCoreCardTop, ThemeTokens.ColorMpCoreCardBottom, 0, 0, 0, 1);
+            AddBrush(r, "Brush.MpCoreSkinSolid", ThemeTokens.ColorMpCoreSkinSolid);
+            AddLinear45(r, "Brush.MpCoreSkin", ThemeTokens.ColorMpCoreSkinStart, ThemeTokens.ColorMpCoreSkinEnd, 160);
+            AddBrush(r, "Brush.MpCoreName", ThemeTokens.ColorMpCoreName);
+            AddLinear45(r, "Brush.MpAvatar", ThemeTokens.ColorMpAvatarStart, ThemeTokens.ColorMpAvatarEnd, 160);
+            AddBrush(r, "Brush.MpPresenceOnline", ThemeTokens.ColorMpPresenceOnline);
+            AddBrush(r, "Brush.MpPresenceIdle", ThemeTokens.ColorMpPresenceIdle);
+            AddBrush(r, "Brush.MpOfflineName", ThemeTokens.ColorMpOfflineName);
+            AddBrush(r, "Brush.MpFriendSub", ThemeTokens.ColorMpFriendSub);
+            AddBrush(r, "Brush.MpNote", ThemeTokens.ColorMpNote);
+            AddBrush(r, "Brush.MpPickerBackground", ThemeTokens.ColorMpPickerBackground);
+            AddBrush(r, "Brush.MpPickerHover", ThemeTokens.ColorMpPickerHover);
+            AddBrush(r, "Brush.MpPickerHoverBorder", ThemeTokens.ColorMpPickerHoverBorder);
+            AddBrush(r, "Brush.MpPickerCaption", ThemeTokens.ColorMpPickerCaption);
+            AddBrush(r, "Brush.MpSecondaryBackground", ThemeTokens.ColorMpSecondaryBackground);
+            AddBrush(r, "Brush.MpSecondaryHover", ThemeTokens.ColorMpSecondaryHover);
+            AddBrush(r, "Brush.MpSecondaryBorderHover", ThemeTokens.ColorMpSecondaryBorderHover);
+            AddBrush(r, "Brush.MpJoinInputBackground", ThemeTokens.ColorMpJoinInputBackground);
+            AddBrush(r, "Brush.MpJoinInputHover", ThemeTokens.ColorMpJoinInputHover);
+            AddBrush(r, "Brush.MpJoinInputFocus", ThemeTokens.ColorMpJoinInputFocus);
+            AddBrush(r, "Brush.MpJoinInputFocusBorder", ThemeTokens.ColorMpJoinInputFocusBorder);
+            AddBrush(r, "Brush.MpFieldPlaceholder", ThemeTokens.ColorMpFieldPlaceholder);
+            AddBrush(r, "Brush.MpLogBackground", ThemeTokens.ColorMpLogBackground);
+            AddBrush(r, "Brush.MpLogBorder", ThemeTokens.ColorMpLogBorder);
+            AddBrush(r, "Brush.MpLogText", ThemeTokens.ColorMpLogText);
+            AddBrush(r, "Brush.MpLogMuted", ThemeTokens.ColorMpLogMuted);
+            AddBrush(r, "Brush.MpLogButtonActiveBackground", ThemeTokens.ColorMpLogButtonActiveBackground);
+            AddBrush(r, "Brush.MpLogButtonActiveBorder", ThemeTokens.ColorMpLogButtonActiveBorder);
+            AddBrush(r, "Brush.MpLogButtonActiveText", ThemeTokens.ColorMpLogButtonActiveText);
+            AddBrush(r, "Brush.MpNetBarHoverBackground", ThemeTokens.ColorMpNetBarHoverBackground);
+            AddBrush(r, "Brush.MpNetBarBorder", ThemeTokens.ColorMpNetBarBorder);
+            AddBrush(r, "Brush.MpNetBarHoverBorder", ThemeTokens.ColorMpNetBarHoverBorder);
+            AddBrush(r, "Brush.MpNetBarLabel", ThemeTokens.ColorMpNetBarLabel);
+            AddBrush(r, "Brush.MpNetBarHoverRow", ThemeTokens.ColorMpNetBarHoverRow);
+            AddLinear(r, "Brush.MpEmptyCard", ThemeTokens.ColorMpEmptyCardTop, ThemeTokens.ColorMpEmptyCardBottom, 0, 0, 0, 1);
+            AddLinear(r, "Brush.MpEmptyIcon", ThemeTokens.ColorMpEmptyIconStart, ThemeTokens.ColorMpEmptyIconEnd, 0, 0, 0, 1);
+            AddBrush(r, "Brush.MpEmptyTagBackground", ThemeTokens.ColorMpEmptyTagBackground);
+            AddLinear45(r, "Brush.MpPickerIcon", ThemeTokens.ColorMpPickerIconStart, ThemeTokens.ColorMpPickerIconEnd, 160);
+            AddStops(r, "Brush.MpCardRule", true,
+                new GradientStop(Color.Parse(ThemeTokens.ColorMpRuleStart), 0),
+                new GradientStop(Color.Parse(ThemeTokens.ColorMpRuleMiddle), 0.62),
+                new GradientStop(Color.Parse(ThemeTokens.ColorMpRuleEnd), 1));
+
+            r["Shadow.MpCard"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorMpCardInset, true));
+            r["Shadow.MpCoreSkin"] = Shadows(
+                Child(0, 0, 0, 1, ThemeTokens.ColorMpCoreSkinRing, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpCoreSkinInset, true),
+                Child(0, 2, 8, 0, ThemeTokens.ColorMpCoreSkinShadow, false));
+            r["Shadow.MpAvatar"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpAvatarInsetTop, true),
+                Child(0, -1, 0, 0, ThemeTokens.ColorMpAvatarInsetBottom, true),
+                Child(0, 2, 7, 0, ThemeTokens.ColorMpAvatarShadow, false));
+            r["Shadow.MpPresence"] = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorMpPresenceRing, false));
+            r["Shadow.MpRoomDot"] = Shadows(Child(0, 0, 0, 3, ThemeTokens.ColorMpRoomDotHalo, false));
+            r["Shadow.MpPickerInset"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorMpPickerInset, true));
+            r["Shadow.MpPrimary"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpPrimaryInsetTop, true),
+                Child(0, -1, 0, 0, ThemeTokens.ColorMpPrimaryInsetBottom, true),
+                Child(0, 4, 16, 0, ThemeTokens.ColorMpPrimaryShadow, false));
+            r["Shadow.MpPrimaryHover"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpPrimaryHoverInsetTop, true),
+                Child(0, -1, 0, 0, ThemeTokens.ColorMpPrimaryInsetBottom, true),
+                Child(0, 6, 22, 0, ThemeTokens.ColorMpPrimaryShadowHover, false));
+            r["Shadow.MpPrimaryFocus"] = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorMpPrimaryFocusRing, false));
+            r["Shadow.MpFieldFocus"] = Shadows(Child(0, 0, 0, 3, ThemeTokens.ColorFocusHalo, false));
+            r["Shadow.MpLog"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorMpLogInset, true));
+            r["Shadow.MpNetBar"] = Shadows(
+                Child(0, 12, 34, 0, ThemeTokens.ColorMpNetBarShadowDeep, false),
+                Child(0, 2, 8, 0, ThemeTokens.ColorMpNetBarShadowSoft, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpNetBarInset, true));
+            r["Shadow.MpNetBarHover"] = Shadows(
+                Child(0, 14, 38, 0, ThemeTokens.ColorMpNetBarShadowDeepHover, false),
+                Child(0, 2, 8, 0, ThemeTokens.ColorMpNetBarShadowSoftHover, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpNetBarInsetHover, true));
+            r["Shadow.MpNetPill"] = Shadows(
+                Child(0, 2, 10, 0, ThemeTokens.ColorMpNetPillShadow, false),
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpNetPillInset, true));
+            r["Shadow.MpEmptyCard"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpEmptyCardInset, true),
+                Child(0, 18, 48, 0, ThemeTokens.ColorMpEmptyCardShadow, false));
+            r["Shadow.MpEmptyIcon"] = Shadows(
+                Child(0, 1, 0, 0, ThemeTokens.ColorMpEmptyIconInset, true),
+                Child(0, 5, 18, 0, ThemeTokens.ColorMpEmptyIconShadow, false));
+            r["Shadow.MpNetFocus"] = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorMpNetBarFocusRing, true));
+            r["Shadow.None"] = Shadows(Child(0, 0, 0, 0, ThemeTokens.ColorTransparent, false));
         }
 
         private static void AddDesignResources(IResourceDictionary r)

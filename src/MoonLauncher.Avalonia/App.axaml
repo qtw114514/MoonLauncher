@@ -24,46 +24,6 @@
     <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
     <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
     <conv:NetPillTransformConverter x:Key="NetPillTransformConverter" />
-    <ControlTheme x:Key="VersionItemTheme" TargetType="ListBoxItem">
-      <Setter Property="Padding" Value="8,7" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Margin" Value="0,0,0,3" />
-      <Setter Property="MinHeight" Value="46" />
-      <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <BrushTransition Property="Background" Duration="0:0:0.14" />
-          <BrushTransition Property="BorderBrush" Duration="0:0:0.14" />
-        </Transitions>
-      </Setter>
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                  Padding="{TemplateBinding Padding}">
-            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                              VerticalContentAlignment="Center" />
-          </Border>
-        </ControlTemplate>
-      </Setter>
-      <Style Selector="^:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Brush.VersionRowHover}" />
-      </Style>
-      <Style Selector="^:selected">
-        <Setter Property="Background" Value="{DynamicResource Brush.VersionActiveRow}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
-      </Style>
-      <Style Selector="^:selected:focus">
-        <Setter Property="Background" Value="{DynamicResource Brush.VersionActiveRow}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
-        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-      </Style>
-    </ControlTheme>
-
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
@@ -71,5 +31,6 @@
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Shell.axaml" />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Launch.axaml" />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Download.axaml" />
+    <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Multiplayer.axaml" />
   </Application.Styles>
 </Application>

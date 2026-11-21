@@ -15,11 +15,13 @@ using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Multiplayer;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Maintenance;
 using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
@@ -210,13 +212,20 @@ namespace MoonLauncher.Avalonia
                 notifications,
                 shell));
 
-            for (int i = mainViewModel.NavItems.Count - 1; i >= 0; i--)
-            {
-                if (mainViewModel.NavItems[i].Key == PageKeys.Multiplayer)
-                {
-                    mainViewModel.NavItems.RemoveAt(i);
-                }
-            }
+            // 后端工厂留到功能阶段接线。selector 只在有账户时被调用，返回 null 表示联机不可用
+            var multiplayerBackends = new MultiplayerBackendSelector(
+                account => null,
+                account => null);
+            var multiplayer = new MultiplayerViewModel(
+                dispatcher,
+                accountService,
+                multiplayerBackends,
+                clipboard,
+                dialogs,
+                notifications,
+                shell);
+            multiplayer.SelectSection(MultiplayerSection.Taoware);
+            mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
 
             navigation.CurrentPageChanged += () =>
             {

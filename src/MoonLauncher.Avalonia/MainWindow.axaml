@@ -6,6 +6,7 @@
         xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
         xmlns:vmsettings="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
         xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
+        xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
         xmlns:views="clr-namespace:MoonLauncher.Avalonia.Views"
         xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes"
         x:Class="MoonLauncher.Avalonia.MainWindow"
@@ -28,6 +29,7 @@
     <DataTemplate DataType="vmaccounts:AccountsViewModel"><views:AccountsView /></DataTemplate>
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
+    <DataTemplate DataType="vmmultiplayer:MultiplayerViewModel"><views:MultiplayerView /></DataTemplate>
   </Window.DataTemplates>
 
   <Grid>

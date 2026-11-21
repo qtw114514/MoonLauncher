@@ -1,0 +1,954 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 左栏 -->
+  <Style Selector="TextBlock.mp-title">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="0.3" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpTitle}" />
+    <Setter Property="Padding" Value="0,0,2,0" />
+  </Style>
+  <Style Selector="Border.mp-core-card">
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpCoreCard}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpCard}" />
+  </Style>
+  <Style Selector="Border.mp-core-skin">
+    <Setter Property="Width" Value="38" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpCoreSkinSolid}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpCoreSkin}" />
+  </Style>
+  <Style Selector="Border.mp-core-skin-inner">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpCoreSkin}" />
+  </Style>
+  <Style Selector="Path.mp-core-skin-icon">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="StrokeThickness" Value="1.7" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-core-name">
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpCoreName}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.mp-core-action">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LetterSpacing" Value="0.2" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.mp-core-download">
+    <Setter Property="Width" Value="27" />
+    <Setter Property="Height" Value="27" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-core-download:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MenuItemHover}" />
+  </Style>
+  <Style Selector="Button.mp-core-download Path.mp-core-download-icon">
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="StrokeThickness" Value="1.9" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+  </Style>
+  <Style Selector="Button.mp-core-download:pointerover Path.mp-core-download-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+
+  <!-- 好友列表 -->
+  <Style Selector="TextBlock.mp-listhead-title">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="0.7" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.mp-search">
+    <Setter Property="Height" Value="27" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Ibeam" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-search:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadHover}" />
+  </Style>
+  <Style Selector="Border.mp-search:focus-within">
+    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadFocus}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ListHeadFocusBorder}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpFieldFocus}" />
+  </Style>
+  <Style Selector="Border.mp-search Path.mp-search-icon">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="StrokeThickness" Value="2.1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Stroke" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-search:focus-within Path.mp-search-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+  </Style>
+  <Style Selector="Border.mp-search TextBox">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Border.mp-search TextBox /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
+  </Style>
+  <Style Selector="Border.mp-friend-list">
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Background" Value="{DynamicResource Brush.VersionCardBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="ScrollViewer.mp-friends">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+  <Style Selector="Border.mp-friend-row">
+    <Setter Property="Padding" Value="8,7" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-friend-row:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.VersionRowHover}" />
+  </Style>
+  <Style Selector="Border.mp-friend-row:focus">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionFocus}" />
+  </Style>
+  <Style Selector="Border.mp-avatar">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpAvatar}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpAvatar}" />
+  </Style>
+  <Style Selector="TextBlock.mp-avatar-letter">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.mp-presence">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Height" Value="9" />
+    <Setter Property="CornerRadius" Value="4.5" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPresenceOnline}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpPresence}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Margin" Value="0,0,-2,-2" />
+  </Style>
+  <Style Selector="Border.mp-presence.idle">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPresenceIdle}" />
+  </Style>
+  <Style Selector="TextBlock.mp-friend-name">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.RoomText}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="Border.mp-friend-row.offline TextBlock.mp-friend-name">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpOfflineName}" />
+  </Style>
+  <Style Selector="TextBlock.mp-friend-sub">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpFriendSub}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="Button.mp-friend-gear">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-friend-row:pointerover Button.mp-friend-gear">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="Border.mp-friend-row:focus Button.mp-friend-gear">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+  <Style Selector="Button.mp-friend-gear:pointerover">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
+  </Style>
+  <Style Selector="Path.mp-gear-icon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="StrokeThickness" Value="1.9" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-friend-gear:pointerover Path.mp-gear-icon">
+    <Setter Property="RenderTransform" Value="rotate(35deg)" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="TextBlock.mp-friends-empty">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Padding" Value="8,22,8,24" />
+  </Style>
+  <Style Selector="Button.mp-ghost">
+    <Setter Property="Height" Value="36" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-ghost:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpSecondaryBorderHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mp-ghost:pressed">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.mp-ghost Path.mp-ghost-icon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Opacity" Value="0.75" />
+  </Style>
+
+  <!-- 卡片 -->
+  <Style Selector="Border.mp-card">
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpCard}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpCard}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.mp-cardhead">
+    <Setter Property="Padding" Value="22,15,22,13" />
+  </Style>
+  <Style Selector="TextBlock.mp-cardhead-title">
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="0.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpCardHeadTitle}" />
+  </Style>
+  <Style Selector="Border.mp-cardhead-rule">
+    <Setter Property="Width" Value="172" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpCardRule}" />
+  </Style>
+  <Style Selector="Border.mp-card-body-form">
+    <Setter Property="Padding" Value="22,2,22,20" />
+  </Style>
+  <Style Selector="Border.mp-room-dot">
+    <Setter Property="Width" Value="5" />
+    <Setter Property="Height" Value="5" />
+    <Setter Property="CornerRadius" Value="2.5" />
+    <Setter Property="Background" Value="{DynamicResource Brush.RoomState}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpRoomDot}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-room-state">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-room-note">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="LineHeight" Value="21.85" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpNote}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="620" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- 房间操作 -->
+  <Style Selector="Button.mp-room-pick">
+    <Setter Property="Height" Value="40" />
+    <Setter Property="Padding" Value="9,0,11,0" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPickerBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                BoxShadow="{DynamicResource Shadow.MpPickerInset}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-room-pick:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPickerHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpPickerHoverBorder}" />
+  </Style>
+  <Style Selector="Button.mp-room-pick:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ListHeadFocusBorder}" />
+  </Style>
+  <Style Selector="Border.mp-picker-icon">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPickerIcon}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-picker-icon-text">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-picker-caption">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="0.2" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpPickerCaption}" />
+  </Style>
+  <Style Selector="TextBlock.mp-picker-value">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.RoomText}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-room-pick:pointerover TextBlock.mp-picker-value">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Path.mp-picker-caret">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="Margin" Value="2,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.mp-room-pick:pointerover Path.mp-picker-caret">
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="Button.mp-secondary">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-secondary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpSecondaryBorderHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mp-secondary:pressed">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.mp-secondary:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ListHeadFocusBorder}" />
+  </Style>
+  <Style Selector="Button.mp-primary">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="20,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource Brush.PlayButton}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="mpPrimarySurface" Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Shadow.MpPrimary}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.PlayButtonHover}" />
+  </Style>
+  <Style Selector="Button.mp-primary:pointerover /template/ Border#mpPrimarySurface">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpPrimaryHover}" />
+  </Style>
+  <Style Selector="Button.mp-primary:pressed">
+    <Setter Property="RenderTransform" Value="translateY(1px)" />
+  </Style>
+  <Style Selector="Button.mp-primary:focus-visible /template/ Border#mpPrimarySurface">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpPrimaryFocus}" />
+  </Style>
+  <Style Selector="Button.mp-primary:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- 加入房间 -->
+  <Style Selector="TextBlock.mp-join-label">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="Border.mp-join-field">
+    <Setter Property="Width" Value="320" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Ibeam" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-join-field:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputHover}" />
+  </Style>
+  <Style Selector="Border.mp-join-field:focus-within">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputFocus}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpJoinInputFocusBorder}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpFieldFocus}" />
+  </Style>
+  <Style Selector="Border.mp-join-field TextBox">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LetterSpacing" Value="0.6" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.mp-join-field TextBox /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
+    <Setter Property="LetterSpacing" Value="0.3" />
+  </Style>
+  <Style Selector="TextBlock.mp-join-hint">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
+  </Style>
+  <Style Selector="Border.mp-log-panel">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+    <Setter Property="Height" Value="118" />
+    <Setter Property="Padding" Value="10,12" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpLogBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpLog}" />
+  </Style>
+  <Style Selector="ScrollViewer.mp-log-scroll">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+  <Style Selector="TextBlock.mp-log-line">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LineHeight" Value="19.95" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogText}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.mp-log-line.muted">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogMuted}" />
+  </Style>
+  <Style Selector="Button.mp-log-btn">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-log-btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpSecondaryBorderHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mp-log-btn:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ListHeadFocusBorder}" />
+  </Style>
+  <Style Selector="Button.mp-log-btn.expanded">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpLogButtonActiveBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogButtonActiveBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogButtonActiveText}" />
+  </Style>
+  <Style Selector="Button.mp-log-btn Path.mp-log-icon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Opacity" Value="0.75" />
+  </Style>
+  <Style Selector="Button.mp-log-btn.expanded Path.mp-log-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- 空状态 -->
+  <Style Selector="Border.mp-empty-card">
+    <Setter Property="MaxWidth" Value="386" />
+    <Setter Property="Padding" Value="32,34,32,30" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyCard}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpEmptyCard}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,0,32" />
+  </Style>
+  <Style Selector="Border.mp-empty-icon">
+    <Setter Property="Width" Value="52" />
+    <Setter Property="Height" Value="52" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Margin" Value="0,0,0,3" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyIcon}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PlaceholderBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpEmptyIcon}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Path.mp-empty-icon-path">
+    <Setter Property="Width" Value="23" />
+    <Setter Property="Height" Value="23" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="StrokeThickness" Value="1.7" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-empty-title">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="0.3" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpTitle}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.mp-empty-desc">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="22.2" />
+    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Border.mp-empty-tag">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyTagBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,3,0,0" />
+  </Style>
+  <Style Selector="TextBlock.mp-empty-tag-text">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="LetterSpacing" Value="0.9" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.PlaceholderTag}" />
+  </Style>
+
+  <!-- 右侧纵向 netbar -->
+  <Style Selector="Border.mp-netbar">
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="CornerRadius" Value="21" />
+    <Setter Property="Background" Value="{DynamicResource Brush.NetworkBar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpNetBar}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-netbar:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarHoverBorder}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpNetBarHover}" />
+  </Style>
+  <Style Selector="Border.mp-netbar:focus-within">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarHoverBorder}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpNetBarHover}" />
+  </Style>
+  <Style Selector="Border.mp-netbar-pill">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpNetPill}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3"
+                                      Easing="{DynamicResource Ease.Spring}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-netbar-btn">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.mp-netbar-btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.NetworkTabText}" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.NetworkTabText}" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn:focus-visible">
+    <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="TextBlock.mp-netbar-label">
+    <Setter Property="Width" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LetterSpacing" Value="0.3" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.MpNetBarLabel}" />
+    <Setter Property="RenderTransform" Value="translateX(6px)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.32" Easing="{DynamicResource Ease.Out}" />
+        <ThicknessTransition Property="Margin" Duration="0:0:0.32" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.32"
+                                      Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.mp-netbar:pointerover TextBlock.mp-netbar-label">
+    <Setter Property="Width" Value="78" />
+    <Setter Property="Margin" Value="6,0" />
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="translateX(0px)" />
+  </Style>
+  <Style Selector="Border.mp-netbar:focus-within TextBlock.mp-netbar-label">
+    <Setter Property="Width" Value="78" />
+    <Setter Property="Margin" Value="6,0" />
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="translateX(0px)" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn:pointerover TextBlock.mp-netbar-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Border.mp-netbar-icon-box">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="16" />
+  </Style>
+  <Style Selector="Path.mp-netbar-icon">
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="StrokeThickness" Value="1.7" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn:pointerover Path.mp-netbar-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mp-netbar-btn.active Path.mp-netbar-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.NetworkTabText}" />
+  </Style>
+
+  <!-- 动画 -->
+  <Style Selector="Grid.mp-page">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.26" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.mp-page.leaving">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(7px)" />
+  </Style>
+  <Style Selector="Border.mp-log-panel.closed">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(-5px)" />
+  </Style>
+</Styles>

@@ -66,6 +66,24 @@ namespace MoonLauncher.Core.Localization
             public static string NoRoom { get { return Localizer.Get(_culture, "multiplayer.ui.noRoom"); } }
             public static string InvalidInvite { get { return Localizer.Get(_culture, "multiplayer.ui.invalidInvite"); } }
             public static string OperationFailed { get { return Localizer.Get(_culture, "multiplayer.ui.operationFailed"); } }
+            public static string CoreTitle { get { return Localizer.Get(_culture, "multiplayer.ui.coreTitle"); } }
+            public static string CoreDownloadAction { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloadAction"); } }
+            public static string CoreDownload { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownload"); } }
+            public static string FriendSearchPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchPlaceholder"); } }
+            public static string FriendSearchEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchEmpty"); } }
+            public static string FriendOnline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOnline"); } }
+            public static string FriendOffline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOffline"); } }
+            public static string NoInstanceState { get { return Localizer.Get(_culture, "multiplayer.ui.noInstanceState"); } }
+            public static string RoomDisclaimer { get { return Localizer.Get(_culture, "multiplayer.ui.roomDisclaimer"); } }
+            public static string LaunchInstance { get { return Localizer.Get(_culture, "multiplayer.ui.launchInstance"); } }
+            public static string LaunchGame { get { return Localizer.Get(_culture, "multiplayer.ui.launchGame"); } }
+            public static string NoInstanceSelected { get { return Localizer.Get(_culture, "multiplayer.ui.noInstanceSelected"); } }
+            public static string JoinInviteLabel { get { return Localizer.Get(_culture, "multiplayer.ui.joinInviteLabel"); } }
+            public static string JoinInvitePlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.joinInvitePlaceholder"); } }
+            public static string JoinInviteHint { get { return Localizer.Get(_culture, "multiplayer.ui.joinInviteHint"); } }
+            public static string LogNotConnected { get { return Localizer.Get(_culture, "multiplayer.ui.logNotConnected"); } }
+            public static string MultiplayerSettings { get { return Localizer.Get(_culture, "multiplayer.ui.multiplayerSettings"); } }
+            public static string PlaceholderTag { get { return Localizer.Get(_culture, "multiplayer.ui.placeholderTag"); } }
         }
     }
 }
