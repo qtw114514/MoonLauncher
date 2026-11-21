@@ -8,6 +8,8 @@
     <conv:EqualityConverter x:Key="EqualityConverter" />
     <conv:BytesToBitmapConverter x:Key="BytesToBitmapConverter" />
     <conv:ZeroToBoolConverter x:Key="ZeroToBoolConverter" />
+    <conv:SwitchAlignmentConverter x:Key="SwitchAlignmentConverter" />
+    <conv:SwitchBrushConverter x:Key="SwitchBrushConverter" />
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />

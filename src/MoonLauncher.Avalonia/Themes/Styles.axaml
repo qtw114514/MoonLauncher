@@ -181,7 +181,8 @@
                   Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Brush.Transparent}"
                   BorderThickness="2" CornerRadius="{DynamicResource CornerRadius.Switch}">
             <Border Name="thumb" Width="{DynamicResource Size.SwitchThumb}" Height="{DynamicResource Size.SwitchThumb}"
-                    Margin="1" HorizontalAlignment="Left" Background="{DynamicResource Brush.TextPrimary}"
+                    Margin="1" HorizontalAlignment="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource SwitchAlignmentConverter}}"
+                    Background="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource SwitchBrushConverter}}"
                     CornerRadius="{DynamicResource CornerRadius.Pill}" />
           </Border>
         </Grid>
