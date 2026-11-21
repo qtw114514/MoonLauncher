@@ -7,7 +7,99 @@
   },
   "settings": {
     "corruptReset": "The settings file was corrupted. It was backed up as settings.json.bak and rebuilt from scratch.",
-    "saveFailed": "Failed to save settings. Your changes may not persist."
+    "saveFailed": "Failed to save settings. Your changes may not persist.",
+    "ui": {
+      "appearance": {
+        "accent": {
+          "ender": "Accent · Ender",
+          "grass": "Accent · Grass",
+          "lava": "Accent · Lava",
+          "moonlight": "Accent · Moonlight",
+          "obsidian": "Accent · Obsidian",
+          "prismarine": "Accent · Prismarine",
+          "redstone": "Accent · Redstone",
+          "sakura": "Accent · Sakura"
+        },
+        "backgroundImage": "Background image",
+        "clearBackground": "Clear background",
+        "customAccent": "Custom accent",
+        "homeUrl": "Home URL",
+        "imageFileFilter": "Image files|*.png;*.jpg;*.jpeg;*.webp",
+        "pickBackground": "Pick background",
+        "themeColor": "Theme color"
+      },
+      "arguments": {
+        "game": "Game arguments",
+        "jvm": "JVM arguments",
+        "reset": "Reset"
+      },
+      "components": "Components",
+      "download": {
+        "gameSource": "Game source",
+        "modSource": "Mod source",
+        "source": {
+          "mirrorFirst": "Mirror first",
+          "officialFirst": "Official first",
+          "officialOnly": "Official only"
+        },
+        "speedLimit": "Speed limit"
+      },
+      "java": {
+        "add": "Add",
+        "automatic": "Auto",
+        "download": "Download Java",
+        "fileFilter": "Java executable|java",
+        "global": "Global Java",
+        "restoreAutomatic": "Restore auto",
+        "scan": "Scan Java"
+      },
+      "launch": {
+        "afterLaunch": "After launch",
+        "afterLaunchOption": {
+          "close": "Close launcher",
+          "hide": "Hide launcher",
+          "minimize": "Minimize",
+          "none": "Do nothing"
+        },
+        "autoMemory": "Auto memory",
+        "windowTitle": "Window title"
+      },
+      "mirrors": {
+        "bmclapi": "BMCLAPI mirror",
+        "mcim": "MCIM mirror"
+      },
+      "mode": {
+        "advanced": "Advanced",
+        "common": "Common"
+      },
+      "operationFailed": "Operation failed",
+      "section": {
+        "account": "Accounts",
+        "api": "API",
+        "appearance": "Appearance",
+        "arguments": "Arguments",
+        "download": "Download",
+        "java": "Java",
+        "launch": "Launch",
+        "mirrors": "Mirrors",
+        "update": "Updates",
+        "updateAdvanced": "Updates & sources"
+      },
+      "subtitle": "Adjust launcher behavior",
+      "title": "Settings",
+      "update": {
+        "autoCheck": "Check for updates automatically",
+        "availableFormat": "New version {0}",
+        "check": "Check for updates",
+        "checking": "Checking for updates",
+        "currentVersionFormat": "Current version {0}",
+        "failed": "Update check failed",
+        "noUpdate": "Up to date"
+      },
+      "updateAdvanced": {
+        "sources": "Update sources"
+      }
+    }
   },
   "http": {
     "allSourcesFailed": "All download sources are unreachable. Check your network connection and try again."
@@ -49,6 +141,10 @@
       "stageIndex": "Fetching Java runtime info",
       "stageDownload": "Downloading Java runtime",
       "notFound": "No Java runtime able to run this version was found, and automatic download failed"
+    },
+    "loader": {
+      "processorFailed": "The loader processor failed. Installation aborted",
+      "processorOutputInvalid": "The loader processor returned unrecognized output. Installation aborted"
     }
   },
   "accounts": {
@@ -180,6 +276,80 @@
     },
     "mod": {
       "duplicate": "A file named {0} already exists. Resolve the duplicate mod first"
+    },
+    "ui": {
+      "allLoaders": "All loaders",
+      "allSources": "All sources",
+      "allVersions": "All versions",
+      "cancel": "Cancel",
+      "close": "Close",
+      "curseForge": "CurseForge",
+      "delete": "Delete",
+      "deleteConfirm": "Delete \"{0}\"?",
+      "deleteTitle": "Delete",
+      "details": "Details",
+      "detailsFailed": "Failed to load details",
+      "disable": "Disable",
+      "enable": "Enable",
+      "exportFailed": "Export failed",
+      "exportModpack": "Export modpack",
+      "exportName": "Pack name",
+      "exportSucceeded": "Exported to {0}",
+      "exportSummary": "Pack summary",
+      "exportVersion": "Pack version",
+      "gameVersion": "Game version",
+      "importFailed": "Import failed",
+      "importModpack": "Import modpack",
+      "importSucceeded": "Imported \"{0}\"",
+      "install": "Install",
+      "installFailed": "Install failed",
+      "installSucceeded": "Installed",
+      "installing": "Installing",
+      "loader": "Loader",
+      "loaderFabric": "Fabric",
+      "loaderForge": "Forge",
+      "loaderNeoForge": "NeoForge",
+      "loaderOptiFine": "OptiFine",
+      "loaderQuilt": "Quilt",
+      "localContent": "Local content",
+      "localOperationFailed": "Local content operation failed",
+      "mcmodIntro": "MCmod intro",
+      "mcmodIntroUnavailable": "No Chinese intro",
+      "modpackFileFilter": "Modpacks|*.mrpack;*.zip",
+      "modrinth": "Modrinth",
+      "noResults": "No results",
+      "noTargets": "No versions installed",
+      "openWebsite": "Open project page",
+      "operationCancelled": "Operation cancelled",
+      "refreshLocal": "Refresh local",
+      "search": "Search",
+      "searchFailed": "Search failed",
+      "searchHint": "Enter a name",
+      "section": {
+        "dataPack": "Data packs",
+        "game": "Game",
+        "mod": "Mods",
+        "modpack": "Modpacks",
+        "resourcePack": "Resource packs",
+        "shader": "Shaders"
+      },
+      "selectFile": "Select file",
+      "selectTarget": "Select target",
+      "selectWorld": "Select world",
+      "someSourcesFailed": "Some sources unavailable",
+      "sort": {
+        "downloads": "Downloads",
+        "newest": "Newest",
+        "relevance": "Relevance",
+        "updated": "Updated"
+      },
+      "source": "Source",
+      "statusReady": "Ready",
+      "subtitle": "Search and install mods, packs and resources",
+      "target": "Target",
+      "targetIndependentHint": "This type does not depend on a version",
+      "title": "Content",
+      "sortLabel": "Sort"
     }
   },
   "ui": {
@@ -255,6 +425,11 @@
       "about": "About",
       "version": "Version",
       "website": "Visit website"
+    },
+    "common": {
+      "ok": "OK",
+      "cancel": "Cancel",
+      "close": "Close"
     }
   },
   "crash": {
@@ -320,5 +495,101 @@
     "payloadExecutableMismatch": "The executable in the update package does not match the current program",
     "macAppRequired": "The macOS update package must contain a .app bundle",
     "stagingVolumeMismatch": "The update staging directory and the target are on different volumes"
+  },
+  "more": {
+    "about": {
+      "checkUpdate": "Check for updates",
+      "description": "Launcher information",
+      "openDataDirectory": "Open data directory",
+      "projectHome": "Project home",
+      "tagline": "A simple Minecraft launcher",
+      "title": "About",
+      "versionFormat": "Version {0}"
+    },
+    "acknowledgements": {
+      "content": "Thanks to Mojang, Fabric, Forge, NeoForge, Modrinth, CurseForge and all open-source projects.",
+      "title": "Acknowledgements"
+    },
+    "analyzeCrash": {
+      "button": "Analyze latest log",
+      "description": "Parse the latest crash log and suggest fixes",
+      "title": "Crash analysis"
+    },
+    "cache": {
+      "button": "Clean cache",
+      "description": "Clean download cache and temporary files",
+      "title": "Cache"
+    },
+    "cacheCleaned": "Cleaned {0} files",
+    "faq": {
+      "content": "If download or launch fails, check the launcher log and game log, then verify network, Java and account state.",
+      "title": "FAQ"
+    },
+    "launcherLog": {
+      "button": "View log",
+      "description": "Show launcher log",
+      "title": "Launcher log"
+    },
+    "logEmpty": "Log is empty",
+    "logFileFilter": "Logs|*.log",
+    "maintenance": {
+      "description": "Logs, cache and source checks",
+      "title": "Maintenance"
+    },
+    "noUpdate": "Up to date",
+    "operationFailed": "Operation failed",
+    "sources": {
+      "button": "Test connectivity",
+      "description": "Check official and mirror sources",
+      "official": "Official",
+      "title": "Download sources"
+    },
+    "sourcesTested": "Tested {0} sources",
+    "tasks": {
+      "back": "Back",
+      "description": "Task queue"
+    },
+    "updateAvailable": "New version {0} available"
+  },
+  "tasks": {
+    "action": {
+      "cancel": "Cancel",
+      "pause": "Pause",
+      "resume": "Resume",
+      "retry": "Retry"
+    },
+    "clearEnded": "Clear ended",
+    "description": "Download and install tasks",
+    "detail": {
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "retrying": "Retrying"
+    },
+    "empty": {
+      "active": "No active tasks",
+      "activeDrawer": "No active tasks",
+      "all": "No tasks",
+      "history": "No history"
+    },
+    "filter": {
+      "active": "Active",
+      "all": "All",
+      "history": "History"
+    },
+    "format": {
+      "bytesPerSecond": "{0} B/s",
+      "gigabytesPerSecond": "{0} GB/s",
+      "kilobytesPerSecond": "{0} KB/s",
+      "megabytesPerSecond": "{0} MB/s",
+      "progress": "{0}%"
+    },
+    "status": {
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "failed": "Failed",
+      "paused": "Paused",
+      "running": "Running"
+    },
+    "title": "Tasks"
   }
 }

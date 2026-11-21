@@ -30,7 +30,7 @@ namespace MoonLauncher.Core.Localization
             public static string LoaderFabric { get { return Localizer.Get(_culture, "content.ui.loaderFabric"); } }
             public static string LoaderQuilt { get { return Localizer.Get(_culture, "content.ui.loaderQuilt"); } }
             public static string LoaderOptiFine { get { return Localizer.Get(_culture, "content.ui.loaderOptiFine"); } }
-            public static string Sort { get { return Localizer.Get(_culture, "content.ui.sort"); } }
+            public static string Sort { get { return Localizer.Get(_culture, "content.ui.sortLabel"); } }
             public static string SortRelevance { get { return Localizer.Get(_culture, "content.ui.sort.relevance"); } }
             public static string SortDownloads { get { return Localizer.Get(_culture, "content.ui.sort.downloads"); } }
             public static string SortUpdated { get { return Localizer.Get(_culture, "content.ui.sort.updated"); } }

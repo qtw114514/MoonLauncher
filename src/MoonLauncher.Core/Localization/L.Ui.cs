@@ -288,6 +288,10 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "ui.settings.website"); }
             }
+
+            public static string CommonOk { get { return Localizer.Get(_culture, "ui.common.ok"); } }
+            public static string CommonCancel { get { return Localizer.Get(_culture, "ui.common.cancel"); } }
+            public static string CommonClose { get { return Localizer.Get(_culture, "ui.common.close"); } }
         }
     }
 }
