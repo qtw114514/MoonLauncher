@@ -220,6 +220,7 @@ namespace MoonLauncher.Core.Game
 
         public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
+            NativesExtractor.EnsureCurrentPlatform(new GameRepo(GameDir), info, false);
             ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options);
             List<string> arguments = BuildArguments(info, session, options);
             string logPath = Path.Combine(GameDir, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");

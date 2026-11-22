@@ -22,7 +22,14 @@ namespace MoonLauncher.Core.Game
             get { return JsonFields.Nav(Json, "natives") != null; }
         }
 
+        // 所有平台的 native classifier；这类 jar 不能进 classpath
         public bool IsNative
+        {
+            get { return IsLegacyNative || LaunchRules.IsNativeClassifier(Maven != null ? Maven.Classifier : null); }
+        }
+
+        // 当前平台/架构的 native；只有这类需要下载并解压
+        public bool IsNativeForCurrentPlatform
         {
             get { return IsLegacyNative || LaunchRules.IsNativeClassifierForCurrentPlatform(Maven != null ? Maven.Classifier : null); }
         }

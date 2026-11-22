@@ -62,17 +62,33 @@ namespace MoonLauncher.Tests.Game
         [Fact]
         public void NativeClassifierMatchesOnlyCurrentPlatform()
         {
-            string forCurrent = PlatformInfo.IsWindows
-                ? "natives-windows"
-                : PlatformInfo.IsMac ? "natives-macos" : "natives-linux";
-            string forOther = PlatformInfo.IsWindows
-                ? "natives-linux"
-                : "natives-windows";
+            string osToken = PlatformInfo.IsWindows ? "windows" : PlatformInfo.IsMac ? "macos" : "linux";
+            string arch = PlatformInfo.Arch == "arm64" ? "arm64" : "x64";
+            string otherArch = arch == "arm64" ? "x64" : "arm64";
+            string forCurrent = "natives-" + osToken + (arch == "arm64" ? "-arm64" : string.Empty);
+            string forOther = "natives-" + (PlatformInfo.IsWindows ? "linux" : "windows");
 
             Assert.True(LaunchRules.IsNativeClassifierForCurrentPlatform(forCurrent));
             Assert.False(LaunchRules.IsNativeClassifierForCurrentPlatform(forOther));
+            Assert.False(LaunchRules.IsNativeClassifierForCurrentPlatform("natives-" + osToken + "-" + otherArch));
+            Assert.False(LaunchRules.IsNativeClassifierForCurrentPlatform("natives-macos-arm64")
+                && PlatformInfo.Arch != "arm64");
             Assert.False(LaunchRules.IsNativeClassifierForCurrentPlatform(null));
             Assert.False(LaunchRules.IsNativeClassifierForCurrentPlatform("sources"));
+        }
+
+        [Fact]
+        public void ArchRuleMatchesOnlyCurrentArchitecture()
+        {
+            string arch = PlatformInfo.Arch == "arm64" ? "arm64" : "x64";
+            string other = arch == "arm64" ? "x64" : "arm64";
+            JNode match = JNode.Parse(
+                "[{\"action\":\"allow\",\"os\":{\"arch\":\"" + arch + "\"}}]");
+            JNode mismatch = JNode.Parse(
+                "[{\"action\":\"allow\",\"os\":{\"arch\":\"" + other + "\"}}]");
+
+            Assert.True(LaunchRules.Allows(match));
+            Assert.False(LaunchRules.Allows(mismatch));
         }
     }
 }

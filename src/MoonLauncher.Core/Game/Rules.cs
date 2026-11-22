@@ -45,10 +45,16 @@ namespace MoonLauncher.Core.Game
             return allowed;
         }
 
+        // natives-<os>[-arch]：任意平台的 native classifier
+        public static bool IsNativeClassifier(string classifier)
+        {
+            return !string.IsNullOrEmpty(classifier) && classifier.StartsWith("natives-", StringComparison.Ordinal);
+        }
+
         // 1.19+ 原生库以 natives-<os>[-arch] 作 classifier；osx 与 macos 两种写法都存在
         public static bool IsNativeClassifierForCurrentPlatform(string classifier)
         {
-            if (string.IsNullOrEmpty(classifier) || !classifier.StartsWith("natives-", StringComparison.Ordinal))
+            if (!IsNativeClassifier(classifier))
             {
                 return false;
             }
@@ -86,15 +92,41 @@ namespace MoonLauncher.Core.Game
                 return false;
             }
 
-            // 剩余部分为空（当前平台通 classifier）或恰为当前架构
             string suffix = rest.Substring(osTokenLength);
             if (suffix.Length == 0)
             {
-                return true;
+                // 无架构后缀的是官方 x64 原生包；arm64 会另给 natives-<os>-arm64
+                return PlatformInfo.Arch == "x64";
             }
 
             return suffix[0] == '-'
-                && string.Equals(suffix.Substring(1), PlatformInfo.Arch, StringComparison.OrdinalIgnoreCase);
+                && NativeArchMatches(suffix.Substring(1), PlatformInfo.Arch);
+        }
+
+        private static bool NativeArchMatches(string jsonArch, string hostArch)
+        {
+            if (string.IsNullOrEmpty(jsonArch))
+            {
+                return false;
+            }
+
+            string arch = jsonArch.Trim().ToLowerInvariant();
+            if (arch == "arm64" || arch == "aarch64")
+            {
+                return hostArch == "arm64";
+            }
+
+            if (arch == "x86_64" || arch == "x64" || arch == "amd64")
+            {
+                return hostArch == "x64";
+            }
+
+            if (arch == "x86" || arch == "i386" || arch == "i686")
+            {
+                return hostArch == "x86";
+            }
+
+            return string.Equals(jsonArch, hostArch, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool RuleMatches(JNode rule)
@@ -109,13 +141,9 @@ namespace MoonLauncher.Core.Game
                 }
 
                 string arch = JsonFields.String(os, "arch");
-                if (arch != null)
+                if (arch != null && !NativeArchMatches(arch, PlatformInfo.Arch))
                 {
-                    // 官方 JSON 里 arch 只有 x86，语义是 32 位系统
-                    if (arch.Equals("x86", StringComparison.Ordinal) && PlatformInfo.Is64Bit)
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 

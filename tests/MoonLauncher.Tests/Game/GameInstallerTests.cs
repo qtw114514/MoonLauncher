@@ -52,7 +52,8 @@ namespace MoonLauncher.Tests.Game
             string osName = LaunchRules.CurrentOsName;
             string nativeClassifier = "natives-" + osName + "-${arch}";
             string nativeKey = nativeClassifier.Replace("${arch}", PlatformInfo.Is64Bit ? "64" : "32");
-            string newStyleClassifier = "natives-" + (PlatformInfo.IsMac ? "macos" : osName);
+            string newStyleClassifier = "natives-" + (PlatformInfo.IsMac ? "macos" : osName)
+                + (PlatformInfo.Arch == "arm64" ? "-arm64" : string.Empty);
             string nativeJarPath = "com/example/natives/1.0/natives-1.0-" + nativeKey + ".jar";
             string nativeOfficial = "https://libraries.minecraft.net/" + nativeJarPath;
             string newStylePath = "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-" + newStyleClassifier + ".jar";

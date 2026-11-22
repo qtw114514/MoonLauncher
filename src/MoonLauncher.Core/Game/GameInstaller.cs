@@ -28,8 +28,6 @@ namespace MoonLauncher.Core.Game
         private const double LibrariesEnd = 0.56;
         private const double AssetIndexEnd = 0.64;
 
-        private static readonly string[] NativeExtensions = { ".dll", ".so", ".dylib", ".jnilib" };
-
         private readonly IHttpClient _http;
         private readonly RacingDownloader _downloader;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
@@ -173,9 +171,9 @@ namespace MoonLauncher.Core.Game
                         files.Add(artifact);
                     }
                 }
-                else
+                else if (lib.IsNativeForCurrentPlatform)
                 {
-                    // 1.19+：原生 jar 就是主构件
+                    // 1.19+：原生 jar 就是主构件；其他架构的 native 不下载
                     RemoteFile artifact = lib.MainArtifact(repo.LibrariesDir);
                     if (artifact != null && artifact.Urls.Count > 0)
                     {
@@ -221,90 +219,7 @@ namespace MoonLauncher.Core.Game
 
         private void ExtractNatives(GameRepo repo, VersionInfo info)
         {
-            string nativesDir = repo.NativesDir(info.Id);
-            Directory.CreateDirectory(nativesDir);
-            for (int i = 0; i < info.Libraries.Count; i++)
-            {
-                Library lib = info.Libraries[i];
-                if (!lib.IsNative)
-                {
-                    continue;
-                }
-
-                RemoteFile artifact = lib.IsLegacyNative ? lib.NativeArtifact(repo.LibrariesDir) : lib.MainArtifact(repo.LibrariesDir);
-                if (artifact == null || !File.Exists(artifact.LocalPath))
-                {
-                    Log.Warn("native jar missing: " + (lib.Name ?? "?"));
-                    continue;
-                }
-
-                var excludes = new List<string>();
-                JNode excludeNode = JsonFields.Nav(JsonFields.Nav(lib.Json, "extract"), "exclude");
-                if (excludeNode != null && excludeNode.Type == JNodeType.Array)
-                {
-                    for (int j = 0; j < excludeNode.Count; j++)
-                    {
-                        JNode item = excludeNode.Get(j);
-                        if (item != null && item.Type == JNodeType.String)
-                        {
-                            excludes.Add(item.AsString());
-                        }
-                    }
-                }
-
-                try
-                {
-                    using (var stream = new FileStream(artifact.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-                    {
-                        foreach (ZipArchiveEntry entry in zip.Entries)
-                        {
-                            if (entry.Length == 0 && string.IsNullOrEmpty(entry.Name))
-                            {
-                                continue;
-                            }
-
-                            string name = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                            if (name.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
-                            {
-                                continue;
-                            }
-
-                            if (IsExcluded(name, excludes))
-                            {
-                                continue;
-                            }
-
-                            string extension = Path.GetExtension(name).ToLowerInvariant();
-                            bool isNative = false;
-                            for (int j = 0; j < NativeExtensions.Length; j++)
-                            {
-                                if (extension == NativeExtensions[j])
-                                {
-                                    isNative = true;
-                                    break;
-                                }
-                            }
-
-                            if (!isNative)
-                            {
-                                continue;
-                            }
-
-                            string target = Path.Combine(nativesDir, Path.GetFileName(name));
-                            using (var input = entry.Open())
-                            using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
-                            {
-                                input.CopyTo(output);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("extract natives failed " + artifact.LocalPath + ": " + ex.Message);
-                }
-            }
+            NativesExtractor.EnsureCurrentPlatform(repo, info, true);
         }
 
         private async Task<JNode> InstallAssetIndex(GameRepo repo, JNode json, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
@@ -409,24 +324,6 @@ namespace MoonLauncher.Core.Game
             }
 
             Report(progress, stage, from + (to - from) * (index + 1) / divisor, index + 1, total);
-        }
-
-        private static bool IsExcluded(string name, List<string> excludes)
-        {
-            if (name.StartsWith("META-INF", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            for (int i = 0; i < excludes.Count; i++)
-            {
-                if (name.StartsWith(excludes[i], StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static void Report(IProgress<InstallProgress> progress, string stage, double ratio, int done, int total)

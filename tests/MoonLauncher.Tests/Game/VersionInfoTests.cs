@@ -134,6 +134,24 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void ForeignArchNativeIsExcludedFromClasspath()
+        {
+            string osToken = PlatformInfo.IsWindows ? "windows" : PlatformInfo.IsMac ? "macos" : "linux";
+            string otherArch = PlatformInfo.Arch == "arm64" ? "x64" : "arm64";
+            JNodeBuild(
+                "1.20.1",
+                "{\"id\":\"1.20.1\",\"libraries\":["
+                + "{\"name\":\"org.lwjgl:lwjgl:3.4.3:natives-" + osToken + "-" + otherArch + "\"}"
+                + "]}");
+
+            var info = VersionInfo.Load(_dir, "1.20.1");
+            Library native = Assert.Single(info.Libraries);
+
+            Assert.True(native.IsNative);
+            Assert.False(native.IsNativeForCurrentPlatform);
+        }
+
+        [Fact]
         public void MissingOwnJsonThrows()
         {
             var error = Assert.Throws<FileNotFoundException>(() => VersionInfo.Load(_dir, "no-such"));

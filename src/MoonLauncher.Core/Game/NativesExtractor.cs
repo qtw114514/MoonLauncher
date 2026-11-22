@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+
+namespace MoonLauncher.Core.Game
+{
+    // 原生库解压与平台校验；旧版本安装目录没有标记时按当前架构重解压
+    internal static class NativesExtractor
+    {
+        private const string MarkerName = ".moonlauncher-natives";
+
+        private static readonly string[] NativeExtensions = { ".dll", ".so", ".dylib", ".jnilib" };
+
+        public static void EnsureCurrentPlatform(GameRepo repo, VersionInfo info, bool force)
+        {
+            if (repo == null || info == null)
+            {
+                return;
+            }
+
+            string nativesRoot = repo.NativesDir(info.Id);
+            string markerPath = Path.Combine(nativesRoot, MarkerName);
+            string librarySubdir = NativeLibrarySubdir(info);
+            string marker = PlatformInfo.Arch + "|" + LaunchRules.CurrentOsName + "|" + librarySubdir;
+            if (!force && ShouldSkip(markerPath, marker))
+            {
+                return;
+            }
+
+            TryDeleteDir(nativesRoot);
+            string nativesDir = librarySubdir.Length == 0 ? nativesRoot : Path.Combine(nativesRoot, librarySubdir);
+            Directory.CreateDirectory(nativesDir);
+            for (int i = 0; i < info.Libraries.Count; i++)
+            {
+                Library lib = info.Libraries[i];
+                if (!lib.IsNativeForCurrentPlatform)
+                {
+                    continue;
+                }
+
+                RemoteFile artifact = lib.IsLegacyNative ? lib.NativeArtifact(repo.LibrariesDir) : lib.MainArtifact(repo.LibrariesDir);
+                if (artifact == null || !File.Exists(artifact.LocalPath))
+                {
+                    Log.Warn("native jar missing: " + (lib.Name ?? "?"));
+                    continue;
+                }
+
+                List<string> excludes = ReadExcludes(lib);
+                try
+                {
+                    Extract(artifact.LocalPath, nativesDir, excludes);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("extract natives failed " + artifact.LocalPath + ": " + ex.Message);
+                }
+            }
+
+            try
+            {
+                File.WriteAllText(markerPath, marker);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("write natives marker failed: " + ex.Message);
+            }
+        }
+
+        // 26.x 的 jvm 参数把 java.library.path 指到 ${natives_directory}/java；
+        // 旧版本直接使用 ${natives_directory} 根目录
+        private static string NativeLibrarySubdir(VersionInfo info)
+        {
+            JNode jvm = JsonFields.Nav(info.Arguments, "jvm");
+            if (jvm == null || jvm.Type != JNodeType.Array)
+            {
+                return string.Empty;
+            }
+
+            for (int i = 0; i < jvm.Count; i++)
+            {
+                JNode item = jvm.Get(i);
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (item.Type == JNodeType.String)
+                {
+                    if (UsesNestedJavaDirectory(item.AsString()))
+                    {
+                        return "java";
+                    }
+
+                    continue;
+                }
+
+                JNode value = JsonFields.Nav(item, "value");
+                if (value == null)
+                {
+                    continue;
+                }
+
+                if (value.Type == JNodeType.String && UsesNestedJavaDirectory(value.AsString()))
+                {
+                    return "java";
+                }
+
+                if (value.Type == JNodeType.Array)
+                {
+                    for (int j = 0; j < value.Count; j++)
+                    {
+                        JNode part = value.Get(j);
+                        if (part != null && part.Type == JNodeType.String && UsesNestedJavaDirectory(part.AsString()))
+                        {
+                            return "java";
+                        }
+                    }
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static bool UsesNestedJavaDirectory(string argument)
+        {
+            return argument != null && argument.IndexOf("${natives_directory}/java", StringComparison.Ordinal) >= 0;
+        }
+
+        private static bool ShouldSkip(string markerPath, string current)
+        {
+            try
+            {
+                return File.Exists(markerPath)
+                    && string.Equals(File.ReadAllText(markerPath).Trim(), current, StringComparison.Ordinal);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static List<string> ReadExcludes(Library lib)
+        {
+            var excludes = new List<string>();
+            JNode excludeNode = JsonFields.Nav(JsonFields.Nav(lib.Json, "extract"), "exclude");
+            if (excludeNode == null || excludeNode.Type != JNodeType.Array)
+            {
+                return excludes;
+            }
+
+            for (int i = 0; i < excludeNode.Count; i++)
+            {
+                JNode item = excludeNode.Get(i);
+                if (item != null && item.Type == JNodeType.String)
+                {
+                    excludes.Add(item.AsString());
+                }
+            }
+
+            return excludes;
+        }
+
+        private static void Extract(string jarPath, string nativesDir, List<string> excludes)
+        {
+            using (var stream = new FileStream(jarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                foreach (ZipArchiveEntry entry in zip.Entries)
+                {
+                    if (entry.Length == 0 && string.IsNullOrEmpty(entry.Name))
+                    {
+                        continue;
+                    }
+
+                    string name = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                    if (name.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (IsExcluded(name, excludes))
+                    {
+                        continue;
+                    }
+
+                    string extension = Path.GetExtension(name).ToLowerInvariant();
+                    bool isNative = false;
+                    for (int i = 0; i < NativeExtensions.Length; i++)
+                    {
+                        if (extension == NativeExtensions[i])
+                        {
+                            isNative = true;
+                            break;
+                        }
+                    }
+
+                    if (!isNative)
+                    {
+                        continue;
+                    }
+
+                    string target = Path.Combine(nativesDir, Path.GetFileName(name));
+                    using (var input = entry.Open())
+                    using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
+                    {
+                        input.CopyTo(output);
+                    }
+                }
+            }
+        }
+
+        private static bool IsExcluded(string name, List<string> excludes)
+        {
+            if (name.StartsWith("META-INF", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < excludes.Count; i++)
+            {
+                if (name.StartsWith(excludes[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void TryDeleteDir(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+}
