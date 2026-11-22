@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
@@ -32,6 +33,9 @@ namespace MoonLauncher.ViewModels.Ui
         private ContentViewModel _content;
         private MoreViewModel _more;
         private SettingsViewModel _settings;
+        private AccountsViewModel _accounts;
+        private bool _isToastWarning;
+
         private string _toastText = string.Empty;
         private bool _isToastVisible;
         private int _toastSequence;
@@ -298,6 +302,29 @@ namespace MoonLauncher.ViewModels.Ui
             More = more;
         }
 
+        public AccountsViewModel Accounts
+        {
+            get { return _accounts; }
+            private set
+            {
+                _accounts = value;
+                RaisePropertyChanged("Accounts");
+            }
+        }
+
+        public void AttachAccounts(AccountsViewModel accounts)
+        {
+            if (accounts != null)
+            {
+                accounts.ToastRequested = message =>
+                {
+                    var ignored = ShowToastAsync(message);
+                };
+            }
+
+            Accounts = accounts;
+        }
+
         public SettingsViewModel Settings
         {
             get { return _settings; }
@@ -452,9 +479,9 @@ namespace MoonLauncher.ViewModels.Ui
 
         private void OpenAccountDialog()
         {
-            if (Settings != null)
+            if (Accounts != null)
             {
-                Settings.OpenAccountDialog();
+                Accounts.OpenManager();
             }
         }
 
@@ -492,7 +519,7 @@ namespace MoonLauncher.ViewModels.Ui
                 More.CloseSourcesDialog();
             }
 
-            if (Settings != null && Settings.IsAccountDialogOpen)
+            if (Accounts != null && Accounts.IsManagerDialogOpen)
             {
                 Accounts.CloseManagerDialog();
             }
@@ -502,35 +529,11 @@ namespace MoonLauncher.ViewModels.Ui
                 Accounts.CloseAddDialog();
             }
 
-            if (Home != null && Home.IsAccountMenuOpen)
-            {
-                Home.IsAccountMenuOpen = false;
-            }
-
-            if (Home != null && Home.IsInstanceDialogOpen)
-            {
-                Home.CloseInstanceDialog();
-            }
-
-            if (Content != null && Content.IsLocalDialogOpen)
-            {
-                Content.CloseLocalDialog();
-            }
-
             if (Settings != null && Settings.IsMirrorDialogOpen)
             {
                 Settings.CloseMirrorDialog();
             }
 
-            if (Settings != null && Settings.IsNewAccountDialogOpen)
-            {
-                Settings.CloseNewAccountDialog();
-            }
-
-            if (Settings != null && Settings.IsMirrorDialogOpen)
-            {
-                Settings.CloseMirrorDialog();
-            }
         }
 
         private void RefreshSearchResults()

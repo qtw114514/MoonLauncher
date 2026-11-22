@@ -3,7 +3,6 @@
         xmlns:vm="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
         xmlns:vmgame="clr-namespace:MoonLauncher.ViewModels.Game;assembly=MoonLauncher.ViewModels"
         xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
-        xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
         xmlns:vmsettings="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
         xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
         xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
@@ -28,7 +27,6 @@
     <DataTemplate DataType="vmgame:HomeViewModel"><views:HomeView /></DataTemplate>
     <DataTemplate DataType="vmgame:VersionsViewModel"><views:DownloadView /></DataTemplate>
     <DataTemplate DataType="vmcontent:ContentViewModel"><views:ContentView /></DataTemplate>
-    <DataTemplate DataType="vmaccounts:AccountsViewModel"><views:AccountsView /></DataTemplate>
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
     <DataTemplate DataType="vmmultiplayer:MultiplayerViewModel"><views:MultiplayerView /></DataTemplate>
@@ -550,50 +548,159 @@
       </Border>
     </Grid>
 
-    <!-- 账户管理弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding Settings.IsAccountDialogOpen}"
-          IsHitTestVisible="{Binding Settings.IsAccountDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog dl-dialog-sm" Width="440">
-        <Grid RowDefinitions="Auto,Auto,Auto">
+    <Grid x:Name="AccountManagerLayer" Classes="dl-layer" Classes.open="{Binding Accounts.IsManagerDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="560">
+        <Grid RowDefinitions="Auto,*,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.AccountDialogTitle}" />
-            <Button Classes="dl-x" Command="{Binding Settings.CloseAccountDialogCommand}">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Accounts.ManagerTitleLabel}" />
+            <Button Classes="dl-x" Command="{Binding Accounts.CloseManagerCommand}">
               <Path Data="{DynamicResource Icon.Close}" />
             </Button>
           </Grid>
           <Border Grid.Row="1" Classes="dl-dialog-body">
-            <StackPanel>
-              <ItemsControl ItemsSource="{Binding Settings.AccountOptions}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Classes="acct-opt" Classes.active="{Binding IsSelected}"
-                            Command="{Binding $parent[Window].DataContext.Settings.SelectAccountCommand}"
-                            CommandParameter="{Binding}">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="acct-opt-avatar" Classes.offline="{Binding IsOffline}"
-                                Classes.microsoft="{Binding IsMicrosoft}" Classes.yggdrasil="{Binding IsYggdrasil}">
-                          <TextBlock Classes="acct-opt-initial" Text="{Binding Initial}" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
-                          <TextBlock Classes="acct-opt-name" Text="{Binding Name}" />
-                          <TextBlock Classes="acct-opt-type" Text="{Binding TypeLabel}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Classes="acct-opt-current" Text="{Binding CurrentLabel}"
-                                   IsVisible="{Binding IsSelected}" />
+            <Grid RowDefinitions="Auto,Auto">
+              <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Accounts.Accounts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                        <Button Classes="acct-opt" HorizontalAlignment="Stretch"
+                                Command="{Binding $parent[Window].DataContext.Accounts.SelectAccountCommand}"
+                                CommandParameter="{Binding}">
+                          <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="acct-opt-avatar" Classes.offline="{Binding IsOffline}"
+                                    Classes.microsoft="{Binding IsMicrosoft}" Classes.yggdrasil="{Binding IsYggdrasil}">
+                              <Panel>
+                                <TextBlock Classes="acct-opt-initial" Text="{Binding Initial}"
+                                           IsVisible="{Binding HasAvatar, Converter={StaticResource BoolNotConverter}}" />
+                                <Image Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}"
+                                       IsVisible="{Binding HasAvatar}" Stretch="Fill" />
+                              </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
+                              <TextBlock Classes="acct-opt-name" Text="{Binding UserName}" />
+                              <TextBlock Classes="acct-opt-type" Text="{Binding TypeLabel}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="acct-opt-current" Margin="0,0,8,0"
+                                       Text="{Binding $parent[Window].DataContext.Accounts.CurrentLabel}"
+                                       IsVisible="{Binding IsCurrent}" />
+                          </Grid>
+                        </Button>
+                        <Button Grid.Column="1" Classes="acct-opt-del" Margin="6,0,0,0"
+                                Command="{Binding $parent[Window].DataContext.Accounts.DeleteAccountCommand}"
+                                CommandParameter="{Binding}">
+                          <Path Data="{DynamicResource Icon.Trash}" />
+                        </Button>
                       </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Classes="acct-dialog-note" Text="{Binding Settings.AccountDialogNote}" />
-              <TextBlock Classes="acct-dialog-empty" Text="{Binding Settings.AccountDialogEmpty}"
-                         IsVisible="{Binding Settings.HasAccountOptions, Converter={StaticResource BoolNotConverter}}" />
-            </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <StackPanel Grid.Row="1">
+                <TextBlock Classes="acct-dialog-note" Text="{Binding Accounts.ManagerNoteLabel}" />
+                <TextBlock Classes="acct-dialog-empty" Text="{Binding Accounts.EmptyHintLabel}"
+                           IsVisible="{Binding Accounts.Accounts.Count, Converter={StaticResource ZeroToBoolConverter}}" />
+              </StackPanel>
+            </Grid>
           </Border>
           <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Settings.AccountDialogDone}"
-                    Command="{Binding Settings.CloseAccountDialogCommand}" />
+            <Button Classes="dl-btn" Content="{Binding Accounts.AddAccountLabel}"
+                    Command="{Binding Accounts.OpenAddDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Accounts.DoneLabel}"
+                    Command="{Binding Accounts.CloseManagerCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="AddAccountLayer" Classes="dl-layer" Classes.open="{Binding Accounts.IsAddDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="620">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Accounts.AddDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Accounts.CloseAddDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Classes="dl-dialog-body">
+              <StackPanel>
+                <StackPanel Classes="dl-section">
+                  <TextBlock Classes="dl-section-title" Text="{Binding Accounts.AddTypeLabel}" />
+                  <WrapPanel>
+                    <Button Classes="dl-loader" Classes.active="{Binding Accounts.IsOfflineKind}"
+                            Content="{Binding Accounts.TypeOfflineLabel}"
+                            Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="offline" />
+                    <Button Classes="dl-loader" Classes.active="{Binding Accounts.IsMicrosoftKind}"
+                            Content="{Binding Accounts.TypeMicrosoftLabel}"
+                            Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="microsoft" />
+                    <Button Classes="dl-loader" Classes.active="{Binding Accounts.IsYggdrasilKind}"
+                            Content="{Binding Accounts.TypeYggdrasilLabel}"
+                            Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="yggdrasil" />
+                  </WrapPanel>
+                </StackPanel>
+
+                <StackPanel Classes="dl-section" IsVisible="{Binding Accounts.IsOfflineKind}">
+                  <TextBlock Classes="dl-field-label" Text="{Binding Accounts.OfflineNameLabel}" />
+                  <Border Classes="input-wrap">
+                    <TextBox Classes="dl-input" Height="36" Text="{Binding Accounts.OfflineName, Mode=TwoWay}" />
+                  </Border>
+                </StackPanel>
+
+                <StackPanel Classes="dl-section" IsVisible="{Binding Accounts.IsMicrosoftKind}">
+                  <Border Classes="st-note st-note-warn" IsVisible="{Binding Accounts.ShowMicrosoftGuide}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Data="{DynamicResource Icon.Info}" />
+                      <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Accounts.MicrosoftGuideText}"
+                                 Margin="7,0,0,0" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Spacing="6" IsVisible="{Binding Accounts.IsWaitingDeviceCode}">
+                    <TextBlock Classes="dl-field-label" Text="{Binding Accounts.DeviceCodeTitleLabel}" />
+                    <Border Classes="dl-targetbox">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="dl-code" Text="{Binding Accounts.ActiveDeviceCode.UserCode}" />
+                        <Button Grid.Column="1" Classes="dl-mini" Content="{Binding Accounts.OpenVerificationLabel}"
+                                Command="{Binding Accounts.OpenVerificationCommand}" />
+                      </Grid>
+                    </Border>
+                    <TextBlock Classes="dl-field-hint" Text="{Binding Accounts.DeviceCodeHintLabel}" />
+                    <TextBlock Classes="dl-field-hint" Text="{Binding Accounts.MicrosoftStatusText}" />
+                    <Button Classes="dl-btn" Content="{Binding Accounts.MicrosoftCancelLabel}" HorizontalAlignment="Left"
+                            Command="{Binding Accounts.CancelMicrosoftCommand}" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Classes="dl-section" IsVisible="{Binding Accounts.IsYggdrasilKind}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="dl-field-label" Text="{Binding Accounts.BaseUrlLabel}" />
+                    <Border Classes="input-wrap">
+                      <TextBox Classes="dl-input" Height="36" Text="{Binding Accounts.YggdrasilBaseUrl, Mode=TwoWay}" />
+                    </Border>
+                    <TextBlock Classes="dl-field-label" Text="{Binding Accounts.UserNameLabel}" />
+                    <Border Classes="input-wrap">
+                      <TextBox Classes="dl-input" Height="36" Text="{Binding Accounts.YggdrasilUserName, Mode=TwoWay}" />
+                    </Border>
+                    <TextBlock Classes="dl-field-label" Text="{Binding Accounts.PasswordLabel}" />
+                    <Border Classes="input-wrap">
+                      <TextBox Classes="dl-input" Height="36" PasswordChar="●"
+                               Text="{Binding Accounts.YggdrasilPassword, Mode=TwoWay}" />
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+
+                <TextBlock Classes="dl-field-error" Margin="0,10,0,0" Text="{Binding Accounts.AddErrorText}"
+                           IsVisible="{Binding Accounts.HasAddError}" />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Accounts.MicrosoftCancelLabel}"
+                    Command="{Binding Accounts.CloseAddDialogCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Accounts.AddConfirmLabel}"
+                    Command="{Binding Accounts.ConfirmAddCommand}" />
           </StackPanel>
         </Grid>
       </Border>

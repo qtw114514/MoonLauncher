@@ -11,6 +11,10 @@ namespace MoonLauncher.ViewModels.Accounts
     // 账户页编排：列表维护 + 离线/微软（设备代码）/外置三种添加流程
     public sealed class AccountsViewModel : LocalizedViewModelBase
     {
+        public const string AddKindOffline = "offline";
+        public const string AddKindMicrosoft = "microsoft";
+        public const string AddKindYggdrasil = "yggdrasil";
+
         private readonly AccountService _accounts;
         private readonly MicrosoftAuth _microsoftAuth;
         private readonly YggdrasilAuth _yggdrasilAuth;
@@ -32,6 +36,12 @@ namespace MoonLauncher.ViewModels.Accounts
         private string _microsoftStatusText = string.Empty;
         private string _statusText;
         private CancellationTokenSource _loginCts;
+        private bool _isManagerDialogOpen;
+        private bool _isAddDialogOpen;
+        private string _addKind = AddKindOffline;
+        private bool _hasAddError;
+        private string _addErrorText = string.Empty;
+        private bool _returnToManager;
 
         public AccountsViewModel(
             IUiDispatcher dispatcher,
@@ -93,6 +103,13 @@ namespace MoonLauncher.ViewModels.Accounts
             CancelMicrosoftCommand = new RelayCommand(CancelMicrosoftLogin, () => _isWaitingDeviceCode);
             OpenVerificationCommand = new RelayCommand(OpenVerificationPage, () => _activeDeviceCode != null);
             AddYggdrasilCommand = new AsyncRelayCommand(AddYggdrasilAsync, null);
+            OpenManagerCommand = new RelayCommand(OpenManager, null);
+            CloseManagerCommand = new RelayCommand(CloseManagerDialog, null);
+            OpenAddDialogCommand = new RelayCommand(OpenAddDialog, null);
+            CloseAddDialogCommand = new RelayCommand(CloseAddDialog, null);
+            SelectAddKindCommand = new RelayCommand(parameter => SelectAddKind(parameter as string), null);
+            ConfirmAddCommand = new AsyncRelayCommand(ConfirmAddAsync, () => !_isWaitingDeviceCode);
+            SelectAccountCommand = new RelayCommand(parameter => SelectedAccount = parameter as AccountRow, null);
 
             _statusText = L.App.StatusReady;
             _accounts.Store.Changed += OnStoreChanged;
@@ -110,6 +127,22 @@ namespace MoonLauncher.ViewModels.Accounts
         public RelayCommand OpenVerificationCommand { get; private set; }
 
         public AsyncRelayCommand AddYggdrasilCommand { get; private set; }
+
+        public RelayCommand OpenManagerCommand { get; private set; }
+
+        public RelayCommand CloseManagerCommand { get; private set; }
+
+        public RelayCommand OpenAddDialogCommand { get; private set; }
+
+        public RelayCommand CloseAddDialogCommand { get; private set; }
+
+        public RelayCommand SelectAddKindCommand { get; private set; }
+
+        public AsyncRelayCommand ConfirmAddCommand { get; private set; }
+
+        public RelayCommand SelectAccountCommand { get; private set; }
+
+        public Action<string> ToastRequested { get; set; }
 
         public string Title
         {
@@ -221,6 +254,120 @@ namespace MoonLauncher.ViewModels.Accounts
             get { return L.AccountsUi.YggdrasilAdd; }
         }
 
+        public string ManagerTitleLabel { get { return L.AccountsUi.ManagerTitle; } }
+        public string ManagerNoteLabel { get { return L.AccountsUi.ManagerNote; } }
+        public string AddAccountLabel { get { return L.AccountsUi.AddAccount; } }
+        public string AddDialogTitle { get { return L.AccountsUi.AddTitle; } }
+        public string AddTypeLabel { get { return L.AccountsUi.AddType; } }
+        public string TypeOfflineLabel { get { return L.AccountsUi.TypeOffline; } }
+        public string TypeMicrosoftLabel { get { return L.AccountsUi.TypeMicrosoft; } }
+        public string TypeYggdrasilLabel { get { return L.AccountsUi.TypeYggdrasil; } }
+        public string DoneLabel { get { return L.Ui.CommonDone; } }
+        public string CurrentLabel { get { return L.AccountsUi.Current; } }
+
+        public string AddConfirmLabel
+        {
+            get
+            {
+                if (AddKind == AddKindMicrosoft)
+                {
+                    return L.AccountsUi.AddConfirmMicrosoft;
+                }
+
+                if (AddKind == AddKindYggdrasil)
+                {
+                    return L.AccountsUi.AddConfirmYggdrasil;
+                }
+
+                return L.AccountsUi.AddConfirm;
+            }
+        }
+
+        public bool IsManagerDialogOpen
+        {
+            get { return _isManagerDialogOpen; }
+            private set
+            {
+                if (_isManagerDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isManagerDialogOpen = value;
+                RaisePropertyChanged("IsManagerDialogOpen");
+            }
+        }
+
+        public bool IsAddDialogOpen
+        {
+            get { return _isAddDialogOpen; }
+            private set
+            {
+                if (_isAddDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isAddDialogOpen = value;
+                RaisePropertyChanged("IsAddDialogOpen");
+            }
+        }
+
+        public string AddKind
+        {
+            get { return _addKind; }
+            private set
+            {
+                if (_addKind == value)
+                {
+                    return;
+                }
+
+                _addKind = value;
+                RaisePropertyChanged("AddKind");
+                RaisePropertyChanged("IsOfflineKind");
+                RaisePropertyChanged("IsMicrosoftKind");
+                RaisePropertyChanged("IsYggdrasilKind");
+                RaisePropertyChanged("AddConfirmLabel");
+            }
+        }
+
+        public bool IsOfflineKind { get { return _addKind == AddKindOffline; } }
+
+        public bool IsMicrosoftKind { get { return _addKind == AddKindMicrosoft; } }
+
+        public bool IsYggdrasilKind { get { return _addKind == AddKindYggdrasil; } }
+
+        public bool HasAddError
+        {
+            get { return _hasAddError; }
+            private set
+            {
+                if (_hasAddError == value)
+                {
+                    return;
+                }
+
+                _hasAddError = value;
+                RaisePropertyChanged("HasAddError");
+            }
+        }
+
+        public string AddErrorText
+        {
+            get { return _addErrorText; }
+            private set
+            {
+                if (_addErrorText == value)
+                {
+                    return;
+                }
+
+                _addErrorText = value;
+                RaisePropertyChanged("AddErrorText");
+            }
+        }
+
         public IList<AccountRow> Accounts
         {
             get { return _accountsList; }
@@ -241,6 +388,11 @@ namespace MoonLauncher.ViewModels.Accounts
                 if (!_syncingSelection)
                 {
                     _accounts.SelectedAccount = value == null ? null : value.Account;
+                    UpdateCurrentFlags();
+                    if (value != null)
+                    {
+                        Notify(string.Format(L.AccountsUi.Switched, value.UserName));
+                    }
                 }
             }
         }
@@ -335,6 +487,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 RaisePropertyChanged("IsWaitingDeviceCode");
                 AddMicrosoftCommand.RaiseCanExecuteChanged();
                 CancelMicrosoftCommand.RaiseCanExecuteChanged();
+                ConfirmAddCommand.RaiseCanExecuteChanged();
             }
         }
 
@@ -384,12 +537,58 @@ namespace MoonLauncher.ViewModels.Accounts
             }
         }
 
+        public void OpenManager()
+        {
+            RefreshAccounts();
+            IsManagerDialogOpen = true;
+        }
+
+        public void CloseManagerDialog()
+        {
+            IsManagerDialogOpen = false;
+        }
+
+        public void OpenAddDialog()
+        {
+            OfflineName = string.Empty;
+            YggdrasilPassword = string.Empty;
+            ShowMicrosoftGuide = false;
+            HasAddError = false;
+            AddErrorText = string.Empty;
+            AddKind = AddKindOffline;
+            _returnToManager = IsManagerDialogOpen;
+            IsManagerDialogOpen = false;
+            IsAddDialogOpen = true;
+        }
+
+        public void CloseAddDialog()
+        {
+            if (_isWaitingDeviceCode)
+            {
+                CancelMicrosoftLogin();
+            }
+
+            IsAddDialogOpen = false;
+            if (_returnToManager)
+            {
+                IsManagerDialogOpen = true;
+            }
+        }
+
         public async Task AddOfflineAsync()
         {
             string name = (_offlineName ?? string.Empty).Trim();
             if (!OfflineAccount.IsValidName(name))
             {
-                await ShowError(L.Accounts.Offline.InvalidName).ConfigureAwait(false);
+                if (IsAddDialogOpen)
+                {
+                    ShowAddError(L.Accounts.Offline.InvalidName);
+                }
+                else
+                {
+                    await ShowError(L.Accounts.Offline.InvalidName).ConfigureAwait(false);
+                }
+
                 return;
             }
 
@@ -399,12 +598,25 @@ namespace MoonLauncher.ViewModels.Accounts
             }
             catch (Exception ex)
             {
-                await ShowError(ex.Message).ConfigureAwait(false);
+                if (IsAddDialogOpen)
+                {
+                    ShowAddError(ex.Message);
+                }
+                else
+                {
+                    await ShowError(ex.Message).ConfigureAwait(false);
+                }
+
                 return;
             }
 
             OfflineName = string.Empty;
             StatusText = string.Format(L.AccountsUi.Added, name);
+            Notify(StatusText);
+            if (IsAddDialogOpen)
+            {
+                CloseAddDialog();
+            }
         }
 
         public async Task AddMicrosoftAsync()
@@ -414,6 +626,8 @@ namespace MoonLauncher.ViewModels.Accounts
                 return;
             }
 
+            HasAddError = false;
+            AddErrorText = string.Empty;
             string clientId = _accounts.MicrosoftClientId;
             if (clientId.Length == 0)
             {
@@ -425,6 +639,7 @@ namespace MoonLauncher.ViewModels.Accounts
             IsWaitingDeviceCode = true;
             MicrosoftStatusText = string.Empty;
             _loginCts = new CancellationTokenSource();
+            bool added = false;
             try
             {
                 DeviceCode code = await _microsoftAuth.BeginAsync(clientId, _loginCts.Token).ConfigureAwait(false);
@@ -433,6 +648,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 MicrosoftAccount account = await _microsoftAuth.CompleteAsync(code, status, _loginCts.Token).ConfigureAwait(false);
                 _accounts.Store.Add(account);
                 StatusText = string.Format(L.AccountsUi.Added, account.UserName);
+                added = true;
             }
             catch (OperationCanceledException)
             {
@@ -441,6 +657,10 @@ namespace MoonLauncher.ViewModels.Accounts
             {
                 // AccountAuthException.Message 已是面向用户的词条
                 StatusText = ex.Message;
+                if (IsAddDialogOpen)
+                {
+                    ShowAddError(ex.Message);
+                }
             }
             finally
             {
@@ -448,6 +668,15 @@ namespace MoonLauncher.ViewModels.Accounts
                 ActiveDeviceCode = null;
                 MicrosoftStatusText = string.Empty;
                 IsWaitingDeviceCode = false;
+            }
+
+            if (added)
+            {
+                Notify(StatusText);
+                if (IsAddDialogOpen)
+                {
+                    CloseAddDialog();
+                }
             }
         }
 
@@ -457,20 +686,85 @@ namespace MoonLauncher.ViewModels.Accounts
             string userName = (_yggdrasilUserName ?? string.Empty).Trim();
             if (baseUrl.Length == 0 || userName.Length == 0 || string.IsNullOrEmpty(_yggdrasilPassword))
             {
-                await ShowError(L.Accounts.Yggdrasil.EmptyInput).ConfigureAwait(false);
+                if (IsAddDialogOpen)
+                {
+                    ShowAddError(L.Accounts.Yggdrasil.EmptyInput);
+                }
+                else
+                {
+                    await ShowError(L.Accounts.Yggdrasil.EmptyInput).ConfigureAwait(false);
+                }
+
                 return;
             }
 
+            HasAddError = false;
+            AddErrorText = string.Empty;
             try
             {
                 YggdrasilAccount account = await _yggdrasilAuth.LoginAsync(baseUrl, userName, _yggdrasilPassword, CancellationToken.None).ConfigureAwait(false);
                 YggdrasilPassword = string.Empty;
                 _accounts.Store.Add(account);
                 StatusText = string.Format(L.AccountsUi.Added, account.UserName);
+                Notify(StatusText);
+                if (IsAddDialogOpen)
+                {
+                    CloseAddDialog();
+                }
             }
             catch (Exception ex)
             {
-                await ShowError(ex.Message).ConfigureAwait(false);
+                if (IsAddDialogOpen)
+                {
+                    ShowAddError(ex.Message);
+                }
+                else
+                {
+                    await ShowError(ex.Message).ConfigureAwait(false);
+                }
+            }
+        }
+
+        public Task ConfirmAddAsync()
+        {
+            if (AddKind == AddKindMicrosoft)
+            {
+                return AddMicrosoftAsync();
+            }
+
+            if (AddKind == AddKindYggdrasil)
+            {
+                return AddYggdrasilAsync();
+            }
+
+            return AddOfflineAsync();
+        }
+
+        private void SelectAddKind(string kind)
+        {
+            if (string.IsNullOrEmpty(kind))
+            {
+                return;
+            }
+
+            HasAddError = false;
+            AddErrorText = string.Empty;
+            ShowMicrosoftGuide = false;
+            AddKind = kind;
+        }
+
+        private void ShowAddError(string message)
+        {
+            AddErrorText = message;
+            HasAddError = true;
+        }
+
+        private void Notify(string message)
+        {
+            var handler = ToastRequested;
+            if (handler != null && !string.IsNullOrEmpty(message))
+            {
+                handler(message);
             }
         }
 
@@ -490,6 +784,7 @@ namespace MoonLauncher.ViewModels.Accounts
             if (_accounts.Store.Remove(row.Account.Id))
             {
                 StatusText = string.Format(L.AccountsUi.Removed, row.UserName);
+                Notify(StatusText);
             }
         }
 
@@ -517,6 +812,17 @@ namespace MoonLauncher.ViewModels.Accounts
             RaisePropertyChanged("UserNameLabel");
             RaisePropertyChanged("PasswordLabel");
             RaisePropertyChanged("YggdrasilAddLabel");
+            RaisePropertyChanged("ManagerTitleLabel");
+            RaisePropertyChanged("ManagerNoteLabel");
+            RaisePropertyChanged("AddAccountLabel");
+            RaisePropertyChanged("AddDialogTitle");
+            RaisePropertyChanged("AddTypeLabel");
+            RaisePropertyChanged("TypeOfflineLabel");
+            RaisePropertyChanged("TypeMicrosoftLabel");
+            RaisePropertyChanged("TypeYggdrasilLabel");
+            RaisePropertyChanged("DoneLabel");
+            RaisePropertyChanged("CurrentLabel");
+            RaisePropertyChanged("AddConfirmLabel");
             RaisePropertyChanged("StatusText");
             RefreshAccounts();
         }
@@ -558,9 +864,20 @@ namespace MoonLauncher.ViewModels.Accounts
                 _syncingSelection = false;
             }
 
+            UpdateCurrentFlags();
             for (int i = 0; i < rows.Count; i++)
             {
                 Task load = LoadAvatarAsync(rows[i]);
+            }
+        }
+
+        private void UpdateCurrentFlags()
+        {
+            IAccount selected = _accounts.SelectedAccount;
+            for (int i = 0; i < _accountsList.Count; i++)
+            {
+                _accountsList[i].SetCurrent(selected != null
+                    && string.Equals(_accountsList[i].Account.Id, selected.Id, StringComparison.Ordinal));
             }
         }
 
@@ -611,6 +928,7 @@ namespace MoonLauncher.ViewModels.Accounts
         public sealed class AccountRow : ViewModelBase
         {
             private byte[] _avatar;
+            private bool _isCurrent;
 
             internal AccountRow(IAccount account)
             {
@@ -648,6 +966,37 @@ namespace MoonLauncher.ViewModels.Accounts
             }
 
             public bool NeedsRelogin { get; private set; }
+
+            public bool IsCurrent
+            {
+                get { return _isCurrent; }
+            }
+
+            public void SetCurrent(bool current)
+            {
+                if (_isCurrent == current)
+                {
+                    return;
+                }
+
+                _isCurrent = current;
+                RaisePropertyChanged("IsCurrent");
+            }
+
+            public bool IsOffline { get { return Account.Kind == AccountKind.Offline; } }
+
+            public bool IsMicrosoft { get { return Account.Kind == AccountKind.Microsoft; } }
+
+            public bool IsYggdrasil { get { return Account.Kind == AccountKind.Yggdrasil; } }
+
+            public string Initial
+            {
+                get
+                {
+                    string name = Account.UserName;
+                    return string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1).ToUpperInvariant();
+                }
+            }
 
             public byte[] Avatar
             {

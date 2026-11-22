@@ -182,6 +182,91 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void ManagerDialogListsAccountsAndMarksCurrent()
+        {
+            _store.Add(new OfflineAccount("Steve"));
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+
+            viewModel.OpenManagerCommand.Execute(null);
+
+            Assert.True(viewModel.IsManagerDialogOpen);
+            Assert.Single(viewModel.Accounts);
+            Assert.True(viewModel.Accounts[0].IsCurrent);
+
+            viewModel.CloseManagerCommand.Execute(null);
+
+            Assert.False(viewModel.IsManagerDialogOpen);
+        }
+
+        [Fact]
+        public async Task AddDialogOfflineFlowClosesAndNotifies()
+        {
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+            viewModel.OpenAddDialogCommand.Execute(null);
+            viewModel.OfflineName = "Steve";
+
+            await viewModel.ConfirmAddAsync();
+
+            Assert.False(viewModel.IsAddDialogOpen);
+            Assert.Single(_store.List());
+            Assert.Equal(string.Format(L.AccountsUi.Added, "Steve"), toast);
+        }
+
+        [Fact]
+        public async Task AddDialogInvalidNameShowsInlineError()
+        {
+            var dialogs = new FakeDialogService();
+            AccountsViewModel viewModel = CreateViewModel(dialogs, new FakeAccountHttp());
+            viewModel.OpenAddDialogCommand.Execute(null);
+            viewModel.OfflineName = "bad name";
+
+            await viewModel.AddOfflineAsync();
+
+            Assert.True(viewModel.IsAddDialogOpen);
+            Assert.True(viewModel.HasAddError);
+            Assert.Equal(L.Accounts.Offline.InvalidName, viewModel.AddErrorText);
+            Assert.Empty(dialogs.Messages);
+            Assert.Empty(_store.List());
+        }
+
+        [Fact]
+        public void AddDialogKindSwitchesConfirmLabel()
+        {
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+            viewModel.OpenAddDialogCommand.Execute(null);
+
+            Assert.True(viewModel.IsOfflineKind);
+            Assert.Equal(L.AccountsUi.AddConfirm, viewModel.AddConfirmLabel);
+
+            viewModel.SelectAddKindCommand.Execute(AccountsViewModel.AddKindMicrosoft);
+
+            Assert.True(viewModel.IsMicrosoftKind);
+            Assert.Equal(L.AccountsUi.AddConfirmMicrosoft, viewModel.AddConfirmLabel);
+
+            viewModel.SelectAddKindCommand.Execute(AccountsViewModel.AddKindYggdrasil);
+
+            Assert.True(viewModel.IsYggdrasilKind);
+            Assert.Equal(L.AccountsUi.AddConfirmYggdrasil, viewModel.AddConfirmLabel);
+        }
+
+        [Fact]
+        public void SwitchingSelectedAccountNotifies()
+        {
+            _store.Add(new OfflineAccount("Steve"));
+            _store.Add(new OfflineAccount("Alex"));
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+
+            viewModel.SelectAccountCommand.Execute(viewModel.Accounts[1]);
+
+            Assert.Equal(string.Format(L.AccountsUi.Switched, "Alex"), toast);
+            Assert.Equal("Alex", _accountService.SelectedAccount.UserName);
+        }
+
+        [Fact]
         public async Task DeleteConfirmedRemovesAccount()
         {
             _store.Add(new OfflineAccount("Steve"));

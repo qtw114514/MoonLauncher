@@ -168,16 +168,7 @@
         "title": "Account management",
         "manage": "Manage accounts",
         "lead": "Add, switch, or remove Microsoft, offline and third-party accounts. The launch page shows the current account immediately.",
-        "none": "Not signed in",
-        "dialogTitle": "Manage accounts",
-        "dialogNote": "The home page and multiplayer use the selected account.",
-        "dialogEmpty": "No accounts yet.",
-        "current": "Current",
-        "newTitle": "New account",
-        "newNameLabel": "Player name",
-        "newNamePlaceholder": "Enter player name",
-        "newHint": "Offline accounts work for single player and LAN games.",
-        "newConfirm": "Create"
+        "none": "Not signed in"
       },
       "api": {
         "clientIdHint": "Paste the Azure app’s client ID. If unsure, leave it empty; offline and third-party accounts still work.",
@@ -363,7 +354,20 @@
     "baseUrl": "Authentication server URL",
     "userName": "Account",
     "password": "Password",
-    "yggdrasilAdd": "Sign in"
+    "yggdrasilAdd": "Sign in",
+    "managerTitle": "Accounts",
+    "managerNote": "The account card on the launch page updates after switching.",
+    "addAccount": "Add account",
+    "addTitle": "Add account",
+    "addType": "Sign-in method",
+    "typeOffline": "Offline",
+    "typeMicrosoft": "Microsoft",
+    "typeYggdrasil": "Third-party",
+    "addConfirm": "Add",
+    "addConfirmMicrosoft": "Sign in",
+    "addConfirmYggdrasil": "Sign in",
+    "switched": "Switched account: {0}",
+    "current": "Current"
   },
   "content": {
     "search": {

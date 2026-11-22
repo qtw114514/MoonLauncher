@@ -803,6 +803,13 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
   </Style>
+  <Style Selector="TextBlock.dl-code">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="LetterSpacing" Value="2" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="TextBlock.dl-switch-label">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="LetterSpacing" Value="0.1" />

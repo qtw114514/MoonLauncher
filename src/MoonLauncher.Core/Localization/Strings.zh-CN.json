@@ -168,16 +168,7 @@
         "title": "账户管理",
         "manage": "管理账户",
         "lead": "添加、切换或移除微软正版、离线及外置登录账户。切换后启动页会同步显示当前账户。",
-        "none": "未登录",
-        "dialogTitle": "账户管理",
-        "dialogNote": "切换账户后，启动页与联机将使用新账户。",
-        "dialogEmpty": "还没有账户。",
-        "current": "当前",
-        "newTitle": "新建账号",
-        "newNameLabel": "游戏名",
-        "newNamePlaceholder": "输入游戏名",
-        "newHint": "离线账户仅用于单机与局域网联机。",
-        "newConfirm": "创建"
+        "none": "未登录"
       },
       "api": {
         "clientIdHint": "填写 Azure 应用的 Client ID；不确定时留空即可，仍可使用离线账户或外置登录。",
@@ -363,7 +354,20 @@
     "baseUrl": "认证服务器地址",
     "userName": "账号",
     "password": "密码",
-    "yggdrasilAdd": "登录"
+    "yggdrasilAdd": "登录",
+    "managerTitle": "账户管理",
+    "managerNote": "切换账户后，启动页的账户卡片会同步更新。",
+    "addAccount": "添加账户",
+    "addTitle": "添加账户",
+    "addType": "登录方式",
+    "typeOffline": "离线登录",
+    "typeMicrosoft": "微软正版",
+    "typeYggdrasil": "外置登录",
+    "addConfirm": "添加",
+    "addConfirmMicrosoft": "开始登录",
+    "addConfirmYggdrasil": "登录",
+    "switched": "已切换账户：{0}",
+    "current": "当前"
   },
   "content": {
     "search": {

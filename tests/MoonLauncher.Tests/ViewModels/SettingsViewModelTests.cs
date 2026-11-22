@@ -76,24 +76,6 @@ namespace MoonLauncher.Tests.ViewModels
 
 
         [Fact]
-        public void AccountDialogOpensAndClosesWithoutAccountService()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var viewModel = CreateViewModel(settings);
-
-            viewModel.OpenAccountDialogCommand.Execute(null);
-
-            Assert.True(viewModel.IsAccountDialogOpen);
-            Assert.Empty(viewModel.AccountOptions);
-            Assert.False(viewModel.HasAccountOptions);
-
-            viewModel.CloseAccountDialogCommand.Execute(null);
-
-            Assert.False(viewModel.IsAccountDialogOpen);
-        }
-
-
-        [Fact]
         public void MirrorDialogRejectsInvalidUrl()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
@@ -188,41 +170,6 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("https://mirror.example.com/", stored[0].Url);
         }
 
-
-        [Fact]
-        public void NewAccountDialogCreatesOfflineAccount()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
-            var service = new AccountService(store, settings);
-            var viewModel = CreateViewModel(settings, service);
-            viewModel.OpenNewAccountDialogCommand.Execute(null);
-            viewModel.NewAccountName = "Steve";
-
-            viewModel.ConfirmNewAccountCommand.Execute(null);
-
-            Assert.False(viewModel.IsNewAccountDialogOpen);
-            Assert.Single(store.List());
-            Assert.Equal("Steve", service.SelectedAccount.UserName);
-            Assert.Single(viewModel.AccountOptions);
-        }
-
-        [Fact]
-        public void NewAccountDialogRejectsInvalidName()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
-            var service = new AccountService(store, settings);
-            var viewModel = CreateViewModel(settings, service);
-            viewModel.OpenNewAccountDialogCommand.Execute(null);
-            viewModel.NewAccountName = "bad name";
-
-            viewModel.ConfirmNewAccountCommand.Execute(null);
-
-            Assert.True(viewModel.IsNewAccountDialogOpen);
-            Assert.True(viewModel.HasNewAccountError);
-            Assert.Empty(store.List());
-        }
 
         private SettingsViewModel CreateViewModel(CoreSettings settings, AccountService accounts = null)
         {

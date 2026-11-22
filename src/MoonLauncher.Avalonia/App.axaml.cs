@@ -110,6 +110,17 @@ namespace MoonLauncher.Avalonia
             var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
+            var mainViewModel = new MainViewModel(dispatcher, navigation);
+            var accounts = new AccountsViewModel(
+                dispatcher,
+                accountService,
+                microsoftAuth,
+                yggdrasilAuth,
+                avatarService,
+                imageDecoder,
+                shell,
+                dialogs);
+            mainViewModel.AttachAccounts(accounts);
             var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService();
             var mainViewModel = new MainViewModel(dispatcher, navigation);
             var accounts = new AccountsViewModel(
@@ -176,15 +187,6 @@ namespace MoonLauncher.Avalonia
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
             mainViewModel.RegisterPage(PageKeys.Content, () => content);
 
-            mainViewModel.RegisterPage(PageKeys.Accounts, () => new AccountsViewModel(
-                dispatcher,
-                accountService,
-                microsoftAuth,
-                yggdrasilAuth,
-                avatarService,
-                imageDecoder,
-                shell,
-                dialogs));
 
             mainViewModel.RegisterPage(PageKeys.Settings, () =>
             {

@@ -148,6 +148,71 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "accountsUi.yggdrasilAdd"); }
             }
+
+            public static string ManagerTitle
+            {
+                get { return Localizer.Get(_culture, "accountsUi.managerTitle"); }
+            }
+
+            public static string ManagerNote
+            {
+                get { return Localizer.Get(_culture, "accountsUi.managerNote"); }
+            }
+
+            public static string AddAccount
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addAccount"); }
+            }
+
+            public static string AddTitle
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addTitle"); }
+            }
+
+            public static string AddType
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addType"); }
+            }
+
+            public static string TypeOffline
+            {
+                get { return Localizer.Get(_culture, "accountsUi.typeOffline"); }
+            }
+
+            public static string TypeMicrosoft
+            {
+                get { return Localizer.Get(_culture, "accountsUi.typeMicrosoft"); }
+            }
+
+            public static string TypeYggdrasil
+            {
+                get { return Localizer.Get(_culture, "accountsUi.typeYggdrasil"); }
+            }
+
+            public static string AddConfirm
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addConfirm"); }
+            }
+
+            public static string AddConfirmMicrosoft
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addConfirmMicrosoft"); }
+            }
+
+            public static string AddConfirmYggdrasil
+            {
+                get { return Localizer.Get(_culture, "accountsUi.addConfirmYggdrasil"); }
+            }
+
+            public static string Switched
+            {
+                get { return Localizer.Get(_culture, "accountsUi.switched"); }
+            }
+
+            public static string Current
+            {
+                get { return Localizer.Get(_culture, "accountsUi.current"); }
+            }
         }
     }
 }

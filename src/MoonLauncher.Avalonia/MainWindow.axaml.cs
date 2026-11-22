@@ -120,6 +120,7 @@ namespace MoonLauncher.Avalonia
             SubscribeDialogSource(viewModel.Content);
             SubscribeDialogSource(viewModel.More);
             SubscribeDialogSource(viewModel.Settings);
+            SubscribeDialogSource(viewModel.Accounts);
         }
 
         private void OnMainViewModelPropertyChanged(object sender, PropertyChangedEventArgs args)
@@ -129,7 +130,11 @@ namespace MoonLauncher.Avalonia
                 return;
             }
 
-            if (args.PropertyName == "Download")
+            if (args.PropertyName == "Accounts")
+            {
+                SubscribeDialogSource(_dialogMain.Accounts);
+            }
+            else if (args.PropertyName == "Download")
             {
                 SubscribeDialogSource(_dialogMain.Download);
             }
@@ -200,8 +205,10 @@ namespace MoonLauncher.Avalonia
                     return "LogLayer";
                 case "IsSourcesDialogOpen":
                     return "SourcesLayer";
-                case "IsAccountDialogOpen":
-                    return "AccountLayer";
+                case "IsManagerDialogOpen":
+                    return "AccountManagerLayer";
+                case "IsAddDialogOpen":
+                    return "AddAccountLayer";
                 case "IsMirrorDialogOpen":
                     return "MirrorLayer";
                 default:
@@ -572,10 +579,17 @@ namespace MoonLauncher.Avalonia
                     }
 
                     break;
-                case "AccountLayer":
-                    if (viewModel.Settings != null)
+                case "AccountManagerLayer":
+                    if (viewModel.Accounts != null)
                     {
-                        viewModel.Settings.CloseAccountDialog();
+                        viewModel.Accounts.CloseManagerDialog();
+                    }
+
+                    break;
+                case "AddAccountLayer":
+                    if (viewModel.Accounts != null)
+                    {
+                        viewModel.Accounts.CloseAddDialog();
                     }
 
                     break;
