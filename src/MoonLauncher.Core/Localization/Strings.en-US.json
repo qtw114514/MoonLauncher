@@ -326,7 +326,8 @@
     "dialogOptiFineLabel": "Also install OptiFine",
     "installStarted": "Install started: {0}",
     "instanceTitle": "Instance settings",
-    "launchSettings": "Launch settings"
+    "launchSettings": "Launch settings",
+    "installBusy": "A version is installing. Wait for it to finish before launching"
   },
   "accountsUi": {
     "title": "Accounts",

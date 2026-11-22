@@ -60,6 +60,20 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task LaunchWhileInstallingShowsBusyMessage()
+        {
+            var dialogs = new FakeDialogService();
+            HomeViewModel viewModel = CreateViewModel(dialogs, new FakeFilePickerService(), installVersion: true);
+            viewModel.IsInstallInProgress = () => true;
+
+            await viewModel.LaunchAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Equal(L.Versions.InstallBusy, shown.Item2);
+            Assert.False(viewModel.IsLaunching);
+        }
+
+        [Fact]
         public async Task LaunchWithoutAccountShowsEntry()
         {
             var dialogs = new FakeDialogService();

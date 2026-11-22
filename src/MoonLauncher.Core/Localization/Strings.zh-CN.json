@@ -326,7 +326,8 @@
     "dialogOptiFineLabel": "同时安装 OptiFine",
     "installStarted": "已开始安装：{0}",
     "instanceTitle": "实例设置",
-    "launchSettings": "启动设置"
+    "launchSettings": "启动设置",
+    "installBusy": "版本正在安装，请等待安装完成后再启动"
   },
   "accountsUi": {
     "title": "账户",

@@ -178,6 +178,7 @@ namespace MoonLauncher.Avalonia
                 dialogs,
                 shell,
                 taskService);
+            home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
             mainViewModel.AttachContent(content);
             versions.SelectSection("game");

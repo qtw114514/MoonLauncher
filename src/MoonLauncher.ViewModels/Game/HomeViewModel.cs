@@ -165,6 +165,8 @@ namespace MoonLauncher.ViewModels.Game
 
         public Action<string> AfterLaunchRequested { get; set; }
 
+        public Func<bool> IsInstallInProgress { get; set; }
+
         public RelayCommand NewAccountCommand { get; private set; }
 
         public RelayCommand OpenVersionSettingsCommand { get; private set; }
@@ -664,6 +666,12 @@ namespace MoonLauncher.ViewModels.Game
         {
             if (IsLaunching)
             {
+                return;
+            }
+
+            if (IsInstallInProgress != null && IsInstallInProgress())
+            {
+                await ShowError(L.Versions.InstallBusy).ConfigureAwait(false);
                 return;
             }
 
