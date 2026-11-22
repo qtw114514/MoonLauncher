@@ -3,7 +3,7 @@ using System.IO;
 
 namespace MoonLauncher.Core.Platform
 {
-    // 数据目录约定见任务一第 9 条：游戏文件固定放程序旁的 .minecraft
+    // 数据目录约定：游戏文件固定放程序旁的 .minecraft
     public static class AppPaths
     {
         public static string BaseDir

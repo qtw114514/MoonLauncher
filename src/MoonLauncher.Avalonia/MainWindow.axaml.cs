@@ -291,7 +291,7 @@ namespace MoonLauncher.Avalonia
             }
         }
 
-        // 设计稿展示 ⌘K；Windows/Linux 保留 Ctrl+K
+        // macOS 用 ⌘K；Windows/Linux 保留 Ctrl+K
         private void EnsurePlatformShortcuts(MainViewModel viewModel)
         {
             if (!MoonLauncher.Core.Platform.PlatformInfo.IsMac)

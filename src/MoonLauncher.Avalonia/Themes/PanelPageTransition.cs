@@ -10,7 +10,7 @@ using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Themes
 {
-    // 面板切入：下移 7px 淡入，对应设计稿 panel-in 关键帧
+    // 面板切入：下移 7px 淡入
     public sealed class PanelPageTransition : IPageTransition
     {
         private readonly TimeSpan _duration =

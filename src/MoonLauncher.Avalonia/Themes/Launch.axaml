@@ -405,7 +405,7 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- 首页卡片（小组件沿用设计稿卡片造型） -->
+  <!-- 首页卡片 -->
   <Style Selector="Border.widget-card">
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsCard}" />
     <Setter Property="Background" Value="{DynamicResource Brush.WidgetBackground}" />

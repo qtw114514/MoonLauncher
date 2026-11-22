@@ -11,7 +11,7 @@ namespace MoonLauncher.Core.Http
     // 多路竞速：前一个源 StaggerMilliseconds 内没开始传输就并发下一个，谁先开流用谁
     public sealed class RacingDownloader
     {
-        // 2.5s 竞速间隔来自产品需求（任务一第 7 条）
+        // 2.5s 竞速间隔来自产品需求
         public const int StaggerMilliseconds = 2500;
 
         public delegate Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken);
