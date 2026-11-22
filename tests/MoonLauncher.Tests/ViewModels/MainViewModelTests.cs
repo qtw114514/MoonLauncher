@@ -130,16 +130,15 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void ShellHasFiveIndexNavigationEntries()
+        public void ShellHasFourIndexNavigationEntries()
         {
             var viewModel = new MainViewModel(new InlineDispatcher(), new FakeNavigation());
 
-            Assert.Equal(5, viewModel.NavItems.Count);
+            Assert.Equal(4, viewModel.NavItems.Count);
             Assert.Equal(PageKeys.Home, viewModel.NavItems[0].Key);
             Assert.Equal(PageKeys.Download, viewModel.NavItems[1].Key);
-            Assert.Equal(PageKeys.Multiplayer, viewModel.NavItems[2].Key);
-            Assert.Equal(PageKeys.Settings, viewModel.NavItems[3].Key);
-            Assert.Equal(PageKeys.More, viewModel.NavItems[4].Key);
+            Assert.Equal(PageKeys.Settings, viewModel.NavItems[2].Key);
+            Assert.Equal(PageKeys.More, viewModel.NavItems[3].Key);
         }
 
         [Fact]

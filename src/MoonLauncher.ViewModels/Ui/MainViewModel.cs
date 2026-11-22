@@ -72,7 +72,7 @@ namespace MoonLauncher.ViewModels.Ui
             {
                 new NavigationEntry(PageKeys.Home, () => L.Ui.NavHome, NavigateFromEntry),
                 new NavigationEntry(PageKeys.Download, () => L.Ui.NavDownload, NavigateFromEntry),
-                new NavigationEntry(PageKeys.Multiplayer, () => L.Ui.NavMultiplayer, NavigateFromEntry),
+                // 联机功能未就绪，先不挂导航
                 new NavigationEntry(PageKeys.Settings, () => L.Ui.NavSettings, NavigateFromEntry),
                 new NavigationEntry(PageKeys.More, () => L.Ui.NavMore, NavigateFromEntry),
             };
@@ -462,7 +462,6 @@ namespace MoonLauncher.ViewModels.Ui
                 new GlobalSearchEntry(PageKeys.Home, null, () => L.Ui.HomeLaunch, () => L.Ui.SearchLaunchHint),
                 new GlobalSearchEntry(PageKeys.Download, "game", () => L.Ui.NavDownload, () => L.Ui.SearchDownloadHint),
                 new GlobalSearchEntry(PageKeys.Download, "mod", () => L.Ui.NavContent, () => L.Ui.SearchDownloadHint),
-                new GlobalSearchEntry(PageKeys.Multiplayer, "taoware", () => L.Ui.NavMultiplayer, () => L.Ui.NavMultiplayer),
                 new GlobalSearchEntry(PageKeys.Settings, "sec-launch", () => L.Ui.SettingsLaunch, () => L.Ui.SearchSettingsHint),
                 new GlobalSearchEntry(PageKeys.Settings, "sec-download", () => L.Ui.SettingsDownload, () => L.Ui.SearchSettingsHint),
                 new GlobalSearchEntry(PageKeys.Settings, "sec-account", () => L.Ui.SettingsAccounts, () => L.Ui.SearchSettingsHint),
