@@ -424,6 +424,7 @@ namespace MoonLauncher.Core.Game
                 { "auth_uuid", session.Uuid },
                 { "auth_access_token", session.AccessToken },
                 { "auth_xuid", session.Xuid ?? string.Empty },
+                { "clientid", "moonlauncher" },
                 { "user_type", session.UserType },
                 { "user_properties", "{}" },
                 { "version_type", info.Type },

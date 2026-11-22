@@ -280,6 +280,23 @@ namespace MoonLauncher.Tests.Game
 
 
         [Fact]
+        public void ModernArgumentsSubstituteClientIdPlaceholder()
+        {
+            string json = "{"
+                + "\"id\":\"26.3\",\"type\":\"release\",\"mainClass\":\"MainClass\","
+                + "\"arguments\":{\"jvm\":[\"-Djava.library.path=${natives_directory}\",\"--clientId\",\"${clientid}\"],"
+                + "\"game\":[\"--username\",\"${auth_player_name}\"]},"
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("26.3", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new FakeSession(), new LaunchOptions());
+
+            Assert.DoesNotContain("${clientid}", args);
+            Assert.Contains("moonlauncher", args);
+        }
+
+        [Fact]
         public void BuildArgumentsIncludesCustomTitleAndExtraArgs()
         {
             string json = "{"
