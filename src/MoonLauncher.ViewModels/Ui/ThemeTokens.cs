@@ -334,6 +334,8 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorMirrorTagBackground = "#0F93A7FF";
         public const string ColorMirrorTagBorder = "#2993A7FF";
         public const string ColorMirrorTagText = "#FF9FB0FF";
+        public const string ColorNoteStrong = "#FFCBD6F5";
+        public const string ColorToastWarn = "#FFD9B45F";
         public const string ColorNoBlurTopbar = "#F708090D";
         public const string ColorNoBlurDialog = "#FE10131B";
         public const string ColorNoBlurDrawer = "#FE0B0D13";

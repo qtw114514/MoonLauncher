@@ -429,6 +429,11 @@ namespace MoonLauncher.ViewModels.Settings
         private void InitializeUiSettings(AccountService accounts)
         {
             _accountService = accounts;
+            if (_accountService != null)
+            {
+                _accountService.Store.Changed += OnAccountsChanged;
+            }
+
             RefreshCustomMirrors();
             _motionMode = _settings.GetString("ui.motion", MotionFullValue);
             _glowEnabled = _settings.GetBool("ui.glow", true);

@@ -85,6 +85,8 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.MirrorTagBackground", ThemeTokens.ColorMirrorTagBackground);
             AddBrush(r, "Brush.MirrorTagBorder", ThemeTokens.ColorMirrorTagBorder);
             AddBrush(r, "Brush.MirrorTagText", ThemeTokens.ColorMirrorTagText);
+            AddBrush(r, "Brush.NoteStrong", ThemeTokens.ColorNoteStrong);
+            AddBrush(r, "Brush.ToastWarn", ThemeTokens.ColorToastWarn);
             AddBrush(r, "Brush.NoBlurTopbar", ThemeTokens.ColorNoBlurTopbar);
             AddBrush(r, "Brush.NoBlurDialog", ThemeTokens.ColorNoBlurDialog);
             AddBrush(r, "Brush.NoBlurDrawer", ThemeTokens.ColorNoBlurDrawer);
@@ -474,6 +476,7 @@ namespace MoonLauncher.Avalonia
             r["Shadow.DlPillActive"] = Shadows(Child(0, 1, 0, 0, "#0DFFFFFF", true));
             r["Shadow.FocusInset"] = Shadows(Child(0, 0, 0, 2, "#8093A7FF", true));
             r["Shadow.FocusStrong"] = Shadows(Child(0, 0, 0, 2, "#E6A3B2FF", false));
+            r["Shadow.BtnPrimary"] = Shadows(Child(0, 1, 0, 0, "#3DFFFFFF", true), Child(0, -1, 0, 0, "#29000000", true), Child(0, 5, 18, 0, "#386E87FF", false));
             r["Shadow.FocusOuter"] = Shadows(Child(0, 0, 0, 3, "#1F93A7FF", false));
             r["Shadow.Drawer"] = Shadows(Child(-24, 0, 60, 0, "#80000000", false));
             r["Shadow.Dialog"] = Shadows(

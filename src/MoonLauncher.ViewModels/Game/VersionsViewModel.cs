@@ -165,6 +165,10 @@ namespace MoonLauncher.ViewModels.Game
 
         public RelayCommand SelectLoaderCommand { get; private set; }
 
+        public Action<string> ToastRequested { get; set; }
+
+        public Action OpenTaskDrawerRequested { get; set; }
+
         public AsyncRelayCommand StartInstallCommand { get; private set; }
 
         public bool IsInstallDialogOpen
@@ -966,7 +970,20 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task StartInstallFromDialogAsync()
         {
+            string name = string.IsNullOrEmpty(_installDialogVersionName)
+                ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
+                : _installDialogVersionName;
             IsInstallDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.Versions.InstallStarted, name));
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
             await InstallAsync().ConfigureAwait(false);
         }
 

@@ -14,9 +14,12 @@
 
         <Border Grid.Row="1" Classes="st-mode">
           <Grid ColumnDefinitions="*,*">
-            <Button Classes="st-mode-btn" Classes.active="{Binding IsCommonMode}"
+            <Canvas IsHitTestVisible="False">
+              <Border x:Name="ModePill" Classes="st-mode-pill" Width="0" Height="0" />
+            </Canvas>
+            <Button x:Name="CommonModeButton" Classes="st-mode-btn" Classes.active="{Binding IsCommonMode}"
                     Content="{Binding CommonModeLabel}" Command="{Binding ShowCommonModeCommand}" />
-            <Button Grid.Column="1" Classes="st-mode-btn" Classes.active="{Binding IsAdvancedMode}"
+            <Button x:Name="AdvancedModeButton" Grid.Column="1" Classes="st-mode-btn" Classes.active="{Binding IsAdvancedMode}"
                     Content="{Binding AdvancedModeLabel}" Command="{Binding ShowAdvancedModeCommand}" />
           </Grid>
         </Border>
@@ -25,74 +28,84 @@
 
         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
           <Grid>
-            <StackPanel IsVisible="{Binding IsCommonMode}" Spacing="2">
+            <Grid IsVisible="{Binding IsCommonMode}">
+              <Canvas IsHitTestVisible="False">
+                <Border x:Name="CommonNavPill" Classes="st-nav-pill" Width="0" Height="0" />
+              </Canvas>
+              <StackPanel x:Name="CommonNavStack" Spacing="2">
               <Button Classes="st-nav-item" Classes.active="{Binding IsLaunchSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-launch">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-launch" Tag="sec-launch">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Play}" />
                   <TextBlock Text="{Binding LaunchSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsDownloadSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-download">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-download" Tag="sec-download">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Download}" />
                   <TextBlock Text="{Binding DownloadSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsAccountSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-account">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-account" Tag="sec-account">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.User}" />
                   <TextBlock Text="{Binding AccountSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsAppearanceSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-ui">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-ui" Tag="sec-ui">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Image}" />
                   <TextBlock Text="{Binding AppearanceSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsUpdateSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-update">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-update" Tag="sec-update">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Refresh}" />
                   <TextBlock Text="{Binding UpdateSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-            </StackPanel>
+              </StackPanel>
+            </Grid>
 
-            <StackPanel IsVisible="{Binding IsAdvancedMode}" Spacing="2">
+            <Grid IsVisible="{Binding IsAdvancedMode}">
+              <Canvas IsHitTestVisible="False">
+                <Border x:Name="AdvancedNavPill" Classes="st-nav-pill" Width="0" Height="0" />
+              </Canvas>
+              <StackPanel x:Name="AdvancedNavStack" Spacing="2">
               <Button Classes="st-nav-item" Classes.active="{Binding IsJavaSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-java">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-java" Tag="sec-java">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Java}" />
                   <TextBlock Text="{Binding JavaSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsArgumentsSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-args">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-args" Tag="sec-args">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Code}" />
                   <TextBlock Text="{Binding ArgumentsTitle}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsMirrorsSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-mirrors">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-mirrors" Tag="sec-mirrors">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Mirror}" />
                   <TextBlock Text="{Binding MirrorsTitle}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsApiSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-api">
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-api" Tag="sec-api">
                 <StackPanel Orientation="Horizontal" Spacing="9">
                   <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Key}" />
                   <TextBlock Text="{Binding ApiSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </StackPanel>
+            </Grid>
           </Grid>
         </ScrollViewer>
 

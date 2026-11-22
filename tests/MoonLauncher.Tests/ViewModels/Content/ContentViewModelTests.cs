@@ -221,6 +221,43 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task InstallThroughTasksRegistersCompletedTask()
+        {
+            var tasks = new TaskService();
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium", Url = "https://example.com/sodium.jar", Size = 100 },
+            };
+            var harness = new Harness(tasks, provider);
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            TaskSnapshot snapshot = null;
+            for (int i = 0; i < 200; i++)
+            {
+                IReadOnlyList<TaskSnapshot> all = tasks.GetTasks();
+                if (all.Count > 0)
+                {
+                    snapshot = all[0];
+                    if (snapshot.State == TaskState.Completed || snapshot.State == TaskState.Failed)
+                    {
+                        break;
+                    }
+                }
+
+                await Task.Delay(10);
+            }
+
+            Assert.NotNull(snapshot);
+            Assert.Equal(TaskState.Completed, snapshot.State);
+            Assert.Contains("Sodium", snapshot.Title);
+            Assert.Single(harness.Installer.Requests);
+        }
+
+        [Fact]
         public async Task LocalContentCanBeDisabledAndDeletedThroughFacade()
         {
             var harness = new Harness(new FakeProvider(ContentSource.Modrinth));
@@ -351,6 +388,10 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var harness = new Harness();
             ContentTarget target = harness.Targets.ListTargets()[0];
             harness.ViewModel.SelectedTarget = target;
+            string toast = null;
+            bool drawerOpened = false;
+            harness.ViewModel.ToastRequested = message => toast = message;
+            harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
             harness.ViewModel.OpenImportDialog();
             harness.ViewModel.ImportPackPath = "C:/packs/example.mrpack";
 
@@ -359,6 +400,40 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.False(harness.ViewModel.IsImportDialogOpen);
             Assert.False(harness.ViewModel.HasImportPathError);
             Assert.Equal(target.Id, harness.Modpacks.ImportTarget);
+            Assert.False(string.IsNullOrEmpty(toast));
+            Assert.True(drawerOpened);
+        }
+
+
+        [Fact]
+        public void ContentTargetDisplayNameIncludesLoader()
+        {
+            var target = new ContentTarget { Id = "1.21.4", McVersion = "1.21.4", Loader = VersionLoader.Fabric };
+
+            Assert.Equal("1.21.4 · Fabric", target.DisplayName);
+        }
+
+
+        [Fact]
+        public async Task DetailInstallNotifiesToastAndOpensDrawer()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+            string toast = null;
+            bool drawerOpened = false;
+            harness.ViewModel.ToastRequested = message => toast = message;
+            harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
+            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
+            await Task.Delay(30);
+
+            harness.ViewModel.InstallDetailCommand.Execute(null);
+            await Task.Delay(30);
+
+            Assert.Contains("Sodium", toast);
+            Assert.True(drawerOpened);
+            Assert.False(harness.ViewModel.IsDetailDialogOpen);
         }
 
         private sealed class Harness

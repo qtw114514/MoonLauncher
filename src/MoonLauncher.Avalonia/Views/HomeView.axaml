@@ -71,25 +71,6 @@
                   Command="{Binding ToggleAccountMenuCommand}">
             <Path Classes="acct-caret" Data="{DynamicResource Icon.CaretDown}" />
           </Button>
-          <Popup IsOpen="{Binding IsAccountMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #AccountButton}"
-                 Placement="BottomEdgeAlignedRight" VerticalOffset="6" IsLightDismissEnabled="True">
-            <Border Classes="acct-menu">
-              <StackPanel>
-                <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="9">
-                    <Path Classes="menu-icon" Data="{DynamicResource Icon.Switch}" />
-                    <TextBlock Text="{Binding AccountLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-                <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenAddDialogCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="9">
-                    <Path Classes="menu-icon" Data="{DynamicResource Icon.Plus}" />
-                    <TextBlock Text="{Binding NewAccountLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </Border>
-          </Popup>
         </Grid>
       </Border>
 

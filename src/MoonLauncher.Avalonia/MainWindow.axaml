@@ -245,11 +245,9 @@
 
       </Grid>
     </Grid>
-    <!-- 安装 Minecraft 弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}"
-          IsHitTestVisible="{Binding Download.IsInstallDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog" Width="560" MaxHeight="660">
+    <Grid x:Name="InstallLayer" Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="660">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Download.InstallDialogTitle}" />
@@ -259,7 +257,7 @@
           </Grid>
 
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border Classes="dl-dialog-body">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
               <StackPanel>
                 <StackPanel Classes="dl-section">
                   <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogLoaderLabel}" />
@@ -345,11 +343,9 @@
       </Border>
     </Grid>
 
-    <!-- 导入整合包弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}"
-          IsHitTestVisible="{Binding Content.IsImportDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">
+    <Grid x:Name="ImportLayer" Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Content.ImportDialogTitle}" />
@@ -382,11 +378,9 @@
       </Border>
     </Grid>
 
-    <!-- 资源详情弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}"
-          IsHitTestVisible="{Binding Content.IsDetailDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
+    <Grid x:Name="DetailLayer" Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Content.DetailDialogTitle}" />
@@ -396,7 +390,7 @@
           </Grid>
 
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border Classes="dl-dialog-body">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
               <StackPanel>
                 <Grid ColumnDefinitions="Auto,*">
                   <Border Classes="dl-res-icon dl-detail-icon">
@@ -480,11 +474,9 @@
       </Border>
     </Grid>
 
-    <!-- 启动器日志弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding More.IsLogDialogOpen}"
-          IsHitTestVisible="{Binding More.IsLogDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog dl-dialog-wide" Width="680" MaxHeight="560">
+    <Grid x:Name="LogLayer" Classes="dl-layer" Classes.open="{Binding More.IsLogDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-wide" Width="680" MaxHeight="560">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding More.LogDialogTitle}" />
@@ -494,7 +486,7 @@
           </Grid>
           <ScrollViewer Grid.Row="1" MaxHeight="400" VerticalScrollBarVisibility="Auto"
                         HorizontalScrollBarVisibility="Disabled">
-            <Border Classes="dl-dialog-body">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
               <Border Classes="mr-log">
                 <SelectableTextBlock Text="{Binding More.LauncherLogText}" />
               </Border>
@@ -510,11 +502,9 @@
       </Border>
     </Grid>
 
-    <!-- 下载源诊断弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding More.IsSourcesDialogOpen}"
-          IsHitTestVisible="{Binding More.IsSourcesDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog dl-dialog-sm" Width="440">
+    <Grid x:Name="SourcesLayer" Classes="dl-layer" Classes.open="{Binding More.IsSourcesDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding More.SourcesDialogTitle}" />
@@ -706,10 +696,9 @@
       </Border>
     </Grid>
 
-    <!-- 分析崩溃日志弹窗 -->
-    <Grid Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" />
-      <Border Classes="dl-dialog" Width="560" MaxHeight="560">
+    <Grid x:Name="CrashLayer" Classes="dl-layer" Classes.open="{Binding More.IsCrashDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding More.CrashDialogTitle}" />
@@ -760,10 +749,9 @@
       </Border>
     </Grid>
 
-    <!-- 添加自定义镜像弹窗 -->
     <Grid x:Name="MirrorLayer" Classes="dl-layer" Classes.open="{Binding Settings.IsMirrorDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border Classes="dl-dialog dl-dialog-sm" Width="440">
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Settings.MirrorDialogTitle}" />
@@ -902,5 +890,7 @@
         </Grid>
       </Border>
     </Grid>
+
+    <Grid x:Name="SystemDialogHost" IsHitTestVisible="False" />
   </Grid>
 </Window>

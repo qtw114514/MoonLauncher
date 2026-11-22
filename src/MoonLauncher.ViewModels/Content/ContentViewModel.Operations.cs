@@ -318,6 +318,16 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             IsImportDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(L.ContentUi.ImportAddedToast);
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
             await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
         }
 

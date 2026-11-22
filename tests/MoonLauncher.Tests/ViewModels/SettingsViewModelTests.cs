@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Settings;
@@ -76,6 +77,24 @@ namespace MoonLauncher.Tests.ViewModels
 
 
         [Fact]
+        public void AccountCardRefreshesAfterSwitch()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            var service = new AccountService(store, settings);
+            store.Add(new OfflineAccount("Steve"));
+            store.Add(new OfflineAccount("Alex"));
+            var viewModel = CreateViewModel(settings, service);
+            var changed = new List<string>();
+            viewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+            service.SelectedAccount = store.List()[1];
+
+            Assert.Equal("Alex", viewModel.AccountName);
+            Assert.Contains("AccountName", changed);
+        }
+
+        [Fact]
         public void MirrorDialogRejectsInvalidUrl()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
@@ -135,39 +154,6 @@ namespace MoonLauncher.Tests.ViewModels
             viewModel.CustomMirrors[0].Enabled = false;
 
             Assert.False(CustomMirrorStore.Read(settings)[0].Enabled);
-        }
-
-        private SettingsViewModel CreateViewModel(CoreSettings settings)
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var viewModel = CreateViewModel(settings);
-            viewModel.OpenMirrorDialogCommand.Execute(null);
-            viewModel.MirrorUrl = "ftp://mirror.example.com";
-
-            viewModel.ConfirmMirrorCommand.Execute(null);
-
-            Assert.True(viewModel.IsMirrorDialogOpen);
-            Assert.True(viewModel.HasMirrorUrlError);
-            Assert.Empty(CustomMirrorStore.Read(settings));
-        }
-
-        [Fact]
-        public void MirrorDialogSavesCustomMirror()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var viewModel = CreateViewModel(settings);
-            viewModel.OpenMirrorDialogCommand.Execute(null);
-            viewModel.MirrorName = "Mine";
-            viewModel.MirrorUrl = "https://mirror.example.com/";
-
-            viewModel.ConfirmMirrorCommand.Execute(null);
-
-            Assert.False(viewModel.IsMirrorDialogOpen);
-            Assert.Single(viewModel.CustomMirrors);
-            Assert.Equal("Mine", viewModel.CustomMirrors[0].Name);
-            IList<CustomMirror> stored = CustomMirrorStore.Read(settings);
-            Assert.Single(stored);
-            Assert.Equal("https://mirror.example.com/", stored[0].Url);
         }
 
 

@@ -140,6 +140,8 @@ namespace MoonLauncher.ViewModels.Game
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             OpenNewsCommand = new RelayCommand(() => _shell?.OpenUrl("https://www.minecraft.net"), () => _shell != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
+            OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
+            OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
             OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(parameter as InstalledVersion), null);
             CloseInstanceDialogCommand = new RelayCommand(CloseInstanceDialog, null);
             OpenInstanceFolderCommand = new RelayCommand(OpenInstanceFolder, () => _shell != null && _instanceVersion != null);
@@ -178,6 +180,14 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand OpenNewsCommand { get; private set; }
 
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
+
+        public RelayCommand OpenAccountManagerCommand { get; private set; }
+
+        public RelayCommand OpenNewAccountDialogCommand { get; private set; }
+
+        public Action OpenAccountManagerRequested { get; set; }
+
+        public Action OpenNewAccountRequested { get; set; }
 
         public RelayCommand OpenInstanceDialogCommand { get; private set; }
 
@@ -613,6 +623,8 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        public bool HasStatusText { get { return !string.IsNullOrEmpty(_statusText); } }
+
         public bool IsInstanceDialogOpen
         {
             get { return _isInstanceDialogOpen; }
@@ -796,6 +808,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("LaunchButtonText");
             RaisePropertyChanged("ExportScriptLabel");
             RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("HasStatusText");
             RaisePropertyChanged("InstanceDialogTitle");
             RaisePropertyChanged("InstanceOpenFolderLabel");
             RaisePropertyChanged("InstanceDeleteLabel");
@@ -821,6 +834,26 @@ namespace MoonLauncher.ViewModels.Game
         public void CloseInstanceDialog()
         {
             IsInstanceDialogOpen = false;
+        }
+
+        private void OpenAccountManager()
+        {
+            IsAccountMenuOpen = false;
+            var handler = OpenAccountManagerRequested;
+            if (handler != null)
+            {
+                handler();
+            }
+        }
+
+        private void OpenNewAccountDialog()
+        {
+            IsAccountMenuOpen = false;
+            var handler = OpenNewAccountRequested;
+            if (handler != null)
+            {
+                handler();
+            }
         }
 
         private void OpenInstanceFolder()

@@ -545,6 +545,11 @@ namespace MoonLauncher.ViewModels.Ui
                 Accounts.CloseAddDialog();
             }
 
+            if (Home != null && Home.IsAccountMenuOpen)
+            {
+                Home.IsAccountMenuOpen = false;
+            }
+
             if (Home != null && Home.IsInstanceDialogOpen)
             {
                 Home.CloseInstanceDialog();

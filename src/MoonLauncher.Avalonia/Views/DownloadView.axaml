@@ -10,9 +10,13 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel>
+          <Grid>
+            <Canvas IsHitTestVisible="False">
+              <Border x:Name="RailPill" Classes="dl-nav-pill" Width="0" Height="0" />
+            </Canvas>
+            <StackPanel x:Name="RailStack">
             <TextBlock Classes="dl-nav-label" Text="{Binding DownloadGroupGame}" Margin="10,4,10,5" />
-            <Button Classes="dl-nav-item" Classes.active="{Binding Content.GameSection.IsSelected}"
+            <Button Classes="dl-nav-item" Classes.active="{Binding Content.GameSection.IsSelected}" Tag="game"
                     Command="{Binding SelectDownloadSectionCommand}"
                     CommandParameter="{Binding Content.GameSection.Value}">
               <StackPanel Orientation="Horizontal" Spacing="9">
@@ -25,7 +29,7 @@
             <ItemsControl ItemsSource="{Binding Content.ResourceSections}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Button Classes="dl-nav-item" Classes.active="{Binding IsSelected}"
+                  <Button Classes="dl-nav-item" Classes.active="{Binding IsSelected}" Tag="{Binding Value}"
                           Command="{Binding $parent[UserControl].DataContext.SelectDownloadSectionCommand}"
                           CommandParameter="{Binding Value}">
                     <StackPanel Orientation="Horizontal" Spacing="9">
@@ -36,7 +40,8 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
+            </StackPanel>
+          </Grid>
         </ScrollViewer>
 
         <Grid Grid.Row="2" RowDefinitions="Auto,Auto" Margin="0,10,0,0">
@@ -74,7 +79,7 @@
                     Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />
-                <TextBlock Text="下载任务" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding $parent[Window].DataContext.TasksTitle}" VerticalAlignment="Center" />
                 <Border Classes="dl-task-badge" IsVisible="{Binding $parent[Window].DataContext.HasActiveTasks}">
                   <TextBlock Text="{Binding $parent[Window].DataContext.Tasks.ActiveTasks.Count}" />
                 </Border>

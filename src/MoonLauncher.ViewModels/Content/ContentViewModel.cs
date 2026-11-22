@@ -1107,6 +1107,16 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             IsDetailDialogOpen = false;
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
             if (SelectedFile == null)
             {
                 await OpenDetailsAsync(hit).ConfigureAwait(false);

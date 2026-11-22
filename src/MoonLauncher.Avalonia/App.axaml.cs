@@ -85,7 +85,7 @@ namespace MoonLauncher.Avalonia
                 null,
                 () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024);
             var gameRepo = new GameRepo();
-            var accountCipher = new PlatformAccountCipher(AppPaths.ConfigDir);
+            var accountCipher = new MoonLauncher.Core.Accounts.PlatformAccountCipher(AppPaths.ConfigDir);
             var accountStore = new AccountStore(settings, accountCipher, Path.Combine(AppPaths.ConfigDir, "accounts.json"));
             var accountService = new AccountService(accountStore, settings);
             var microsoftAuth = new MicrosoftAuth(http);
@@ -110,17 +110,6 @@ namespace MoonLauncher.Avalonia
             var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
-            var mainViewModel = new MainViewModel(dispatcher, navigation);
-            var accounts = new AccountsViewModel(
-                dispatcher,
-                accountService,
-                microsoftAuth,
-                yggdrasilAuth,
-                avatarService,
-                imageDecoder,
-                shell,
-                dialogs);
-            mainViewModel.AttachAccounts(accounts);
             var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService();
             var mainViewModel = new MainViewModel(dispatcher, navigation);
             var accounts = new AccountsViewModel(
@@ -157,6 +146,8 @@ namespace MoonLauncher.Avalonia
                 () => home.SelectedVersion == null ? null : home.SelectedVersion.Id);
             home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            home.OpenAccountManagerRequested = () => accounts.OpenManager();
+            home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 
@@ -180,6 +171,10 @@ namespace MoonLauncher.Avalonia
                 taskService);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
+            versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
+            versions.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachContent(content);
             versions.SelectSection("game");
             mainViewModel.AttachDownload(versions);
@@ -188,20 +183,17 @@ namespace MoonLauncher.Avalonia
             mainViewModel.RegisterPage(PageKeys.Content, () => content);
 
 
-            mainViewModel.RegisterPage(PageKeys.Settings, () =>
-            {
-                var settingsViewModel = new SettingsViewModel(
-                    dispatcher,
-                    settings,
-                    shell,
-                    filePicker,
-                    updateFacade,
-                    javaFacade,
-                    navigation,
-                    accountService);
-                mainViewModel.AttachSettings(settingsViewModel);
-                return settingsViewModel;
-            });
+            var settingsViewModel = new SettingsViewModel(
+                dispatcher,
+                settings,
+                shell,
+                filePicker,
+                updateFacade,
+                javaFacade,
+                navigation,
+                accountService);
+            mainViewModel.AttachSettings(settingsViewModel);
+            mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
 
             mainViewModel.RegisterPage(PageKeys.More, () =>
             {

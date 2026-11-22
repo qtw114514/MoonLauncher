@@ -298,4 +298,10 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="StrokeThickness" Value="1.8" />
   </Style>
+  <Style Selector="Window.no-blur Border.dl-drawer">
+    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurDrawer}" />
+  </Style>
+  <Style Selector="Window.no-blur Border.dl-toast">
+    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurToast}" />
+  </Style>
 </Styles>

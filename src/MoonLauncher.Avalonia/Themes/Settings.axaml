@@ -64,10 +64,19 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.st-mode-btn.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+  </Style>
+  <Style Selector="Button.st-mode-btn.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Border.st-mode-pill">
+    <Setter Property="CornerRadius" Value="7" />
     <Setter Property="Background" Value="{DynamicResource Brush.DlPillActive}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlPillActiveBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlPillActive}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
   </Style>
 
   <Style Selector="Border.st-divider">
@@ -106,10 +115,19 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.st-nav-item.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+  </Style>
+  <Style Selector="Button.st-nav-item.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Border.st-nav-pill">
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Button.st-nav-item.active Path.st-nav-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
@@ -280,6 +298,11 @@
   </Style>
 
   <!-- 操作区与按钮 -->
+  <Style Selector="StackPanel.st-actions Button.dl-btn-primary">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
   <Style Selector="StackPanel.st-actions">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="8" />
@@ -316,14 +339,20 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-btn-primary">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGet}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorder}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetText}" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="18,0" />
+    <Setter Property="Background" Value="{DynamicResource Brush.BtnPrimary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BtnPrimaryBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.BtnPrimaryText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.dl-btn-primary /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.BtnPrimary}" />
   </Style>
   <Style Selector="Button.dl-btn-primary:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGetBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetTextHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.BtnPrimaryHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BtnPrimaryBorderHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.BtnPrimaryText}" />
   </Style>
   <Style Selector="Button.dl-btn:disabled">
     <Setter Property="Opacity" Value="0.55" />

@@ -67,9 +67,18 @@
   </Style>
   <Style Selector="Button.dl-nav-item.active">
     <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+  </Style>
+  <Style Selector="Button.dl-nav-item.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Border.dl-nav-pill">
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
     <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Button.dl-nav-item Path.dl-nav-icon">
     <Setter Property="Width" Value="15" />
@@ -693,6 +702,7 @@
   <!-- 安装弹窗 -->
   <Style Selector="Grid.dl-layer">
     <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Transitions">
       <Transitions>
         <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
@@ -701,6 +711,7 @@
   </Style>
   <Style Selector="Grid.dl-layer.open">
     <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
   <Style Selector="Border.dl-dialog">
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -949,5 +960,8 @@
     <Setter Property="LetterSpacing" Value="0.1" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+  </Style>
+  <Style Selector="Window.no-blur Border.dl-dialog">
+    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurDialog}" />
   </Style>
 </Styles>

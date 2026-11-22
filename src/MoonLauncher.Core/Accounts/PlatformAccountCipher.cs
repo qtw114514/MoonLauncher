@@ -1,10 +1,9 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
-using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Platform;
 
-namespace MoonLauncher.Avalonia.Services
+namespace MoonLauncher.Core.Accounts
 {
     // Windows 用 DPAPI；其他平台用本地口令文件派生 PortableAccountCipher。密钥文件权限由系统用户目录约束
     public sealed class PlatformAccountCipher : IAccountCipher

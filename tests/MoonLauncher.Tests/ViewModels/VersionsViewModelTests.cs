@@ -439,7 +439,8 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.False(viewModel.WithOptiFine);
         }
 
-        private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService, FakeShellService shell = null)
+        private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService,
+            FakeShellService shell = null, ITaskService tasks = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
