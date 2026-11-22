@@ -223,9 +223,7 @@
       "profileMissing": "安装器文件不完整，缺少 install_profile.json",
       "installerChecksumUnavailable": "拿不到安装器的校验值，已停止安装",
       "downloadsPageChanged": "OptiFine 下载页解析失败，官网页面格式可能已变更",
-      "notSupported": "暂不支持安装这个加载器",
-      "processorFailed": "加载器处理器执行失败，安装已停止",
-      "processorOutputInvalid": "加载器处理器的输出无法识别，安装已停止"
+      "notSupported": "暂不支持安装这个加载器"
     },
     "java": {
       "stageIndex": "正在获取 Java 运行时信息",

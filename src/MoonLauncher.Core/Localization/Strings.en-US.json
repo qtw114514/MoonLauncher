@@ -223,9 +223,7 @@
       "profileMissing": "The installer file is incomplete (install_profile.json is missing)",
       "installerChecksumUnavailable": "Could not verify the installer checksum. Installation aborted",
       "downloadsPageChanged": "Failed to parse the OptiFine download page. Its format may have changed",
-      "notSupported": "Installing this loader is not supported",
-      "processorFailed": "The loader processor failed. Installation aborted",
-      "processorOutputInvalid": "The loader processor returned unrecognized output. Installation aborted"
+      "notSupported": "Installing this loader is not supported"
     },
     "java": {
       "stageIndex": "Fetching Java runtime info",
