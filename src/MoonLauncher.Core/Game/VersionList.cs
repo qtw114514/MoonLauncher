@@ -86,6 +86,7 @@ namespace MoonLauncher.Core.Game
         private async Task<JNode> FetchManifestJson(CancellationToken cancellationToken)
         {
             List<string> urls = MirrorUrls.VersionManifestUrls(_settings);
+            Exception lastError = null;
             if (_racer != null)
             {
                 string tempPath = Path.Combine(Path.GetTempPath(), "ml-manifest-" + Guid.NewGuid().ToString("N") + ".json");
@@ -94,15 +95,24 @@ namespace MoonLauncher.Core.Game
                     await _racer.DownloadAsync(urls, tempPath, null, cancellationToken).ConfigureAwait(false);
                     return JNode.Parse(File.ReadAllText(tempPath));
                 }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // 竞速流可能在读完后截断；再按源顺序走一次普通请求
+                    lastError = ex;
+                }
                 finally
                 {
                     TryDelete(tempPath);
                 }
             }
 
-            Exception lastError = null;
             foreach (string url in urls)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     return await _http.GetJsonAsync(url).ConfigureAwait(false);

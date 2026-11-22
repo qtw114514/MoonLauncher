@@ -9,6 +9,9 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 {
     public sealed class LatestWidget : WidgetCore
     {
+        private static readonly TimeSpan NormalInterval = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(30);
+
         private readonly Func<CancellationToken, Task<List<VersionEntry>>> _fetchVersions;
         private readonly IInstallService _installService;
         private VersionEntry _latestVersion;
@@ -26,7 +29,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
         public LatestWidget(
             Func<CancellationToken, Task<List<VersionEntry>>> fetchVersions,
             IInstallService installService)
-            : base(WidgetRegistry.LatestId, TimeSpan.FromMinutes(10))
+            : base(WidgetRegistry.LatestId, NormalInterval)
         {
             if (fetchVersions == null)
             {
@@ -102,10 +105,12 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
                 List<VersionEntry> entries = await _fetchVersions(CancellationToken.None).ConfigureAwait(false);
                 _latestVersion = SelectLatestRelease(entries);
                 _statusText = _latestVersion == null ? L.Widgets.LatestUnavailable : string.Empty;
+                Interval = NormalInterval;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _statusText = string.Format(L.Widgets.LatestLoadFailed, ex.Message);
+                _statusText = L.Widgets.LatestLoadFailed;
+                Interval = RetryInterval;
             }
             finally
             {

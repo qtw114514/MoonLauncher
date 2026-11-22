@@ -70,6 +70,21 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task RacingFailureFallsBackToSequentialHttp()
+        {
+            var http = new FakeHttpClient();
+            http.Texts[OfficialManifest] = ManifestJson;
+            var downloader = new RacingDownloader((url, ct) =>
+                Task.FromException<Stream>(new IOException("racer down")));
+            var list = new VersionList(http, null, downloader);
+
+            var entries = await list.FetchAsync(CancellationToken.None);
+
+            Assert.Equal(2, entries.Count);
+            Assert.Contains(OfficialManifest, http.RequestedUrls);
+        }
+
+        [Fact]
         public async Task InvalidManifestThrows()
         {
             var http = new FakeHttpClient();

@@ -27,7 +27,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
         public abstract string Title { get; }
 
-        public TimeSpan Interval { get; private set; }
+        public TimeSpan Interval { get; protected set; }
 
         public abstract Task TickAsync();
 

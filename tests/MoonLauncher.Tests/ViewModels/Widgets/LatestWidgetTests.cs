@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,6 +72,38 @@ namespace MoonLauncher.Tests.ViewModels.Widgets
             Assert.Null(widget.VersionId);
             Assert.False(widget.CanInstall);
             Assert.False(widget.InstallCommand.CanExecute(null));
+        }
+
+        [Fact]
+        public async Task FailedFetchRetriesSoonerAndClearsWhenRecovered()
+        {
+            int calls = 0;
+            var widget = new LatestWidget(
+                ct =>
+                {
+                    calls++;
+                    if (calls == 1)
+                    {
+                        return Task.FromException<System.Collections.Generic.List<VersionEntry>>(new IOException("offline"));
+                    }
+
+                    return Task.FromResult(new System.Collections.Generic.List<VersionEntry>
+                    {
+                        Entry("1.21.4", "release", new DateTime(2026, 1, 20)),
+                    });
+                },
+                new FakeInstallService());
+
+            await widget.TickAsync();
+
+            Assert.Equal(MoonLauncher.Core.Localization.L.Widgets.LatestLoadFailed, widget.StatusText);
+            Assert.True(widget.Interval <= TimeSpan.FromMinutes(1));
+
+            await widget.TickAsync();
+
+            Assert.Equal("1.21.4", widget.VersionId);
+            Assert.Equal(string.Empty, widget.StatusText);
+            Assert.Equal(TimeSpan.FromMinutes(10), widget.Interval);
         }
 
         private static VersionEntry Entry(string id, string type, DateTime released)
