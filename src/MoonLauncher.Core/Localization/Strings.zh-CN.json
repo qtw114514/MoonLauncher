@@ -323,7 +323,10 @@
     "dialogVersionNameHint": "会在 versions 文件夹里创建同名文件夹，默认开启版本隔离。",
     "dialogTarget": "目标位置",
     "dialogStart": "开始安装",
-    "dialogOptiFineLabel": "同时安装 OptiFine"
+    "dialogOptiFineLabel": "同时安装 OptiFine",
+    "installStarted": "已开始安装：{0}",
+    "instanceTitle": "实例设置",
+    "launchSettings": "启动设置"
   },
   "accountsUi": {
     "title": "账户",
@@ -545,8 +548,8 @@
       "running": "游戏运行中",
       "launchCancelled": "已取消启动",
       "exportScript": "导出启动脚本",
-      "noVersion": "还没有安装任何游戏版本，请先到「版本」页安装",
-      "noAccount": "还没有可用的账户，请先到「账户」页添加",
+      "noVersion": "还没有安装任何游戏版本，请先到「下载」页安装",
+      "noAccount": "还没有可用的账户，请先在账户管理里添加",
       "exportDone": "启动脚本已导出到：{0}",
       "killGame": "结束游戏",
       "newAccount": "新建账号",

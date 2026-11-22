@@ -33,6 +33,7 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IUiDispatcher _dispatcher;
         private readonly IShellService _shell;
         private readonly INavigationService _navigation;
+        private readonly IInstallService _installService;
 
         private IList<InstalledVersion> _versions = new List<InstalledVersion>();
         private IList<InstalledVersion> _filteredVersions = new List<InstalledVersion>();
@@ -53,6 +54,8 @@ namespace MoonLauncher.ViewModels.Game
         private RunningGame _runningGame;
         private CancellationTokenSource _launchCts;
         private WidgetHostViewModel _widgetHost;
+        private bool _isInstanceDialogOpen;
+        private InstalledVersion _instanceVersion;
 
         public HomeViewModel(
             IUiDispatcher dispatcher,
@@ -66,7 +69,8 @@ namespace MoonLauncher.ViewModels.Game
             IDialogService dialogs,
             IFilePickerService filePicker,
             IShellService shell = null,
-            INavigationService navigation = null)
+            INavigationService navigation = null,
+            IInstallService installService = null)
             : base(dispatcher)
         {
             if (repo == null)
@@ -116,6 +120,7 @@ namespace MoonLauncher.ViewModels.Game
             _dispatcher = dispatcher;
             _shell = shell;
             _navigation = navigation;
+            _installService = installService;
 
             _memoryMb = settings == null ? DefaultMemoryMb : settings.GetInt("launch.memoryMb", DefaultMemoryMb);
             _windowWidth = settings == null ? DefaultWindowWidth : settings.GetInt("launch.windowWidth", DefaultWindowWidth);
@@ -135,8 +140,6 @@ namespace MoonLauncher.ViewModels.Game
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             OpenNewsCommand = new RelayCommand(() => _shell?.OpenUrl("https://www.minecraft.net"), () => _shell != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
-            OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
-            OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
             OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(parameter as InstalledVersion), null);
             CloseInstanceDialogCommand = new RelayCommand(CloseInstanceDialog, null);
             OpenInstanceFolderCommand = new RelayCommand(OpenInstanceFolder, () => _shell != null && _instanceVersion != null);
@@ -173,14 +176,6 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand OpenNewsCommand { get; private set; }
 
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
-
-        public RelayCommand OpenAccountManagerCommand { get; private set; }
-
-        public RelayCommand OpenNewAccountDialogCommand { get; private set; }
-
-        public Action OpenAccountManagerRequested { get; set; }
-
-        public Action OpenNewAccountRequested { get; set; }
 
         public RelayCommand OpenInstanceDialogCommand { get; private set; }
 
@@ -610,8 +605,6 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public bool HasStatusText { get { return !string.IsNullOrEmpty(_statusText); } }
-
         public bool IsInstanceDialogOpen
         {
             get { return _isInstanceDialogOpen; }
@@ -687,9 +680,9 @@ namespace MoonLauncher.ViewModels.Game
             _launchCts = new CancellationTokenSource();
             try
             {
-                LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(false);
+                LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(true);
                 _launchCts.Token.ThrowIfCancellationRequested();
-                RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options).ConfigureAwait(false);
+                RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options).ConfigureAwait(true);
                 _runningGame = game;
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
@@ -700,12 +693,12 @@ namespace MoonLauncher.ViewModels.Game
                     AfterLaunchRequested(afterLaunch);
                 }
 
-                int code = await game.ExitCode.ConfigureAwait(false);
+                int code = await game.ExitCode.ConfigureAwait(true);
                 game.OutputLine -= AppendGameLog;
                 if (code != 0)
                 {
                     CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.GameDir);
-                    await _dialogs.ShowCrashAsync(report).ConfigureAwait(false);
+                    await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
                 }
             }
             catch (OperationCanceledException)
@@ -740,7 +733,7 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            bool confirmed = await _dialogs.ShowConfirmAsync(L.Ui.ScriptExportTitle, L.Ui.ScriptExportWarning).ConfigureAwait(false);
+            bool confirmed = await _dialogs.ShowConfirmAsync(L.Ui.ScriptExportTitle, L.Ui.ScriptExportWarning).ConfigureAwait(true);
             if (!confirmed)
             {
                 return;
@@ -749,7 +742,7 @@ namespace MoonLauncher.ViewModels.Game
             // Windows 批处理与 Unix shell 的转义规则不同，扩展名随脚本风格
             bool windowsStyle = PlatformInfo.IsWindows;
             string extension = windowsStyle ? ".bat" : ".sh";
-            string path = await _filePicker.SaveFileAsync("launch-" + SelectedVersion.Id + extension).ConfigureAwait(false);
+            string path = await _filePicker.SaveFileAsync("launch-" + SelectedVersion.Id + extension).ConfigureAwait(true);
             if (string.IsNullOrEmpty(path))
             {
                 return;
@@ -757,7 +750,7 @@ namespace MoonLauncher.ViewModels.Game
 
             try
             {
-                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None).ConfigureAwait(false);
+                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None).ConfigureAwait(true);
                 var startInfo = _launcher.BuildStartInfo(plan.Info, plan.Session, plan.Java, plan.Options);
                 _launcher.ExportScript(startInfo, path, windowsStyle);
                 StatusText = string.Format(L.Ui.HomeExportDone, path);
@@ -789,7 +782,6 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("LaunchButtonText");
             RaisePropertyChanged("ExportScriptLabel");
             RaisePropertyChanged("StatusText");
-            RaisePropertyChanged("HasStatusText");
             RaisePropertyChanged("InstanceDialogTitle");
             RaisePropertyChanged("InstanceOpenFolderLabel");
             RaisePropertyChanged("InstanceDeleteLabel");
@@ -815,26 +807,6 @@ namespace MoonLauncher.ViewModels.Game
         public void CloseInstanceDialog()
         {
             IsInstanceDialogOpen = false;
-        }
-
-        private void OpenAccountManager()
-        {
-            IsAccountMenuOpen = false;
-            var handler = OpenAccountManagerRequested;
-            if (handler != null)
-            {
-                handler();
-            }
-        }
-
-        private void OpenNewAccountDialog()
-        {
-            IsAccountMenuOpen = false;
-            var handler = OpenNewAccountRequested;
-            if (handler != null)
-            {
-                handler();
-            }
         }
 
         private void OpenInstanceFolder()

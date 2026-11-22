@@ -323,7 +323,10 @@
     "dialogVersionNameHint": "Creates a same-named folder under versions and enables version isolation.",
     "dialogTarget": "Location",
     "dialogStart": "Start install",
-    "dialogOptiFineLabel": "Also install OptiFine"
+    "dialogOptiFineLabel": "Also install OptiFine",
+    "installStarted": "Install started: {0}",
+    "instanceTitle": "Instance settings",
+    "launchSettings": "Launch settings"
   },
   "accountsUi": {
     "title": "Accounts",
@@ -545,8 +548,8 @@
       "running": "Game running",
       "launchCancelled": "Launch cancelled",
       "exportScript": "Export launch script",
-      "noVersion": "No game version installed yet. Install one on the Versions page first",
-      "noAccount": "No account available yet. Add one on the Accounts page first",
+      "noVersion": "No game version installed yet. Install one on the Download page first",
+      "noAccount": "No account available yet. Add one in account management first",
       "exportDone": "Launch script exported to: {0}",
       "killGame": "Stop game",
       "newAccount": "New account",

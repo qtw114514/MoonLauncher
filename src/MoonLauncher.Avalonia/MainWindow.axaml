@@ -807,5 +807,51 @@
       </Border>
     </Grid>
 
+    <Grid x:Name="InstanceLayer" Classes="dl-layer" Classes.open="{Binding Home.IsInstanceDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Home.InstanceDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Home.CloseInstanceDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="3">
+                  <TextBlock Classes="st-account-name" Text="{Binding Home.InstanceName}" />
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Ellipse Width="4" Height="4" Fill="{DynamicResource Brush.AccountDot}" VerticalAlignment="Center" />
+                    <TextBlock Classes="st-account-type" Text="{Binding Home.InstanceLoaderText}" />
+                    <Border Width="2" Height="2" CornerRadius="1" Background="{DynamicResource Brush.TextFaint}"
+                            Margin="2,0" VerticalAlignment="Center" />
+                    <TextBlock Classes="st-account-type" Text="{Binding Home.InstanceStateText}" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+              <Border Classes="dl-targetbox" Margin="0,14,0,0">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
+                  <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding Home.InstancePath}" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Home.InstanceOpenFolderLabel}"
+                    Command="{Binding Home.OpenInstanceFolderCommand}" />
+            <Button Classes="dl-btn" Content="{Binding Home.InstanceLaunchSettingsLabel}"
+                    Command="{Binding Home.OpenInstanceLaunchSettingsCommand}" />
+            <Button Classes="dl-btn" Content="{Binding Home.InstanceDeleteLabel}"
+                    Foreground="{DynamicResource Brush.Danger}" Command="{Binding Home.DeleteInstanceCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Home.InstanceCloseLabel}"
+                    Command="{Binding Home.CloseInstanceDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
   </Grid>
 </Window>

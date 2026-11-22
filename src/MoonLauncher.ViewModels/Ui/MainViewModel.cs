@@ -33,6 +33,7 @@ namespace MoonLauncher.ViewModels.Ui
         private ContentViewModel _content;
         private MoreViewModel _more;
         private SettingsViewModel _settings;
+        private HomeViewModel _home;
         private AccountsViewModel _accounts;
         private bool _isToastWarning;
 
@@ -302,6 +303,21 @@ namespace MoonLauncher.ViewModels.Ui
             More = more;
         }
 
+        public HomeViewModel Home
+        {
+            get { return _home; }
+            private set
+            {
+                _home = value;
+                RaisePropertyChanged("Home");
+            }
+        }
+
+        public void AttachHome(HomeViewModel home)
+        {
+            Home = home;
+        }
+
         public AccountsViewModel Accounts
         {
             get { return _accounts; }
@@ -527,6 +543,11 @@ namespace MoonLauncher.ViewModels.Ui
             if (Accounts != null && Accounts.IsAddDialogOpen)
             {
                 Accounts.CloseAddDialog();
+            }
+
+            if (Home != null && Home.IsInstanceDialogOpen)
+            {
+                Home.CloseInstanceDialog();
             }
 
             if (Settings != null && Settings.IsMirrorDialogOpen)

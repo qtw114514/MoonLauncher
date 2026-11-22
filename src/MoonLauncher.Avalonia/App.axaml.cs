@@ -146,7 +146,8 @@ namespace MoonLauncher.Avalonia
                 dialogs,
                 filePicker,
                 shell,
-                navigation);
+                navigation,
+                installService);
             var widgetSettings = new WidgetSettingsAdapter(settings);
             var widgetRegistry = new WidgetRegistry(
                 widgetSettings,
@@ -156,8 +157,6 @@ namespace MoonLauncher.Avalonia
                 () => home.SelectedVersion == null ? null : home.SelectedVersion.Id);
             home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            home.OpenAccountManagerRequested = () => accounts.OpenManager();
-            home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 

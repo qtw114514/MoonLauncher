@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
@@ -101,21 +102,6 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void AccountManagerCommandClosesMenuAndRequestsDialog()
-        {
-            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
-            bool requested = false;
-            viewModel.OpenAccountManagerRequested = () => requested = true;
-            viewModel.ToggleAccountMenuCommand.Execute(null);
-            Assert.True(viewModel.IsAccountMenuOpen);
-
-            viewModel.OpenAccountManagerCommand.Execute(null);
-
-            Assert.False(viewModel.IsAccountMenuOpen);
-            Assert.True(requested);
-        }
-
-        [Fact]
         public void InstanceDialogShowsSelectedVersion()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
@@ -198,7 +184,10 @@ namespace MoonLauncher.Tests.ViewModels
                 new CrashAnalyzer(),
                 settings,
                 dialogs,
-                picker);
+                picker,
+                shell,
+                null,
+                installService);
             return viewModel;
         }
 
@@ -232,6 +221,53 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 plainText = protectedText;
                 return true;
+            }
+        }
+
+        private sealed class FakeInstallService : IInstallService
+        {
+            public readonly List<string> DeleteCalls = new List<string>();
+
+            public Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new List<string>());
+            }
+
+            public Task DeleteVersionAsync(string versionId)
+            {
+                DeleteCalls.Add(versionId);
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeShellService : IShellService
+        {
+            public readonly List<string> OpenedFolders = new List<string>();
+
+            public void OpenUrl(string url)
+            {
+            }
+
+            public void OpenFolder(string path)
+            {
+                OpenedFolders.Add(path);
+            }
+
+            public Task<bool> RegisterProtocolAsync(string scheme)
+            {
+                return Task.FromResult(false);
+            }
+
+            public bool TryMoveToRecycle(string path)
+            {
+                return false;
             }
         }
 

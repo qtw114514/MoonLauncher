@@ -274,6 +274,16 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.dialogStart"); }
             }
 
+            public static string InstanceTitle
+            {
+                get { return Localizer.Get(_culture, "versions.instanceTitle"); }
+            }
+
+            public static string LaunchSettings
+            {
+                get { return Localizer.Get(_culture, "versions.launchSettings"); }
+            }
+
         }
     }
 }

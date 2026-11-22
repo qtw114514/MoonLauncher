@@ -130,7 +130,8 @@
                     <TextBlock Classes="ver-sub" Text="{Binding Loader, Converter={StaticResource LoaderLabelConverter}}" />
                   </StackPanel>
                   <Button Grid.Column="2" Classes="ver-gear" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}"
-                          Command="{Binding $parent[UserControl].DataContext.OpenVersionSettingsCommand}">
+                          Command="{Binding $parent[UserControl].DataContext.OpenInstanceDialogCommand}"
+                          CommandParameter="{Binding}">
                     <Path Classes="gear-icon" Data="{DynamicResource Icon.Gear}" />
                   </Button>
                 </Grid>

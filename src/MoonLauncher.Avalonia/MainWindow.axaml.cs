@@ -116,6 +116,7 @@ namespace MoonLauncher.Avalonia
             _dialogSources.Clear();
             _dialogMain = viewModel;
             _dialogMain.PropertyChanged += OnMainViewModelPropertyChanged;
+            SubscribeDialogSource(viewModel.Home);
             SubscribeDialogSource(viewModel.Download);
             SubscribeDialogSource(viewModel.Content);
             SubscribeDialogSource(viewModel.More);
@@ -130,7 +131,11 @@ namespace MoonLauncher.Avalonia
                 return;
             }
 
-            if (args.PropertyName == "Accounts")
+            if (args.PropertyName == "Home")
+            {
+                SubscribeDialogSource(_dialogMain.Home);
+            }
+            else if (args.PropertyName == "Accounts")
             {
                 SubscribeDialogSource(_dialogMain.Accounts);
             }
@@ -209,6 +214,8 @@ namespace MoonLauncher.Avalonia
                     return "AccountManagerLayer";
                 case "IsAddDialogOpen":
                     return "AddAccountLayer";
+                case "IsInstanceDialogOpen":
+                    return "InstanceLayer";
                 case "IsMirrorDialogOpen":
                     return "MirrorLayer";
                 default:
@@ -590,6 +597,13 @@ namespace MoonLauncher.Avalonia
                     if (viewModel.Accounts != null)
                     {
                         viewModel.Accounts.CloseAddDialog();
+                    }
+
+                    break;
+                case "InstanceLayer":
+                    if (viewModel.Home != null)
+                    {
+                        viewModel.Home.CloseInstanceDialog();
                     }
 
                     break;
