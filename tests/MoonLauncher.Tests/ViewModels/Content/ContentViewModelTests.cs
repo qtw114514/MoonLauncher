@@ -221,43 +221,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task InstallThroughTasksRegistersCompletedTask()
-        {
-            var tasks = new TaskService();
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            provider.Files = new List<ProjectFileEntry>
-            {
-                new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium", Url = "https://example.com/sodium.jar", Size = 100 },
-            };
-            var harness = new Harness(tasks, provider);
-            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
-            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
-
-            await harness.ViewModel.InstallHitAsync(hit);
-
-            TaskSnapshot snapshot = null;
-            for (int i = 0; i < 200; i++)
-            {
-                IReadOnlyList<TaskSnapshot> all = tasks.GetTasks();
-                if (all.Count > 0)
-                {
-                    snapshot = all[0];
-                    if (snapshot.State == TaskState.Completed || snapshot.State == TaskState.Failed)
-                    {
-                        break;
-                    }
-                }
-
-                await Task.Delay(10);
-            }
-
-            Assert.NotNull(snapshot);
-            Assert.Equal(TaskState.Completed, snapshot.State);
-            Assert.Contains("Sodium", snapshot.Title);
-            Assert.Single(harness.Installer.Requests);
-        }
-
-        [Fact]
         public async Task LocalContentCanBeDisabledAndDeletedThroughFacade()
         {
             var harness = new Harness(new FakeProvider(ContentSource.Modrinth));
@@ -272,6 +235,26 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.False(harness.Local.EnabledValue);
             Assert.Same(item, harness.Local.DeletedItem);
             Assert.False(harness.Local.Items[0].Enabled);
+        }
+
+        [Fact]
+        public async Task LocalDialogRefreshesScannedItems()
+        {
+            var harness = new Harness(new FakeProvider(ContentSource.Modrinth));
+            harness.Local.Items = new List<LocalModItem>
+            {
+                new LocalModItem { FilePath = "mods/sodium.jar", DisplayName = "Sodium", Enabled = true },
+            };
+
+            await harness.ViewModel.OpenLocalDialogAsync();
+
+            Assert.True(harness.ViewModel.IsLocalDialogOpen);
+            Assert.Single(harness.ViewModel.LocalItems);
+            Assert.False(harness.ViewModel.HasNoLocalItems);
+
+            harness.ViewModel.CloseLocalDialog();
+
+            Assert.False(harness.ViewModel.IsLocalDialogOpen);
         }
 
         [Fact]

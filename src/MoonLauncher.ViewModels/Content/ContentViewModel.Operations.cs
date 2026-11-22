@@ -483,6 +483,17 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        public async Task OpenLocalDialogAsync()
+        {
+            await RefreshLocalContentAsync().ConfigureAwait(false);
+            IsLocalDialogOpen = true;
+        }
+
+        public void CloseLocalDialog()
+        {
+            IsLocalDialogOpen = false;
+        }
+
         private Task ToggleLocalAsync(object parameter)
         {
             var item = parameter as LocalModItem;

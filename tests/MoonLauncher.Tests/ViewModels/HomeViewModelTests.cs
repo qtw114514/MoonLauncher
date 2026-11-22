@@ -102,6 +102,36 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void AccountManagerCommandClosesMenuAndRequestsDialog()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            bool requested = false;
+            viewModel.OpenAccountManagerRequested = () => requested = true;
+            viewModel.ToggleAccountMenuCommand.Execute(null);
+            Assert.True(viewModel.IsAccountMenuOpen);
+
+            viewModel.OpenAccountManagerCommand.Execute(null);
+
+            Assert.False(viewModel.IsAccountMenuOpen);
+            Assert.True(requested);
+        }
+
+        [Fact]
+        public void RefreshKeepsSelectedVersion()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
+
+            Assert.NotNull(viewModel.SelectedVersion);
+            Assert.Equal("1.20", viewModel.SelectedVersion.Id);
+
+            viewModel.SelectedVersion = null;
+            viewModel.RefreshInstalledVersions();
+
+            Assert.NotNull(viewModel.SelectedVersion);
+            Assert.Equal("1.20", viewModel.SelectedVersion.Id);
+        }
+
+        [Fact]
         public void InstanceDialogShowsSelectedVersion()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);

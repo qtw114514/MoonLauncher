@@ -511,7 +511,11 @@
       "importAddedToast": "Import task added",
       "installAddedToast": "Added: {0}",
       "detailNotePrefix": "Installs to ",
-      "detailNoteSuffix": "; the current instance is not changed."
+      "detailNoteSuffix": "; the current instance is not changed.",
+      "noLocalItems": "No manageable content in this instance yet",
+      "localHint": "Enable, disable or delete content installed in this instance",
+      "noCompatibleFile": "No file compatible with this instance",
+      "noCompatibleFileTitle": "No compatible file found"
     }
   },
   "ui": {

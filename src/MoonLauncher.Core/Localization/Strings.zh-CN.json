@@ -511,7 +511,11 @@
       "importAddedToast": "已添加导入任务",
       "installAddedToast": "已添加：{0}",
       "detailNotePrefix": "将安装到 ",
-      "detailNoteSuffix": "，不会影响当前启动实例。"
+      "detailNoteSuffix": "，不会影响当前启动实例。",
+      "noLocalItems": "这个实例还没有可管理的内容",
+      "localHint": "启用、禁用或删除已安装到该实例的内容",
+      "noCompatibleFile": "没有找到适配该实例的文件",
+      "noCompatibleFileTitle": "未找到适配文件"
     }
   },
   "ui": {

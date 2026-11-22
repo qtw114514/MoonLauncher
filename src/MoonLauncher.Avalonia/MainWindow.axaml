@@ -853,5 +853,54 @@
       </Border>
     </Grid>
 
+    <Grid x:Name="LocalContentLayer" Classes="dl-layer" Classes.open="{Binding Content.IsLocalDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="560">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.LocalDialogTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CloseLocalDialogCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <Grid RowDefinitions="Auto,Auto">
+              <TextBlock Classes="dl-field-hint" Text="{Binding Content.LocalHintLabel}" />
+              <ScrollViewer Grid.Row="1" MaxHeight="360" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Content.LocalItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Enabled, Mode=OneWay}"
+                                      Command="{Binding $parent[Window].DataContext.Content.ToggleLocalCommand}"
+                                      CommandParameter="{Binding}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Classes="acct-opt-name" Text="{Binding DisplayName}" />
+                          <TextBlock Classes="acct-opt-type" Text="{Binding FileName}" />
+                          <TextBlock Classes="acct-opt-type" Text="{Binding Version}"
+                                     IsVisible="{Binding Version, Converter={StaticResource StringNotEmptyConverter}}" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="dl-mini" Content="{Binding $parent[Window].DataContext.Content.DeleteLabel}"
+                                Command="{Binding $parent[Window].DataContext.Content.DeleteLocalCommand}"
+                                CommandParameter="{Binding}" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <TextBlock Grid.Row="1" Classes="acct-dialog-empty" Margin="0,12,0,0" Text="{Binding Content.LocalEmptyLabel}"
+                         IsVisible="{Binding Content.HasNoLocalItems}" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.LocalRefreshLabel}"
+                    Command="{Binding Content.RefreshLocalCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.LocalCloseLabel}"
+                    Command="{Binding Content.CloseLocalDialogCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

@@ -54,6 +54,7 @@ namespace MoonLauncher.ViewModels.Content
         private bool _isInstalling;
         private bool _isDetailsOpen;
         private bool _isDetailDialogOpen;
+        private bool _isLocalDialogOpen;
         private int _installPercent;
         private int _searchSequence;
         private int _detailsSequence;
@@ -185,6 +186,8 @@ namespace MoonLauncher.ViewModels.Content
             OpenDetailDialogCommand = new RelayCommand(parameter => OpenDetailDialog(parameter as SearchHit), parameter => parameter is SearchHit);
             CloseDetailDialogCommand = new RelayCommand(CloseDetailDialog, null);
             InstallDetailCommand = new AsyncRelayCommand(InstallFromDetailAsync, null);
+            InstallHitCommand = new AsyncRelayCommand(parameter => InstallHitAsync(parameter as SearchHit),
+                parameter => parameter is SearchHit && SelectedTarget != null && !IsInstalling);
             CloseDetailsCommand = new RelayCommand(CloseDetails, null);
             InstallCommand = new AsyncRelayCommand(InstallSelectedAsync, () => SelectedFile != null && SelectedTarget != null && !IsInstalling);
             CancelInstallCommand = new RelayCommand(CancelInstall, () => IsInstalling);
@@ -200,6 +203,8 @@ namespace MoonLauncher.ViewModels.Content
             RefreshLocalCommand = new AsyncRelayCommand(RefreshLocalContentAsync, null);
             ToggleLocalCommand = new AsyncRelayCommand(ToggleLocalAsync, parameter => parameter is LocalModItem);
             DeleteLocalCommand = new AsyncRelayCommand(parameter => DeleteLocalAsync(parameter as LocalModItem), parameter => parameter is LocalModItem);
+            OpenLocalDialogCommand = new AsyncRelayCommand(OpenLocalDialogAsync, null);
+            CloseLocalDialogCommand = new RelayCommand(CloseLocalDialog, null);
 
             _ready = true;
             RefreshTargets();
@@ -240,6 +245,8 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand OpenDetailDialogCommand { get; private set; }
         public RelayCommand CloseDetailDialogCommand { get; private set; }
         public AsyncRelayCommand InstallDetailCommand { get; private set; }
+
+        public AsyncRelayCommand InstallHitCommand { get; private set; }
 
         public bool IsDetailDialogOpen
         {
@@ -385,6 +392,10 @@ namespace MoonLauncher.ViewModels.Content
         public AsyncRelayCommand RefreshLocalCommand { get; private set; }
         public AsyncRelayCommand ToggleLocalCommand { get; private set; }
         public AsyncRelayCommand DeleteLocalCommand { get; private set; }
+
+        public AsyncRelayCommand OpenLocalDialogCommand { get; private set; }
+
+        public RelayCommand CloseLocalDialogCommand { get; private set; }
 
         public string Title { get { return L.ContentUi.Title; } }
         public string Subtitle { get { return L.ContentUi.Subtitle; } }
@@ -813,10 +824,34 @@ namespace MoonLauncher.ViewModels.Content
                 _localItems = value ?? new List<LocalModItem>();
                 RaisePropertyChanged("LocalItems");
                 RaisePropertyChanged("HasLocalItems");
+                RaisePropertyChanged("HasNoLocalItems");
             }
         }
 
         public bool HasLocalItems { get { return LocalItems.Count > 0; } }
+
+        public bool IsLocalDialogOpen
+        {
+            get { return _isLocalDialogOpen; }
+            private set
+            {
+                if (_isLocalDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isLocalDialogOpen = value;
+                RaisePropertyChanged("IsLocalDialogOpen");
+            }
+        }
+
+        public bool HasNoLocalItems { get { return LocalItems.Count == 0; } }
+
+        public string LocalDialogTitle { get { return L.ContentUi.LocalContent; } }
+        public string LocalEmptyLabel { get { return L.ContentUi.NoLocalItems; } }
+        public string LocalHintLabel { get { return L.ContentUi.LocalHint; } }
+        public string LocalCloseLabel { get { return L.Ui.CommonDone; } }
+        public string LocalRefreshLabel { get { return L.ContentUi.RefreshLocal; } }
 
         public bool IsSearching
         {
@@ -1083,6 +1118,59 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        public async Task InstallHitAsync(SearchHit hit)
+        {
+            if (hit == null || SelectedTarget == null || IsInstalling)
+            {
+                return;
+            }
+
+            IContentProvider provider = FindProvider(hit.Source);
+            if (provider == null)
+            {
+                return;
+            }
+
+            SelectedResult = hit;
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
+            ContentTarget target = SelectedTarget;
+            ProjectFileEntry file = null;
+            try
+            {
+                List<ProjectFileEntry> files = await provider.ListFilesAsync(
+                    hit.ProjectId,
+                    target.McVersion ?? string.Empty,
+                    target.Loader,
+                    CancellationToken.None).ConfigureAwait(false);
+                if (files != null && files.Count > 0)
+                {
+                    file = files[0];
+                }
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+                return;
+            }
+
+            if (file == null)
+            {
+                await ShowError(L.ContentUi.NoCompatibleFile).ConfigureAwait(false);
+                return;
+            }
+
+            await InstallAsync(file).ConfigureAwait(false);
+        }
+
         public async Task OpenDetailsAsync(SearchHit hit)
         {
             if (hit == null)
@@ -1300,6 +1388,10 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("ExportModpackLabel");
             RaisePropertyChanged("LocalContentLabel");
             RaisePropertyChanged("RefreshLocalLabel");
+            RaisePropertyChanged("LocalDialogTitle");
+            RaisePropertyChanged("LocalEmptyLabel");
+            RaisePropertyChanged("LocalHintLabel");
+            RaisePropertyChanged("LocalCloseLabel");
             RaisePropertyChanged("EnableLabel");
             RaisePropertyChanged("DisableLabel");
             RaisePropertyChanged("DeleteLabel");

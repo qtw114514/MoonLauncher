@@ -216,6 +216,8 @@ namespace MoonLauncher.Avalonia
                     return "AddAccountLayer";
                 case "IsInstanceDialogOpen":
                     return "InstanceLayer";
+                case "IsLocalDialogOpen":
+                    return "LocalContentLayer";
                 case "IsMirrorDialogOpen":
                     return "MirrorLayer";
                 default:
@@ -604,6 +606,13 @@ namespace MoonLauncher.Avalonia
                     if (viewModel.Home != null)
                     {
                         viewModel.Home.CloseInstanceDialog();
+                    }
+
+                    break;
+                case "LocalContentLayer":
+                    if (viewModel.Content != null)
+                    {
+                        viewModel.Content.CloseLocalDialog();
                     }
 
                     break;

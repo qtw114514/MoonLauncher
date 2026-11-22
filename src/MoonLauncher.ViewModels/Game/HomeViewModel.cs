@@ -459,6 +459,12 @@ namespace MoonLauncher.ViewModels.Game
                     return;
                 }
 
+                // 列表重建时控件会把 SelectedItem 回写为 null，保留已选版本
+                if (value == null && _selectedVersion != null)
+                {
+                    return;
+                }
+
                 _selectedVersion = value;
                 RaisePropertyChanged("SelectedVersion");
                 if (_settings != null)

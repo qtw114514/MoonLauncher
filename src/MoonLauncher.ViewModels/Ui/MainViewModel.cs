@@ -550,6 +550,11 @@ namespace MoonLauncher.ViewModels.Ui
                 Home.CloseInstanceDialog();
             }
 
+            if (Content != null && Content.IsLocalDialogOpen)
+            {
+                Content.CloseLocalDialog();
+            }
+
             if (Settings != null && Settings.IsMirrorDialogOpen)
             {
                 Settings.CloseMirrorDialog();

@@ -228,9 +228,12 @@
                   </StackPanel>
                 </StackPanel>
 
-                <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
                   <TextBlock Classes="dl-hint" Text="{Binding Content.TargetHint}" />
-                  <TextBlock Grid.Column="1" Classes="dl-count" Text="{Binding ResourceCountText}" Margin="14,0,0,0" />
+                  <Button Grid.Column="1" Classes="dl-mini" Margin="12,0,0,0"
+                          Content="{Binding Content.LocalContentLabel}"
+                          Command="{Binding Content.OpenLocalDialogCommand}" />
+                  <TextBlock Grid.Column="2" Classes="dl-count" Text="{Binding ResourceCountText}" Margin="14,0,0,0" />
                 </Grid>
               </StackPanel>
             </Border>
@@ -264,7 +267,9 @@
                             <Button Classes="dl-mini" Content="{Binding $parent[UserControl].DataContext.Content.DetailsLabel}"
                                     Command="{Binding $parent[UserControl].DataContext.Content.OpenDetailDialogCommand}"
                                     CommandParameter="{Binding}" />
-                            <Button Classes="dl-get" Command="{Binding $parent[UserControl].DataContext.Content.InstallCommand}">
+                            <Button Classes="dl-get"
+                                    Command="{Binding $parent[UserControl].DataContext.Content.InstallHitCommand}"
+                                    CommandParameter="{Binding}">
                               <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Path Classes="dl-get-icon" Data="{DynamicResource Icon.Download}" />
                                 <TextBlock Text="{Binding $parent[UserControl].DataContext.Content.InstallActionLabel}" VerticalAlignment="Center" />
