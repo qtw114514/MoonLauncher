@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Updates;
 using Xunit;
 
@@ -26,7 +27,7 @@ namespace MoonLauncher.Tests.Updates
             http.Blobs["https://good.example"] = good;
             string destination = Path.Combine(_directory, "update.exe");
 
-            await new UpdateDownloader(http).DownloadAsync(artifact, destination, null, CancellationToken.None);
+            await new UpdateDownloader(new Downloader(http, null)).DownloadAsync(artifact, destination, null, CancellationToken.None);
 
             Assert.Equal(good, File.ReadAllBytes(destination));
             Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
@@ -41,7 +42,7 @@ namespace MoonLauncher.Tests.Updates
             http.Blobs["https://bad.example"] = new byte[] { 3, 2, 1 };
             string destination = Path.Combine(_directory, "update.exe");
 
-            await Assert.ThrowsAsync<InvalidDataException>(() => new UpdateDownloader(http).DownloadAsync(artifact, destination, null, CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidDataException>(() => new UpdateDownloader(new Downloader(http, null)).DownloadAsync(artifact, destination, null, CancellationToken.None));
 
             Assert.False(File.Exists(destination));
         }
@@ -56,7 +57,7 @@ namespace MoonLauncher.Tests.Updates
             http.Blobs["https://good.example"] = good;
             UpdateFeed feed = UpdateTestData.Feed(revision: 8);
             var revisions = new MemoryRevisionStore();
-            var checker = new UpdateChecker(http, new MemoryTrustedKeys(), revisions);
+            var checker = new UpdateChecker(http, new Downloader(http, null), new MemoryTrustedKeys(), revisions);
             var result = new UpdateCheckResult { Feed = feed, Artifact = artifact };
 
             await checker.DownloadAndCommitAsync(result, Path.Combine(_directory, "ok.exe"), revisions);

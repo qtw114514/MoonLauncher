@@ -17,13 +17,14 @@ namespace MoonLauncher.Core.Game
 
         public InstallService(
             IHttpClient http,
-            RacingDownloader downloader,
+            RacingDownloader racingDownloader,
+            Downloader downloader,
             string gameDir,
             MoonLauncher.Core.Settings.Settings settings,
             Func<string, bool> recycle)
         {
-            _gameInstaller = new GameInstaller(http, downloader, gameDir, settings);
-            _loaderInstaller = new LoaderInstaller(http, downloader, gameDir, settings);
+            _gameInstaller = new GameInstaller(http, racingDownloader, downloader, gameDir, settings);
+            _loaderInstaller = new LoaderInstaller(http, racingDownloader, downloader, gameDir, settings);
             _repo = new GameRepo(gameDir);
             _recycle = recycle;
         }

@@ -20,25 +20,25 @@ namespace MoonLauncher.Tests.Game.Loaders
         private const string ClientOfficial = "https://piston-data.mojang.com/v1/packages/bbbb/client.jar";
 
         private readonly string _gameDir;
-        private readonly Dictionary<string, byte[]> _blobs;
         private readonly FakeHttpClient _http;
         private readonly RacingDownloader _downloader;
+        private readonly Downloader _fileDownloader;
 
         public LoaderInstallerTests()
         {
             _gameDir = Path.Combine(Path.GetTempPath(), "ml-loader-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_gameDir);
-            _blobs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             _http = new FakeHttpClient();
 
             SeedVanilla();
             _downloader = new RacingDownloader((url, ct) =>
             {
                 byte[] blob;
-                return _blobs.TryGetValue(url, out blob)
+                return _http.Blobs.TryGetValue(url, out blob)
                     ? Task.FromResult<Stream>(new MemoryStream(blob))
                     : Task.FromException<Stream>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
             });
+            _fileDownloader = new Downloader(_http, null);
         }
 
         public void Dispose()
@@ -64,12 +64,12 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             _http.Texts["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = manifest;
             _http.Texts["https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"] = manifest;
-            _blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifest);
-            _blobs["https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifest);
+            _http.Blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifest);
+            _http.Blobs["https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifest);
             _http.Texts["https://bmclapi2.bangbang93.com/v1/packages/aaaa/1.20.1.json"] = versionJson;
             _http.Texts[VersionJsonOfficial] = versionJson;
-            _blobs["https://bmclapi2.bangbang93.com/v1/packages/bbbb/client.jar"] = jarBytes;
-            _blobs[ClientOfficial] = jarBytes;
+            _http.Blobs["https://bmclapi2.bangbang93.com/v1/packages/bbbb/client.jar"] = jarBytes;
+            _http.Blobs[ClientOfficial] = jarBytes;
         }
 
         [Fact]
@@ -106,12 +106,12 @@ namespace MoonLauncher.Tests.Game.Loaders
             string sha1 = FileHash.Sha1Hex(installerJar);
             _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = sha1 + "  forge-" + full + "-installer.jar\n";
             _http.Texts["https://maven.minecraftforge.net/" + installerUrlPath + ".sha1"] = sha1 + "  forge-" + full + "-installer.jar\n";
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
-            _blobs["https://maven.minecraftforge.net/" + installerUrlPath] = installerJar;
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + externalRelPath] = externalJar;
-            _blobs["https://maven.minecraftforge.net/" + externalRelPath] = externalJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://maven.minecraftforge.net/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + externalRelPath] = externalJar;
+            _http.Blobs["https://maven.minecraftforge.net/" + externalRelPath] = externalJar;
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             List<string> versions = await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None);
             Assert.Equal(new List<string> { "47.1.0", bare }, versions);
 
@@ -164,13 +164,13 @@ namespace MoonLauncher.Tests.Game.Loaders
             string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
             string sha1 = FileHash.Sha1Hex(installerJar);
             _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = sha1;
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
 
             var vanilla = Path.Combine(_gameDir, "versions", McVersion, McVersion + ".json");
             Assert.False(File.Exists(vanilla));
 
             // 旧格式 profile 的 inheritsFrom 同样指向原版；先补装原版（1.20.1 的种子已就位）
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             string legacyMc = "1.12.2";
             var repo = new GameRepo(_gameDir);
             Directory.CreateDirectory(repo.VersionDir(legacyMc));
@@ -195,7 +195,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             string metadata = "{\"versions\":[\"" + full + "\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             var error = await Assert.ThrowsAsync<IOException>(
                 () => installer.InstallAsync(VersionLoader.Forge, McVersion, "47.1.0", null, CancellationToken.None));
@@ -227,9 +227,9 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
             var runner = new FakeProcessorRunner();
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir, null, runner);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, runner);
 
             await installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None);
 
@@ -245,7 +245,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             string metadata = "{\"versions\":[\"1.20.1-47.1.106\",\"20.6.1\",\"21.0.2\",\"21.1.5\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.json"] = metadata;
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
             Assert.Equal(new List<string> { "20.6.1" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.6", CancellationToken.None));
@@ -269,13 +269,13 @@ namespace MoonLauncher.Tests.Game.Loaders
             string installerUrlPath = "net/neoforged/neoforge/" + full + "/neoforge-" + full + "-installer.jar";
             string sha1 = FileHash.Sha1Hex(installerJar);
             _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = sha1;
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
 
             var repo = new GameRepo(_gameDir);
             Directory.CreateDirectory(repo.VersionDir("1.21.1"));
             File.WriteAllText(repo.VersionJsonPath("1.21.1"), "{\"id\":\"1.21.1\",\"mainClass\":\"M\",\"arguments\":{\"jvm\":[],\"game\":[]},\"libraries\":[]}");
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             await installer.InstallAsync(VersionLoader.NeoForge, "1.21.1", full, null, CancellationToken.None);
 
             Assert.True(File.Exists(Path.Combine(_gameDir, "versions", "1.21.1-neoforge-21.1.5", "1.21.1-neoforge-21.1.5.json")));
@@ -295,10 +295,10 @@ namespace MoonLauncher.Tests.Game.Loaders
                 + "\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\",\"downloads\":{\"artifact\":{\"path\":\"" + libPath + "\",\"url\":\"https://maven.fabricmc.net/" + libPath + "\",\"sha1\":\"" + FileHash.Sha1Hex(loaderJar) + "\",\"size\":" + loaderJar.Length + "}}}],"
                 + "\"arguments\":{\"jvm\":[],\"game\":[]}}";
             _http.Texts["https://meta.fabricmc.net/v2/versions/loader/" + McVersion + "/0.16.0/profile/json"] = profile;
-            _blobs["https://bmclapi2.bangbang93.com/maven/" + libPath] = loaderJar;
-            _blobs["https://maven.fabricmc.net/" + libPath] = loaderJar;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + libPath] = loaderJar;
+            _http.Blobs["https://maven.fabricmc.net/" + libPath] = loaderJar;
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             Assert.Equal(new List<string> { "0.16.0", "0.15.0" }, await installer.ListVersionsAsync(VersionLoader.Fabric, McVersion, CancellationToken.None));
 
             // loaderVersion 传 null：装列表里的最新
@@ -322,7 +322,7 @@ namespace MoonLauncher.Tests.Game.Loaders
                 + "\"mainClass\":\"org.quiltmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}";
             _http.Texts["https://v1.quiltmc.org/api/loader/" + McVersion + "/0.26.0/profile/json"] = profile;
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             Assert.Equal(new List<string> { "0.26.0", "0.25.0" }, await installer.ListVersionsAsync(VersionLoader.Quilt, McVersion, CancellationToken.None));
 
             await installer.InstallAsync(VersionLoader.Quilt, McVersion, null, null, CancellationToken.None);
@@ -356,10 +356,10 @@ namespace MoonLauncher.Tests.Game.Loaders
                 { "optifine/OptiFineTweaker.class", "tweaker" },
             });
             string directUrl = "https://optifine.net/downloadx?f=OptiFine_1.12.2_HD_U_I5.jar&tkn=abc";
-            _blobs[directUrl] = optiFineJar;
+            _http.Blobs[directUrl] = optiFineJar;
 
             var patcher = new FakeProcessorRunner();
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir, null, patcher);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, patcher);
             Assert.Equal(new List<string> { "HD_U_I5" }, await installer.ListVersionsAsync(VersionLoader.OptiFine, legacyMc, CancellationToken.None));
 
             await installer.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None);
@@ -393,7 +393,7 @@ namespace MoonLauncher.Tests.Game.Loaders
         {
             _http.Texts["https://optifine.net/downloads"] = "<html><h2>Minecraft 1.12.2</h2><p>no rows here</p></html>";
 
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             await Assert.ThrowsAsync<InvalidDataException>(
                 () => installer.ListVersionsAsync(VersionLoader.OptiFine, "1.12.2", CancellationToken.None));
@@ -402,7 +402,7 @@ namespace MoonLauncher.Tests.Game.Loaders
         [Fact]
         public async Task VanillaLoaderIsRejected()
         {
-            var installer = new LoaderInstaller(_http, _downloader, _gameDir);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             await Assert.ThrowsAsync<NotSupportedException>(
                 () => installer.InstallAsync(VersionLoader.Vanilla, McVersion, null, null, CancellationToken.None));
         }

@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Platform;
@@ -42,7 +43,8 @@ namespace MoonLauncher.Tests.Game
             File.WriteAllText(forced, "exe");
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
             settings.Set("launch.javaPath", forced);
-            var manager = new JavaManager(new FakeHttpClient(), _javaRoot, settings, null);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null);
 
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
@@ -58,7 +60,8 @@ namespace MoonLauncher.Tests.Game
             string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
             File.WriteAllText(Path.Combine(bin, exeName), "exe");
             File.WriteAllText(Path.Combine(home, ".moonlauncher-complete"), "ok");
-            var manager = new JavaManager(new FakeHttpClient(), _javaRoot);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
 
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
@@ -87,7 +90,7 @@ namespace MoonLauncher.Tests.Game
             http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = binary;
             http.Blobs[rawUrl] = binary;
 
-            var manager = new JavaManager(http, _javaRoot);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
             Assert.Equal(Path.Combine(_javaRoot, "java-runtime-gamma", "jdk", "bin", consoleExe), exe);
@@ -112,7 +115,7 @@ namespace MoonLauncher.Tests.Game
             http.Texts["https://bmclapi2.bangbang93.com/v1/packages/legacy/manifest.json"] = files;
             http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java8"] = binary;
 
-            var manager = new JavaManager(http, _javaRoot);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
             var info = VersionInfo.FromJson("1.12.2", JNode.Parse(
                 "{\"id\":\"1.12.2\",\"javaVersion\":{\"majorVersion\":8}}"));
             string exe = await manager.ResolveAsync(info, null, CancellationToken.None);
@@ -125,7 +128,7 @@ namespace MoonLauncher.Tests.Game
         {
             var http = new FakeHttpClient();
             string systemJava = Path.Combine(_dir, "system-java");
-            var manager = new JavaManager(http, _javaRoot, null, () => Task.FromResult(systemJava));
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, () => Task.FromResult(systemJava));
 
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
@@ -136,7 +139,7 @@ namespace MoonLauncher.Tests.Game
         public async Task ThrowsLocalizedErrorWhenNothingWorks()
         {
             var http = new FakeHttpClient();
-            var manager = new JavaManager(http, _javaRoot, null, () => Task.FromResult<string>(null));
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, () => Task.FromResult<string>(null));
 
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None));

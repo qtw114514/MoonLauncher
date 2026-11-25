@@ -216,7 +216,7 @@ namespace MoonLauncher.Tests.ViewModels
                 store.Add(new OfflineAccount("Steve"));
             }
 
-            var accountService = new AccountService(store, settings);
+            var accountService = new AccountService(store);
             var http = new FakeHttpClient();
             var viewModel = new HomeViewModel(
                 new InlineDispatcher(),
@@ -224,7 +224,7 @@ namespace MoonLauncher.Tests.ViewModels
                 accountService,
                 new MicrosoftAuth(http),
                 new LaunchService(gameDir),
-                new JavaManager(http, Path.Combine(_dir, "java"), settings, null),
+                new JavaManager(http, new Downloader(http, settings), Path.Combine(_dir, "java"), settings, null),
                 new CrashAnalyzer(),
                 settings,
                 dialogs,

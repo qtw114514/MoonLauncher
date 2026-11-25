@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Tests.Game;
@@ -66,7 +67,7 @@ namespace MoonLauncher.Tests.Content
             string settingsPath = Path.Combine(_dir, "settings.json");
             var settings = new MoonLauncher.Core.Settings.Settings(settingsPath);
             var importer = new ModpackImporter(
-                repo, fake, new CurseForgeProvider(fake, "k"), settings);
+                repo, new Downloader(fake, null), new CurseForgeProvider(fake, "k"), settings);
 
             ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
@@ -115,7 +116,7 @@ namespace MoonLauncher.Tests.Content
                 + "\"gameVersions\":[\"1.20.1\",\"Forge\"]}]}");
             fake.Blobs["https://cf.test/mod.jar"] = modBytes;
 
-            var importer = new ModpackImporter(repo, fake, new CurseForgeProvider(fake, "k"), null);
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), new CurseForgeProvider(fake, "k"), null);
 
             ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
@@ -144,7 +145,8 @@ namespace MoonLauncher.Tests.Content
             var repo = new GameRepo(gameDir);
             string packPath = Path.Combine(_dir, "pack.mrpack");
             WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"));
-            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
@@ -160,7 +162,8 @@ namespace MoonLauncher.Tests.Content
             ContentTestFiles.WriteVersion(repo, "1.20", string.Empty);
             string packPath = Path.Combine(_dir, "pack.mrpack");
             WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"));
-            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => importer.ImportAsync(packPath, "1.20", null, CancellationToken.None));
@@ -179,7 +182,8 @@ namespace MoonLauncher.Tests.Content
                 packPath,
                 "modrinth.index.json",
                 "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.15.0\"},\"files\":[]}");
-            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
@@ -197,7 +201,8 @@ namespace MoonLauncher.Tests.Content
             string index = "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.16.0\"},\"files\":[]}";
             string packPath = Path.Combine(_dir, "loader-mismatch.mrpack");
             WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>("overrides/config/new.cfg", "new"));
-            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
 
@@ -221,7 +226,7 @@ namespace MoonLauncher.Tests.Content
             WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>("overrides/config/existing.cfg", "replacement"));
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/good.jar"] = good;
-            var importer = new ModpackImporter(repo, fake, null, null);
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), null, null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
 
@@ -242,7 +247,8 @@ namespace MoonLauncher.Tests.Content
                 + "\"downloads\":[\"https://cdn.test/x.jar\"]}]}";
             string packPath = Path.Combine(_dir, "pack.mrpack");
             WritePack(packPath, "modrinth.index.json", index);
-            var importer = new ModpackImporter(repo, new FakeHttpClient(), null, null);
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));

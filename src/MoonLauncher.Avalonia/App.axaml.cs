@@ -28,6 +28,7 @@ using MoonLauncher.ViewModels.Ui.More;
 using MoonLauncher.ViewModels.Ui.Widgets;
 using Settings = MoonLauncher.Core.Settings.Settings;
 using System;
+using System.Threading;
 using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.Avalonia
@@ -84,17 +85,18 @@ namespace MoonLauncher.Avalonia
             var downloader = new RacingDownloader(
                 null,
                 () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024);
+            var fileDownloader = new Downloader(http, settings);
             var gameRepo = new GameRepo();
             var accountCipher = new MoonLauncher.Core.Accounts.PlatformAccountCipher(AppPaths.ConfigDir);
             var accountStore = new AccountStore(settings, accountCipher, Path.Combine(AppPaths.ConfigDir, "accounts.json"));
-            var accountService = new AccountService(accountStore, settings);
+            var accountService = new AccountService(accountStore);
             var microsoftAuth = new MicrosoftAuth(http);
             var yggdrasilAuth = new YggdrasilAuth(http);
-            var javaManager = new JavaManager(http, AppPaths.JavaDir, settings, null);
+            var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
             var crashAnalyzer = new CrashAnalyzer();
-            var gameInstaller = new GameInstaller(http, downloader, AppPaths.GameDir, settings);
-            var loaderInstaller = new LoaderInstaller(http, downloader, AppPaths.GameDir, settings);
+            var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
+            var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var versionList = new VersionList(http, settings, downloader);
             var avatarService = new AvatarService(http);
 
@@ -105,8 +107,23 @@ namespace MoonLauncher.Avalonia
             var clipboard = new ClipboardService();
             var notifications = new NotificationService(dispatcher);
             var imageDecoder = new ImageDecoder();
-            var installService = new InstallService(http, downloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
-            var updateFacade = new AvaloniaUpdateFacade();
+            var installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+            // 退出走 desktop lifetime，facade 在后台线程回调，必须切回 UI 线程
+            Action requestShutdown = () => Dispatcher.UIThread.Post(() =>
+            {
+                var lifetime = Current == null ? null : Current.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+                if (lifetime != null)
+                {
+                    lifetime.Shutdown();
+                }
+            });
+            var updateFacade = new CoreUpdateFacade(
+                http,
+                settings,
+                AppPaths.ConfigDir,
+                CoreUpdateFacade.CurrentVersionText,
+                CoreUpdateFacade.DetectIdentity("avalonia"),
+                requestShutdown);
             var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
@@ -157,18 +174,20 @@ namespace MoonLauncher.Avalonia
                 new List<IContentProvider>
                 {
                     new ModrinthProvider(http),
-                    new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty)),
+                    new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)),
                 },
                 gameRepo,
                 settings,
-                new ContentDownloadService(gameRepo, http, settings),
-                new ModpackImporter(gameRepo, http, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty)), settings),
+                new ContentDownloadService(gameRepo, http, fileDownloader, settings),
+                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
                 new ModpackExporter(gameRepo, new ModrinthProvider(http), settings),
                 new McmodIntro(http),
                 filePicker,
                 dialogs,
                 shell,
-                taskService);
+                taskService,
+                new ContentIconService(http),
+                imageDecoder);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
             versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
@@ -253,7 +272,27 @@ namespace MoonLauncher.Avalonia
                     try
                     {
                         UpdateCheckResult result = await updateFacade.CheckForUpdateAsync().ConfigureAwait(true);
-                        if (result != null && result.HasUpdate && result.Artifact != null)
+                        if (result == null || !result.HasUpdate || result.Artifact == null)
+                        {
+                            return;
+                        }
+
+                        if (result.IsForced)
+                        {
+                            // 强制更新不硬锁界面：确认即走更新流程，取消即退出
+                            bool apply = await dialogs.ShowConfirmAsync(
+                                L.More.ForcedUpdateTitle,
+                                string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
+                            if (apply)
+                            {
+                                await updateFacade.DownloadAndApplyAsync(result, null, CancellationToken.None).ConfigureAwait(true);
+                            }
+                            else
+                            {
+                                requestShutdown();
+                            }
+                        }
+                        else
                         {
                             string message = string.Format(L.More.UpdateAvailable, result.Artifact.Version);
                             var ignored = mainViewModel.ShowToastAsync(message);

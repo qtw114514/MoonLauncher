@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Updates;
 using Xunit;
 
@@ -28,7 +29,7 @@ namespace MoonLauncher.Tests.Updates
                 Interlocked.Decrement(ref running);
                 return url.Contains("one") ? oldEnvelope : newEnvelope;
             };
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
 
             UpdateCheckResult result = await checker.CheckAsync(new[] { "https://one.example/feed", "https://two.example/feed" }, "stable", Identity, "1.0.0");
 
@@ -45,7 +46,7 @@ namespace MoonLauncher.Tests.Updates
             var http = new UpdateHttp();
             http.Texts["https://bad.example/feed"] = UpdateTestData.Envelope(UpdateTestData.Feed("9.0.0")) + "x";
             http.Texts["https://good.example/feed"] = UpdateTestData.Envelope(UpdateTestData.Feed("1.4.0"));
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
 
             UpdateCheckResult result = await checker.CheckAsync(new[] { "https://bad.example/feed", "https://good.example/feed" }, "stable", Identity, "1.0.0");
 
@@ -57,7 +58,7 @@ namespace MoonLauncher.Tests.Updates
         {
             var http = new UpdateHttp();
             http.Texts["https://feed.example"] = UpdateTestData.Envelope(UpdateTestData.Feed(channel: "beta"));
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
 
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0"));
         }
@@ -70,7 +71,7 @@ namespace MoonLauncher.Tests.Updates
             feed.Artifacts[0].Ui = "avalonia";
             var http = new UpdateHttp();
             http.Texts["https://feed.example"] = UpdateTestData.Envelope(feed);
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
 
             UpdateCheckResult result = await checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0");
 
@@ -85,7 +86,7 @@ namespace MoonLauncher.Tests.Updates
             feed.MinSupported = "1.1.0";
             var http = new UpdateHttp();
             http.Texts["https://feed.example"] = UpdateTestData.Envelope(feed);
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
 
             UpdateCheckResult result = await checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0");
 
@@ -99,8 +100,8 @@ namespace MoonLauncher.Tests.Updates
             revisions.Commit(UpdateTestData.Feed(revision: 5));
             var http = new UpdateHttp();
             http.Texts["https://feed.example"] = UpdateTestData.Envelope(UpdateTestData.Feed("9.0.0", revision: 4));
-            var checker = new UpdateChecker(http, Keys(), new MemoryRevisionStore());
-            checker = new UpdateChecker(http, Keys(), revisions);
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
+            checker = new UpdateChecker(http, new Downloader(http, null), Keys(), revisions);
 
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0"));
         }
@@ -108,7 +109,7 @@ namespace MoonLauncher.Tests.Updates
         [Fact]
         public async Task NoTrustedKeyMeansNoUpdateCheck()
         {
-            var checker = new UpdateChecker(new UpdateHttp(), new MemoryTrustedKeys(), new MemoryRevisionStore());
+            var checker = new UpdateChecker(new UpdateHttp(), new Downloader(new UpdateHttp(), null), new MemoryTrustedKeys(), new MemoryRevisionStore());
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0"));
         }
 

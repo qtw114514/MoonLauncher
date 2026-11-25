@@ -13,9 +13,11 @@ namespace MoonLauncher.Core.Content
     {
         private readonly GameRepo _repo;
         private readonly IHttpClient _http;
+        private readonly Downloader _downloader;
+        private readonly DownloadOptions _options;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
 
-        public ContentDownloadService(GameRepo repo, IHttpClient http, MoonLauncher.Core.Settings.Settings settings)
+        public ContentDownloadService(GameRepo repo, IHttpClient http, Downloader downloader, MoonLauncher.Core.Settings.Settings settings)
         {
             if (repo == null)
             {
@@ -27,8 +29,15 @@ namespace MoonLauncher.Core.Content
                 throw new ArgumentNullException("http");
             }
 
+            if (downloader == null)
+            {
+                throw new ArgumentNullException("downloader");
+            }
+
             _repo = repo;
             _http = http;
+            _downloader = downloader;
+            _options = GameDownloadOptions.Create(settings, "download.modSource");
             _settings = settings;
         }
 
@@ -70,7 +79,7 @@ namespace MoonLauncher.Core.Content
             bool committed = false;
             try
             {
-                await _http.DownloadFileAsync(file.Url, temp, progress, cancellationToken).ConfigureAwait(false);
+                await DownloadToAsync(file, temp, progress, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!MatchesDownload(temp, file))
                 {
@@ -127,7 +136,7 @@ namespace MoonLauncher.Core.Content
             try
             {
                 Directory.CreateDirectory(tempDir);
-                await _http.DownloadFileAsync(file.Url, temp, progress, cancellationToken).ConfigureAwait(false);
+                await DownloadToAsync(file, temp, progress, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!MatchesDownload(temp, file))
                 {
@@ -136,8 +145,8 @@ namespace MoonLauncher.Core.Content
 
                 var importer = new ModpackImporter(
                     _repo,
-                    _http,
-                    new CurseForgeProvider(_http, GetCurseForgeKey),
+                    _downloader,
+                    new CurseForgeProvider(_http, GetCurseForgeKey, GetMcimMirrorEnabled),
                     _settings);
                 ImportedPack imported = await importer.ImportAsync(temp, versionId, null, cancellationToken).ConfigureAwait(false);
                 return _repo.VersionDir(imported.VersionId);
@@ -169,6 +178,43 @@ namespace MoonLauncher.Core.Content
         private string GetCurseForgeKey()
         {
             return _settings == null ? string.Empty : _settings.GetString("content.curseforgeApiKey", string.Empty);
+        }
+
+        private bool GetMcimMirrorEnabled()
+        {
+            return _settings != null && _settings.GetBool("mirrors.mcim", true);
+        }
+
+        // 进度从 Downloader 的 700ms 计时事件转发累计字节；小文件可能一次都不报
+        private async Task DownloadToAsync(ProjectFileEntry file, string temp, IProgress<long> progress, CancellationToken cancellationToken)
+        {
+            var item = new DownloadItem
+            {
+                LocalPath = temp,
+                Sha1 = file.Sha1,
+                Size = file.Size,
+            };
+            item.Urls.Add(file.Url);
+
+            Action<DownloadProgress> forward = progress == null
+                ? (Action<DownloadProgress>)null
+                : p => progress.Report(p.ReceivedBytes);
+            if (forward != null)
+            {
+                _downloader.ProgressChanged += forward;
+            }
+
+            try
+            {
+                await _downloader.DownloadFileAsync(item, _options, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (forward != null)
+                {
+                    _downloader.ProgressChanged -= forward;
+                }
+            }
         }
 
         private static bool MatchesDownload(string path, ProjectFileEntry file)

@@ -90,5 +90,30 @@ namespace MoonLauncher.Tests.Game
         {
             return Task.FromException<JNode>(new NotSupportedException());
         }
+
+        public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+        {
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(url);
+            }
+
+            byte[] blob;
+            if (!Blobs.TryGetValue(url, out blob))
+            {
+                return Task.FromException<RangeStreamResult>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
+            }
+
+            long total = blob.LongLength;
+            if (from >= total)
+            {
+                return Task.FromResult(new RangeStreamResult(null, 416, total, true, "application/octet-stream"));
+            }
+
+            long end = to < 0 || to >= total ? total - 1 : to;
+            var slice = new byte[end - from + 1];
+            Array.Copy(blob, from, slice, 0, slice.Length);
+            return Task.FromResult(new RangeStreamResult(new MemoryStream(slice), 206, total, true, "application/octet-stream"));
+        }
     }
 }

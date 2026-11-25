@@ -23,10 +23,9 @@ namespace MoonLauncher.Tests.Game
         private const string IndexOfficial = "https://piston-data.mojang.com/v1/packages/cccc/index.json";
 
         private readonly string _gameDir;
-        private readonly Dictionary<string, byte[]> _blobs;
-        private readonly List<string> _streamedUrls;
         private readonly FakeHttpClient _http;
         private readonly RacingDownloader _downloader;
+        private readonly Downloader _fileDownloader;
         private readonly string _versionJson;
         private readonly string _assetHash;
 
@@ -34,9 +33,8 @@ namespace MoonLauncher.Tests.Game
         {
             _gameDir = Path.Combine(Path.GetTempPath(), "ml-install-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_gameDir);
-            _blobs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            _streamedUrls = new List<string>();
             _http = new FakeHttpClient();
+            Dictionary<string, byte[]> blobs = _http.Blobs;
 
             byte[] jarBytes = Encoding.UTF8.GetBytes("client-jar");
             byte[] libBytes = Encoding.UTF8.GetBytes("library-jar");
@@ -94,16 +92,12 @@ namespace MoonLauncher.Tests.Game
 
             _downloader = new RacingDownloader((url, ct) =>
             {
-                lock (_streamedUrls)
-                {
-                    _streamedUrls.Add(url);
-                }
-
                 byte[] blob;
-                return _blobs.TryGetValue(url, out blob)
+                return blobs.TryGetValue(url, out blob)
                     ? Task.FromResult<Stream>(new MemoryStream(blob))
                     : Task.FromException<Stream>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
             });
+            _fileDownloader = new Downloader(_http, null);
         }
 
         public void Dispose()
@@ -120,7 +114,7 @@ namespace MoonLauncher.Tests.Game
         [Fact]
         public async Task InstallsFullVersionLayoutOffline()
         {
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
             var progress = new List<InstallProgress>();
 
             await installer.InstallAsync(VersionId, new Progress<InstallProgress>(p => progress.Add(p)), CancellationToken.None);
@@ -140,9 +134,9 @@ namespace MoonLauncher.Tests.Game
             string assetPath = Path.Combine(_gameDir, "assets", "objects", _assetHash.Substring(0, 2), _assetHash);
             Assert.Equal("asset-data", File.ReadAllText(assetPath));
 
-            lock (_streamedUrls)
+            lock (_http.RequestedUrls)
             {
-                Assert.DoesNotContain(_streamedUrls, url => url.IndexOf("blocked", StringComparison.OrdinalIgnoreCase) >= 0);
+                Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf("blocked", StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
             Assert.NotEmpty(progress);
@@ -157,12 +151,12 @@ namespace MoonLauncher.Tests.Game
             Directory.CreateDirectory(Path.GetDirectoryName(libPath));
             File.WriteAllText(libPath, "library-jar");
 
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
             await installer.InstallAsync(VersionId, null, CancellationToken.None);
 
-            lock (_streamedUrls)
+            lock (_http.RequestedUrls)
             {
-                Assert.DoesNotContain(_streamedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
+                Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
             }
         }
 
@@ -173,23 +167,23 @@ namespace MoonLauncher.Tests.Game
             Directory.CreateDirectory(Path.GetDirectoryName(libPath));
             File.WriteAllText(libPath, "corrupted-content");
 
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
             await installer.InstallAsync(VersionId, null, CancellationToken.None);
 
             Assert.Equal("library-jar", File.ReadAllText(libPath));
-            lock (_streamedUrls)
+            lock (_http.RequestedUrls)
             {
-                Assert.Contains(_streamedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
+                Assert.Contains(_http.RequestedUrls, url => url.IndexOf("core-1.0.jar", StringComparison.OrdinalIgnoreCase) >= 0);
             }
         }
 
         [Fact]
         public async Task RemovesHalfInstalledVersionDirectoryOnFailure()
         {
-            _blobs.Remove(Mirror(ClientOfficial));
-            _blobs.Remove(ClientOfficial);
+            _http.Blobs.Remove(Mirror(ClientOfficial));
+            _http.Blobs.Remove(ClientOfficial);
 
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             await Assert.ThrowsAnyAsync<IOException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
 
@@ -200,9 +194,9 @@ namespace MoonLauncher.Tests.Game
         public async Task RejectsVersionJsonWithMismatchedSha1()
         {
             string manifestJson = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\"" + VersionJsonOfficial + "\",\"sha1\":\"0000000000000000000000000000000000000000\"}]}";
-            _blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifestJson);
+            _http.Blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifestJson);
 
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             await Assert.ThrowsAsync<IOException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
             Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
@@ -211,7 +205,7 @@ namespace MoonLauncher.Tests.Game
         [Fact]
         public async Task UnknownVersionIdThrowsLocalizedError()
         {
-            var installer = new GameInstaller(_http, _downloader, _gameDir);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => installer.InstallAsync("9.9.9-not-exist", null, CancellationToken.None));
@@ -221,7 +215,7 @@ namespace MoonLauncher.Tests.Game
 
         private void Seed(string url, byte[] bytes)
         {
-            _blobs[url] = bytes;
+            _http.Blobs[url] = bytes;
         }
 
         private static string Mirror(string officialUrl)

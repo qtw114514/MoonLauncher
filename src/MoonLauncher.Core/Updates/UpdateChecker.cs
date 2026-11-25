@@ -10,12 +10,14 @@ namespace MoonLauncher.Core.Updates
     public sealed class UpdateChecker
     {
         private readonly IHttpClient _http;
+        private readonly Downloader _downloader;
         private readonly ITrustedKeyStore _keys;
         private readonly IUpdateRevisionStore _revisions;
 
-        public UpdateChecker(IHttpClient http, ITrustedKeyStore keys, IUpdateRevisionStore revisions)
+        public UpdateChecker(IHttpClient http, Downloader downloader, ITrustedKeyStore keys, IUpdateRevisionStore revisions)
         {
             _http = http;
+            _downloader = downloader;
             _keys = keys;
             _revisions = revisions;
         }
@@ -86,10 +88,15 @@ namespace MoonLauncher.Core.Updates
             };
         }
 
-        public async Task<string> DownloadAndCommitAsync(UpdateCheckResult result, string destinationPath, IUpdateRevisionStore revisions)
+        public async Task<string> DownloadAndCommitAsync(
+            UpdateCheckResult result,
+            string destinationPath,
+            IUpdateRevisionStore revisions,
+            IProgress<long> progress = null,
+            System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (result == null || result.Artifact == null) throw new ArgumentException("no downloadable artifact", "result");
-            string path = await new UpdateDownloader(_http).DownloadAsync(result.Artifact, destinationPath, null, System.Threading.CancellationToken.None).ConfigureAwait(false);
+            string path = await new UpdateDownloader(_downloader).DownloadAsync(result.Artifact, destinationPath, progress, cancellationToken).ConfigureAwait(false);
             revisions.Commit(result.Feed);
             return path;
         }

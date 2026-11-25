@@ -29,21 +29,27 @@ namespace MoonLauncher.Core.Game
         private const double AssetIndexEnd = 0.64;
 
         private readonly IHttpClient _http;
-        private readonly RacingDownloader _downloader;
+        private readonly Downloader _downloader;
+        private readonly DownloadOptions _options;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly string _gameDir;
         private readonly VersionList _versionList;
 
-        public GameInstaller(IHttpClient http, RacingDownloader downloader, string gameDir)
-            : this(http, downloader, gameDir, null)
+        public GameInstaller(IHttpClient http, RacingDownloader racingDownloader, Downloader downloader, string gameDir)
+            : this(http, racingDownloader, downloader, gameDir, null)
         {
         }
 
-        public GameInstaller(IHttpClient http, RacingDownloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
+        public GameInstaller(IHttpClient http, RacingDownloader racingDownloader, Downloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
         {
             if (http == null)
             {
                 throw new ArgumentNullException("http");
+            }
+
+            if (racingDownloader == null)
+            {
+                throw new ArgumentNullException("racingDownloader");
             }
 
             if (downloader == null)
@@ -58,9 +64,10 @@ namespace MoonLauncher.Core.Game
 
             _http = http;
             _downloader = downloader;
+            _options = GameDownloadOptions.Create(settings);
             _settings = settings;
             _gameDir = Path.GetFullPath(gameDir);
-            _versionList = new VersionList(http, settings, downloader);
+            _versionList = new VersionList(http, settings, racingDownloader);
         }
 
         public async Task InstallAsync(string versionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
@@ -138,7 +145,7 @@ namespace MoonLauncher.Core.Game
                 JsonFields.String(client, "sha1"),
                 JsonFields.Long(client, "size", -1),
                 MirrorUrls.SamePathOnManifestMirrors(JsonFields.String(client, "url"), _settings));
-            await DownloadIfNeeded(file, progress, L.Game.StageClient, VersionJsonEnd, ClientEnd, 0, 1, cancellationToken).ConfigureAwait(false);
+            await DownloadIfNeeded(file, progress, L.Game.StageClient, ClientEnd, cancellationToken).ConfigureAwait(false);
         }
 
         // 加载器安装复用：写 inheritsFrom 版本 json 后只补 libraries，jar 与资源已由原版安装负责
@@ -187,27 +194,43 @@ namespace MoonLauncher.Core.Game
 
         private async Task DownloadFiles(List<RemoteFile> files, IProgress<InstallProgress> progress, string stage, double from, double to, CancellationToken cancellationToken)
         {
-            int threads = _settings == null ? 8 : Math.Max(1, Math.Min(32, _settings.GetInt("download.threads", 8)));
-            int next = -1;
-            var workers = new List<Task>();
-            for (int i = 0; i < Math.Min(threads, files.Count); i++)
+            if (files.Count == 0)
             {
-                workers.Add(Task.Run(async () =>
-                {
-                    while (true)
-                    {
-                        int index = Interlocked.Increment(ref next);
-                        if (index >= files.Count)
-                        {
-                            return;
-                        }
-
-                        await DownloadIfNeeded(files[index], progress, stage, from, to, index, files.Count, cancellationToken).ConfigureAwait(false);
-                    }
-                }));
+                return;
             }
 
-            await Task.WhenAll(workers).ConfigureAwait(false);
+            var items = new List<DownloadItem>();
+            foreach (RemoteFile file in files)
+            {
+                DownloadItem item = GameDownloadOptions.ToItem(file);
+                if (item.Urls.Count == 0 && !item.IsValid(true))
+                {
+                    throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(item.LocalPath) + ")");
+                }
+
+                items.Add(item);
+            }
+
+            // 逐文件计数进度换成字节进度：RunAsync 不回报单文件完成，字节比例单调不倒退
+            Action<DownloadProgress> onProgress = p =>
+            {
+                if (p.TotalBytes > 0)
+                {
+                    double ratio = from + (to - from) * Math.Min(1.0, (double)p.ReceivedBytes / p.TotalBytes);
+                    Report(progress, stage, ratio, 0, files.Count);
+                }
+            };
+            _downloader.ProgressChanged += onProgress;
+            try
+            {
+                await _downloader.RunAsync(items, _options, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _downloader.ProgressChanged -= onProgress;
+            }
+
+            Report(progress, stage, to, files.Count, files.Count);
         }
 
         // 加载器安装器内嵌构件的 downloads.artifact.url 是空串；文件已随安装器解压落盘，缺了才走下载
@@ -238,7 +261,7 @@ namespace MoonLauncher.Core.Game
                 JsonFields.String(assetIndex, "sha1"),
                 JsonFields.Long(assetIndex, "size", -1),
                 MirrorUrls.SamePathOnManifestMirrors(url, _settings));
-            await DownloadIfNeeded(file, progress, L.Game.StageAssetIndex, LibrariesEnd + 0.04, AssetIndexEnd, 0, 1, cancellationToken).ConfigureAwait(false);
+            await DownloadIfNeeded(file, progress, L.Game.StageAssetIndex, AssetIndexEnd, cancellationToken).ConfigureAwait(false);
             return JNode.Parse(File.ReadAllText(path));
         }
 
@@ -293,37 +316,23 @@ namespace MoonLauncher.Core.Game
             throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
-        private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double from, double to, int index, int total, CancellationToken cancellationToken)
+        // IsValid(false) 与旧跳过语义等价：无 sha 且 size<0 时按「存在即有效」，安装器落盘文件不重复下载
+        private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double to, CancellationToken cancellationToken)
         {
-            int divisor = Math.Max(1, total);
-            if (FileHash.Matches(file.LocalPath, file.Sha1, file.Size))
+            DownloadItem item = GameDownloadOptions.ToItem(file);
+            if (item.IsValid(false))
             {
-                Report(progress, stage, from + (to - from) * (index + 1) / divisor, index + 1, total);
+                Report(progress, stage, to, 1, 1);
                 return;
             }
 
-            // 本地已有且无从校验：安装器落盘文件（旧版 Forge universal）不重复下载
-            if (string.IsNullOrEmpty(file.Sha1) && file.Size < 0 && File.Exists(file.LocalPath))
-            {
-                Report(progress, stage, from + (to - from) * (index + 1) / divisor, index + 1, total);
-                return;
-            }
-
-            if (file.Urls.Count == 0)
+            if (item.Urls.Count == 0)
             {
                 throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(file.LocalPath) + ")");
             }
 
-            if (!string.IsNullOrEmpty(file.Sha1) || file.Size >= 0)
-            {
-                await _downloader.DownloadAsync(file.Urls, file.LocalPath, file.Sha1, file.Size, null, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await _downloader.DownloadAsync(file.Urls, file.LocalPath, null, cancellationToken).ConfigureAwait(false);
-            }
-
-            Report(progress, stage, from + (to - from) * (index + 1) / divisor, index + 1, total);
+            await _downloader.DownloadFileAsync(item, _options, cancellationToken).ConfigureAwait(false);
+            Report(progress, stage, to, 1, 1);
         }
 
         private static void Report(IProgress<InstallProgress> progress, string stage, double ratio, int done, int total)

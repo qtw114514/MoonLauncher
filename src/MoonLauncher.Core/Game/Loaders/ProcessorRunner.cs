@@ -29,7 +29,7 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         public async Task RunAsync(LoaderInstallContext context, ProcessorRequest request)
         {
-            var java = new JavaManager(context.Http, AppPaths.JavaDir, context.Settings, null);
+            var java = new JavaManager(context.Http, context.Downloader, AppPaths.JavaDir, context.Settings, null);
             string javaPath = await java.ResolveAsync(request.JavaVersion, null, context.CancellationToken).ConfigureAwait(false);
             var arguments = new List<string> { "-cp", string.Join(Path.PathSeparator.ToString(), request.Classpath), request.MainClass };
             for (int i = 0; i < request.Arguments.Count; i++)

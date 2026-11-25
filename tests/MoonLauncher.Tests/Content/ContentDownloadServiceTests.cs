@@ -41,7 +41,7 @@ namespace MoonLauncher.Tests.Content
             byte[] bytes = Encoding.UTF8.GetBytes("mod");
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/mod.jar"] = bytes;
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             string installed = await service.InstallAsync(
                 Entry("mod.jar", bytes, ContentTestFiles.Sha1Hex(bytes)),
@@ -62,7 +62,7 @@ namespace MoonLauncher.Tests.Content
             byte[] bytes = Encoding.UTF8.GetBytes("resource");
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/pack.zip"] = bytes;
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             string installed = await service.InstallAsync(
                 Entry("pack.zip", bytes, null),
@@ -86,7 +86,7 @@ namespace MoonLauncher.Tests.Content
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/data.zip"] = bytes;
             string world = Path.Combine(_repo.GameDir, "saves", "world");
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             string installed = await service.InstallAsync(
                 Entry("data.zip", bytes, ContentTestFiles.Sha1Hex(bytes)),
@@ -112,7 +112,7 @@ namespace MoonLauncher.Tests.Content
             fake.Blobs["https://cdn.test/mod.jar"] = bytes;
             ProjectFileEntry entry = Entry("mod.jar", bytes, null);
             entry.FileName = fileName;
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
                 entry, ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, CancellationToken.None));
@@ -130,7 +130,7 @@ namespace MoonLauncher.Tests.Content
             byte[] bytes = Encoding.UTF8.GetBytes("replacement");
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/mod.jar"] = bytes;
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
                 Entry("mod.jar", bytes, null), ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, CancellationToken.None));
@@ -145,7 +145,7 @@ namespace MoonLauncher.Tests.Content
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/mod.jar"] = bytes;
             ProjectFileEntry entry = Entry("mod.jar", bytes, new string('0', 40));
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
                 entry, ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, CancellationToken.None));
@@ -159,7 +159,7 @@ namespace MoonLauncher.Tests.Content
         public async Task CancellationDeletesTemporaryDownload()
         {
             var fake = new CancelAfterDownloadHttpClient(Encoding.UTF8.GetBytes("mod"));
-            var service = new ContentDownloadService(_repo, fake, null);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.InstallAsync(
                 Entry("mod.jar", fake.Bytes, null), ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, fake.Token));
@@ -173,7 +173,8 @@ namespace MoonLauncher.Tests.Content
         public async Task RejectsDatapackOutsideSaves()
         {
             byte[] bytes = Encoding.UTF8.GetBytes("data");
-            var service = new ContentDownloadService(_repo, new FakeHttpClient(), null);
+            var http = new FakeHttpClient();
+            var service = new ContentDownloadService(_repo, http, new Downloader(http, null), null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
                 Entry("data.zip", bytes, null), ContentProjectType.DataPack, null, VersionLoader.Vanilla,
@@ -209,13 +210,16 @@ namespace MoonLauncher.Tests.Content
                 get { return _source.Token; }
             }
 
-            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllBytes(path, Bytes);
                 _source.Cancel();
                 cancellationToken.ThrowIfCancellationRequested();
-                return Task.CompletedTask;
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
             }
 
             public Task<JNode> GetJsonAsync(string url) { throw new NotSupportedException(); }

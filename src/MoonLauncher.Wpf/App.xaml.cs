@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Threading;
 using System.Windows;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
@@ -8,10 +10,12 @@ using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Ui.More;
 using MoonLauncher.Wpf.Services;
 using Settings = MoonLauncher.Core.Settings.Settings;
 
@@ -38,18 +42,19 @@ namespace MoonLauncher.Wpf
             IUiDispatcher dispatcher = new UiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
             var http = new NetHttpClient();
             var downloader = new RacingDownloader();
+            var fileDownloader = new Downloader(http, settings);
             var gameRepo = new GameRepo();
             var accountStore = new AccountStore(settings, new DpapiAccountCipher(), Path.Combine(AppPaths.ConfigDir, "accounts.json"));
-            var accountService = new AccountService(accountStore, settings);
+            var accountService = new AccountService(accountStore);
             var microsoftAuth = new MicrosoftAuth(http);
             var yggdrasilAuth = new YggdrasilAuth(http);
-            var javaManager = new JavaManager(http, AppPaths.JavaDir, settings, null);
+            var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
             var crashAnalyzer = new CrashAnalyzer();
 
             // 镜像表经 settings 注入各服务（MirrorSet 读 mirrors.* 键）；下载器与安装器共用
-            var gameInstaller = new GameInstaller(http, downloader, AppPaths.GameDir, settings);
-            var loaderInstaller = new LoaderInstaller(http, downloader, AppPaths.GameDir, settings);
+            var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
+            var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
 
             // 版本页 / 账户页的组合根适配；VM 只依赖 ViewModels 里的接口
             var versionList = new VersionList(http, settings, downloader);
@@ -62,7 +67,16 @@ namespace MoonLauncher.Wpf
             var clipboard = new ClipboardService();
             var notifications = new NotificationService(dispatcher);
             var imageDecoder = new ImageDecoder();
-            IInstallService installService = new InstallService(http, downloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+            IInstallService installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+
+            Action requestShutdown = () => Current.Dispatcher.BeginInvoke(new Action(() => Current.Shutdown()));
+            var updateFacade = new CoreUpdateFacade(
+                http,
+                settings,
+                AppPaths.ConfigDir,
+                CoreUpdateFacade.CurrentVersionText,
+                CoreUpdateFacade.DetectIdentity("wpf"),
+                requestShutdown);
 
             var mainViewModel = new MainViewModel(dispatcher, navigation);
             mainViewModel.RegisterPage(PageKeys.Home, () => new HomeViewModel(
@@ -92,7 +106,7 @@ namespace MoonLauncher.Wpf
                 imageDecoder,
                 shell,
                 dialogs));
-            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(dispatcher, settings, shell));
+            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(dispatcher, settings, shell, null, updateFacade, null));
             navigation.NavigateTo(PageKeys.Home);
 
             var window = new MainWindow();
@@ -100,6 +114,47 @@ namespace MoonLauncher.Wpf
             window.Show();
 
             Exit += (sender, args) => settings.SaveNow();
+
+            if (settings.GetBool("updates.autoCheck", true))
+            {
+                var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                updateTimer.Tick += async (sender, args) =>
+                {
+                    updateTimer.Stop();
+                    try
+                    {
+                        UpdateCheckResult result = await updateFacade.CheckForUpdateAsync().ConfigureAwait(true);
+                        if (result == null || !result.HasUpdate || result.Artifact == null)
+                        {
+                            return;
+                        }
+
+                        if (result.IsForced)
+                        {
+                            // 与 Avalonia 端一致：确认即更新，取消即退出，不硬锁界面
+                            bool apply = await dialogs.ShowConfirmAsync(
+                                L.More.ForcedUpdateTitle,
+                                string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
+                            if (apply)
+                            {
+                                await updateFacade.DownloadAndApplyAsync(result, null, CancellationToken.None).ConfigureAwait(true);
+                            }
+                            else
+                            {
+                                requestShutdown();
+                            }
+                        }
+                        else
+                        {
+                            var ignored = mainViewModel.ShowToastAsync(string.Format(L.More.UpdateAvailable, result.Artifact.Version));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                };
+                updateTimer.Start();
+            }
         }
     }
 }

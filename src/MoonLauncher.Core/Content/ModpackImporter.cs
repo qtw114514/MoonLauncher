@@ -18,24 +18,26 @@ namespace MoonLauncher.Core.Content
     public sealed class ModpackImporter
     {
         private readonly GameRepo _repo;
-        private readonly IHttpClient _http;
+        private readonly Downloader _downloader;
+        private readonly DownloadOptions _options;
         private readonly CurseForgeProvider _curseForge;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
 
-        public ModpackImporter(GameRepo repo, IHttpClient http, CurseForgeProvider curseForge, MoonLauncher.Core.Settings.Settings settings)
+        public ModpackImporter(GameRepo repo, Downloader downloader, CurseForgeProvider curseForge, MoonLauncher.Core.Settings.Settings settings)
         {
             if (repo == null)
             {
                 throw new ArgumentNullException("repo");
             }
 
-            if (http == null)
+            if (downloader == null)
             {
-                throw new ArgumentNullException("http");
+                throw new ArgumentNullException("downloader");
             }
 
             _repo = repo;
-            _http = http;
+            _downloader = downloader;
+            _options = GameDownloadOptions.Create(settings, "download.modSource");
             _curseForge = curseForge;
             _settings = settings;
         }
@@ -440,20 +442,29 @@ namespace MoonLauncher.Core.Content
             }
         }
 
+        // 多候选与重试由 Downloader 负责；DownloadFailed 的包装与显示名保持不变
         private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, long size, string displayName, CancellationToken cancellationToken)
         {
-            Exception last = null;
+            var item = new DownloadItem
+            {
+                LocalPath = path,
+                Sha1 = sha1,
+                Size = size,
+            };
             foreach (string url in urls)
             {
-                if (string.IsNullOrEmpty(url))
+                if (!string.IsNullOrEmpty(url))
                 {
-                    continue;
+                    item.Urls.Add(url);
                 }
+            }
 
-                cancellationToken.ThrowIfCancellationRequested();
+            Exception last = null;
+            if (item.Urls.Count > 0)
+            {
                 try
                 {
-                    await _http.DownloadFileAsync(url, path, null, cancellationToken).ConfigureAwait(false);
+                    await _downloader.DownloadFileAsync(item, _options, cancellationToken).ConfigureAwait(false);
                     if (FileHash.Matches(path, sha1, size))
                     {
                         return;
@@ -462,7 +473,11 @@ namespace MoonLauncher.Core.Content
                     last = new IOException("checksum mismatch");
                     TryDelete(path);
                 }
-                catch (Exception ex) when (!(ex is OperationCanceledException))
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
                 {
                     last = ex;
                     TryDelete(path);

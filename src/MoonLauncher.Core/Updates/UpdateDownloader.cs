@@ -10,11 +10,12 @@ namespace MoonLauncher.Core.Updates
 {
     public sealed class UpdateDownloader
     {
-        private readonly IHttpClient _http;
+        private readonly Downloader _downloader;
 
-        public UpdateDownloader(IHttpClient http)
+        public UpdateDownloader(Downloader downloader)
         {
-            _http = http;
+            if (downloader == null) throw new ArgumentNullException("downloader");
+            _downloader = downloader;
         }
 
         public async Task<string> DownloadAsync(
@@ -33,7 +34,7 @@ namespace MoonLauncher.Core.Updates
                 string temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    await _http.DownloadFileAsync(artifact.Urls[i], temp, progress, cancellationToken).ConfigureAwait(false);
+                    await DownloadOneAsync(artifact, artifact.Urls[i], temp, progress, cancellationToken).ConfigureAwait(false);
                     VerifyFile(temp, artifact.Size, artifact.Sha256);
                     if (File.Exists(fullPath)) File.Delete(fullPath);
                     File.Move(temp, fullPath);
@@ -62,6 +63,38 @@ namespace MoonLauncher.Core.Updates
                     {
                         throw new InvalidDataException(L.Updates.HashMismatch);
                     }
+                }
+            }
+        }
+
+        // 更新地址来自签名清单，UseMirror=false 不做镜像展开；SHA-256 由外层 VerifyFile 把关
+        private async Task DownloadOneAsync(UpdateArtifact artifact, string url, string temp, IProgress<long> progress, CancellationToken cancellationToken)
+        {
+            var item = new DownloadItem
+            {
+                LocalPath = temp,
+                Size = artifact.Size,
+                UseMirror = false,
+            };
+            item.Urls.Add(url);
+
+            Action<DownloadProgress> forward = progress == null
+                ? (Action<DownloadProgress>)null
+                : p => progress.Report(p.ReceivedBytes);
+            if (forward != null)
+            {
+                _downloader.ProgressChanged += forward;
+            }
+
+            try
+            {
+                await _downloader.DownloadFileAsync(item, null, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (forward != null)
+                {
+                    _downloader.ProgressChanged -= forward;
                 }
             }
         }

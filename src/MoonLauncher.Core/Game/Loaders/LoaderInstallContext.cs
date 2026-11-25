@@ -14,7 +14,8 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         public LoaderInstallContext(
             IHttpClient http,
-            RacingDownloader downloader,
+            RacingDownloader racingDownloader,
+            Downloader downloader,
             MoonLauncher.Core.Settings.Settings settings,
             GameRepo repo,
             string mcVersion,
@@ -23,6 +24,7 @@ namespace MoonLauncher.Core.Game.Loaders
             CancellationToken cancellationToken)
         {
             Http = http;
+            RacingDownloader = racingDownloader;
             Downloader = downloader;
             Settings = settings;
             Repo = repo;
@@ -31,13 +33,19 @@ namespace MoonLauncher.Core.Game.Loaders
             Progress = progress;
             CancellationToken = cancellationToken;
             ProcessorRunner = new JavaProcessorRunner();
+            Options = GameDownloadOptions.Create(settings);
         }
 
         internal IProcessorRunner ProcessorRunner { get; set; }
 
+        internal DownloadOptions Options { get; private set; }
+
         public IHttpClient Http { get; private set; }
 
-        public RacingDownloader Downloader { get; private set; }
+        // 元数据竞速用
+        public RacingDownloader RacingDownloader { get; private set; }
+
+        public Downloader Downloader { get; private set; }
 
         public MoonLauncher.Core.Settings.Settings Settings { get; private set; }
 
@@ -86,33 +94,21 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        // 有校验值才校验；sha1 与 size 都缺省时（官网直链没有副车）拿到即算数
+        // IsValid(false) 与旧跳过语义等价：有校验值才校验；sha1 与 size 都缺省时（官网直链没有副车）拿到即算数
         public async Task DownloadFileAsync(RemoteFile file)
         {
-            if (FileHash.Matches(file.LocalPath, file.Sha1, file.Size))
+            DownloadItem item = GameDownloadOptions.ToItem(file);
+            if (item.IsValid(false))
             {
                 return;
             }
 
-            // 本地已有且无从校验：旧版 Forge universal 这类文件由安装器落盘，不重复下载
-            if (File.Exists(file.LocalPath) && string.IsNullOrEmpty(file.Sha1) && file.Size < 0)
-            {
-                return;
-            }
-
-            if (file.Urls.Count == 0)
+            if (item.Urls.Count == 0)
             {
                 throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(file.LocalPath) + ")");
             }
 
-            if (!string.IsNullOrEmpty(file.Sha1) || file.Size >= 0)
-            {
-                await Downloader.DownloadAsync(file.Urls, file.LocalPath, file.Sha1, file.Size, null, CancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await Downloader.DownloadAsync(file.Urls, file.LocalPath, null, CancellationToken).ConfigureAwait(false);
-            }
+            await Downloader.DownloadFileAsync(item, Options, CancellationToken).ConfigureAwait(false);
         }
 
         // 定稿 version json（id / inheritsFrom）并写盘，随后拉取合并继承链后的 libraries
@@ -126,7 +122,7 @@ namespace MoonLauncher.Core.Game.Loaders
             File.WriteAllText(Repo.VersionJsonPath(NewVersionId), json.Serialize());
 
             VersionInfo merged = VersionInfo.Load(Repo.VersionsDir, NewVersionId);
-            var installer = new GameInstaller(Http, Downloader, Repo.GameDir, Settings);
+            var installer = new GameInstaller(Http, RacingDownloader, Downloader, Repo.GameDir, Settings);
             await installer.InstallLoaderLibrariesAsync(merged, Progress, CancellationToken).ConfigureAwait(false);
         }
 

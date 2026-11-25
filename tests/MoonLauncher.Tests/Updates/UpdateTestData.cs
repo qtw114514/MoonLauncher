@@ -106,5 +106,17 @@ namespace MoonLauncher.Tests.Updates
 
         public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) => throw new NotSupportedException();
         public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) => throw new NotSupportedException();
+
+        public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+        {
+            lock (Requests) Requests.Add(url);
+            if (!Blobs.TryGetValue(url, out byte[] bytes)) return Task.FromException<RangeStreamResult>(new HttpRequestException("offline"));
+            long total = bytes.LongLength;
+            if (from >= total) return Task.FromResult(new RangeStreamResult(null, 416, total, true, "application/octet-stream"));
+            long end = to < 0 || to >= total ? total - 1 : to;
+            var slice = new byte[end - from + 1];
+            Array.Copy(bytes, from, slice, 0, slice.Length);
+            return Task.FromResult(new RangeStreamResult(new MemoryStream(slice), 206, total, true, "application/octet-stream"));
+        }
     }
 }

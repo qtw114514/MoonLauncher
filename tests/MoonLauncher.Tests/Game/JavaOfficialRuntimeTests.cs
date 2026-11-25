@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using Xunit;
 
 namespace MoonLauncher.Tests.Game
@@ -40,7 +41,7 @@ namespace MoonLauncher.Tests.Game
             http.Blobs[rawUrl] = content;
             http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = content;
 
-            var manager = new JavaManager(http, Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
+            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
             string exe = await manager.ResolveAsync(Version(21), null, CancellationToken.None);
 
             Assert.Equal(Path.Combine(_dir, "java", "java-runtime-gamma", relative.Replace('/', Path.DirectorySeparatorChar)), exe);
@@ -58,7 +59,7 @@ namespace MoonLauncher.Tests.Game
             Directory.CreateDirectory(bin);
             File.WriteAllText(Path.Combine(bin, MoonLauncher.Core.Platform.PlatformInfo.IsWindows ? "javaw.exe" : "java"), "bad");
             var http = new FakeHttpClient();
-            var manager = new JavaManager(http, Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
+            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => manager.ResolveAsync(Version(21), null, CancellationToken.None));
         }
@@ -95,7 +96,7 @@ namespace MoonLauncher.Tests.Game
                 "{\"" + JavaRuntime.PlatformKey() + "\":{\"java-runtime-gamma\":[{\"version\":{\"name\":\"21.0.1\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}}";
             http.Texts["https://bmclapi2.bangbang93.com/v1/packages/unsafe/manifest.json"] =
                 "{\"files\":{\"../outside.txt\":{\"type\":\"file\",\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(content) + "\",\"size\":" + content.Length + "}}}}}";
-            var manager = new JavaManager(http, Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
+            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => manager.ResolveAsync(Version(21), null, CancellationToken.None));
 

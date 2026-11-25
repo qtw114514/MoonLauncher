@@ -22,20 +22,26 @@ namespace MoonLauncher.Core.Game
         private readonly string _javaRoot;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly ProbeSystemJavaAsync _systemProbe;
-        private readonly RacingDownloader _downloader;
+        private readonly Downloader _downloader;
+        private readonly DownloadOptions _options;
         private readonly bool _validatesSystemMajor;
         private const string CompletionMarker = ".moonlauncher-complete";
 
-        public JavaManager(IHttpClient http, string javaRoot)
-            : this(http, javaRoot, null, null)
+        public JavaManager(IHttpClient http, Downloader downloader, string javaRoot)
+            : this(http, downloader, javaRoot, null, null)
         {
         }
 
-        public JavaManager(IHttpClient http, string javaRoot, MoonLauncher.Core.Settings.Settings settings, ProbeSystemJavaAsync systemProbe)
+        public JavaManager(IHttpClient http, Downloader downloader, string javaRoot, MoonLauncher.Core.Settings.Settings settings, ProbeSystemJavaAsync systemProbe)
         {
             if (http == null)
             {
                 throw new ArgumentNullException("http");
+            }
+
+            if (downloader == null)
+            {
+                throw new ArgumentNullException("downloader");
             }
 
             if (string.IsNullOrEmpty(javaRoot))
@@ -48,9 +54,8 @@ namespace MoonLauncher.Core.Game
             _settings = settings;
             _validatesSystemMajor = systemProbe == null;
             _systemProbe = systemProbe;
-            _downloader = new RacingDownloader(
-                OpenStreamAsync,
-                settings == null ? null : new Func<int>(() => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024));
+            _downloader = downloader;
+            _options = GameDownloadOptions.Create(settings);
         }
 
         // 返回 java 可执行文件路径；找不到时抛 InvalidOperationException
@@ -242,41 +247,20 @@ namespace MoonLauncher.Core.Game
 
         private async Task DownloadRuntimeFiles(List<RuntimeDownload> downloads, CancellationToken cancellationToken)
         {
-            int threads = _settings == null ? 8 : Math.Max(1, Math.Min(32, _settings.GetInt("download.threads", 8)));
-            int next = -1;
-            var workers = new List<Task>();
-            for (int i = 0; i < Math.Min(threads, downloads.Count); i++)
+            var items = new List<DownloadItem>();
+            for (int i = 0; i < downloads.Count; i++)
             {
-                workers.Add(Task.Run(async () =>
-                {
-                    while (true)
-                    {
-                        int index = Interlocked.Increment(ref next);
-                        if (index >= downloads.Count)
-                        {
-                            return;
-                        }
-
-                        RuntimeDownload item = downloads[index];
-                        RemoteFile file = item.File;
-                        await _downloader.DownloadAsync(file.Urls, file.LocalPath, file.Sha1, file.Size, null, cancellationToken).ConfigureAwait(false);
-                        if (item.Executable)
-                        {
-                            PlatformInfo.SetExecutable(file.LocalPath);
-                        }
-                    }
-                }));
+                items.Add(GameDownloadOptions.ToItem(downloads[i].File));
             }
 
-            await Task.WhenAll(workers).ConfigureAwait(false);
-        }
-
-        private async Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            byte[] bytes = await _http.GetBytesAsync(url).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            return new MemoryStream(bytes, false);
+            await _downloader.RunAsync(items, _options, cancellationToken).ConfigureAwait(false);
+            for (int i = 0; i < downloads.Count; i++)
+            {
+                if (downloads[i].Executable)
+                {
+                    PlatformInfo.SetExecutable(downloads[i].File.LocalPath);
+                }
+            }
         }
 
         private static string SafeRuntimePath(string root, string relative)

@@ -11,26 +11,32 @@ namespace MoonLauncher.Core.Game.Loaders
     public sealed class LoaderInstaller
     {
         private readonly IHttpClient _http;
-        private readonly RacingDownloader _downloader;
+        private readonly RacingDownloader _racingDownloader;
+        private readonly Downloader _downloader;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly string _gameDir;
         private readonly IProcessorRunner _processorRunner;
 
-        public LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir)
-            : this(http, downloader, gameDir, null)
+        public LoaderInstaller(IHttpClient http, RacingDownloader racingDownloader, Downloader downloader, string gameDir)
+            : this(http, racingDownloader, downloader, gameDir, null)
         {
         }
 
-        public LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
-            : this(http, downloader, gameDir, settings, null)
+        public LoaderInstaller(IHttpClient http, RacingDownloader racingDownloader, Downloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
+            : this(http, racingDownloader, downloader, gameDir, settings, null)
         {
         }
 
-        internal LoaderInstaller(IHttpClient http, RacingDownloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings, IProcessorRunner processorRunner)
+        internal LoaderInstaller(IHttpClient http, RacingDownloader racingDownloader, Downloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings, IProcessorRunner processorRunner)
         {
             if (http == null)
             {
                 throw new ArgumentNullException("http");
+            }
+
+            if (racingDownloader == null)
+            {
+                throw new ArgumentNullException("racingDownloader");
             }
 
             if (downloader == null)
@@ -44,6 +50,7 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             _http = http;
+            _racingDownloader = racingDownloader;
             _downloader = downloader;
             _settings = settings;
             _gameDir = System.IO.Path.GetFullPath(gameDir);
@@ -60,13 +67,14 @@ namespace MoonLauncher.Core.Game.Loaders
             var repo = new GameRepo(_gameDir);
             if (!repo.IsInstalled(mcVersion))
             {
-                var vanillaInstaller = new GameInstaller(_http, _downloader, _gameDir, _settings);
+                var vanillaInstaller = new GameInstaller(_http, _racingDownloader, _downloader, _gameDir, _settings);
                 await vanillaInstaller.InstallAsync(mcVersion, progress, cancellationToken).ConfigureAwait(false);
             }
 
             ILoaderInstaller installer = CreateInstaller(loader);
             var context = new LoaderInstallContext(
                 _http,
+                _racingDownloader,
                 _downloader,
                 _settings,
                 repo,
@@ -92,6 +100,7 @@ namespace MoonLauncher.Core.Game.Loaders
             ILoaderInstaller installer = CreateInstaller(loader);
             var context = new LoaderInstallContext(
                 _http,
+                _racingDownloader,
                 _downloader,
                 _settings,
                 new GameRepo(_gameDir),
