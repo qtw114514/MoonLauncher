@@ -59,9 +59,14 @@
           "officialOnly": "只用官方源"
         },
         "speedLimit": "限速",
+        "proxy": "网络代理",
+        "proxySystem": "跟随系统",
+        "proxyDirect": "直连（不用代理）",
+        "proxyCustom": "自定义代理地址",
         "gameSourceHint": "镜像与官方源的尝试顺序。",
         "modSourceHint": "社区资源的默认来源与回退策略。",
-        "speedLimitHint": "0 表示不限制总下载速度。"
+        "speedLimitHint": "0 表示不限制总下载速度。",
+        "proxyHint": "下载与 API 请求使用的代理。系统代理不可用时改成直连。"
       },
       "java": {
         "add": "手动添加",

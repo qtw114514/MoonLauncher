@@ -32,12 +32,18 @@ namespace MoonLauncher.Core.Http
         }
 
         public NetHttpClient(TimeSpan timeout)
+            : this(timeout, null)
+        {
+        }
+
+        public NetHttpClient(TimeSpan timeout, MoonLauncher.Core.Settings.Settings settings)
         {
             var handler = new HttpClientHandler
             {
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
                 UseCookies = false,
             };
+            ApplyProxyMode(handler, settings);
             _client = new HttpClient(handler);
             _client.Timeout = timeout;
             _client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
@@ -47,6 +53,32 @@ namespace MoonLauncher.Core.Http
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             }
+        }
+
+        // network.proxy：system（默认，跟随系统）/ direct（直连）/ 其余值视为自定义代理地址
+        internal static void ApplyProxyMode(HttpClientHandler handler, MoonLauncher.Core.Settings.Settings settings)
+        {
+            string mode = settings == null ? "system" : settings.GetString("network.proxy", "system");
+            if (string.IsNullOrWhiteSpace(mode) || string.Equals(mode, "system", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (string.Equals(mode, "direct", StringComparison.OrdinalIgnoreCase))
+            {
+                handler.UseProxy = false;
+                return;
+            }
+
+            Uri address;
+            if (Uri.TryCreate(mode.Trim(), UriKind.Absolute, out address)
+                && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps))
+            {
+                handler.Proxy = new WebProxy(address);
+                handler.UseProxy = true;
+            }
+
+            // 非法地址按跟随系统处理，不因此断网
         }
 
         public async Task<JNode> GetJsonAsync(string url)

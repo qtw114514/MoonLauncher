@@ -59,9 +59,14 @@
           "officialOnly": "Official only"
         },
         "speedLimit": "Speed limit",
+        "proxy": "Network proxy",
+        "proxySystem": "Use system proxy",
+        "proxyDirect": "Direct (no proxy)",
+        "proxyCustom": "Custom proxy address",
         "gameSourceHint": "The order in which mirrors and the official source are tried.",
         "modSourceHint": "Default source and fallback policy for community resources.",
-        "speedLimitHint": "0 means no total download speed limit."
+        "speedLimitHint": "0 means no total download speed limit.",
+        "proxyHint": "Proxy used for downloads and API requests. Switch to direct if the system proxy is broken."
       },
       "java": {
         "add": "Add manually",

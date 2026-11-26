@@ -80,9 +80,9 @@ namespace MoonLauncher.Avalonia
             L.UseCulture(settings.GetString("ui.language", L.FallbackCulture));
 
             IUiDispatcher dispatcher = new UiDispatcher();
-            var http = new NetHttpClient();
+            var http = new NetHttpClient(NetHttpClient.DefaultTimeout, settings);
             var downloader = new RacingDownloader(
-                null,
+                http.OpenStreamAsync,
                 () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024);
             var fileDownloader = new Downloader(http, settings);
             var gameRepo = new GameRepo();

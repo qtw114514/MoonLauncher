@@ -116,6 +116,16 @@
                                 <TextBlock Text="{Binding SpeedLimitLabel}" Style="{DynamicResource SettingLabel}" />
                                 <TextBox Grid.Column="1" Width="100" Text="{Binding SpeedLimitKbps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ProxyLabel}" Style="{DynamicResource SettingLabel}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBox Width="180" Margin="0,0,8,0" Text="{Binding ProxyAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Visibility="{Binding ShowProxyAddress, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <ComboBox Width="140" ItemsSource="{Binding ProxyModeOptions}" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding ProxyMode, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
                     </Border>
                     <Border x:Name="SecAccount" Style="{DynamicResource SettingCard}">
@@ -163,23 +173,12 @@
                         <StackPanel>
                             <TextBlock Text="{Binding UpdateSectionLabel}" Style="{DynamicResource SettingTitle}" />
                             <Grid Margin="0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding UpdateStatusText}" Style="{DynamicResource SettingLabel}" TextWrapping="Wrap" />
                                 <Button Grid.Column="1" Content="{Binding CheckUpdateText}" Command="{Binding CheckUpdateCommand}" Style="{DynamicResource PrimaryButton}" />
+                                <Button Grid.Column="2" Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" Margin="8,0,0,0" />
                             </Grid>
                             <ToggleButton Content="{Binding AutoCheckUpdatesLabel}" Style="{DynamicResource Switch}" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{DynamicResource SettingCard}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding ComponentsLabel}" Style="{DynamicResource SettingTitle}" />
-                            <ItemsControl ItemsSource="{Binding ComponentOptions}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <ToggleButton Content="{Binding Title}" Style="{DynamicResource Switch}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" Margin="0,4" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -235,8 +234,6 @@
                     <Border x:Name="SecApi" Style="{DynamicResource SettingCard}">
                         <StackPanel>
                             <TextBlock Text="{Binding ApiSectionLabel}" Style="{DynamicResource SettingTitle}" />
-                            <TextBlock Text="{Binding ClientIdLabel}" Style="{DynamicResource SettingLabel}" />
-                            <TextBox Text="{Binding MicrosoftClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,0,0,8" />
                             <TextBlock Text="{Binding CurseforgeKeyLabel}" Style="{DynamicResource SettingLabel}" />
                             <PasswordBox markup:PasswordBoxBinding.Password="{Binding CurseForgeApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>

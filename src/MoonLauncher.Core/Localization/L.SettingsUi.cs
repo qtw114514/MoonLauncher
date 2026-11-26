@@ -18,7 +18,6 @@ namespace MoonLauncher.Core.Localization
             public static string MirrorsSection { get { return Localizer.Get(_culture, "settings.ui.section.mirrors"); } }
             public static string ApiSection { get { return Localizer.Get(_culture, "settings.ui.section.api"); } }
             public static string UpdateAdvancedSection { get { return Localizer.Get(_culture, "settings.ui.section.updateAdvanced"); } }
-            public static string Components { get { return Localizer.Get(_culture, "settings.ui.components"); } }
 
             public static string AfterLaunch { get { return Localizer.Get(_culture, "settings.ui.launch.afterLaunch"); } }
             public static string AfterLaunchMinimize { get { return Localizer.Get(_culture, "settings.ui.launch.afterLaunchOption.minimize"); } }
@@ -31,6 +30,10 @@ namespace MoonLauncher.Core.Localization
             public static string GameSource { get { return Localizer.Get(_culture, "settings.ui.download.gameSource"); } }
             public static string ModSource { get { return Localizer.Get(_culture, "settings.ui.download.modSource"); } }
             public static string SpeedLimit { get { return Localizer.Get(_culture, "settings.ui.download.speedLimit"); } }
+            public static string Proxy { get { return Localizer.Get(_culture, "settings.ui.download.proxy"); } }
+            public static string ProxySystem { get { return Localizer.Get(_culture, "settings.ui.download.proxySystem"); } }
+            public static string ProxyDirect { get { return Localizer.Get(_culture, "settings.ui.download.proxyDirect"); } }
+            public static string ProxyCustom { get { return Localizer.Get(_culture, "settings.ui.download.proxyCustom"); } }
             public static string SourceMirrorFirst { get { return Localizer.Get(_culture, "settings.ui.download.source.mirrorFirst"); } }
             public static string SourceOfficialFirst { get { return Localizer.Get(_culture, "settings.ui.download.source.officialFirst"); } }
             public static string SourceOfficialOnly { get { return Localizer.Get(_culture, "settings.ui.download.source.officialOnly"); } }
@@ -57,6 +60,10 @@ namespace MoonLauncher.Core.Localization
             public static string UpdateAvailableFormat { get { return Localizer.Get(_culture, "settings.ui.update.availableFormat"); } }
             public static string NoUpdateAvailable { get { return Localizer.Get(_culture, "settings.ui.update.noUpdate"); } }
             public static string UpdateCheckFailed { get { return Localizer.Get(_culture, "settings.ui.update.failed"); } }
+            public static string ApplyUpdate { get { return Localizer.Get(_culture, "settings.ui.update.apply"); } }
+            public static string UpdateDownloading { get { return Localizer.Get(_culture, "settings.ui.update.downloading"); } }
+            public static string UpdateReady { get { return Localizer.Get(_culture, "settings.ui.update.ready"); } }
+            public static string UpdateForcedFormat { get { return Localizer.Get(_culture, "settings.ui.update.forcedFormat"); } }
             public static string CurrentVersionFormat { get { return Localizer.Get(_culture, "settings.ui.update.currentVersionFormat"); } }
 
             public static string RestoreAutomaticJava { get { return Localizer.Get(_culture, "settings.ui.java.restoreAutomatic"); } }
@@ -92,6 +99,7 @@ namespace MoonLauncher.Core.Localization
             public static string GameSourceHint { get { return Localizer.Get(_culture, "settings.ui.download.gameSourceHint"); } }
             public static string ModSourceHint { get { return Localizer.Get(_culture, "settings.ui.download.modSourceHint"); } }
             public static string SpeedLimitHint { get { return Localizer.Get(_culture, "settings.ui.download.speedLimitHint"); } }
+            public static string ProxyHint { get { return Localizer.Get(_culture, "settings.ui.download.proxyHint"); } }
             public static string AccountNone { get { return Localizer.Get(_culture, "settings.ui.account.none"); } }
             public static string AccountTitle { get { return Localizer.Get(_culture, "settings.ui.account.title"); } }
             public static string AccountManage { get { return Localizer.Get(_culture, "settings.ui.account.manage"); } }
@@ -151,8 +159,6 @@ namespace MoonLauncher.Core.Localization
             public static string MirrorFallbackName { get { return Localizer.Get(_culture, "settings.ui.mirror.fallbackName"); } }
             public static string MirrorConfirm { get { return Localizer.Get(_culture, "settings.ui.mirror.confirmLabel"); } }
             public static string MirrorAddedToast { get { return Localizer.Get(_culture, "settings.ui.mirror.addedToast"); } }
-            public static string ApiClientIdPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.clientIdPlaceholder"); } }
-            public static string ApiClientIdHint { get { return Localizer.Get(_culture, "settings.ui.api.clientIdHint"); } }
             public static string ApiCurseforgeKeyPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyPlaceholder"); } }
             public static string ApiCurseforgeKeyHint { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyHint"); } }
             public static string ApiPrivacyNote { get { return Localizer.Get(_culture, "settings.ui.api.privacyNote"); } }

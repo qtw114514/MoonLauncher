@@ -69,6 +69,7 @@ namespace MoonLauncher.ViewModels.Settings
         public string GameSourceHint { get { return L.SettingsUi.GameSourceHint; } }
         public string ModSourceHint { get { return L.SettingsUi.ModSourceHint; } }
         public string SpeedLimitHint { get { return L.SettingsUi.SpeedLimitHint; } }
+        public string ProxyHint { get { return L.SettingsUi.ProxyHint; } }
         public string AccountTitle { get { return L.SettingsUi.AccountTitle; } }
         public string AccountManage { get { return L.SettingsUi.AccountManage; } }
         public string AccountLead { get { return L.SettingsUi.AccountLead; } }
@@ -100,8 +101,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string MirrorsBmclapiDesc { get { return L.SettingsUi.MirrorsBmclapiDesc; } }
         public string MirrorsMcimDesc { get { return L.SettingsUi.MirrorsMcimDesc; } }
         public string MirrorsCustomTag { get { return L.SettingsUi.MirrorsCustomTag; } }
-        public string ApiClientIdHint { get { return L.SettingsUi.ApiClientIdHint; } }
-        public string ApiClientIdPlaceholder { get { return L.SettingsUi.ApiClientIdPlaceholder; } }
         public string ApiCurseforgeKeyPlaceholder { get { return L.SettingsUi.ApiCurseforgeKeyPlaceholder; } }
         public string ApiCurseforgeKeyHint { get { return L.SettingsUi.ApiCurseforgeKeyHint; } }
         public string ApiPrivacyNote { get { return L.SettingsUi.ApiPrivacyNote; } }
@@ -489,13 +488,13 @@ namespace MoonLauncher.ViewModels.Settings
                 "HeadTitle", "HeadSubtitle", "AccountNone", "MemoryText", "JavaRuntimeItems", "SaveHint", "SaveDone", "CommonTitle", "CommonSubtitle", "AdvancedTitle", "AdvancedSubtitle",
                 "BackToMore", "BasicLaunchTitle", "IsolationHint", "AfterLaunchHint", "AutoMemoryHint",
                 "WindowSizeLabel", "WindowSizeHint", "WindowTitleHint", "WindowTitleNote", "GameSourceHint",
-                "ModSourceHint", "SpeedLimitHint", "AccountTitle", "AccountManage", "AccountLead",
+                "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead",
                 "AppearanceLead", "MotionLabel", "MotionHint", "MotionFull", "MotionReduced", "GlowLabel",
                 "GlowHint", "BlurLabel", "BlurHint", "AppearanceReset", "UpdateStatusLabel",
                 "UpdateAutoCheckHint", "JavaLead", "JavaGlobalHint", "JavaBits64", "JavaSourceScan",
                 "ArgumentsTitle", "ArgumentsLead", "JvmPlaceholder", "GamePlaceholder", "ArgumentsWarning",
                 "MirrorsTitle", "MirrorsLead", "MirrorsHint", "MirrorsAdd", "MirrorsBmclapiDesc",
-                "MirrorsMcimDesc", "MirrorsCustomTag", "ApiClientIdHint", "ApiClientIdPlaceholder", "ApiCurseforgeKeyPlaceholder",
+                "MirrorsMcimDesc", "MirrorsCustomTag", "ApiCurseforgeKeyPlaceholder",
                 "ApiCurseforgeKeyHint", "ApiPrivacyNote"
             };
             for (int i = 0; i < names.Length; i++)

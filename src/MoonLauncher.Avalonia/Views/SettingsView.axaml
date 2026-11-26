@@ -274,6 +274,22 @@
                       </StackPanel>
                       </Grid>
                     </Border>
+                    <Border Classes="st-row">
+                      <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="st-row-label" Text="{Binding ProxyLabel}" />
+                        <TextBlock Classes="st-row-hint" Text="{Binding ProxyHint}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
+                        <Border Classes="input-wrap" IsVisible="{Binding ShowProxyAddress}"><TextBox Classes="dl-input" Width="190" Text="{Binding ProxyAddress, Mode=TwoWay}" Watermark="http://127.0.0.1:7890" /></Border>
+                        <ComboBox Classes="dl-select" Width="150"
+                                  ItemsSource="{Binding ProxyModeOptions}" SelectedValue="{Binding ProxyMode, Mode=TwoWay}"
+                                  SelectedValueBinding="{Binding Value}">
+                          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </StackPanel>
+                      </Grid>
+                    </Border>
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -377,13 +393,15 @@
                 <Border Classes="st-card-body">
                   <StackPanel>
                     <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="st-row-label" Text="{Binding UpdateStatusLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding UpdateStatusText}" />
                       </StackPanel>
                       <Button Grid.Column="1" Classes="dl-btn dl-btn-primary" Margin="18,0,0,0"
                               Content="{Binding CheckUpdateText}" Command="{Binding CheckUpdateCommand}" />
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" />
                       </Grid>
                     </Border>
                     <Border Classes="st-row">
@@ -561,11 +579,6 @@
                 </Border>
                 <Border Classes="st-card-body">
                   <StackPanel>
-                    <StackPanel Classes="st-field">
-                      <TextBlock Classes="st-field-label" Text="{Binding ClientIdLabel}" />
-                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding MicrosoftClientId, Mode=TwoWay}" Watermark="{Binding ApiClientIdPlaceholder}" /></Border>
-                      <TextBlock Classes="st-field-hint" Text="{Binding ApiClientIdHint}" />
-                    </StackPanel>
                     <StackPanel Classes="st-field">
                       <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
                       <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"

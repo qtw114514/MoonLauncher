@@ -40,8 +40,8 @@ namespace MoonLauncher.Wpf
             L.UseCulture(settings.GetString("ui.language", L.FallbackCulture));
 
             IUiDispatcher dispatcher = new UiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
-            var http = new NetHttpClient();
-            var downloader = new RacingDownloader();
+            var http = new NetHttpClient(NetHttpClient.DefaultTimeout, settings);
+            var downloader = new RacingDownloader(http.OpenStreamAsync);
             var fileDownloader = new Downloader(http, settings);
             var gameRepo = new GameRepo();
             var accountStore = new AccountStore(settings, new DpapiAccountCipher(), Path.Combine(AppPaths.ConfigDir, "accounts.json"));
