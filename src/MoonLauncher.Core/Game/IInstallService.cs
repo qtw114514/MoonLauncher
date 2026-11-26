@@ -14,7 +14,9 @@ namespace MoonLauncher.Core.Game
 
     public interface IInstallService
     {
-        Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken);
+        // checkpoint 是任务层暂停门，下载循环在每个缓冲前调用；null 表示不暂停
+        // 返回新建实例的 id：原版等于 mcVersion，加载器版本由安装器按 mc+loader 版本决定
+        Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null);
 
         Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken);
 

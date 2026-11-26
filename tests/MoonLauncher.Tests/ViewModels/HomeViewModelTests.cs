@@ -197,8 +197,26 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.EndsWith(Path.Combine("versions", "1.20"), shell.OpenedFolders[0]);
         }
 
+        [Fact]
+        public async Task LaunchFailureResetsStateThroughDispatcher()
+        {
+            var dialogs = new FakeDialogService();
+            var dispatcher = new RecordingDispatcher();
+            // 无可用 Java 且 FakeHttpClient 无路由，Java 解析必然失败
+            HomeViewModel viewModel = CreateViewModel(dialogs, new FakeFilePickerService(),
+                installVersion: true, addAccount: true, dispatcher: dispatcher);
+
+            await viewModel.LaunchAsync();
+
+            Assert.False(viewModel.IsPreparing);
+            Assert.False(viewModel.IsLaunching);
+            Assert.False(viewModel.IsGameRunning);
+            Assert.Contains(dialogs.Messages, m => m.Item2 == L.Launch.StartFailed);
+            Assert.True(dispatcher.PostCount > 0);
+        }
+
         private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
-            bool addAccount = false, IInstallService installService = null, IShellService shell = null)
+            bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
@@ -219,7 +237,7 @@ namespace MoonLauncher.Tests.ViewModels
             var accountService = new AccountService(store);
             var http = new FakeHttpClient();
             var viewModel = new HomeViewModel(
-                new InlineDispatcher(),
+                dispatcher ?? new InlineDispatcher(),
                 new GameRepo(gameDir),
                 accountService,
                 new MicrosoftAuth(http),
@@ -253,6 +271,28 @@ namespace MoonLauncher.Tests.ViewModels
             }
         }
 
+        // 同步执行但记录 Post 次数，验证失败路径的状态复位经过 dispatcher
+        private sealed class RecordingDispatcher : IUiDispatcher
+        {
+            public int PostCount { get; private set; }
+
+            public bool IsUiThread
+            {
+                get { return true; }
+            }
+
+            public void Post(Action action)
+            {
+                PostCount++;
+                action();
+            }
+
+            public void Send(Action action)
+            {
+                action();
+            }
+        }
+
         private sealed class PlainCipher : IAccountCipher
         {
             public bool TryProtect(string plainText, out string protectedText)
@@ -272,10 +312,10 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public readonly List<string> DeleteCalls = new List<string>();
 
-            public Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
-                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
-                return Task.CompletedTask;
+                return Task.FromResult<string>(null);
             }
 
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion,

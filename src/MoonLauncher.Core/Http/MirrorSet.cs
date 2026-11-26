@@ -20,7 +20,6 @@ namespace MoonLauncher.Core.Http
         {
             "https://bmclapi2.bangbang93.com",
             "https://resources.download.minecraft.net",
-            "https://files.mcimirror.top",
         };
 
         public static IList<string> Sources(string group)
@@ -65,18 +64,11 @@ namespace MoonLauncher.Core.Http
             {
                 policy = settings.GetString("download.gameSource", "mirrorFirst");
                 officialOnly = string.Equals(policy, "officialOnly", StringComparison.OrdinalIgnoreCase);
-                bool bmclapi = settings.GetBool("mirrors.bmclapi", true);
-                bool mcim = settings.GetBool("mirrors.mcim", true);
                 var filtered = new List<string>();
                 for (int i = 0; i < baseSources.Count; i++)
                 {
                     string source = baseSources[i];
-                    if (!bmclapi && source.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        continue;
-                    }
-
-                    if (!mcim && source.IndexOf("mcimirror", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (!IsMirrorEnabled(source, settings))
                     {
                         continue;
                     }
@@ -128,6 +120,27 @@ namespace MoonLauncher.Core.Http
             }
 
             return result;
+        }
+
+        // mirrors.bmclapi / mirrors.mcim 总开关按 URL 子串判定；MirrorSet 与 MirrorRules 共用
+        internal static bool IsMirrorEnabled(string url, MoonLauncher.Core.Settings.Settings settings)
+        {
+            if (settings == null)
+            {
+                return true;
+            }
+
+            if (!settings.GetBool("mirrors.bmclapi", true) && url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            if (!settings.GetBool("mirrors.mcim", true) && url.IndexOf("mcimirror", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private static bool IsOfficial(string url)

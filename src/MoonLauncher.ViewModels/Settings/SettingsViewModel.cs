@@ -25,7 +25,6 @@ namespace MoonLauncher.ViewModels.Settings
 
         private string _language;
         private int _downloadThreads;
-        private string _microsoftClientId;
         private string _curseForgeApiKey;
         private int _memoryMb;
         private string _javaPath;
@@ -76,8 +75,7 @@ namespace MoonLauncher.ViewModels.Settings
             };
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
-            _downloadThreads = settings.GetInt("download.threads", 8);
-            _microsoftClientId = settings.GetString(AccountService.MicrosoftClientIdKey, string.Empty);
+            _downloadThreads = settings.GetInt("download.threads", 32);
             _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
@@ -135,11 +133,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string AccountsLabel
         {
             get { return L.Ui.SettingsAccounts; }
-        }
-
-        public string ClientIdLabel
-        {
-            get { return L.Ui.SettingsClientId; }
         }
 
         public string CurseforgeKeyLabel
@@ -232,22 +225,6 @@ namespace MoonLauncher.ViewModels.Settings
                 _downloadThreads = value;
                 RaisePropertyChanged("DownloadThreads");
                 _settings.Set("download.threads", value);
-            }
-        }
-
-        public string MicrosoftClientId
-        {
-            get { return _microsoftClientId; }
-            set
-            {
-                if (_microsoftClientId == value)
-                {
-                    return;
-                }
-
-                _microsoftClientId = value;
-                RaisePropertyChanged("MicrosoftClientId");
-                _settings.Set(AccountService.MicrosoftClientIdKey, value);
             }
         }
 
@@ -370,7 +347,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("DownloadLabel");
             RaisePropertyChanged("ThreadsLabel");
             RaisePropertyChanged("AccountsLabel");
-            RaisePropertyChanged("ClientIdLabel");
             RaisePropertyChanged("CurseforgeKeyLabel");
             RaisePropertyChanged("LaunchLabel");
             RaisePropertyChanged("MemoryLabel");

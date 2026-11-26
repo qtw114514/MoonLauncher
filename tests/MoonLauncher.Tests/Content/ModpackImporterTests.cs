@@ -257,6 +257,82 @@ namespace MoonLauncher.Tests.Content
             Assert.False(File.Exists(Path.Combine(gameDir, "mods", "x.jar")));
         }
 
+        [Fact]
+        public async Task ImportReportsPerFileRatioProgress()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            byte[] a = Encoding.UTF8.GetBytes("mod a");
+            byte[] b = Encoding.UTF8.GetBytes("mod b");
+            string index =
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":["
+                + "{\"path\":\"mods/a.jar\",\"hashes\":{\"sha1\":\"" + ContentTestFiles.Sha1Hex(a) + "\"},\"fileSize\":" + a.Length + ",\"downloads\":[\"https://cdn.test/a.jar\"]},"
+                + "{\"path\":\"mods/b.jar\",\"hashes\":{\"sha1\":\"" + ContentTestFiles.Sha1Hex(b) + "\"},\"fileSize\":" + b.Length + ",\"downloads\":[\"https://cdn.test/b.jar\"]}]}";
+            string packPath = Path.Combine(_dir, "ratio.mrpack");
+            WritePack(packPath, "modrinth.index.json", index);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/a.jar"] = a;
+            fake.Blobs["https://cdn.test/b.jar"] = b;
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), null, null);
+            var ratios = new List<double>();
+
+            await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None, null, new SyncRatioProgress(ratios));
+
+            Assert.Equal(new[] { 0.5, 1.0 }, ratios.ToArray());
+        }
+
+        private sealed class SyncRatioProgress : IProgress<double>
+        {
+            private readonly List<double> _values;
+
+            public SyncRatioProgress(List<double> values)
+            {
+                _values = values;
+            }
+
+            public void Report(double value)
+            {
+                _values.Add(value);
+            }
+        }
+
+        [Fact]
+        public async Task CurseForgeFileWithoutDownloadUrlUsesForgeCdnCandidates()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(
+                repo, "1.20.1", ",\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.2.0\"}]");
+
+            string manifest =
+                "{\"manifestType\":\"minecraftModpack\",\"manifestVersion\":1,\"name\":\"CF Pack\",\"version\":\"2.0\","
+                + "\"minecraft\":{\"version\":\"1.20.1\","
+                + "\"modLoaders\":[{\"id\":\"forge-47.2.0\",\"primary\":true}]},"
+                + "\"files\":[{\"projectID\":7,\"fileID\":22,\"required\":true}],\"overrides\":\"overrides\"}";
+            string packPath = Path.Combine(_dir, "cf-nodist.zip");
+            WritePack(packPath, "manifest.json", manifest);
+
+            byte[] modBytes = Encoding.UTF8.GetBytes("fake cf mod");
+            string sha1 = ContentTestFiles.Sha1Hex(modBytes);
+            var fake = new FakeHttpClient();
+            // 作者关分发：downloadUrl 为 null，应回退 edge.forgecdn.net（备用 mediafilez）
+            fake.PostResponses["https://api.curseforge.com/v1/mods/files"] = JNode.Parse(
+                "{\"data\":[{\"id\":22,\"modId\":7,\"fileName\":\"mod.jar\",\"displayName\":\"mod.jar\","
+                + "\"downloadUrl\":null,\"fileLength\":" + modBytes.Length + ","
+                + "\"releaseType\":1,\"hashes\":[{\"algo\":1,\"value\":\"" + sha1 + "\"}],"
+                + "\"gameVersions\":[\"1.20.1\",\"Forge\"]}]}");
+            fake.Blobs["https://edge.forgecdn.net/files/0/22/mod.jar"] = modBytes;
+
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), new CurseForgeProvider(fake, "k"), null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "mod.jar")));
+            Assert.Equal(1, result.DownloadedFiles);
+            Assert.Contains("https://edge.forgecdn.net/files/0/22/mod.jar", fake.RequestedUrls);
+        }
+
         private static string MinimalIndex(string mcVersion)
         {
             return "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"" + mcVersion + "\"},\"files\":[]}";

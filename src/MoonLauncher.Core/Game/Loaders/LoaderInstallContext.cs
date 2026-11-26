@@ -123,7 +123,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
             VersionInfo merged = VersionInfo.Load(Repo.VersionsDir, NewVersionId);
             var installer = new GameInstaller(Http, RacingDownloader, Downloader, Repo.GameDir, Settings);
-            await installer.InstallLoaderLibrariesAsync(merged, Progress, CancellationToken).ConfigureAwait(false);
+            await installer.InstallLoaderLibrariesAsync(merged, Progress, CancellationToken, Options).ConfigureAwait(false);
         }
 
         private static void TryDelete(string path)

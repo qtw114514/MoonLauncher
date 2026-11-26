@@ -50,7 +50,6 @@
         "warning": "参数会原样传给 Java 与游戏进程，错误的组合可能导致无法启动。修改前建议记录原始值。",
         "resetDone": "JVM 与游戏参数已恢复默认值"
       },
-      "components": "组件",
       "download": {
         "gameSource": "游戏文件下载源",
         "modSource": "Mod / 整合包下载源",
@@ -148,6 +147,10 @@
         "currentVersionFormat": "当前版本 {0}",
         "failed": "检查更新失败",
         "noUpdate": "已是最新版本",
+        "apply": "立即更新",
+        "downloading": "正在下载更新",
+        "ready": "更新已就绪，即将重启",
+        "forcedFormat": "必须更新到 {0} 才能继续使用",
         "statusLabel": "版本状态",
         "notChecked": "尚未检查更新",
         "autoCheckHint": "只检查签名清单，不会自动下载。"
@@ -171,11 +174,9 @@
         "none": "未登录"
       },
       "api": {
-        "clientIdHint": "填写 Azure 应用的 Client ID；不确定时留空即可，仍可使用离线账户或外置登录。",
         "curseforgeKeyPlaceholder": "留空则通过 MCIM 镜像访问 CurseForge",
         "curseforgeKeyHint": "在 console.curseforge.com 免费申请。填写后官方源可用，镜像不可用时也能搜索 CurseForge。",
-        "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。",
-        "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+        "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。"
       },
       "mirror": {
         "dialogTitle": "添加自定义镜像",
@@ -192,7 +193,10 @@
     }
   },
   "http": {
-    "allSourcesFailed": "所有下载源都不可用，请检查网络连接后重试"
+    "allSourcesFailed": "所有下载源都不可用，请检查网络连接后重试",
+    "stalled": "下载卡住：长时间没有收到数据",
+    "tooSlow": "下载速度过低，正在切换下载源",
+    "notAFile": "下载源返回了网页而不是文件"
   },
   "game": {
     "install": {
@@ -237,7 +241,7 @@
   },
   "accounts": {
     "microsoft": {
-      "clientIdMissing": "还没有配置微软登录用的 Client ID。MoonLauncher 不内置任何人的 Client ID：请先在 Azure 门户注册应用（受支持的账户类型选“个人 Microsoft 账户”，并开启“允许公共客户端流”），再到 Mojang 的申请表（https://aka.ms/mce-reviewappid）为该应用申请 Minecraft API 权限，审核通过后把应用程序（客户端）ID 填到设置里。在此之前可以先用离线账户或外置登录。",
+      "clientIdMissing": "内置的微软登录 Client ID 缺失，请更新 MoonLauncher 到最新版本。",
       "clientIdRejected": "这个 Client ID 不被微软接受，请检查是否已开启“允许公共客户端流”、账户类型是否为个人 Microsoft 账户",
       "waitingUser": "请在打开的页面中输入设备代码，完成微软账号授权",
       "stageXbox": "正在登录 Xbox Live",
@@ -307,6 +311,9 @@
     "vanillaLabel": "原版",
     "installTitle": "安装 Minecraft",
     "countFormat": "共 {0} 个版本",
+    "pagerFormat": "第 {0} / {1} 页",
+    "pagerPrev": "上一页",
+    "pagerNext": "下一页",
     "noSearchResults": "没有匹配的版本",
     "noSearchResultsHint": "试试其他版本号，或切换上方的版本类型。",
     "searchHint": "搜索版本号",
@@ -345,7 +352,6 @@
     "offlineName": "游戏名",
     "offlineAdd": "添加",
     "microsoftSection": "添加微软账户",
-    "microsoftGuide": "还没有配置微软登录用的 Client ID。请先到「设置 → 账户」里填写应用程序（客户端）ID，然后再回来添加微软账户；在此之前可以先用离线账户或外置登录。",
     "microsoftStart": "开始登录",
     "deviceCodeTitle": "输入设备代码",
     "deviceCodeHint": "打开下面的验证页面，输入设备代码完成授权",
@@ -383,6 +389,7 @@
       "invalid": "无法识别的整合包格式：既不是 Modrinth（.mrpack）也不是 CurseForge 整合包",
       "targetMissing": "目标版本「{0}」还没有安装",
       "gameMissing": "这个整合包需要 Minecraft {0}，请先安装该版本",
+      "mcUnknown": "这个整合包的清单没有声明游戏版本，无法自动安装",
       "loaderMissing": "这个整合包需要 {0} 加载器，请给目标版本安装对应的加载器",
       "pathUnsafe": "整合包包含非法路径，已停止导入：{0}",
       "noDownloadUrl": "整合包里的 {0} 拿不到下载地址",
@@ -460,6 +467,7 @@
       "selectTarget": "选择目标版本",
       "selectWorld": "选择存档",
       "someSourcesFailed": "部分来源不可用",
+      "sourceUnavailableFormat": "{0} 暂不可用，显示结果可能不完整",
       "sort": {
         "downloads": "下载量",
         "newest": "最新",
@@ -476,6 +484,7 @@
       "minecraft": "Minecraft",
       "installTo": "安装到",
       "targetHint": "资源将安装到所选实例；目标独立于当前启动实例。",
+      "targetHintModpack": "整合包会安装为新的游戏实例；已有匹配的同名实例时直接装入。",
       "resultCountFormat": "{0} 个结果",
       "emptySearch": "没有找到匹配的资源",
       "emptySearchHint": "请修改关键词、来源或筛选条件。",
@@ -559,12 +568,6 @@
       "versionSettings": "版本设置",
       "switchAccount": "切换其他账号"
     },
-    "news": {
-      "title": "Minecraft 资讯",
-      "action": "打开 Minecraft 官网",
-      "description": "前往 Minecraft 官网查看 Java 版新闻、版本公告与更新说明。",
-      "headline": "Minecraft Java Edition 26.3"
-    },
     "scriptExport": {
       "title": "导出启动脚本",
       "warning": "启动脚本里包含你的游戏访问令牌，拿到脚本的人可以用你的身份登录游戏。确定要导出吗？"
@@ -575,7 +578,6 @@
       "download": "下载",
       "threads": "同时下载数",
       "accounts": "账户",
-      "clientId": "微软登录 Client ID",
       "curseforgeKey": "CurseForge API Key",
       "launch": "启动",
       "memory": "游戏内存",
@@ -726,6 +728,8 @@
       "title": "维护工具"
     },
     "noUpdate": "已是最新版本",
+    "forcedUpdateTitle": "必须更新",
+    "forcedUpdateFormat": "当前版本过旧，必须更新到 {0} 才能继续使用。选择「立即更新」下载并重启，或关闭启动器。",
     "operationFailed": "操作失败",
     "sources": {
       "button": "测试下载源连通性",
@@ -797,32 +801,6 @@
     "title": "任务",
     "installGameFormat": "安装 Minecraft {0}",
     "installContentFormat": "安装 {0}"
-  },
-  "widgets": {
-    "clock": {
-      "title": "时钟"
-    },
-    "latest": {
-      "title": "最新版本",
-      "install": "安装",
-      "installing": "正在安装",
-      "unavailable": "暂无",
-      "loadFailed": "获取版本失败",
-      "installDone": "安装完成",
-      "installFailed": "安装失败"
-    },
-    "countdown": {
-      "title": "倒数日",
-      "invalidDate": "日期格式不正确",
-      "today": "今天",
-      "remainingFormat": "还有 {0} 天",
-      "elapsedFormat": "已过去 {0} 天"
-    },
-    "playtime": {
-      "title": "游戏时长",
-      "noVersion": "未选择版本",
-      "unavailable": "暂无记录"
-    }
   },
   "multiplayer": {
     "authenticationRequired": "需要先登录账户才能使用联机",

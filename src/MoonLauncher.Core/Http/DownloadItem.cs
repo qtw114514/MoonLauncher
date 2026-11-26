@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using MoonLauncher.Core.Game;
+
+namespace MoonLauncher.Core.Http
+{
+    public sealed class DownloadItem
+    {
+        public DownloadItem()
+        {
+            Urls = new List<string>();
+            Size = -1;
+            UseMirror = true;
+        }
+
+        // 主地址在前，备用地址在后
+        public IList<string> Urls { get; private set; }
+
+        public string LocalPath { get; set; }
+
+        public string Sha1 { get; set; }
+
+        public string Sha512 { get; set; }
+
+        // -1 表示未知
+        public long Size { get; set; }
+
+        public bool UseMirror { get; set; }
+
+        public bool IsValid(bool quick)
+        {
+            return MatchesFile(LocalPath, quick);
+        }
+
+        internal bool MatchesFile(string path, bool quick)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                {
+                    return false;
+                }
+
+                long length = new FileInfo(path).Length;
+                if (Size >= 0 && length != Size)
+                {
+                    return false;
+                }
+
+                if (Size > 0 && length == 0)
+                {
+                    return false;
+                }
+
+                if (quick)
+                {
+                    return true;
+                }
+
+                if (!string.IsNullOrEmpty(Sha1)
+                    && !string.Equals(FileHash.Sha1File(path), Sha1, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(Sha512)
+                    && !string.Equals(FileHash.Sha512File(path), Sha512, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+}

@@ -15,6 +15,11 @@ namespace MoonLauncher.Core.Http
         private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(25);
 
+        // 低速看门狗：窗口内收到字节低于阈值就换源。阈值约合 17 KB/s——
+        // 实测病态边缘节点约 4 KB/s（有数据流动，零数据 stall 检测抓不到），正常源 2.8 MB/s
+        private const long SlowWindowMilliseconds = 15000;
+        private const long SlowWindowMinBytes = 256 * 1024;
+
         private const int BufferBytes = 64 * 1024;
         private const long MinSegmentBytes = 4L * 1024 * 1024;
         private const long SegmentGranularityBytes = 2L * 1024 * 1024;
@@ -25,6 +30,8 @@ namespace MoonLauncher.Core.Http
 
         private readonly IHttpClient _http;
         private readonly SettingsStore _settings;
+        private readonly long _slowWindowMilliseconds;
+        private readonly long _slowWindowMinBytes;
 
         public Downloader(IHttpClient http, SettingsStore settings)
         {
@@ -35,6 +42,16 @@ namespace MoonLauncher.Core.Http
 
             _http = http;
             _settings = settings;
+            _slowWindowMilliseconds = SlowWindowMilliseconds;
+            _slowWindowMinBytes = SlowWindowMinBytes;
+        }
+
+        // 测试注入短窗口；生产走上面的默认常量
+        internal Downloader(IHttpClient http, SettingsStore settings, TimeSpan slowWindow, long slowWindowMinBytes)
+            : this(http, settings)
+        {
+            _slowWindowMilliseconds = (long)slowWindow.TotalMilliseconds;
+            _slowWindowMinBytes = slowWindowMinBytes;
         }
 
         // 计时器线程触发，订阅方自行切回 UI 线程
@@ -250,6 +267,14 @@ namespace MoonLauncher.Core.Http
                             if (options != null && options.OfflineWait != null)
                             {
                                 await options.OfflineWait(ex, ct).ConfigureAwait(false);
+                                // 等待恢复不限次数，但恢复后的重试要收敛：探测通而源本身死了
+                                // （DNS 之外的失败形态，如 TLS 被 RST）时，不计数会永远卡在这个候选
+                                attempts++;
+                                if (attempts >= MaxAttemptsPerUrl)
+                                {
+                                    break;
+                                }
+
                                 continue;
                             }
 
@@ -417,11 +442,16 @@ namespace MoonLauncher.Core.Http
             var buffer = new byte[BufferBytes];
             using (var file = new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferBytes, true))
             {
+                long windowStart = Stopwatch.GetTimestamp();
+                long windowBytes = 0;
                 while (true)
                 {
                     if (options != null && options.Checkpoint != null)
                     {
+                        long beforePause = Stopwatch.GetTimestamp();
                         options.Checkpoint();
+                        // 暂停期间不产生数据，把暂停时长从窗口里扣除，否则长暂停被误判成低速
+                        windowStart += Stopwatch.GetTimestamp() - beforePause;
                     }
 
                     int read = await ReadWithStallGuardAsync(source, buffer, ct).ConfigureAwait(false);
@@ -432,9 +462,30 @@ namespace MoonLauncher.Core.Http
 
                     await file.WriteAsync(buffer, 0, read, ct).ConfigureAwait(false);
                     reporter.Add(read);
+
+                    long beforeLimit = Stopwatch.GetTimestamp();
                     await limiter.WaitAsync(read, ct).ConfigureAwait(false);
+                    // 限速等待是用户设定，不算网络慢
+                    windowStart += Stopwatch.GetTimestamp() - beforeLimit;
+
+                    windowBytes += read;
+                    if (ElapsedMilliseconds(windowStart) >= _slowWindowMilliseconds)
+                    {
+                        if (windowBytes < _slowWindowMinBytes)
+                        {
+                            throw new IOException(L.Http.TooSlow);
+                        }
+
+                        windowStart = Stopwatch.GetTimestamp();
+                        windowBytes = 0;
+                    }
                 }
             }
+        }
+
+        private static long ElapsedMilliseconds(long startTimestamp)
+        {
+            return (Stopwatch.GetTimestamp() - startTimestamp) * 1000 / Stopwatch.Frequency;
         }
 
         private static async Task<int> ReadWithStallGuardAsync(Stream source, byte[] buffer, CancellationToken ct)

@@ -183,6 +183,237 @@ namespace MoonLauncher.Tests.Content
             Assert.False(Directory.Exists(Path.Combine(_dir, "outside", "datapacks")));
         }
 
+        [Fact]
+        public async Task AltUrlsAreTriedWhenPrimaryFails()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("mod");
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/mod-alt.jar"] = bytes;
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+            ProjectFileEntry entry = Entry("mod.jar", bytes, ContentTestFiles.Sha1Hex(bytes));
+            entry.AltUrls.Add("https://cdn.test/mod-alt.jar");
+
+            string installed = await service.InstallAsync(
+                entry, ContentProjectType.Mod, "1.20.1-fabric", VersionLoader.Fabric, null, null, CancellationToken.None);
+
+            Assert.Equal(bytes, File.ReadAllBytes(installed));
+        }
+
+        [Fact]
+        public async Task ModpackCreatesMissingInstanceAndImports()
+        {
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true);
+
+            Tuple<VersionLoader, string, string> call = Assert.Single(installer.InstallCalls);
+            Assert.Equal(VersionLoader.Fabric, call.Item1);
+            Assert.Equal("1.20.1", call.Item2);
+            Assert.Equal("0.15.0", call.Item3);
+            Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
+            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.Contains("\"id\":\"Cool Pack\"", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
+            Assert.False(Directory.Exists(_repo.VersionDir("1.20.1-fabric-0.15.0")));
+            Assert.True(_repo.IsInstalled("1.20.1"));
+        }
+
+        [Fact]
+        public async Task ModpackReusesCompatibleInstanceWithSameName()
+        {
+            ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(_repo, "Cool Pack", FabricLibraries);
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true);
+
+            Assert.Empty(installer.InstallCalls);
+            Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
+            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+        }
+
+        [Fact]
+        public async Task ModpackUniqueifiesNameWhenExistingInstanceIncompatible()
+        {
+            ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(_repo, "Cool Pack", string.Empty);
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true);
+
+            Assert.Single(installer.InstallCalls);
+            Assert.Equal(_repo.VersionDir("Cool Pack (1)"), installed);
+            Assert.True(File.Exists(_repo.VersionJsonPath("Cool Pack (1)")));
+            Assert.DoesNotContain("fabric", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
+            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+        }
+
+        [Fact]
+        public async Task ModpackImportFailureDeletesCreatedInstance()
+        {
+            // 包内文件不在 Blobs 里，导入阶段必然失败
+            byte[] packBytes = FabricPackZip(Encoding.UTF8.GetBytes("pack mod"));
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true));
+
+            Assert.Single(installer.InstallCalls);
+            Assert.False(Directory.Exists(_repo.VersionDir("Cool Pack")));
+            Assert.True(_repo.IsInstalled("1.20.1"));
+        }
+
+        [Fact]
+        public async Task ModpackInstallReportsPhasedRatioProgress()
+        {
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+                ReportRatio = 0.5,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+            var values = new List<double>();
+
+            await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, new SyncProgress(values),
+                CancellationToken.None, null, true);
+
+            // 装游戏阶段 0.1–0.7（假安装器报 0.5 到 0.4），导入阶段起点 0.7，收尾 1.0
+            Assert.Contains(values, v => Math.Abs(v - 0.4) < 1e-9);
+            Assert.Contains(values, v => Math.Abs(v - 0.7) < 1e-9);
+            Assert.Equal(1.0, values[values.Count - 1]);
+            for (int i = 1; i < values.Count; i++)
+            {
+                Assert.True(values[i] >= values[i - 1], "progress must not go backwards");
+            }
+        }
+
+        private sealed class SyncProgress : IProgress<double>
+        {
+            private readonly List<double> _values;
+
+            public SyncProgress(List<double> values)
+            {
+                _values = values;
+            }
+
+            public void Report(double value)
+            {
+                _values.Add(value);
+            }
+        }
+
+        private const string FabricLibraries = ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]";
+
+        private byte[] FabricPackZip(byte[] modBytes)
+        {
+            string index =
+                "{\"formatVersion\":1,\"game\":\"minecraft\",\"name\":\"Cool Pack\",\"versionId\":\"1.0\","
+                + "\"dependencies\":{\"minecraft\":\"1.20.1\",\"fabric-loader\":\"0.15.0\"},"
+                + "\"files\":[{\"path\":\"mods/a.jar\",\"hashes\":{\"sha1\":\"" + ContentTestFiles.Sha1Hex(modBytes) + "\"},"
+                + "\"fileSize\":" + modBytes.Length + ",\"downloads\":[\"https://cdn.test/a.jar\"]}]}";
+            string path = Path.Combine(_dir, "pack-" + Guid.NewGuid().ToString("N") + ".mrpack");
+            ContentTestFiles.WriteZip(path, new KeyValuePair<string, string>("modrinth.index.json", index));
+            return File.ReadAllBytes(path);
+        }
+
+        private sealed class FakeInstallService : IInstallService
+        {
+            private readonly GameRepo _repo;
+
+            internal FakeInstallService(GameRepo repo)
+            {
+                _repo = repo;
+            }
+
+            internal string CreatedId { get; set; }
+            internal string ExtraJson { get; set; }
+            internal bool InstallVanilla { get; set; }
+            internal double ReportRatio { get; set; }
+            internal readonly List<Tuple<VersionLoader, string, string>> InstallCalls = new List<Tuple<VersionLoader, string, string>>();
+
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
+                InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
+                if (progress != null && ReportRatio >= 0)
+                {
+                    progress.Report(new InstallProgressInfo { Ratio = ReportRatio });
+                }
+
+                if (InstallVanilla && !string.IsNullOrEmpty(mcVersion))
+                {
+                    ContentTestFiles.WriteVersion(_repo, mcVersion, string.Empty);
+                }
+
+                ContentTestFiles.WriteVersion(_repo, CreatedId, ExtraJson ?? string.Empty);
+                return Task.FromResult(CreatedId);
+            }
+
+            public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new List<string>());
+            }
+
+            public Task DeleteVersionAsync(string versionId)
+            {
+                return Task.CompletedTask;
+            }
+        }
+
         private static ProjectFileEntry Entry(string fileName, byte[] bytes, string sha1)
         {
             return new ProjectFileEntry

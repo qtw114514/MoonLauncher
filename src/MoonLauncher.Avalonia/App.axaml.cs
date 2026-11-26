@@ -25,7 +25,6 @@ using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
-using MoonLauncher.ViewModels.Ui.Widgets;
 using Settings = MoonLauncher.Core.Settings.Settings;
 using System;
 using System.Threading;
@@ -154,14 +153,6 @@ namespace MoonLauncher.Avalonia
                 shell,
                 navigation,
                 installService);
-            var widgetSettings = new WidgetSettingsAdapter(settings);
-            var widgetRegistry = new WidgetRegistry(
-                widgetSettings,
-                versionList,
-                installService,
-                null,
-                () => home.SelectedVersion == null ? null : home.SelectedVersion.Id);
-            home.AttachWidgets(new WidgetHostViewModel(dispatcher, widgetSettings, widgetRegistry));
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
@@ -173,14 +164,14 @@ namespace MoonLauncher.Avalonia
                 dispatcher,
                 new List<IContentProvider>
                 {
-                    new ModrinthProvider(http),
+                    new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
                     new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)),
                 },
                 gameRepo,
                 settings,
-                new ContentDownloadService(gameRepo, http, fileDownloader, settings),
+                new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
                 new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
-                new ModpackExporter(gameRepo, new ModrinthProvider(http), settings),
+                new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
                 new McmodIntro(http),
                 filePicker,
                 dialogs,

@@ -12,15 +12,20 @@ namespace MoonLauncher.Core.Content
 {
     // Modrinth API v2，文档 https://docs.modrinth.com/api/
     // Modrinth 要求 User-Agent 携带项目名，NetHttpClient 的默认 UA 已满足
+    // 官方源请求失败时按 mirrors.mcim 开关回退 MCIM 镜像（与 CurseForgeProvider 同款）
     public sealed class ModrinthProvider : IContentProvider
     {
         public const string ApiBase = "https://api.modrinth.com/v2";
 
-        private const int SearchLimit = 20;
+        // MCIM 按 /<源>/<原 API 路径> 镜像 Modrinth
+        public const string MirrorBase = "https://mod.mcimirror.top/modrinth/v2";
+
+        private const int SearchLimit = 50;
 
         private readonly IHttpClient _http;
+        private readonly Func<bool> _mirrorEnabled;
 
-        public ModrinthProvider(IHttpClient http)
+        public ModrinthProvider(IHttpClient http, Func<bool> mirrorEnabled = null)
         {
             if (http == null)
             {
@@ -28,6 +33,7 @@ namespace MoonLauncher.Core.Content
             }
 
             _http = http;
+            _mirrorEnabled = mirrorEnabled;
         }
 
         public ContentSource Source
@@ -35,12 +41,12 @@ namespace MoonLauncher.Core.Content
             get { return ContentSource.Modrinth; }
         }
 
-        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, CancellationToken cancellationToken)
+        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken)
         {
-            return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, cancellationToken);
+            return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, offset, cancellationToken);
         }
 
-        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, CancellationToken cancellationToken)
+        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -58,19 +64,23 @@ namespace MoonLauncher.Core.Content
             }
 
             string facets = "[" + string.Join(",", facetGroups) + "]";
-            string url = ApiBase + "/search?limit=" + SearchLimit
+            string path = "/search?limit=" + SearchLimit
+                + "&offset=" + Math.Max(0, offset)
                 + "&query=" + Uri.EscapeDataString(query ?? string.Empty)
                 + "&facets=" + Uri.EscapeDataString(facets);
-            JNode json = await _http.GetJsonAsync(url).ConfigureAwait(false);
+            JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
+
+            JNode list = json == null ? null : json["hits"];
+            // 镜像降级可能返回错误结构；这与「真的没有结果」必须区分
+            if (list == null || list.Type != JNodeType.Array)
+            {
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
 
             var hits = new List<SearchHit>();
-            JNode list = json == null ? null : json["hits"];
-            if (list != null && list.Type == JNodeType.Array)
+            for (int i = 0; i < list.Count; i++)
             {
-                for (int i = 0; i < list.Count; i++)
-                {
-                    hits.Add(ParseHit(list.Get(i)));
-                }
+                hits.Add(ParseHit(list.Get(i)));
             }
 
             return hits;
@@ -84,7 +94,7 @@ namespace MoonLauncher.Core.Content
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            JNode json = await _http.GetJsonAsync(ApiBase + "/project/" + Uri.EscapeDataString(projectId)).ConfigureAwait(false);
+            JNode json = await GetJsonWithFallbackAsync("/project/" + Uri.EscapeDataString(projectId), cancellationToken).ConfigureAwait(false);
             if (json == null || json.Type != JNodeType.Object)
             {
                 throw new InvalidOperationException(L.Content.SourceDisabled);
@@ -123,7 +133,7 @@ namespace MoonLauncher.Core.Content
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            string url = ApiBase + "/project/" + Uri.EscapeDataString(projectId) + "/version";
+            string path = "/project/" + Uri.EscapeDataString(projectId) + "/version";
             var query = new List<string>();
             if (!string.IsNullOrWhiteSpace(mcVersion))
             {
@@ -138,20 +148,23 @@ namespace MoonLauncher.Core.Content
 
             if (query.Count > 0)
             {
-                url += "?" + string.Join("&", query);
+                path += "?" + string.Join("&", query);
             }
 
-            JNode json = await _http.GetJsonAsync(url).ConfigureAwait(false);
-            var files = new List<ProjectFileEntry>();
-            if (json != null && json.Type == JNodeType.Array)
+            JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
+            // 合法的空结果是空数组；非数组是源故障，不能吞成「没有文件」
+            if (json == null || json.Type != JNodeType.Array)
             {
-                for (int i = 0; i < json.Count; i++)
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
+
+            var files = new List<ProjectFileEntry>();
+            for (int i = 0; i < json.Count; i++)
+            {
+                ProjectFileEntry entry = ParseVersion(json.Get(i));
+                if (entry != null)
                 {
-                    ProjectFileEntry entry = ParseVersion(json.Get(i));
-                    if (entry != null)
-                    {
-                        files.Add(entry);
-                    }
+                    files.Add(entry);
                 }
             }
 
@@ -184,7 +197,7 @@ namespace MoonLauncher.Core.Content
                 var body = JNode.CreateObject();
                 body["hashes"] = hashes;
                 body["algorithm"] = JNode.CreateString("sha1");
-                JNode json = await _http.PostJsonAsync(ApiBase + "/version_files", body, null).ConfigureAwait(false);
+                JNode json = await PostJsonWithFallbackAsync("/version_files", body, cancellationToken).ConfigureAwait(false);
                 if (json != null && json.Type == JNodeType.Object)
                 {
                     foreach (var pair in json.Properties())
@@ -195,6 +208,53 @@ namespace MoonLauncher.Core.Content
             }
 
             return result;
+        }
+
+        private async Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _http.GetJsonAsync(ApiBase + path).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                if (!MirrorEnabled())
+                {
+                    throw;
+                }
+            }
+
+            return await _http.GetJsonAsync(MirrorBase + path).ConfigureAwait(false);
+        }
+
+        private async Task<JNode> PostJsonWithFallbackAsync(string path, JNode body, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _http.PostJsonAsync(ApiBase + path, body, null).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                if (!MirrorEnabled())
+                {
+                    throw;
+                }
+            }
+
+            return await _http.PostJsonAsync(MirrorBase + path, body, null).ConfigureAwait(false);
+        }
+
+        private bool MirrorEnabled()
+        {
+            return _mirrorEnabled != null && _mirrorEnabled();
         }
 
         internal static string TypeSlug(ContentProjectType type)

@@ -11,27 +11,31 @@ using MoonLauncher.Core.Localization;
 namespace MoonLauncher.Core.Content
 {
     // CurseForge Core API v1，文档 https://docs.curseforge.com/rest-api/
-    // 启动器不内置 API Key：设置键 content.curseforgeApiKey，留空时本源的每个方法都抛
-    // InvalidOperationException（词条 curseforge.keyMissing），调用方捕获后禁用该源
+    // 启动器不内置 API Key：设置键 content.curseforgeApiKey
+    // 没填 Key 或官方源请求失败时按 mirrors.mcim 开关回退 MCIM 镜像（镜像不需要 x-api-key）
     public sealed class CurseForgeProvider : IContentProvider
     {
         public const string ApiBase = "https://api.curseforge.com/v1";
 
+        // MCIM 按 /<源>/<原 API 路径> 镜像 CurseForge
+        public const string MirrorBase = "https://mod.mcimirror.top/curseforge/v1";
+
         // CurseForge 的 Minecraft 游戏 id
         public const int GameId = 432;
 
-        private const int SearchPageSize = 20;
+        private const int SearchPageSize = 50;
         private const int FilesPageSize = 50;
 
         private readonly IHttpClient _http;
         private readonly Func<string> _apiKey;
+        private readonly Func<bool> _mirrorEnabled;
 
-        public CurseForgeProvider(IHttpClient http, string apiKey)
-            : this(http, () => apiKey)
+        public CurseForgeProvider(IHttpClient http, string apiKey, Func<bool> mirrorEnabled = null)
+            : this(http, () => apiKey, mirrorEnabled)
         {
         }
 
-        public CurseForgeProvider(IHttpClient http, Func<string> apiKey)
+        public CurseForgeProvider(IHttpClient http, Func<string> apiKey, Func<bool> mirrorEnabled = null)
         {
             if (http == null)
             {
@@ -45,6 +49,7 @@ namespace MoonLauncher.Core.Content
 
             _http = http;
             _apiKey = apiKey;
+            _mirrorEnabled = mirrorEnabled;
         }
 
         public ContentSource Source
@@ -52,36 +57,35 @@ namespace MoonLauncher.Core.Content
             get { return ContentSource.CurseForge; }
         }
 
-        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, CancellationToken cancellationToken)
+        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken)
         {
-            return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, cancellationToken);
+            return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, offset, cancellationToken);
         }
 
-        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, CancellationToken cancellationToken)
+        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Dictionary<string, string> headers = RequireKey();
 
-            string url = ApiBase + "/mods/search?gameId=" + GameId
+            string path = "/mods/search?gameId=" + GameId
                 + "&classId=" + ClassId(type)
-                + "&sortField=1&sortOrder=desc&index=0&pageSize=" + SearchPageSize;
+                + "&sortField=1&sortOrder=desc&index=" + Math.Max(0, offset) + "&pageSize=" + SearchPageSize;
             if (!string.IsNullOrWhiteSpace(query))
             {
-                url += "&searchFilter=" + Uri.EscapeDataString(query.Trim());
+                path += "&searchFilter=" + Uri.EscapeDataString(query.Trim());
             }
 
             if (!string.IsNullOrWhiteSpace(mcVersion))
             {
-                url += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
+                path += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
             }
 
             int loaderType = ModLoaderType(loader);
             if (loaderType > 0)
             {
-                url += "&modLoaderType=" + loaderType;
+                path += "&modLoaderType=" + loaderType;
             }
 
-            JNode json = await _http.GetJsonAsync(url, headers).ConfigureAwait(false);
+            JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
             var hits = new List<SearchHit>();
             JNode list = json == null ? null : json["data"];
             if (list != null && list.Type == JNodeType.Array)
@@ -103,9 +107,8 @@ namespace MoonLauncher.Core.Content
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Dictionary<string, string> headers = RequireKey();
             string escaped = Uri.EscapeDataString(projectId);
-            JNode json = await _http.GetJsonAsync(ApiBase + "/mods/" + escaped, headers).ConfigureAwait(false);
+            JNode json = await GetJsonWithFallbackAsync("/mods/" + escaped, cancellationToken).ConfigureAwait(false);
             if (json == null || json["data"] == null || json["data"].Type != JNodeType.Object)
             {
                 throw new InvalidOperationException(L.Content.SourceDisabled);
@@ -117,7 +120,7 @@ namespace MoonLauncher.Core.Content
             // 完整介绍是单独的接口；拿不到就只留 summary，不影响详情页其余部分
             try
             {
-                JNode description = await _http.GetJsonAsync(ApiBase + "/mods/" + escaped + "/description", headers).ConfigureAwait(false);
+                JNode description = await GetJsonWithFallbackAsync("/mods/" + escaped + "/description", cancellationToken).ConfigureAwait(false);
                 if (description != null)
                 {
                     details.Body = JsonFields.String(description, "data");
@@ -145,27 +148,33 @@ namespace MoonLauncher.Core.Content
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Dictionary<string, string> headers = RequireKey();
-            string url = ApiBase + "/mods/" + Uri.EscapeDataString(projectId) + "/files?pageSize=" + FilesPageSize;
+            string path = "/mods/" + Uri.EscapeDataString(projectId) + "/files?pageSize=" + FilesPageSize;
             if (!string.IsNullOrWhiteSpace(mcVersion))
             {
-                url += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
+                path += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
             }
 
             int loaderType = ModLoaderType(loader);
             if (loaderType > 0)
             {
-                url += "&modLoaderType=" + loaderType;
+                path += "&modLoaderType=" + loaderType;
             }
 
-            JNode json = await _http.GetJsonAsync(url, headers).ConfigureAwait(false);
+            JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
+            JNode list = json == null ? null : json["data"];
+            // 镜像降级会返回空 body 或错误结构（无 data 数组）；这与「真的没有文件」必须区分，
+            // 否则调用方会把源故障报成「没有找到适配文件」
+            if (list == null || list.Type != JNodeType.Array)
+            {
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
+
             return ParseFileList(json);
         }
 
         // 整合包导入用：由 fileId 查文件信息。curseforge 整合包清单只给 fileID，下载地址要再查这个接口
         public async Task<Dictionary<string, ProjectFileEntry>> GetFilesByIdsAsync(IEnumerable<string> fileIds, CancellationToken cancellationToken)
         {
-            Dictionary<string, string> headers = RequireKey();
             var ids = JNode.CreateArray();
             foreach (string fileId in fileIds)
             {
@@ -178,7 +187,7 @@ namespace MoonLauncher.Core.Content
             var body = JNode.CreateObject();
             body["fileIds"] = ids;
             cancellationToken.ThrowIfCancellationRequested();
-            JNode json = await _http.PostJsonAsync(ApiBase + "/mods/files", body, headers).ConfigureAwait(false);
+            JNode json = await PostJsonWithFallbackAsync("/mods/files", body, cancellationToken).ConfigureAwait(false);
             var map = new Dictionary<string, ProjectFileEntry>(StringComparer.Ordinal);
             foreach (ProjectFileEntry entry in ParseFileList(json))
             {
@@ -246,19 +255,81 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private Dictionary<string, string> RequireKey()
+        private async Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
         {
-            string key = _apiKey() ?? string.Empty;
-            key = key.Trim();
-            if (key.Length == 0)
+            Dictionary<string, string> headers = TryKeyHeaders();
+            if (headers != null)
+            {
+                try
+                {
+                    return await _http.GetJsonAsync(ApiBase + path, headers).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                    if (!MirrorEnabled())
+                    {
+                        throw;
+                    }
+                }
+            }
+            else if (!MirrorEnabled())
             {
                 throw new InvalidOperationException(L.Content.CurseForge.KeyMissing);
+            }
+
+            return await _http.GetJsonAsync(MirrorBase + path, null).ConfigureAwait(false);
+        }
+
+        private async Task<JNode> PostJsonWithFallbackAsync(string path, JNode body, CancellationToken cancellationToken)
+        {
+            Dictionary<string, string> headers = TryKeyHeaders();
+            if (headers != null)
+            {
+                try
+                {
+                    return await _http.PostJsonAsync(ApiBase + path, body, headers).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                    if (!MirrorEnabled())
+                    {
+                        throw;
+                    }
+                }
+            }
+            else if (!MirrorEnabled())
+            {
+                throw new InvalidOperationException(L.Content.CurseForge.KeyMissing);
+            }
+
+            return await _http.PostJsonAsync(MirrorBase + path, body, null).ConfigureAwait(false);
+        }
+
+        private Dictionary<string, string> TryKeyHeaders()
+        {
+            string key = (_apiKey() ?? string.Empty).Trim();
+            if (key.Length == 0)
+            {
+                return null;
             }
 
             return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "x-api-key", key },
             };
+        }
+
+        private bool MirrorEnabled()
+        {
+            return _mirrorEnabled != null && _mirrorEnabled();
         }
 
         private static void FillDetails(ProjectDetails details, JNode mod)
@@ -270,6 +341,8 @@ namespace MoonLauncher.Core.Content
             details.Downloads = JsonFields.Long(mod, "downloadCount", 0);
             details.WebUrl = JsonFields.String(mod["links"], "websiteUrl");
             details.IconUrl = JsonFields.String(mod["logo"], "thumbnailUrl");
+            details.UpdatedAtUtc = ParseTime(mod["dateModified"]);
+            details.CreatedAtUtc = ParseTime(mod["dateCreated"]);
             if (string.IsNullOrEmpty(details.IconUrl))
             {
                 details.IconUrl = JsonFields.String(mod["logo"], "url");
@@ -308,6 +381,8 @@ namespace MoonLauncher.Core.Content
                 Description = details.Description,
                 Downloads = details.Downloads,
                 IconUrl = details.IconUrl,
+                UpdatedAtUtc = details.UpdatedAtUtc,
+                CreatedAtUtc = details.CreatedAtUtc,
                 GameVersions = details.GameVersions,
             };
         }
@@ -351,11 +426,14 @@ namespace MoonLauncher.Core.Content
                 Size = JsonFields.Long(file, "fileLength", -1),
             };
 
-            // 作者关闭第三方分发时 downloadUrl 为 null，按 forgecdn 路径规则拼 CDN 地址
+            // 作者关闭第三方分发时 downloadUrl 为 null，按 forgecdn 路径规则拼 CDN 地址；
+            // mediafilez 与 edge 同路径，实测更快，作备用候选
             if (string.IsNullOrEmpty(entry.Url))
             {
                 long numericId = ParseLong(id);
-                entry.Url = "https://edge.forgecdn.net/files/" + (numericId / 1000) + "/" + (numericId % 1000) + "/" + Uri.EscapeDataString(fileName);
+                string cdnPath = "/files/" + (numericId / 1000) + "/" + (numericId % 1000) + "/" + Uri.EscapeDataString(fileName);
+                entry.Url = "https://edge.forgecdn.net" + cdnPath;
+                entry.AltUrls.Add("https://mediafilez.forgecdn.net" + cdnPath);
             }
 
             int releaseType = JsonFields.Int(file, "releaseType", 1);
@@ -418,6 +496,35 @@ namespace MoonLauncher.Core.Content
         {
             long result;
             return long.TryParse(value, out result) ? result : 0;
+        }
+
+        // dateCreated/dateModified 可能是 epoch 秒（数字）或 ISO 8601 字符串，两种都收
+        private static DateTime ParseTime(JNode node)
+        {
+            if (node == null)
+            {
+                return DateTime.MinValue;
+            }
+
+            if (node.Type == JNodeType.Number)
+            {
+                long epoch = (long)node.AsNumber();
+                return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(epoch);
+            }
+
+            if (node.Type != JNodeType.String)
+            {
+                return DateTime.MinValue;
+            }
+
+            DateTime value;
+            return DateTime.TryParse(
+                node.AsString(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out value)
+                ? value
+                : DateTime.MinValue;
         }
     }
 }

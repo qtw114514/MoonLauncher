@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 
@@ -121,20 +122,25 @@ namespace MoonLauncher.ViewModels.Content
             return InstallAsync(SelectedFile);
         }
 
-        private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request)
+        // 任务标题用项目名而不是包内文件名；列表安装与详情页安装都先更新了 SelectedResult
+        private string ResolveInstallDisplayName(ProjectFileEntry file)
+        {
+            if (SelectedResult != null && !string.IsNullOrEmpty(SelectedResult.Name))
+            {
+                return SelectedResult.Name;
+            }
+
+            return file.DisplayName ?? file.FileName;
+        }
+
+        private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request, string displayName)
         {
             IsInstalling = true;
             InstallPercent = 0;
             OperationProgress = string.Empty;
             TaskWorkContext taskContext = null;
-            var progress = new Progress<long>(downloaded =>
+            var progress = new Progress<double>(ratio =>
             {
-                if (file.Size <= 0)
-                {
-                    return;
-                }
-
-                double ratio = (double)downloaded / file.Size;
                 int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
                 RunOnUi(() => InstallPercent = percent);
                 if (taskContext != null)
@@ -142,18 +148,17 @@ namespace MoonLauncher.ViewModels.Content
                     taskContext.ReportProgress(percent);
                 }
             });
-            string name = file.DisplayName ?? file.FileName;
-            string title = string.Format(L.Tasks.InstallContentFormat, name);
+            string title = string.Format(L.Tasks.InstallContentFormat, displayName);
             _tasks.Start(title, async context =>
             {
                 taskContext = context;
                 try
                 {
-                    await _installer.InstallAsync(request, progress, context.CancellationToken).ConfigureAwait(false);
+                    await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
                     RunOnUi(() =>
                     {
                         InstallPercent = 100;
-                        SetStatus(StatusKind.InstallSucceeded, name);
+                        SetStatus(StatusKind.InstallSucceeded, displayName);
                         IsInstalling = false;
                         try
                         {
@@ -183,7 +188,7 @@ namespace MoonLauncher.ViewModels.Content
                     });
                     throw;
                 }
-            }, L.ContentUi.Installing, false);
+            }, L.ContentUi.Installing);
         }
 
         public async Task InstallAsync(ProjectFileEntry file)
@@ -193,8 +198,11 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            ContentTarget target = SelectedTarget;
-            if (target == null)
+            bool isModpack = ProjectType == ContentProjectType.Modpack;
+            // 整合包分区忽略 SelectedTarget（该分区目标选择器隐藏，自动选中的实例用户不可见）；
+            // 装入哪个实例由 Core 按清单决定：同名兼容直接导入，否则新建
+            ContentTarget target = isModpack ? null : SelectedTarget;
+            if (target == null && !isModpack)
             {
                 await ShowError(L.ContentUi.SelectTarget).ConfigureAwait(false);
                 return;
@@ -217,13 +225,16 @@ namespace MoonLauncher.ViewModels.Content
             {
                 File = file,
                 Type = ProjectType,
-                VersionId = target.Id,
-                Loader = target.Loader,
+                // 整合包由 Core 按清单包名命名/选择实例
+                VersionId = target != null ? target.Id : null,
+                Loader = target != null ? target.Loader : VersionLoader.Vanilla,
                 WorldDirectory = ProjectType == ContentProjectType.DataPack ? world.DirectoryPath : null,
+                CreateInstanceIfMissing = isModpack,
             };
+            string displayName = ResolveInstallDisplayName(file);
             if (_tasks != null)
             {
-                StartInstallTask(file, request);
+                StartInstallTask(file, request, displayName);
                 return;
             }
 
@@ -232,20 +243,16 @@ namespace MoonLauncher.ViewModels.Content
             OperationProgress = string.Empty;
             var cts = new CancellationTokenSource();
             _installCts = cts;
-            var progress = new Progress<long>(delegate(long downloaded)
+            var progress = new Progress<double>(delegate(double ratio)
             {
-                if (file.Size > 0)
-                {
-                    double ratio = (double)downloaded / file.Size;
-                    InstallPercent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
-                }
+                InstallPercent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
             });
 
             try
             {
                 await _installer.InstallAsync(request, progress, cts.Token).ConfigureAwait(false);
                 InstallPercent = 100;
-                SetStatus(StatusKind.InstallSucceeded, file.DisplayName ?? file.FileName);
+                SetStatus(StatusKind.InstallSucceeded, displayName);
                 try
                 {
                     RefreshLocalContent();

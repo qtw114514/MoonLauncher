@@ -29,20 +29,22 @@ namespace MoonLauncher.Core.Game
             _recycle = recycle;
         }
 
-        public Task InstallAsync(
+        public async Task<string> InstallAsync(
             VersionLoader loader,
             string mcVersion,
             string loaderVersion,
             IProgress<InstallProgressInfo> progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Action checkpoint = null)
         {
             IProgress<InstallProgress> coreProgress = ToCoreProgress(progress);
             if (loader == VersionLoader.Vanilla)
             {
-                return _gameInstaller.InstallAsync(mcVersion, coreProgress, cancellationToken);
+                await _gameInstaller.InstallAsync(mcVersion, coreProgress, cancellationToken, checkpoint).ConfigureAwait(false);
+                return mcVersion;
             }
 
-            return _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, coreProgress, cancellationToken);
+            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, coreProgress, cancellationToken, checkpoint).ConfigureAwait(false);
         }
 
         public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)

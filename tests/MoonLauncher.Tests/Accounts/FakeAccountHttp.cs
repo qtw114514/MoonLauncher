@@ -69,6 +69,11 @@ namespace MoonLauncher.Tests.Accounts
             return Task.FromResult(Dequeue(url));
         }
 
+        public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
         private void EnqueueObject(string url, object response)
         {
             Queue<object> queue;

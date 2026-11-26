@@ -22,8 +22,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var curseForge = new FakeProvider(ContentSource.CurseForge);
             var first = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var second = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            modrinth.SearchHandler = (q, v, t, l, ct) => first.Task;
-            curseForge.SearchHandler = (q, v, t, l, ct) => second.Task;
+            modrinth.SearchHandler = (q, v, t, l, offset, ct) => first.Task;
+            curseForge.SearchHandler = (q, v, t, l, offset, ct) => second.Task;
             var harness = new Harness(modrinth, curseForge);
             harness.Translator.Result = "Sodium";
             harness.ViewModel.SearchText = "钠";
@@ -81,7 +81,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var responses = new Queue<Task<List<SearchHit>>>();
             responses.Enqueue(oldResponse.Task);
             responses.Enqueue(newResponse.Task);
-            provider.SearchHandler = (q, v, t, l, ct) => responses.Dequeue();
+            provider.SearchHandler = (q, v, t, l, offset, ct) => responses.Dequeue();
             var harness = new Harness(provider);
 
             harness.ViewModel.SearchText = "old";
@@ -221,6 +221,135 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task ModpackInstallWithoutTargetReachesInstaller()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "cool-pack.mrpack", DisplayName = "Cool Pack", Url = "https://example.com/pack.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Cool Pack" };
+
+            Assert.Null(harness.ViewModel.SelectedTarget);
+            Assert.True(harness.ViewModel.InstallHitCommand.CanExecute(hit));
+
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.Null(request.VersionId);
+            Assert.True(request.CreateInstanceIfMissing);
+        }
+
+        [Fact]
+        public async Task ModpackInstallWithoutTargetIgnoresUiLoaderFilter()
+        {
+            var provider = new FakeProvider(ContentSource.CurseForge);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.zip", DisplayName = "Souls of Lunareth", Url = "https://example.com/pack.zip", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            // 筛选条停在 Fabric：Forge 整合包按它过滤会被滤成空列表
+            harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
+            var hit = new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" };
+
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            Assert.Equal(string.Empty, provider.FilesMcVersion);
+            Assert.Equal(VersionLoader.Vanilla, provider.FilesLoader);
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.True(request.CreateInstanceIfMissing);
+        }
+
+        [Fact]
+        public async Task ModpackInstallWithInstalledInstancesIgnoresSelectedTarget()
+        {
+            var provider = new FakeProvider(ContentSource.CurseForge);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.zip", DisplayName = "Souls of Lunareth", Url = "https://example.com/pack.zip", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" };
+
+            // FakeTargetService 有两个实例，SelectedTarget 已被自动赋值；整合包分区必须忽略它
+            Assert.NotNull(harness.ViewModel.SelectedTarget);
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            Assert.Equal(string.Empty, provider.FilesMcVersion);
+            Assert.Equal(VersionLoader.Vanilla, provider.FilesLoader);
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.Null(request.VersionId);
+            Assert.True(request.CreateInstanceIfMissing);
+        }
+
+        [Fact]
+        public async Task RapidSectionSwitchDuringSearchDoesNotThrow()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
+            var harness = new Harness(provider);
+
+            Task first = harness.ViewModel.SearchAsync();
+            // 第一次搜索在途时连续切分区：取消在途搜索并各自触发新搜索
+            harness.ViewModel.SelectSection(ContentSection.ResourcePack);
+            harness.ViewModel.SelectSection(ContentSection.Shader);
+            harness.ViewModel.SelectSection(ContentSection.Mod);
+
+            gate.SetResult(new List<SearchHit> { Hit(ContentSource.Modrinth, "a", "A", 1) });
+            await first;
+            await harness.ViewModel.SearchAsync();
+
+            Assert.False(harness.ViewModel.IsSearching);
+            Assert.Equal(ContentProjectType.Mod, harness.ViewModel.ProjectType);
+        }
+
+        [Fact]
+        public void CancelTokenToleratesDisposedSource()
+        {
+            // 工作线程 finally 先 Dispose、UI 线程后取消的竞态终态；取消必须是 no-op
+            var cts = new CancellationTokenSource();
+            cts.Cancel();
+            cts.Dispose();
+            var cancel = typeof(ContentViewModel).GetMethod(
+                "CancelToken", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+            // Invoke 会把内部异常包成 TargetInvocationException，Record.Exception 一并兜住
+            Exception thrown = Record.Exception(() => cancel.Invoke(null, new object[] { cts, }));
+
+            Assert.Null(thrown);
+        }
+
+        [Fact]
+        public async Task ModInstallWithoutTargetStaysDisabled()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Mod);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+
+            Assert.False(harness.ViewModel.InstallHitCommand.CanExecute(hit));
+
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            Assert.Empty(harness.Installer.Requests);
+        }
+
+        [Fact]
         public async Task InstallThroughTasksRegistersCompletedTask()
         {
             var tasks = new TaskService();
@@ -338,12 +467,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
 
         [Fact]
-        public void OpenDetailDialogSelectsResultAndCloses()
+        public async Task OpenDetailDialogSelectsResultAndCloses()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
-            var harness = new Harness(provider);
-            ContentTarget target = harness.Targets.ListTargets()[0];
-            harness.ViewModel.SelectedTarget = target;
             var hit = new SearchHit
             {
                 Source = ContentSource.Modrinth,
@@ -353,11 +479,18 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Description = "Rendering engine",
                 Downloads = 32800000,
             };
+            provider.Results = new List<SearchHit> { hit };
+            var harness = new Harness(provider);
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            await harness.ViewModel.SearchAsync();
+            var row = harness.ViewModel.Results[0];
 
-            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
+            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
 
             Assert.True(harness.ViewModel.IsDetailDialogOpen);
-            Assert.Same(hit, harness.ViewModel.SelectedResult);
+            Assert.Same(row, harness.ViewModel.SelectedResult);
+            Assert.Same(hit, harness.ViewModel.SelectedResult.Hit);
             Assert.Contains(target.McVersion, harness.ViewModel.DetailNoteText);
 
             harness.ViewModel.CloseDetailDialogCommand.Execute(null);
@@ -418,14 +551,17 @@ namespace MoonLauncher.Tests.ViewModels.Content
         public async Task DetailInstallNotifiesToastAndOpensDrawer()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+            provider.Results = new List<SearchHit> { hit };
             var harness = new Harness(provider);
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
-            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
             string toast = null;
             bool drawerOpened = false;
             harness.ViewModel.ToastRequested = message => toast = message;
             harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
-            harness.ViewModel.OpenDetailDialogCommand.Execute(hit);
+            await harness.ViewModel.SearchAsync();
+            var row = harness.ViewModel.Results[0];
+            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
             await Task.Delay(30);
 
             harness.ViewModel.InstallDetailCommand.Execute(null);
@@ -436,14 +572,268 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.False(harness.ViewModel.IsDetailDialogOpen);
         }
 
+        [Fact]
+        public async Task SearchLoadsRowIconsAndRaisesPropertyChanged()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "A", IconUrl = "https://example.test/a.png" }
+            };
+            var gate = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var http = new FakeIconHttp { BytesHandler = url => gate.Task };
+            var decoder = new FakeImageDecoder();
+            var harness = new Harness(null, new ContentIconService(http), decoder, provider);
+            await harness.ViewModel.SearchAsync();
+            var row = Assert.Single(harness.ViewModel.Results);
+            var changed = new List<string>();
+            row.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+            gate.SetResult(new byte[] { 9 });
+            for (int i = 0; i < 200 && !row.HasIcon; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(row.HasIcon);
+            Assert.Same(decoder.Decoded, row.Icon);
+            Assert.Contains("Icon", changed);
+            Assert.Contains("HasIcon", changed);
+            Assert.Equal(128, decoder.LastMaxWidth);
+        }
+
+        [Fact]
+        public async Task RowWithoutIconUrlKeepsHasIconFalse()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "A" }
+            };
+            var http = new FakeIconHttp();
+            var harness = new Harness(null, new ContentIconService(http), new FakeImageDecoder(), provider);
+
+            await harness.ViewModel.SearchAsync();
+            await Task.Delay(50);
+
+            var row = Assert.Single(harness.ViewModel.Results);
+            Assert.False(row.HasIcon);
+            Assert.Equal(0, http.Calls);
+        }
+
+        [Fact]
+        public async Task DetailsDialogLoadsDetailsIcon()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "A" }
+            };
+            provider.Details = new ProjectDetails { Source = ContentSource.Modrinth, ProjectId = "a", Name = "A", IconUrl = "https://example.test/d.png" };
+            var gate = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var http = new FakeIconHttp { BytesHandler = url => gate.Task };
+            var decoder = new FakeImageDecoder();
+            var harness = new Harness(null, new ContentIconService(http), decoder, provider);
+            await harness.ViewModel.SearchAsync();
+            var row = Assert.Single(harness.ViewModel.Results);
+            var changed = new List<string>();
+            harness.ViewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
+            gate.SetResult(new byte[] { 7 });
+            for (int i = 0; i < 200 && !harness.ViewModel.HasDetailsIcon; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(harness.ViewModel.HasDetailsIcon);
+            Assert.Same(decoder.Decoded, harness.ViewModel.DetailsIcon);
+            Assert.Contains("DetailsIcon", changed);
+            Assert.Contains("HasDetailsIcon", changed);
+        }
+
+        [Fact]
+        public async Task SearchLoadsOnlyFirstPageUntilMoreRequested()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.SearchHandler = (q, v, t, l, offset, ct) => Task.FromResult(PagedHits(offset));
+            var harness = new Harness(provider);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Equal(50, harness.ViewModel.Results.Count);
+            Assert.True(harness.ViewModel.CanLoadMore);
+            Assert.Single(provider.SearchCalls);
+
+            await harness.ViewModel.RequestMoreAsync();
+            Assert.Equal(100, harness.ViewModel.Results.Count);
+            Assert.True(harness.ViewModel.CanLoadMore);
+
+            await harness.ViewModel.RequestMoreAsync();
+            Assert.Equal(120, harness.ViewModel.Results.Count);
+            Assert.False(harness.ViewModel.CanLoadMore);
+            Assert.Equal(new[] { 0, 50, 100 }, new[]
+            {
+                provider.SearchCalls[0].Offset,
+                provider.SearchCalls[1].Offset,
+                provider.SearchCalls[2].Offset,
+            });
+            Assert.Equal("p0", harness.ViewModel.Results[0].ProjectId);
+            Assert.Equal("p119", harness.ViewModel.Results[119].ProjectId);
+        }
+
+        [Fact]
+        public async Task ConcurrentRequestMoreTriggersSinglePageFetch()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.SearchHandler = (q, v, t, l, offset, ct) =>
+                offset == 0 ? Task.FromResult(PagedHits(0)) : gate.Task;
+            var harness = new Harness(provider);
+            await harness.ViewModel.SearchAsync();
+
+            Task first = harness.ViewModel.RequestMoreAsync();
+            Task second = harness.ViewModel.RequestMoreAsync();
+            gate.SetResult(PagedHits(50));
+            await first;
+            await second;
+
+            Assert.Equal(2, provider.SearchCalls.Count);
+            Assert.Equal(100, harness.ViewModel.Results.Count);
+        }
+
+        [Fact]
+        public async Task StartingNewSearchCancelsInFlightSearch()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
+            var harness = new Harness(provider);
+
+            Task first = harness.ViewModel.SearchAsync();
+            Task second = harness.ViewModel.SearchAsync();
+            gate.SetResult(PagedHits(0));
+            await first;
+            await second;
+
+            Assert.False(harness.ViewModel.IsSearching);
+            Assert.Equal(50, harness.ViewModel.Results.Count);
+            Assert.Equal("p0", harness.ViewModel.Results[0].ProjectId);
+        }
+
+        // 三页：50 / 50 / 20，供分页加载测试
+        private static List<SearchHit> PagedHits(int offset)
+        {
+            var hits = new List<SearchHit>();
+            int count = offset >= 100 ? 20 : 50;
+            for (int i = offset; i < offset + count; i++)
+            {
+                hits.Add(Hit(ContentSource.Modrinth, "p" + i, "P" + i, i));
+            }
+
+            return hits;
+        }
+
+        [Fact]
+        public async Task ShortPageDisablesRequestMore()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit> { Hit(ContentSource.Modrinth, "a", "A", 1) };
+            var harness = new Harness(provider);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.False(harness.ViewModel.CanLoadMore);
+            await harness.ViewModel.RequestMoreAsync();
+            Assert.Single(provider.SearchCalls);
+        }
+
+        [Fact]
+        public async Task FailedSourceSetsSourceErrorText()
+        {
+            var provider = new FakeProvider(ContentSource.CurseForge);
+            provider.SearchHandler = (q, v, t, l, offset, ct) =>
+                Task.FromException<List<SearchHit>>(new InvalidOperationException("down"));
+            var harness = new Harness(provider);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.True(harness.ViewModel.HasSourceError);
+            Assert.Contains("CurseForge", harness.ViewModel.SourceErrorText);
+        }
+
+        [Fact]
+        public async Task UpdatedSortOrdersByUpdatedAtDescending()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                DatedHit("old", new DateTime(2023, 1, 1, 0, 0, 0, DateTimeKind.Utc), null),
+                DatedHit("new", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), null),
+                DatedHit("mid", new DateTime(2023, 6, 1, 0, 0, 0, DateTimeKind.Utc), null),
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[2];
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Equal(new[] { "new", "mid", "old" }, ProjectIds(harness.ViewModel.Results));
+        }
+
+        [Fact]
+        public async Task NewestSortOrdersByCreatedAtDescending()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                DatedHit("a", null, new DateTime(2022, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
+                DatedHit("b", null, new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
+                DatedHit("c", null, new DateTime(2023, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[3];
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Equal(new[] { "b", "c", "a" }, ProjectIds(harness.ViewModel.Results));
+        }
+
+        private static SearchHit DatedHit(string id, DateTime? updated, DateTime? created)
+        {
+            return new SearchHit
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = id,
+                Name = id,
+                UpdatedAtUtc = updated,
+                CreatedAtUtc = created,
+            };
+        }
+
+        private static List<string> ProjectIds(IList<SearchResultRow> rows)
+        {
+            var ids = new List<string>(rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ids.Add(rows[i].ProjectId);
+            }
+
+            return ids;
+        }
+
         private sealed class Harness
         {
             public Harness(params FakeProvider[] providers)
-                : this(null, providers)
+                : this(null, null, null, providers)
             {
             }
 
             public Harness(ITaskService tasks, params FakeProvider[] providers)
+                : this(tasks, null, null, providers)
+            {
+            }
+
+            public Harness(ITaskService tasks, ContentIconService iconService, IImageDecoder imageDecoder, params FakeProvider[] providers)
             {
                 Translator = new FakeTranslator();
                 Targets = new FakeTargetService();
@@ -465,7 +855,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
                     Dialogs,
                     new FakeShell(),
                     Translator,
-                    tasks);
+                    tasks,
+                    iconService,
+                    imageDecoder);
             }
 
             public ContentViewModel ViewModel { get; private set; }
@@ -496,13 +888,15 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 new ContentWorld { Name = "world-a", DirectoryPath = "saves/world-a" },
             };
 
+            public List<ContentTarget> Result = new List<ContentTarget>
+            {
+                new ContentTarget { Id = "target-1", McVersion = "1.20.1", Loader = VersionLoader.Fabric },
+                new ContentTarget { Id = "target-2", McVersion = "1.21.1", Loader = VersionLoader.Forge },
+            };
+
             public List<ContentTarget> ListTargets()
             {
-                return new List<ContentTarget>
-                {
-                    new ContentTarget { Id = "target-1", McVersion = "1.20.1", Loader = VersionLoader.Fabric },
-                    new ContentTarget { Id = "target-2", McVersion = "1.21.1", Loader = VersionLoader.Forge },
-                };
+                return new List<ContentTarget>(Result);
             }
 
             public List<ContentWorld> ListWorlds(string versionId)
@@ -520,10 +914,10 @@ namespace MoonLauncher.Tests.ViewModels.Content
         {
             public readonly List<ContentInstallRequest> Requests = new List<ContentInstallRequest>();
 
-            public Task<string> InstallAsync(ContentInstallRequest request, IProgress<long> progress, CancellationToken cancellationToken)
+            public Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 Requests.Add(request);
-                progress.Report(request.File.Size);
+                progress.Report(1.0);
                 return Task.FromResult("installed");
             }
         }
@@ -666,12 +1060,73 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public void Send(Action action) { action(); }
         }
 
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public byte[] Decoded { get; private set; }
+            public int LastMaxWidth { get; private set; }
+
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                LastMaxWidth = maxWidth;
+                Decoded = new byte[] { (byte)(source == null || source.Length == 0 ? 0 : source[0]) };
+                return Task.FromResult(Decoded);
+            }
+        }
+
+        private sealed class FakeIconHttp : MoonLauncher.Core.Http.IHttpClient
+        {
+            public Func<string, Task<byte[]>> BytesHandler;
+            public int Calls { get; private set; }
+
+            public Task<byte[]> GetBytesAsync(string url)
+            {
+                Calls++;
+                return BytesHandler(url);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<string> GetStringAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Http.RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+        }
+
         private sealed class SearchCall
         {
             public string Query;
             public string McVersion;
             public ContentProjectType Type;
             public VersionLoader Loader;
+            public int Offset;
         }
 
         private sealed class FakeProvider : IContentProvider
@@ -689,22 +1144,22 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public List<ProjectFileEntry> Files { get; set; }
             public ProjectDetails Details { get; set; }
             public readonly List<SearchCall> SearchCalls = new List<SearchCall>();
-            public Func<string, string, ContentProjectType, VersionLoader, CancellationToken, Task<List<SearchHit>>> SearchHandler;
+            public Func<string, string, ContentProjectType, VersionLoader, int, CancellationToken, Task<List<SearchHit>>> SearchHandler;
             public string DetailsProjectId { get; private set; }
             public string FilesMcVersion { get; private set; }
             public VersionLoader FilesLoader { get; private set; }
 
-            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, CancellationToken cancellationToken)
+            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken)
             {
-                return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, cancellationToken);
+                return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, offset, cancellationToken);
             }
 
-            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, CancellationToken cancellationToken)
+            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
             {
-                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader });
+                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Offset = offset });
                 if (SearchHandler != null)
                 {
-                    return SearchHandler(query, mcVersion, type, loader, cancellationToken);
+                    return SearchHandler(query, mcVersion, type, loader, offset, cancellationToken);
                 }
 
                 return Task.FromResult(Results);

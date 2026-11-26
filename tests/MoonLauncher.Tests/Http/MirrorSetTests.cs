@@ -36,7 +36,8 @@ namespace MoonLauncher.Tests.Http
 
             Assert.Equal("https://bmclapi2.bangbang93.com", manifests[0]);
             Assert.Contains("https://resources.download.minecraft.net", assets);
-            Assert.Contains("https://files.mcimirror.top", assets);
+            // files.mcimirror.top 已无 DNS 记录，不在内置表里
+            Assert.DoesNotContain("https://files.mcimirror.top", assets);
         }
 
         [Fact]

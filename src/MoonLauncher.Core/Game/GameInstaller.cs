@@ -70,7 +70,7 @@ namespace MoonLauncher.Core.Game
             _versionList = new VersionList(http, settings, racingDownloader);
         }
 
-        public async Task InstallAsync(string versionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        public async Task InstallAsync(string versionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
         {
             if (string.IsNullOrEmpty(versionId))
             {
@@ -78,6 +78,7 @@ namespace MoonLauncher.Core.Game
             }
 
             var repo = new GameRepo(_gameDir);
+            DownloadOptions options = OptionsFor(checkpoint);
             Report(progress, L.Game.StageManifest, 0, 0, 0);
             List<VersionEntry> entries = await _versionList.FetchAsync(cancellationToken).ConfigureAwait(false);
             VersionEntry entry = VersionList.FindById(entries, versionId);
@@ -105,20 +106,20 @@ namespace MoonLauncher.Core.Game
                 var info = VersionInfo.FromJson(versionId, json);
 
                 Report(progress, L.Game.StageClient, VersionJsonEnd, 0, 0);
-                await InstallClientJar(repo, json, versionId, progress, cancellationToken).ConfigureAwait(false);
+                await InstallClientJar(repo, json, versionId, progress, options, cancellationToken).ConfigureAwait(false);
 
                 Report(progress, L.Game.StageLibraries, ClientEnd, 0, 0);
-                await InstallLibraries(repo, info, progress, cancellationToken).ConfigureAwait(false);
+                await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
 
                 Report(progress, L.Game.StageNatives, LibrariesEnd, 0, 0);
                 ExtractNatives(repo, info);
                 Report(progress, L.Game.StageNatives, AssetIndexEnd - 0.04, 1, 1);
 
                 Report(progress, L.Game.StageAssetIndex, AssetIndexEnd - 0.04, 0, 0);
-                JNode assetIndex = await InstallAssetIndex(repo, json, progress, cancellationToken).ConfigureAwait(false);
+                JNode assetIndex = await InstallAssetIndex(repo, json, progress, options, cancellationToken).ConfigureAwait(false);
 
                 Report(progress, L.Game.StageAssets, AssetIndexEnd, 0, 0);
-                await InstallAssets(repo, assetIndex, progress, cancellationToken).ConfigureAwait(false);
+                await InstallAssets(repo, assetIndex, progress, options, cancellationToken).ConfigureAwait(false);
                 Report(progress, L.Game.StageAssets, 1, 1, 1);
             }
             catch
@@ -132,7 +133,7 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private async Task InstallClientJar(GameRepo repo, JNode json, string versionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        private async Task InstallClientJar(GameRepo repo, JNode json, string versionId, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
         {
             JNode client = JsonFields.Nav(JsonFields.Nav(json, "downloads"), "client");
             if (client == null)
@@ -145,17 +146,30 @@ namespace MoonLauncher.Core.Game
                 JsonFields.String(client, "sha1"),
                 JsonFields.Long(client, "size", -1),
                 MirrorUrls.SamePathOnManifestMirrors(JsonFields.String(client, "url"), _settings));
-            await DownloadIfNeeded(file, progress, L.Game.StageClient, ClientEnd, cancellationToken).ConfigureAwait(false);
+            await DownloadIfNeeded(file, progress, L.Game.StageClient, ClientEnd, options, cancellationToken).ConfigureAwait(false);
         }
 
         // 加载器安装复用：写 inheritsFrom 版本 json 后只补 libraries，jar 与资源已由原版安装负责
-        internal async Task InstallLoaderLibrariesAsync(VersionInfo info, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        internal async Task InstallLoaderLibrariesAsync(VersionInfo info, IProgress<InstallProgress> progress, CancellationToken cancellationToken, DownloadOptions options = null)
         {
             var repo = new GameRepo(_gameDir);
-            await InstallLibraries(repo, info, progress, cancellationToken).ConfigureAwait(false);
+            await InstallLibraries(repo, info, progress, options ?? _options, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task InstallLibraries(GameRepo repo, VersionInfo info, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        // 有暂停门时按调用建一份带 Checkpoint 的选项；没有就共用构造时的默认选项
+        private DownloadOptions OptionsFor(Action checkpoint)
+        {
+            if (checkpoint == null)
+            {
+                return _options;
+            }
+
+            DownloadOptions options = GameDownloadOptions.Create(_settings);
+            options.Checkpoint = checkpoint;
+            return options;
+        }
+
+        private async Task InstallLibraries(GameRepo repo, VersionInfo info, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
         {
             var files = new List<RemoteFile>();
             for (int i = 0; i < info.Libraries.Count; i++)
@@ -189,10 +203,10 @@ namespace MoonLauncher.Core.Game
                 }
             }
 
-            await DownloadFiles(files, progress, L.Game.StageLibraries, ClientEnd, LibrariesEnd, cancellationToken).ConfigureAwait(false);
+            await DownloadFiles(files, progress, L.Game.StageLibraries, ClientEnd, LibrariesEnd, options, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task DownloadFiles(List<RemoteFile> files, IProgress<InstallProgress> progress, string stage, double from, double to, CancellationToken cancellationToken)
+        private async Task DownloadFiles(List<RemoteFile> files, IProgress<InstallProgress> progress, string stage, double from, double to, DownloadOptions options, CancellationToken cancellationToken)
         {
             if (files.Count == 0)
             {
@@ -223,7 +237,7 @@ namespace MoonLauncher.Core.Game
             _downloader.ProgressChanged += onProgress;
             try
             {
-                await _downloader.RunAsync(items, _options, cancellationToken).ConfigureAwait(false);
+                await _downloader.RunAsync(items, options, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -245,7 +259,7 @@ namespace MoonLauncher.Core.Game
             NativesExtractor.EnsureCurrentPlatform(repo, info, true);
         }
 
-        private async Task<JNode> InstallAssetIndex(GameRepo repo, JNode json, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        private async Task<JNode> InstallAssetIndex(GameRepo repo, JNode json, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
         {
             JNode assetIndex = JsonFields.Nav(json, "assetIndex");
             string url = JsonFields.String(assetIndex, "url");
@@ -261,11 +275,11 @@ namespace MoonLauncher.Core.Game
                 JsonFields.String(assetIndex, "sha1"),
                 JsonFields.Long(assetIndex, "size", -1),
                 MirrorUrls.SamePathOnManifestMirrors(url, _settings));
-            await DownloadIfNeeded(file, progress, L.Game.StageAssetIndex, AssetIndexEnd, cancellationToken).ConfigureAwait(false);
+            await DownloadIfNeeded(file, progress, L.Game.StageAssetIndex, AssetIndexEnd, options, cancellationToken).ConfigureAwait(false);
             return JNode.Parse(File.ReadAllText(path));
         }
 
-        private async Task InstallAssets(GameRepo repo, JNode assetIndex, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        private async Task InstallAssets(GameRepo repo, JNode assetIndex, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
         {
             JNode objects = JsonFields.Nav(assetIndex, "objects");
             if (objects == null || objects.Type != JNodeType.Object || objects.Count == 0)
@@ -294,7 +308,7 @@ namespace MoonLauncher.Core.Game
                     MirrorUrls.AssetUrls(hash, _settings)));
             }
 
-            await DownloadFiles(files, progress, L.Game.StageAssets, AssetIndexEnd, 1, cancellationToken).ConfigureAwait(false);
+            await DownloadFiles(files, progress, L.Game.StageAssets, AssetIndexEnd, 1, options, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<string> GetStringFirstWorking(IList<string> urls, CancellationToken cancellationToken)
@@ -317,7 +331,7 @@ namespace MoonLauncher.Core.Game
         }
 
         // IsValid(false) 与旧跳过语义等价：无 sha 且 size<0 时按「存在即有效」，安装器落盘文件不重复下载
-        private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double to, CancellationToken cancellationToken)
+        private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double to, DownloadOptions options, CancellationToken cancellationToken)
         {
             DownloadItem item = GameDownloadOptions.ToItem(file);
             if (item.IsValid(false))
@@ -331,7 +345,7 @@ namespace MoonLauncher.Core.Game
                 throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(file.LocalPath) + ")");
             }
 
-            await _downloader.DownloadFileAsync(item, _options, cancellationToken).ConfigureAwait(false);
+            await _downloader.DownloadFileAsync(item, options, cancellationToken).ConfigureAwait(false);
             Report(progress, stage, to, 1, 1);
         }
 

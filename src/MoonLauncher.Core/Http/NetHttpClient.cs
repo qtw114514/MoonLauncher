@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +15,14 @@ namespace MoonLauncher.Core.Http
     {
         public const string UserAgent = "MoonLauncher/0.1.0";
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+
+        // 境外 CDN 间歇性 TLS 切断实测存在，一次抖动就失败，幂等请求重试
+        private const int MaxAttempts = 3;
+        private static readonly TimeSpan[] RetryDelays =
+        {
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(2),
+        };
 
         private readonly HttpClient _client;
 
@@ -45,28 +54,34 @@ namespace MoonLauncher.Core.Http
             return JNode.Parse(await GetStringAsync(url).ConfigureAwait(false));
         }
 
-        public async Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("application/json");
-            AddHeaders(request, headers);
+            return WithRetryAsync(async () =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Accept.ParseAdd("application/json");
+                AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true).ConfigureAwait(false);
-            return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
+                string text = await SendForTextAsync(request, true).ConfigureAwait(false);
+                return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
+            }, CancellationToken.None);
         }
 
         public Task<string> GetStringAsync(string url)
         {
-            return SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false);
+            return WithRetryAsync(() => SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false), CancellationToken.None);
         }
 
-        public async Task<byte[]> GetBytesAsync(string url)
+        public Task<byte[]> GetBytesAsync(string url)
         {
-            using (var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url)).ConfigureAwait(false))
+            return WithRetryAsync(async () =>
             {
-                EnsureSuccess(response, url, null);
-                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            }
+                using (var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url)).ConfigureAwait(false))
+                {
+                    EnsureSuccess(response, url, null);
+                    return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                }
+            }, CancellationToken.None);
         }
 
         public async Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
@@ -91,7 +106,7 @@ namespace MoonLauncher.Core.Http
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
-        public async Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+        public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
         {
             string fullPath = Path.GetFullPath(path);
             string directory = Path.GetDirectoryName(fullPath);
@@ -101,58 +116,142 @@ namespace MoonLauncher.Core.Http
             }
 
             string tempPath = fullPath + ".mltmp";
-            try
+            return WithRetryAsync(async () =>
             {
-                using (var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                try
                 {
-                    EnsureSuccessPlain(response, url);
-                    using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using (var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
+                    using (var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                     {
-                        var buffer = new byte[1 << 16];
-                        long total = 0;
-                        while (true)
+                        EnsureSuccessPlain(response, url);
+                        using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
                         {
-                            int read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
-                            if (read <= 0)
+                            var buffer = new byte[1 << 16];
+                            long total = 0;
+                            while (true)
                             {
-                                break;
-                            }
+                                int read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+                                if (read <= 0)
+                                {
+                                    break;
+                                }
 
-                            await target.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                            total += read;
-                            if (progress != null)
-                            {
-                                progress.Report(total);
+                                await target.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                                total += read;
+                                if (progress != null)
+                                {
+                                    progress.Report(total);
+                                }
                             }
                         }
                     }
-                }
 
-                MoveIntoPlace(tempPath, fullPath);
-            }
-            catch
-            {
-                TryDelete(tempPath);
-                throw;
-            }
+                    MoveIntoPlace(tempPath, fullPath);
+                }
+                catch
+                {
+                    // 重试整文件重下，半成品不留
+                    TryDelete(tempPath);
+                    throw;
+                }
+            }, cancellationToken);
         }
 
         // 竞速下载器默认的"开流"入口：拿到响应流即算这个源开始传输
-        public async Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
+        public Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
         {
-            var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            return WithRetryAsync(async () =>
             {
-                int status = (int)response.StatusCode;
-                response.Dispose();
-                throw new HttpRequestException("HTTP " + status + " for " + url);
-            }
+                var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    int status = (int)response.StatusCode;
+                    response.Dispose();
+                    throw new HttpStatusException(status, url, null);
+                }
 
-            return await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                return await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            }, cancellationToken);
         }
 
-        // detailedErrors=false 保持既有行为（裸 HttpRequestException），老调用方与测试依赖这个类型
+        // Range 请求是幂等 GET，瞬时故障同样走重试
+        public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+        {
+            return WithRetryAsync(() => OpenRangeStreamCoreAsync(url, from, to, cancellationToken), cancellationToken);
+        }
+
+        private async Task<RangeStreamResult> OpenRangeStreamCoreAsync(string url, long from, long to, CancellationToken cancellationToken)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Range = new RangeHeaderValue(from, to < 0 ? (long?)null : to);
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                request.Dispose();
+                throw;
+            }
+
+            int status = (int)response.StatusCode;
+            if (status != 200 && status != 206 && status != 416)
+            {
+                string body = null;
+                try
+                {
+                    body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+                catch
+                {
+                }
+
+                response.Dispose();
+                request.Dispose();
+                throw new HttpStatusException(status, url, body);
+            }
+
+            long totalLength = -1;
+            ContentRangeHeaderValue contentRange = response.Content.Headers.ContentRange;
+            if (contentRange != null && contentRange.Length.HasValue)
+            {
+                totalLength = contentRange.Length.Value;
+            }
+            else if (status == 200 && response.Content.Headers.ContentLength.HasValue)
+            {
+                totalLength = response.Content.Headers.ContentLength.Value;
+            }
+
+            bool acceptsRanges = false;
+            foreach (string value in response.Headers.AcceptRanges)
+            {
+                if (string.Equals(value, "bytes", StringComparison.OrdinalIgnoreCase))
+                {
+                    acceptsRanges = true;
+                    break;
+                }
+            }
+
+            string contentType = null;
+            if (response.Content.Headers.ContentType != null)
+            {
+                contentType = response.Content.Headers.ContentType.MediaType;
+            }
+
+            if (status == 416)
+            {
+                response.Dispose();
+                request.Dispose();
+                return new RangeStreamResult(null, status, totalLength, acceptsRanges, contentType);
+            }
+
+            Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
+        }
+
+        // detailedErrors=false 不读响应体；状态码错误统一抛 HttpStatusException，它是 HttpRequestException 子类，老调用方的 catch 不受影响
         private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors)
         {
             string url = request.RequestUri.ToString();
@@ -171,6 +270,46 @@ namespace MoonLauncher.Core.Http
 
                 return text;
             }
+        }
+
+        private static async Task<T> WithRetryAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await action().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (attempt < MaxAttempts && IsTransient(ex, cancellationToken))
+                {
+                    await Task.Delay(RetryDelays[attempt - 1], cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        private static async Task WithRetryAsync(Func<Task> action, CancellationToken cancellationToken)
+        {
+            await WithRetryAsync(async () =>
+            {
+                await action().ConfigureAwait(false);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        // HttpStatusException 说明服务器已应答，换源逻辑在调用方；用户取消直接抛
+        private static bool IsTransient(Exception ex, CancellationToken cancellationToken)
+        {
+            if (ex is HttpStatusException)
+            {
+                return false;
+            }
+
+            if (ex is OperationCanceledException)
+            {
+                return !cancellationToken.IsCancellationRequested;
+            }
+
+            return ex is IOException || ex is HttpRequestException;
         }
 
         private static void AddHeaders(HttpRequestMessage request, Dictionary<string, string> headers)
@@ -198,7 +337,7 @@ namespace MoonLauncher.Core.Http
         {
             if (!response.IsSuccessStatusCode)
             {
-                throw new HttpRequestException("HTTP " + (int)response.StatusCode + " for " + url);
+                throw new HttpStatusException((int)response.StatusCode, url, null);
             }
         }
 
@@ -223,6 +362,89 @@ namespace MoonLauncher.Core.Http
             }
             catch
             {
+            }
+        }
+
+        // 流释放时连带释放响应与请求，连接才能归还池
+        private sealed class ResponseOwnedStream : Stream
+        {
+            private readonly Stream _inner;
+            private readonly IDisposable _response;
+            private readonly IDisposable _request;
+
+            public ResponseOwnedStream(Stream inner, IDisposable response, IDisposable request)
+            {
+                _inner = inner;
+                _response = response;
+                _request = request;
+            }
+
+            public override bool CanRead
+            {
+                get { return _inner.CanRead; }
+            }
+
+            public override bool CanSeek
+            {
+                get { return _inner.CanSeek; }
+            }
+
+            public override bool CanWrite
+            {
+                get { return _inner.CanWrite; }
+            }
+
+            public override long Length
+            {
+                get { return _inner.Length; }
+            }
+
+            public override long Position
+            {
+                get { return _inner.Position; }
+                set { _inner.Position = value; }
+            }
+
+            public override void Flush()
+            {
+                _inner.Flush();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                return _inner.Read(buffer, offset, count);
+            }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                return _inner.ReadAsync(buffer, offset, count, cancellationToken);
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                return _inner.Seek(offset, origin);
+            }
+
+            public override void SetLength(long value)
+            {
+                _inner.SetLength(value);
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                _inner.Write(buffer, offset, count);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    _inner.Dispose();
+                    _response.Dispose();
+                    _request.Dispose();
+                }
+
+                base.Dispose(disposing);
             }
         }
     }

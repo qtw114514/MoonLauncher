@@ -51,7 +51,7 @@ namespace MoonLauncher.Tests.Http
         [Fact]
         public async Task NonSuccessStatusThrows()
         {
-            await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(
+            await Assert.ThrowsAsync<HttpStatusException>(
                 () => _client.GetStringAsync(_server.Url + "missing"));
         }
 

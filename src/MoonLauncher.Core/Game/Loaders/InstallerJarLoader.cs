@@ -216,7 +216,7 @@ namespace MoonLauncher.Core.Game.Loaders
             root["libraries"] = libraries;
             VersionInfo info = VersionInfo.FromJson("processor-dependencies", root);
             var installer = new GameInstaller(context.Http, context.RacingDownloader, context.Downloader, context.Repo.GameDir, context.Settings);
-            await installer.InstallLoaderLibrariesAsync(info, context.Progress, context.CancellationToken).ConfigureAwait(false);
+            await installer.InstallLoaderLibrariesAsync(info, context.Progress, context.CancellationToken, context.Options).ConfigureAwait(false);
         }
 
         private static void AppendLibraries(JNode target, JNode source)

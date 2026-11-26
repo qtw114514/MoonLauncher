@@ -8,6 +8,9 @@ namespace MoonLauncher.Core.Http
 {
     public interface IHttpClient
     {
+        // 请求 [from, to]（含），to=-1 表示到末尾；200/206/416 原样返回，其余非 2xx 抛 HttpStatusException
+        Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken);
+
         Task<JNode> GetJsonAsync(string url);
 
         // 非 2xx 抛 HttpStatusException（Body 为响应原文）

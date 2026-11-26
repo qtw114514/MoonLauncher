@@ -213,6 +213,22 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal(L.Game.VersionNotFound + " (9.9.9-not-exist)", error.Message);
         }
 
+        [Fact]
+        public async Task CheckpointPausesDownloadUntilReleased()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            var gate = new ManualResetEventSlim(false);
+            Task install = Task.Run(() => installer.InstallAsync(VersionId, null, CancellationToken.None, () => gate.Wait()));
+
+            // 暂停门挡住第一个下载请求，安装不可能完成
+            await Task.Delay(500);
+            Assert.False(install.IsCompleted);
+
+            gate.Set();
+            await install;
+            Assert.True(File.Exists(Path.Combine(_gameDir, "versions", VersionId, VersionId + ".jar")));
+        }
+
         private void Seed(string url, byte[] bytes)
         {
             _http.Blobs[url] = bytes;

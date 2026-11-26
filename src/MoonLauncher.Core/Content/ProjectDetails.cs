@@ -49,6 +49,9 @@ namespace MoonLauncher.Core.Content
 
         public string Url { get; set; }
 
+        // 同一文件的备用下载地址，主地址失败后按序尝试
+        public List<string> AltUrls { get; private set; }
+
         public string Sha1 { get; set; }
 
         public long Size { get; set; }
@@ -62,6 +65,7 @@ namespace MoonLauncher.Core.Content
         public ProjectFileEntry()
         {
             Size = -1;
+            AltUrls = new List<string>();
             GameVersions = new List<string>();
             Loaders = new List<string>();
         }

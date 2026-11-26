@@ -50,7 +50,6 @@
         "warning": "Arguments are passed to Java and the game as-is; a wrong combination can prevent the game from starting. Note the original values before editing.",
         "resetDone": "JVM and game arguments reset"
       },
-      "components": "Components",
       "download": {
         "gameSource": "Game file source",
         "modSource": "Mod / modpack source",
@@ -148,6 +147,10 @@
         "currentVersionFormat": "Current version {0}",
         "failed": "Update check failed",
         "noUpdate": "Up to date",
+        "apply": "Update now",
+        "downloading": "Downloading update",
+        "ready": "Update ready, restarting",
+        "forcedFormat": "Version {0} is required to continue",
         "statusLabel": "Version status",
         "notChecked": "Not checked yet",
         "autoCheckHint": "Only the signed feed is checked; nothing is downloaded automatically."
@@ -171,11 +174,9 @@
         "none": "Not signed in"
       },
       "api": {
-        "clientIdHint": "Paste the Azure app’s client ID. If unsure, leave it empty; offline and third-party accounts still work.",
         "curseforgeKeyPlaceholder": "Leave empty to reach CurseForge through the MCIM mirror",
         "curseforgeKeyHint": "Request one for free at console.curseforge.com. With a key, the official source works and CurseForge search works even when the mirror is down.",
-        "privacyNote": "These values stay in local settings and are never uploaded to a central server.",
-        "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+        "privacyNote": "These values stay in local settings and are never uploaded to a central server."
       },
       "mirror": {
         "dialogTitle": "Add custom mirror",
@@ -192,7 +193,10 @@
     }
   },
   "http": {
-    "allSourcesFailed": "All download sources are unreachable. Check your network connection and try again."
+    "allSourcesFailed": "All download sources are unreachable. Check your network connection and try again.",
+    "stalled": "Download stalled: no data received for a long time",
+    "tooSlow": "Download speed too low, switching to another source",
+    "notAFile": "The download source returned a web page instead of a file"
   },
   "game": {
     "install": {
@@ -237,7 +241,7 @@
   },
   "accounts": {
     "microsoft": {
-      "clientIdMissing": "No Microsoft Client ID is configured yet. MoonLauncher does not ship with anyone's Client ID: register an app in the Azure portal (supported account type: personal Microsoft accounts, and enable \"Allow public client flows\"), then request Minecraft API access for it via Mojang's review form (https://aka.ms/mce-reviewapp). After approval, paste the application (client) ID into the settings. You can use an offline or third-party account in the meantime.",
+      "clientIdMissing": "The built-in Microsoft client ID is missing. Update MoonLauncher to the latest version.",
       "clientIdRejected": "Microsoft rejected this Client ID. Check that \"Allow public client flows\" is enabled and the account type supports personal Microsoft accounts",
       "waitingUser": "Enter the device code on the opened page to authorize your Microsoft account",
       "stageXbox": "Signing in to Xbox Live",
@@ -307,6 +311,9 @@
     "vanillaLabel": "Vanilla",
     "installTitle": "Install Minecraft",
     "countFormat": "{0} versions",
+    "pagerFormat": "Page {0} / {1}",
+    "pagerPrev": "Previous",
+    "pagerNext": "Next",
     "noSearchResults": "No matching versions",
     "noSearchResultsHint": "Try another version number, or switch the version type above.",
     "searchHint": "Search version",
@@ -345,7 +352,6 @@
     "offlineName": "Username",
     "offlineAdd": "Add",
     "microsoftSection": "Add a Microsoft account",
-    "microsoftGuide": "No Microsoft Client ID is configured yet. Fill in the application (client) ID under Settings → Accounts first, then come back here. You can use an offline or third-party account in the meantime.",
     "microsoftStart": "Sign in",
     "deviceCodeTitle": "Enter the device code",
     "deviceCodeHint": "Open the verification page below and enter the device code to authorize",
@@ -383,6 +389,7 @@
       "invalid": "Unrecognized modpack format: neither Modrinth (.mrpack) nor a CurseForge pack",
       "targetMissing": "The target version \"{0}\" is not installed yet",
       "gameMissing": "This modpack requires Minecraft {0}. Please install that version first",
+      "mcUnknown": "This modpack's manifest does not declare a Minecraft version, so it cannot be installed automatically",
       "loaderMissing": "This modpack requires the {0} loader. Please install the matching loader for the target version",
       "pathUnsafe": "The modpack contains an unsafe path and the import was stopped: {0}",
       "noDownloadUrl": "No download URL is available for {0} in the modpack",
@@ -460,6 +467,7 @@
       "selectTarget": "Select target",
       "selectWorld": "Select world",
       "someSourcesFailed": "Some sources unavailable",
+      "sourceUnavailableFormat": "{0} is temporarily unavailable; results may be incomplete",
       "sort": {
         "downloads": "Downloads",
         "newest": "Newest",
@@ -476,6 +484,7 @@
       "minecraft": "Minecraft",
       "installTo": "Install to",
       "targetHint": "Resources install into the selected instance; the target is independent of the instance being launched.",
+      "targetHintModpack": "Modpacks install as a new game instance; an existing compatible instance with the same name is reused.",
       "resultCountFormat": "{0} results",
       "emptySearch": "No matching resources",
       "emptySearchHint": "Change the keyword, source, or filters.",
@@ -559,12 +568,6 @@
       "versionSettings": "Version settings",
       "switchAccount": "Switch account"
     },
-    "news": {
-      "title": "Minecraft news",
-      "action": "Open Minecraft website",
-      "description": "Visit the official Minecraft website for Java Edition news, release notes, and update announcements.",
-      "headline": "Minecraft Java Edition 26.3"
-    },
     "scriptExport": {
       "title": "Export launch script",
       "warning": "The launch script contains your game access token. Anyone who gets this file can log in as you. Export anyway?"
@@ -575,7 +578,6 @@
       "download": "Downloads",
       "threads": "Concurrent downloads",
       "accounts": "Accounts",
-      "clientId": "Microsoft sign-in client ID",
       "curseforgeKey": "CurseForge API Key",
       "launch": "Launch",
       "memory": "Game memory",
@@ -726,6 +728,8 @@
       "title": "Maintenance tools"
     },
     "noUpdate": "Up to date",
+    "forcedUpdateTitle": "Update required",
+    "forcedUpdateFormat": "This version is no longer supported. Update to {0} to continue: choose \"Update now\" to download and restart, or close the launcher.",
     "operationFailed": "Operation failed",
     "sources": {
       "button": "Test download source connectivity",
@@ -797,32 +801,6 @@
     "title": "Tasks",
     "installGameFormat": "Install Minecraft {0}",
     "installContentFormat": "Install {0}"
-  },
-  "widgets": {
-    "clock": {
-      "title": "Clock"
-    },
-    "latest": {
-      "title": "Latest version",
-      "install": "Install",
-      "installing": "Installing",
-      "unavailable": "Unavailable",
-      "loadFailed": "Failed to fetch versions",
-      "installDone": "Installed",
-      "installFailed": "Install failed"
-    },
-    "countdown": {
-      "title": "Countdown",
-      "invalidDate": "Invalid date",
-      "today": "Today",
-      "remainingFormat": "{0} days left",
-      "elapsedFormat": "{0} days ago"
-    },
-    "playtime": {
-      "title": "Playtime",
-      "noVersion": "No version selected",
-      "unavailable": "No record"
-    }
   },
   "multiplayer": {
     "authenticationRequired": "Sign in to an account to use multiplayer",

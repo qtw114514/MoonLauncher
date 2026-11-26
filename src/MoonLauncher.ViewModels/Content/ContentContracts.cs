@@ -68,6 +68,9 @@ namespace MoonLauncher.ViewModels.Content
         public VersionLoader Loader { get; set; }
 
         public string WorldDirectory { get; set; }
+
+        // 整合包专用：目标实例不存在时按清单自动安装 mc+loader 建新实例
+        public bool CreateInstanceIfMissing { get; set; }
     }
 
     public interface IContentQueryTranslator
@@ -86,7 +89,8 @@ namespace MoonLauncher.ViewModels.Content
 
     public interface IContentInstaller
     {
-        Task<string> InstallAsync(ContentInstallRequest request, IProgress<long> progress, CancellationToken cancellationToken);
+        // progress 报 0-1 的比例；checkpoint 是任务层暂停门，下载循环在每个缓冲前调用，null 表示不暂停
+        Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null);
     }
 
     public interface IContentLocalService
@@ -201,7 +205,7 @@ namespace MoonLauncher.ViewModels.Content
             _service = service;
         }
 
-        public Task<string> InstallAsync(ContentInstallRequest request, IProgress<long> progress, CancellationToken cancellationToken)
+        public Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
         {
             if (request == null)
             {
@@ -215,7 +219,9 @@ namespace MoonLauncher.ViewModels.Content
                 request.Loader,
                 request.WorldDirectory,
                 progress,
-                cancellationToken);
+                cancellationToken,
+                checkpoint,
+                request.CreateInstanceIfMissing);
         }
     }
 

@@ -249,6 +249,11 @@ namespace MoonLauncher.Tests.Ui.Maintenance
                 throw new NotSupportedException();
             }
 
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             private TaskCompletionSource<string> NewResponse(string url)
             {
                 var response = new TaskCompletionSource<string>();

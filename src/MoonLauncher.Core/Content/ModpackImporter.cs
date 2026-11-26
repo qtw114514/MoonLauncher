@@ -52,7 +52,8 @@ namespace MoonLauncher.Core.Content
         }
 
         // 目标版本缺失、原版或加载器不满足时抛 InvalidOperationException（对应词条），UI 据此引导安装
-        public async Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken)
+        // fileProgress 按包内文件数报 0-1 比例；progress 是阶段文案
+        public async Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken, Action checkpoint = null, IProgress<double> fileProgress = null)
         {
             if (string.IsNullOrEmpty(packPath))
             {
@@ -113,11 +114,11 @@ namespace MoonLauncher.Core.Content
                 int downloaded;
                 if (info.Format == ModpackFormat.Modrinth)
                 {
-                    downloaded = await DownloadModrinthFilesAsync(parsed.Files, target, stagingDir, progress, cancellationToken).ConfigureAwait(false);
+                    downloaded = await DownloadModrinthFilesAsync(parsed.Files, target, stagingDir, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    downloaded = await DownloadCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, cancellationToken).ConfigureAwait(false);
+                    downloaded = await DownloadCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
                 }
 
                 CommitStagedFiles(stagingDir);
@@ -156,6 +157,47 @@ namespace MoonLauncher.Core.Content
             }
 
             return null;
+        }
+
+        // 与 ImportAsync 前置校验同源，供调用方判断能否直接导入而不抛异常；读版本文件失败按不兼容处理
+        public bool CanImport(InstalledVersion target, ModpackInfo info)
+        {
+            if (target == null || info == null)
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(info.McVersion) && !_repo.IsInstalled(info.McVersion))
+            {
+                return false;
+            }
+
+            if (info.Loader == VersionLoader.Vanilla)
+            {
+                return true;
+            }
+
+            if (target.Loader != info.Loader)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(info.LoaderVersion))
+            {
+                return true;
+            }
+
+            try
+            {
+                string installed = GetInstalledLoaderVersion(target, info.Loader);
+                installed = StripMcPrefix(installed, info.McVersion);
+                return string.Equals(installed, info.LoaderVersion, StringComparison.Ordinal);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("probe loader version failed: " + ex.Message);
+                return false;
+            }
         }
 
         private string GetInstalledLoaderVersion(InstalledVersion target, VersionLoader loader)
@@ -259,7 +301,7 @@ namespace MoonLauncher.Core.Content
             return count;
         }
 
-        private async Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, CancellationToken cancellationToken)
+        private async Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
         {
             string modsDir = GetModsDir(target);
             int done = 0;
@@ -272,14 +314,19 @@ namespace MoonLauncher.Core.Content
                     progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, files.Count));
                 }
 
+                if (fileProgress != null)
+                {
+                    fileProgress.Report(done / (double)files.Count);
+                }
+
                 string path = ToStagingPath(ResolvePackPath(file.Path, modsDir), stagingDir);
-                await DownloadWithFallbackAsync(file.Downloads, path, file.Sha1, file.Size, Path.GetFileName(path), cancellationToken).ConfigureAwait(false);
+                await DownloadWithFallbackAsync(file.Downloads, path, file.Sha1, file.Size, Path.GetFileName(path), checkpoint, cancellationToken).ConfigureAwait(false);
             }
 
             return done;
         }
 
-        private async Task<int> DownloadCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, CancellationToken cancellationToken)
+        private async Task<int> DownloadCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
         {
             if (_curseForge == null)
             {
@@ -325,6 +372,11 @@ namespace MoonLauncher.Core.Content
                     progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, required.Count));
                 }
 
+                if (fileProgress != null)
+                {
+                    fileProgress.Report(done / (double)required.Count);
+                }
+
                 ProjectFileEntry entry;
                 if (!resolved.TryGetValue(file.FileId, out entry) || string.IsNullOrEmpty(entry.Url))
                 {
@@ -336,8 +388,10 @@ namespace MoonLauncher.Core.Content
                     ? Path.Combine(_repo.GameDir, "resourcepacks")
                     : modsDir;
                 string path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir);
+                var urls = new List<string> { entry.Url };
+                urls.AddRange(entry.AltUrls);
                 await DownloadWithFallbackAsync(
-                    new List<string> { entry.Url }, path, entry.Sha1, entry.Size, entry.FileName, cancellationToken).ConfigureAwait(false);
+                    urls, path, entry.Sha1, entry.Size, entry.FileName, checkpoint, cancellationToken).ConfigureAwait(false);
             }
 
             return done;
@@ -443,7 +497,7 @@ namespace MoonLauncher.Core.Content
         }
 
         // 多候选与重试由 Downloader 负责；DownloadFailed 的包装与显示名保持不变
-        private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, long size, string displayName, CancellationToken cancellationToken)
+        private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, long size, string displayName, Action checkpoint, CancellationToken cancellationToken)
         {
             var item = new DownloadItem
             {
@@ -464,7 +518,7 @@ namespace MoonLauncher.Core.Content
             {
                 try
                 {
-                    await _downloader.DownloadFileAsync(item, _options, cancellationToken).ConfigureAwait(false);
+                    await _downloader.DownloadFileAsync(item, OptionsFor(checkpoint), cancellationToken).ConfigureAwait(false);
                     if (FileHash.Matches(path, sha1, size))
                     {
                         return;
@@ -488,6 +542,19 @@ namespace MoonLauncher.Core.Content
             throw new InvalidOperationException(
                 string.Format(CultureInfo.CurrentCulture, L.Content.DownloadFailed, displayName),
                 last);
+        }
+
+        // 有暂停门时按调用建一份带 Checkpoint 的选项；没有就共用构造时的默认选项
+        private DownloadOptions OptionsFor(Action checkpoint)
+        {
+            if (checkpoint == null)
+            {
+                return _options;
+            }
+
+            DownloadOptions options = GameDownloadOptions.Create(_settings, "download.modSource");
+            options.Checkpoint = checkpoint;
+            return options;
         }
 
         private void WriteRecord(string versionId, ModpackInfo info)

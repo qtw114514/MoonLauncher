@@ -13,7 +13,7 @@ namespace MoonLauncher.Tests.Content
     public class CurseForgeProviderTests
     {
         private const string SearchUrl = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
-            + "&sortField=1&sortOrder=desc&index=0&pageSize=20&searchFilter=sodium&gameVersion=1.20.1";
+            + "&sortField=1&sortOrder=desc&index=0&pageSize=50&searchFilter=sodium&gameVersion=1.20.1";
 
         [Fact]
         public async Task MissingKeyDisablesSource()
@@ -21,7 +21,7 @@ namespace MoonLauncher.Tests.Content
             var provider = new CurseForgeProvider(new FakeHttpClient(), "  ");
 
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => provider.SearchAsync("sodium", null, ContentProjectType.Mod, CancellationToken.None));
+                () => provider.SearchAsync("sodium", null, ContentProjectType.Mod, 0, CancellationToken.None));
 
             Assert.Equal("未填写 CurseForge API Key，CurseForge 源已禁用。可在设置里填写自己的 Key 后启用", ex.Message);
         }
@@ -39,7 +39,7 @@ namespace MoonLauncher.Tests.Content
                 + "{\"gameVersion\":\"Forge\",\"modLoader\":1}]}]}";
             var provider = new CurseForgeProvider(fake, "key-1");
 
-            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, CancellationToken.None);
+            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, 0, CancellationToken.None);
 
             var hit = Assert.Single(hits);
             Assert.Equal(ContentSource.CurseForge, hit.Source);
@@ -72,11 +72,15 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(new[] { "1.20.1" }, map["22"].GameVersions);
             Assert.Equal(new[] { "Forge" }, map["22"].Loaders);
 
-            // downloadUrl 为 null 时按 forgecdn 规则拼 CDN 地址
+            // downloadUrl 为 null 时按 forgecdn 规则拼 CDN 地址，mediafilez 作备用候选
             Assert.Equal(
                 "https://edge.forgecdn.net/files/0/33/closed.jar",
                 map["33"].Url);
+            Assert.Equal(
+                "https://mediafilez.forgecdn.net/files/0/33/closed.jar",
+                Assert.Single(map["33"].AltUrls));
             Assert.Equal("alpha", map["33"].ReleaseType);
+            Assert.Empty(map["22"].AltUrls);
         }
 
         [Fact]
@@ -89,11 +93,100 @@ namespace MoonLauncher.Tests.Content
             string key = "key-1";
             var provider = new CurseForgeProvider(fake, () => key);
 
-            await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None);
+            await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, 0, CancellationToken.None);
             key = "key-2";
-            await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None);
+            await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, 0, CancellationToken.None);
 
             Assert.Equal(new[] { "key-1", "key-2" }, fake.Keys);
+        }
+
+        [Fact]
+        public async Task SearchWithoutKeyUsesMirrorWhenEnabled()
+        {
+            string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50&searchFilter=sodium";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"data\":[{\"id\":238222,\"name\":\"Sodium\",\"downloadCount\":1}]}";
+            var provider = new CurseForgeProvider(fake, string.Empty, () => true);
+
+            var hits = await provider.SearchAsync("sodium", null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Single(hits);
+            Assert.Equal(mirrorUrl, Assert.Single(fake.RequestedUrls));
+        }
+
+        [Fact]
+        public async Task SearchFallsBackToMirrorWhenOfficialFails()
+        {
+            string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"data\":[{\"id\":7,\"name\":\"Mirrored\",\"downloadCount\":2}]}";
+            var provider = new CurseForgeProvider(fake, "key-1", () => true);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Equal("Mirrored", Assert.Single(hits).Name);
+            Assert.Equal(2, fake.RequestedUrls.Count);
+            Assert.StartsWith("https://api.curseforge.com/", fake.RequestedUrls[0]);
+            Assert.Equal(mirrorUrl, fake.RequestedUrls[1]);
+        }
+
+        [Fact]
+        public async Task MirrorFallbackRespectsSwitch()
+        {
+            var fake = new FakeHttpClient();
+            var provider = new CurseForgeProvider(fake, string.Empty, () => false);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => provider.SearchAsync("sodium", null, ContentProjectType.Mod, 0, CancellationToken.None));
+            Assert.Empty(fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task SearchParsesEpochAndIsoDates()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=50&pageSize=50"] =
+                "{\"data\":[{\"id\":1,\"name\":\"Dated\",\"downloadCount\":1,"
+                + "\"dateCreated\":1609459200,\"dateModified\":\"2024-01-02T03:04:05Z\"}]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 50, CancellationToken.None);
+
+            SearchHit hit = Assert.Single(hits);
+            Assert.Equal(new DateTime(2021, 1, 1, 0, 0, 0, DateTimeKind.Utc), hit.CreatedAtUtc.Value);
+            Assert.Equal(new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc), hit.UpdatedAtUtc.Value);
+            Assert.Contains("index=50", fake.RequestedUrls[0]);
+        }
+
+        [Fact]
+        public async Task ListFilesTreatsErrorBodyAsSourceFailure()
+        {
+            string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/1738031/files?pageSize=50";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"error\":\"Bad Request\",\"code\":400}";
+            var provider = new CurseForgeProvider(fake, string.Empty, () => true);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => provider.ListFilesAsync("1738031", string.Empty, CancellationToken.None));
+
+            Assert.Equal("这个内容源当前不可用", ex.Message);
+        }
+
+        [Fact]
+        public async Task ListFilesReturnsEmptyForGenuineEmptyData()
+        {
+            string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/1738031/files?pageSize=50&modLoaderType=4";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"data\":[],\"pagination\":{\"index\":0,\"pageSize\":50,\"resultCount\":0,\"totalCount\":0}}";
+            var provider = new CurseForgeProvider(fake, string.Empty, () => true);
+
+            List<ProjectFileEntry> files = await provider.ListFilesAsync(
+                "1738031", string.Empty, MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None);
+
+            Assert.Empty(files);
         }
 
         private sealed class HeaderCaptureHttpClient : IHttpClient
@@ -119,6 +212,7 @@ namespace MoonLauncher.Tests.Content
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken) { return _inner.DownloadFileAsync(url, path, progress, cancellationToken); }
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { return _inner.PostJsonAsync(url, body, headers); }
             public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { return _inner.PostFormAsync(url, form, headers); }
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken) { return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken); }
         }
     }
 }

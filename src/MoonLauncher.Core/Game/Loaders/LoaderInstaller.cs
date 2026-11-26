@@ -57,7 +57,7 @@ namespace MoonLauncher.Core.Game.Loaders
             _processorRunner = processorRunner;
         }
 
-        public async Task InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
         {
             if (string.IsNullOrEmpty(mcVersion))
             {
@@ -68,7 +68,7 @@ namespace MoonLauncher.Core.Game.Loaders
             if (!repo.IsInstalled(mcVersion))
             {
                 var vanillaInstaller = new GameInstaller(_http, _racingDownloader, _downloader, _gameDir, _settings);
-                await vanillaInstaller.InstallAsync(mcVersion, progress, cancellationToken).ConfigureAwait(false);
+                await vanillaInstaller.InstallAsync(mcVersion, progress, cancellationToken, checkpoint).ConfigureAwait(false);
             }
 
             ILoaderInstaller installer = CreateInstaller(loader);
@@ -82,12 +82,17 @@ namespace MoonLauncher.Core.Game.Loaders
                 loaderVersion,
                 progress,
                 cancellationToken);
+            if (checkpoint != null)
+            {
+                context.Options.Checkpoint = checkpoint;
+            }
             if (_processorRunner != null)
             {
                 context.ProcessorRunner = _processorRunner;
             }
 
             await installer.InstallAsync(context).ConfigureAwait(false);
+            return context.NewVersionId;
         }
 
         public Task<List<string>> ListVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)

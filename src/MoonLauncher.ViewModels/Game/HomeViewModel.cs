@@ -9,7 +9,6 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.ViewModels.Ui;
-using MoonLauncher.ViewModels.Ui.Widgets;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Game
@@ -53,7 +52,6 @@ namespace MoonLauncher.ViewModels.Game
         private string _gameLog = string.Empty;
         private RunningGame _runningGame;
         private CancellationTokenSource _launchCts;
-        private WidgetHostViewModel _widgetHost;
         private bool _isInstanceDialogOpen;
         private InstalledVersion _instanceVersion;
 
@@ -138,7 +136,6 @@ namespace MoonLauncher.ViewModels.Game
             OpenVersionSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Versions), () => _navigation != null);
             OpenSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Settings), () => _navigation != null);
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
-            OpenNewsCommand = new RelayCommand(() => _shell?.OpenUrl("https://www.minecraft.net"), () => _shell != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
             OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
             OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
@@ -176,8 +173,6 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand OpenSettingsCommand { get; private set; }
 
         public RelayCommand OpenMoreCommand { get; private set; }
-
-        public RelayCommand OpenNewsCommand { get; private set; }
 
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
 
@@ -295,26 +290,6 @@ namespace MoonLauncher.ViewModels.Game
             get { return L.Versions.Cancel; }
         }
 
-        public string NewsTitle
-        {
-            get { return L.Ui.NewsTitle; }
-        }
-
-        public string NewsHeadline
-        {
-            get { return L.Ui.NewsHeadline; }
-        }
-
-        public string NewsActionLabel
-        {
-            get { return L.Ui.NewsAction; }
-        }
-
-        public string NewsDescription
-        {
-            get { return L.Ui.NewsDescription; }
-        }
-
         public string LaunchButtonText
         {
             get
@@ -428,27 +403,6 @@ namespace MoonLauncher.ViewModels.Game
         public bool HasGameLog
         {
             get { return !string.IsNullOrEmpty(GameLog); }
-        }
-
-        public WidgetHostViewModel WidgetHost
-        {
-            get { return _widgetHost; }
-            private set
-            {
-                _widgetHost = value;
-                RaisePropertyChanged("WidgetHost");
-                RaisePropertyChanged("HasWidgets");
-            }
-        }
-
-        public bool HasWidgets
-        {
-            get { return WidgetHost != null && WidgetHost.HasWidgets; }
-        }
-
-        public void AttachWidgets(WidgetHostViewModel host)
-        {
-            WidgetHost = host;
         }
 
         public IList<InstalledVersion> Versions
@@ -734,12 +688,11 @@ namespace MoonLauncher.ViewModels.Game
             catch (Exception ex)
             {
                 MoonLauncher.Core.Logging.Log.Error("game launch failed: " + ex);
+                // 不捕获同步上下文，finally 会落在线程池线程；属性与命令通知必须回 UI 线程
                 await ShowError(L.Launch.StartFailed).ConfigureAwait(false);
             }
             finally
             {
-                IsPreparing = false;
-                IsGameRunning = false;
                 _runningGame = null;
                 if (_launchCts != null)
                 {
@@ -747,7 +700,12 @@ namespace MoonLauncher.ViewModels.Game
                     _launchCts = null;
                 }
 
-                IsLaunching = false;
+                _dispatcher.Post(() =>
+                {
+                    IsPreparing = false;
+                    IsGameRunning = false;
+                    IsLaunching = false;
+                });
             }
         }
 
@@ -801,10 +759,6 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("OpenGameFolderLabel");
             RaisePropertyChanged("KillGameLabel");
             RaisePropertyChanged("CancelLaunchLabel");
-            RaisePropertyChanged("NewsTitle");
-            RaisePropertyChanged("NewsHeadline");
-            RaisePropertyChanged("NewsActionLabel");
-            RaisePropertyChanged("NewsDescription");
             RaisePropertyChanged("LaunchButtonText");
             RaisePropertyChanged("ExportScriptLabel");
             RaisePropertyChanged("StatusText");
@@ -994,9 +948,19 @@ namespace MoonLauncher.ViewModels.Game
 
         private void CancelLaunch()
         {
-            if (_launchCts != null)
+            CancellationTokenSource cts = _launchCts;
+            if (cts == null)
             {
-                _launchCts.Cancel();
+                return;
+            }
+
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // LaunchAsync 的 finally 可能已释放；启动已结束，取消是 no-op
             }
         }
 
