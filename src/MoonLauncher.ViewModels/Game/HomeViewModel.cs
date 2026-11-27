@@ -21,6 +21,7 @@ namespace MoonLauncher.ViewModels.Game
         private const int DefaultWindowHeight = 720;
 
         private readonly GameRepo _repo;
+        private readonly InstanceIconStore _iconStore;
         private readonly AccountService _accounts;
         private readonly MicrosoftAuth _microsoftAuth;
         private readonly LaunchService _launcher;
@@ -35,7 +36,7 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IInstallService _installService;
 
         private IList<InstalledVersion> _versions = new List<InstalledVersion>();
-        private IList<InstalledVersion> _filteredVersions = new List<InstalledVersion>();
+        private IList<HomeVersionItem> _filteredVersions = new List<HomeVersionItem>();
         private InstalledVersion _selectedVersion;
         private IList<IAccount> _accountsList = new List<IAccount>();
         private IAccount _selectedAccount;
@@ -107,6 +108,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             _repo = repo;
+            _iconStore = new InstanceIconStore(repo);
             _accounts = accounts;
             _microsoftAuth = microsoftAuth;
             _launcher = launcher;
@@ -139,7 +141,9 @@ namespace MoonLauncher.ViewModels.Game
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
             OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
             OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
-            OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(parameter as InstalledVersion), null);
+            OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(ResolveVersion(parameter)), null);
+            ChangeVersionIconCommand = new AsyncRelayCommand(ChangeVersionIconAsync, parameter => ResolveVersion(parameter) != null);
+            ResetVersionIconCommand = new RelayCommand(ResetVersionIcon, parameter => parameter is HomeVersionItem && ((HomeVersionItem)parameter).HasIcon);
             CloseInstanceDialogCommand = new RelayCommand(CloseInstanceDialog, null);
             OpenInstanceFolderCommand = new RelayCommand(OpenInstanceFolder, () => _shell != null && _instanceVersion != null);
             DeleteInstanceCommand = new AsyncRelayCommand(DeleteInstanceAsync, () => _installService != null && _instanceVersion != null);
@@ -185,6 +189,8 @@ namespace MoonLauncher.ViewModels.Game
         public Action OpenNewAccountRequested { get; set; }
 
         public RelayCommand OpenInstanceDialogCommand { get; private set; }
+        public AsyncRelayCommand ChangeVersionIconCommand { get; private set; }
+        public RelayCommand ResetVersionIconCommand { get; private set; }
 
         public RelayCommand CloseInstanceDialogCommand { get; private set; }
 
@@ -324,7 +330,7 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public IList<InstalledVersion> FilteredVersions
+        public IList<HomeVersionItem> FilteredVersions
         {
             get { return _filteredVersions; }
             private set
@@ -332,12 +338,37 @@ namespace MoonLauncher.ViewModels.Game
                 _filteredVersions = value;
                 RaisePropertyChanged("FilteredVersions");
                 RaisePropertyChanged("HasFilteredVersions");
+                RaisePropertyChanged("SelectedVersionItem");
             }
         }
 
         public bool HasFilteredVersions
         {
             get { return _filteredVersions.Count > 0; }
+        }
+
+        // ListBox 选中项与 SelectedVersion 的桥接：按 Id 对齐行模型
+        public HomeVersionItem SelectedVersionItem
+        {
+            get
+            {
+                for (int i = 0; i < _filteredVersions.Count; i++)
+                {
+                    if (ReferenceEquals(_filteredVersions[i].Version, SelectedVersion))
+                    {
+                        return _filteredVersions[i];
+                    }
+                }
+
+                return null;
+            }
+            set
+            {
+                if (value != null)
+                {
+                    SelectedVersion = value.Version;
+                }
+            }
         }
 
         public bool IsPreparing
@@ -433,6 +464,7 @@ namespace MoonLauncher.ViewModels.Game
 
                 _selectedVersion = value;
                 RaisePropertyChanged("SelectedVersion");
+                RaisePropertyChanged("SelectedVersionItem");
                 if (_settings != null)
                 {
                     _settings.Set(SelectedVersionKey, value == null ? string.Empty : value.Id);
@@ -773,6 +805,64 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("InstanceName");
         }
 
+        public string ChangeVersionIconLabel { get { return L.Versions.ChangeIcon; } }
+        public string ResetVersionIconLabel { get { return L.Versions.ResetIcon; } }
+
+        private static InstalledVersion ResolveVersion(object parameter)
+        {
+            var item = parameter as HomeVersionItem;
+            return item != null ? item.Version : parameter as InstalledVersion;
+        }
+
+        public async Task ChangeVersionIconAsync(object parameter)
+        {
+            InstalledVersion version = ResolveVersion(parameter);
+            if (version == null)
+            {
+                return;
+            }
+
+            string path = await _filePicker.PickFileAsync(L.Versions.IconFileFilter).ConfigureAwait(true);
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try
+            {
+                _iconStore.SetIcon(version.Id, path);
+                RefreshInstalledVersions();
+                Notify(L.Versions.IconUpdated);
+            }
+            catch (System.IO.InvalidDataException)
+            {
+                await ShowError(L.Versions.IconInvalid).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+        }
+
+        private void ResetVersionIcon(object parameter)
+        {
+            InstalledVersion version = ResolveVersion(parameter);
+            if (version == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _iconStore.ResetIcon(version.Id);
+                RefreshInstalledVersions();
+            }
+            catch (Exception ex)
+            {
+                var ignored = ShowError(ex.Message);
+            }
+        }
+
         public void OpenInstanceDialog(InstalledVersion version)
         {
             _instanceVersion = version;
@@ -910,12 +1000,12 @@ namespace MoonLauncher.ViewModels.Game
         private void ApplyVersionFilter()
         {
             string term = VersionSearchText.Trim();
-            var rows = new List<InstalledVersion>();
+            var rows = new List<HomeVersionItem>();
             for (int i = 0; i < Versions.Count; i++)
             {
                 if (term.Length == 0 || Versions[i].Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    rows.Add(Versions[i]);
+                    rows.Add(new HomeVersionItem(Versions[i], _iconStore.ReadIcon(Versions[i].Id)));
                 }
             }
 

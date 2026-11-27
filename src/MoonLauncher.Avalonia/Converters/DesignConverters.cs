@@ -9,38 +9,6 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Avalonia.Converters
 {
-    public sealed class VersionLoaderLetterConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            if (!(value is VersionLoader))
-            {
-                return "?";
-            }
-
-            switch ((VersionLoader)value)
-            {
-                case VersionLoader.Forge:
-                    return "F";
-                case VersionLoader.NeoForge:
-                    return "N";
-                case VersionLoader.Fabric:
-                    return "F";
-                case VersionLoader.Quilt:
-                    return "Q";
-                case VersionLoader.OptiFine:
-                    return "O";
-                default:
-                    return "V";
-            }
-        }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
     public sealed class VersionLoaderBrushConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -139,26 +107,6 @@ namespace MoonLauncher.Avalonia.Converters
             }
 
             return loader.Length == 0 ? id : id + " · " + loader;
-        }
-    }
-
-    public sealed class HeroHeightConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            double width = value is double ? (double)value : 0;
-            double height = width * 6.6 / 16.0;
-            if (height < 280)
-            {
-                return 280.0;
-            }
-
-            return height > 440 ? 440.0 : height;
-        }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotSupportedException();
         }
     }
 }

@@ -672,6 +672,11 @@ namespace MoonLauncher.Tests.ViewModels
                 return Task.CompletedTask;
             }
 
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+            {
+                return Task.FromResult(false);
+            }
+
             public Task<bool> ShowConfirmAsync(string title, string message)
             {
                 Confirms.Add(Tuple.Create(title, message));

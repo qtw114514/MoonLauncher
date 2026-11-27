@@ -10,11 +10,10 @@
     <conv:ZeroToBoolConverter x:Key="ZeroToBoolConverter" />
     <conv:SwitchAlignmentConverter x:Key="SwitchAlignmentConverter" />
     <conv:SwitchBrushConverter x:Key="SwitchBrushConverter" />
-    <conv:VersionLoaderLetterConverter x:Key="LoaderLetterConverter" />
     <conv:VersionLoaderBrushConverter x:Key="LoaderBrushConverter" />
     <conv:VersionLoaderLabelConverter x:Key="LoaderLabelConverter" />
+    <conv:IconKeyConverter x:Key="IconKeyConverter" />
     <conv:VersionNameConverter x:Key="VersionNameConverter" />
-    <conv:HeroHeightConverter x:Key="HeroHeightConverter" />
     <conv:VersionTypeLabelConverter x:Key="VersionTypeLabelConverter" />
     <conv:VersionSubtitleConverter x:Key="VersionSubtitleConverter" />
     <conv:ContentSourceLabelConverter x:Key="ContentSourceLabelConverter" />

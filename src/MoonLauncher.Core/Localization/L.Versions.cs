@@ -34,6 +34,21 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.noSearchResultsHint"); }
             }
 
+            public static string PagerPrev
+            {
+                get { return Localizer.Get(_culture, "versions.pagerPrev"); }
+            }
+
+            public static string PagerNext
+            {
+                get { return Localizer.Get(_culture, "versions.pagerNext"); }
+            }
+
+            public static string PagerFormat
+            {
+                get { return Localizer.Get(_culture, "versions.pagerFormat"); }
+            }
+
             public static string InstalledSection
             {
                 get { return Localizer.Get(_culture, "versions.installed"); }
@@ -223,6 +238,12 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "versions.loaderVanilla"); }
             }
+
+            public static string ChangeIcon { get { return Localizer.Get(_culture, "versions.changeIcon"); } }
+            public static string ResetIcon { get { return Localizer.Get(_culture, "versions.resetIcon"); } }
+            public static string IconUpdated { get { return Localizer.Get(_culture, "versions.iconUpdated"); } }
+            public static string IconInvalid { get { return Localizer.Get(_culture, "versions.iconInvalid"); } }
+            public static string IconFileFilter { get { return Localizer.Get(_culture, "versions.iconFileFilter"); } }
 
             public static string DialogTitleFormat
             {

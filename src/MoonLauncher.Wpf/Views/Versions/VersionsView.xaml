@@ -65,21 +65,26 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="1*" />
                                         <ColumnDefinition Width="1*" />
                                         <ColumnDefinition Width="1*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding Id}"
+                                    <Path Grid.Column="0" Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                                          Width="22" Height="22" VerticalAlignment="Center"
+                                          Margin="{StaticResource Thickness.ItemRight}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Id}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" Text="{Binding TypeLabel}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding TypeLabel}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
                                                Foreground="{StaticResource Brush.TextSecondary}" />
-                                    <TextBlock Grid.Column="2" Text="{Binding LoaderLabel}"
+                                    <TextBlock Grid.Column="3" Text="{Binding LoaderLabel}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
                                                Foreground="{StaticResource Brush.TextSecondary}" />
-                                    <TextBlock Grid.Column="3" Text="{Binding StateLabel}"
+                                    <TextBlock Grid.Column="4" Text="{Binding StateLabel}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
                                                Foreground="{StaticResource Brush.TextSecondary}" />
                                 </Grid>
@@ -130,13 +135,18 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="1*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding Id}"
+                                    <Path Grid.Column="0" Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                                          Width="22" Height="22" VerticalAlignment="Center"
+                                          Margin="{StaticResource Thickness.ItemRight}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Id}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Type}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Type}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
                                                Foreground="{StaticResource Brush.TextSecondary}"
                                                VerticalAlignment="Center" />
@@ -144,6 +154,21 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                Margin="{StaticResource Thickness.BlockBottom}">
+                        <Button Content="{Binding PagerPrevLabel}"
+                                Command="{Binding PrevPageCommand}"
+                                IsEnabled="{Binding HasPrevPage}"
+                                Margin="{StaticResource Thickness.ItemRight}" />
+                        <TextBlock Text="{Binding PageText}"
+                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Button Content="{Binding PagerNextLabel}"
+                                Command="{Binding NextPageCommand}"
+                                IsEnabled="{Binding HasNextPage}"
+                                Margin="{StaticResource Thickness.ItemLeft}" />
+                    </StackPanel>
                     <Grid Margin="{StaticResource Thickness.BlockBottom}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

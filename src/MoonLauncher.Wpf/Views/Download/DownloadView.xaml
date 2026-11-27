@@ -53,6 +53,7 @@
                 </ItemsControl>
             </Border>
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
                 <ItemsControl ItemsSource="{Binding AvailableVersions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -62,8 +63,9 @@
                                         <ColumnDefinition Width="40" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
-                                        <TextBlock Text="MC" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"
-                                                   Foreground="{DynamicResource Brush.Accent}" />
+                                        <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Width="22" Height="22"
+                                              Stroke="{DynamicResource Brush.Accent}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Id}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
@@ -77,6 +79,17 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <Button Content="{Binding DataContext.PagerPrevLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Command="{Binding DataContext.PrevPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            IsEnabled="{Binding DataContext.HasPrevPage, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <TextBlock Text="{Binding DataContext.PageText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                               Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="12,0" />
+                    <Button Content="{Binding DataContext.PagerNextLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Command="{Binding DataContext.NextPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            IsEnabled="{Binding DataContext.HasNextPage, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                </StackPanel>
+                </StackPanel>
             </ScrollViewer>
             <Border Grid.Row="3" Style="{DynamicResource Style.Card}" Padding="16" Margin="0,10,0,0">
                 <StackPanel>

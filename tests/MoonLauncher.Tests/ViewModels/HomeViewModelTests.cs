@@ -215,6 +215,26 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.True(dispatcher.PostCount > 0);
         }
 
+        [Fact]
+        public async Task ChangeAndResetVersionIconUpdatesRow()
+        {
+            var picker = new FakeFilePickerService();
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), picker, installVersion: true);
+            string source = Path.Combine(_dir, "icon.png");
+            File.WriteAllBytes(source, new byte[] { 0x89, 0x50, 0x4E, 0x47, 1 });
+            picker.FileResult = source;
+            HomeVersionItem row = viewModel.FilteredVersions[0];
+            Assert.False(row.HasIcon);
+
+            await viewModel.ChangeVersionIconAsync(row);
+
+            Assert.True(viewModel.FilteredVersions[0].HasIcon);
+
+            viewModel.ResetVersionIconCommand.Execute(viewModel.FilteredVersions[0]);
+
+            Assert.False(viewModel.FilteredVersions[0].HasIcon);
+        }
+
         private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
             bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null)
         {
@@ -367,6 +387,11 @@ namespace MoonLauncher.Tests.ViewModels
                 return Task.CompletedTask;
             }
 
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+            {
+                return Task.FromResult(false);
+            }
+
             public Task<bool> ShowConfirmAsync(string title, string message)
             {
                 Confirms.Add(Tuple.Create(title, message));
@@ -383,10 +408,11 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public string SaveResult;
             public string SavedDefaultName;
+            public string FileResult;
 
             public Task<string> PickFileAsync(string filters)
             {
-                return Task.FromResult<string>(null);
+                return Task.FromResult(FileResult);
             }
 
             public Task<string> PickFolderAsync()

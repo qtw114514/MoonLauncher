@@ -17,7 +17,7 @@
         xmlns:more="clr-namespace:MoonLauncher.Wpf.Views.Ui.More"
         Title="{Binding Title}"
         Width="1280" Height="720" MinWidth="560" MinHeight="480"
-        WindowStyle="None" AllowsTransparency="True" Background="{DynamicResource Brush.Transparent}"
+        WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource Brush.Transparent}"
         FontFamily="{DynamicResource FontFamily.Default}">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="60" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="6" />

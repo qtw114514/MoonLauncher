@@ -1,54 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:widgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
-  <UserControl.DataTemplates>
-    <DataTemplate DataType="widgets:ClockWidget">
-      <Border Classes="widget-card">
-        <StackPanel>
-          <TextBlock Classes="card-head-title" Text="{Binding Title}" />
-          <Border Classes="card-head-rule" Margin="0,10,0,0" />
-          <TextBlock Text="{Binding TimeText}" FontSize="26" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,13,0,0" />
-          <TextBlock Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource Brush.TextDim}" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
-    <DataTemplate DataType="widgets:LatestWidget">
-      <Border Classes="widget-card">
-        <StackPanel>
-          <TextBlock Classes="card-head-title" Text="{Binding Title}" />
-          <Border Classes="card-head-rule" Margin="0,10,0,0" />
-          <TextBlock Text="{Binding DisplayText}" FontSize="21" Margin="0,13,0,0" />
-          <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstallPercent}" Margin="0,8,0,0" IsVisible="{Binding IsInstalling}" />
-          <TextBlock Text="{Binding InstallStage}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextDim}" />
-          <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextDim}" />
-          <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Classes="btn-ghost" Margin="0,10,0,0" IsVisible="{Binding CanInstall}" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
-    <DataTemplate DataType="widgets:CountdownWidget">
-      <Border Classes="widget-card">
-        <StackPanel>
-          <TextBlock Classes="card-head-title" Text="{Binding Title}" />
-          <Border Classes="card-head-rule" Margin="0,10,0,0" />
-          <TextBox Text="{Binding CustomText, Mode=TwoWay}" Margin="0,13,0,0" />
-          <TextBox Text="{Binding TargetDateText, Mode=TwoWay}" Margin="0,6,0,0" FontFamily="{DynamicResource FontFamily.Mono}" />
-          <TextBlock Text="{Binding Text}" FontSize="17" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent}" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
-    <DataTemplate DataType="widgets:PlaytimeWidget">
-      <Border Classes="widget-card">
-        <StackPanel>
-          <TextBlock Classes="card-head-title" Text="{Binding Title}" />
-          <Border Classes="card-head-rule" Margin="0,10,0,0" />
-          <TextBlock Text="{Binding VersionId}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextDim}" Margin="0,13,0,0" />
-          <TextBlock Text="{Binding Text}" FontSize="21" FontFamily="{DynamicResource FontFamily.Mono}" Margin="0,8,0,0" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
-  </UserControl.DataTemplates>
-
   <Grid ColumnDefinitions="336,18,*">
     <Grid Grid.Column="0" RowDefinitions="Auto,11,44,11,27,11,*,11,36">
       <Border Grid.Row="0" Classes="acct">
@@ -92,12 +44,28 @@
       <Border Grid.Row="6" Classes="verbox">
         <Grid>
           <ListBox Classes="versions" ItemContainerTheme="{StaticResource VersionItemTheme}" ItemsSource="{Binding FilteredVersions}"
-                   SelectedItem="{Binding SelectedVersion, Mode=TwoWay}">
+                   SelectedItem="{Binding SelectedVersionItem, Mode=TwoWay}">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                  <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}">
-                    <TextBlock Classes="ver-icon-text" Text="{Binding Loader, Converter={StaticResource LoaderLetterConverter}}" />
+                <Grid ColumnDefinitions="Auto,*,Auto"
+                      Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                  <Grid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{Binding PlacementTarget.Tag.ChangeVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                Command="{Binding PlacementTarget.Tag.ChangeVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                CommandParameter="{Binding}" />
+                      <MenuItem Header="{Binding PlacementTarget.Tag.ResetVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                Command="{Binding PlacementTarget.Tag.ResetVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                CommandParameter="{Binding}" />
+                    </ContextMenu>
+                  </Grid.ContextMenu>
+                  <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
+                    <Panel>
+                      <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
+                            IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
+                      <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                             IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
+                    </Panel>
                   </Border>
                   <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" Spacing="1">
                     <TextBlock Classes="ver-name">
@@ -136,43 +104,6 @@
 
     <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
       <StackPanel>
-        <Border x:Name="NewsCard" Classes="news-card" Margin="0,0,0,16">
-          <Grid RowDefinitions="Auto,Auto">
-            <Border Classes="news-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding NewsTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Grid.Row="1" Classes="news-hero"
-                    Height="{Binding #NewsCard.Bounds.Width, Converter={StaticResource HeroHeightConverter}}">
-              <Grid>
-                <Border Background="{DynamicResource Brush.NewsGlowPrimary}" IsHitTestVisible="False" />
-                <Border Background="{DynamicResource Brush.NewsGlowSecondary}" IsHitTestVisible="False" />
-                <Border Background="{DynamicResource Brush.NewsGrid}" IsHitTestVisible="False" />
-                <Border Background="{DynamicResource Brush.NewsGridFade}" IsHitTestVisible="False" />
-                <Border Background="{DynamicResource Brush.NewsHeroTopShade}" IsHitTestVisible="False" />
-                <Border Background="{DynamicResource Brush.NewsHeroBottomShade}" IsHitTestVisible="False" />
-                <Grid Margin="24,22" ColumnDefinitions="*,320" VerticalAlignment="Bottom">
-                  <StackPanel VerticalAlignment="Bottom" Spacing="13">
-                    <TextBlock Classes="news-headline" Text="{Binding NewsHeadline}" />
-                    <Button Classes="news-btn" Command="{Binding OpenNewsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="7">
-                        <TextBlock Text="{Binding NewsActionLabel}" VerticalAlignment="Center" />
-                        <Path Classes="news-btn-icon" Data="{DynamicResource Icon.External}" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Grid.Column="1" Classes="news-desc" Text="{Binding NewsDescription}"
-                             VerticalAlignment="Bottom" Margin="32,0,52,3" />
-                </Grid>
-              </Grid>
-            </Border>
-          </Grid>
-        </Border>
-
-        <ItemsControl ItemsSource="{Binding WidgetHost.Widgets}" />
-
         <Border Classes="widget-card" IsVisible="{Binding IsPreparing}">
           <StackPanel>
             <Grid>

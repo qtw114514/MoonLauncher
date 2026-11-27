@@ -12,6 +12,7 @@
     <conv:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
     <conv:BytesToImageConverter x:Key="BytesToImageConverter" />
     <conv:EqualityConverter x:Key="EqualityConverter" />
+    <conv:IconKeyConverter x:Key="IconKeyConverter" />
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
     <Thickness x:Key="Thickness.Page"

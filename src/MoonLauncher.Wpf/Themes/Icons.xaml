@@ -207,4 +207,22 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <Style x:Key="Icon.Loader.Vanilla" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M12 2.9 L20.2 7.6 V16.4 L12 21.1 L3.8 16.4 V7.6 Z M3.8 7.6 L12 12.3 L20.2 7.6 M12 12.3 V21.1" />
+    </Style>
+    <Style x:Key="Icon.Loader.Forge" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M4 8 H20 V10 H15.8 L14.5 13 H9.5 L8.2 10 H4 Z M10.8 13 V16 H8 V18 H16 V16 H13.2 V13" />
+    </Style>
+    <Style x:Key="Icon.Loader.NeoForge" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M13.4 2.6 L7.2 12.8 H11.4 L9.6 21.4 L16.8 10.6 H12.4 Z" />
+    </Style>
+    <Style x:Key="Icon.Loader.Fabric" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M8.2 3.6 H15.8 M8.2 20.4 H15.8 M8.2 3.6 C5.6 6.2 5.6 17.8 8.2 20.4 M15.8 3.6 C18.4 6.2 18.4 17.8 15.8 20.4 M8.2 8.6 H15.8 M8.2 15.4 H15.8" />
+    </Style>
+    <Style x:Key="Icon.Loader.Quilt" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M4 4.5 H10.2 V10.7 H4 Z M13.8 4.5 H20 V10.7 H13.8 Z M4 13.3 H10.2 V19.5 H4 Z M13.8 13.3 H20 V19.5 H13.8 Z M7.1 13.3 V19.5 M13.8 16.4 H20" />
+    </Style>
+    <Style x:Key="Icon.Loader.OptiFine" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M7.2 4 H16.8 L20.4 9.2 L12 20.6 L3.6 9.2 Z M7.2 4 L9.8 9.2 L12 4 M16.8 4 L14.2 9.2 L12 4 M3.6 9.2 H20.4 M9.8 9.2 L12 20.6 M14.2 9.2 L12 20.6" />
+    </Style>
 </ResourceDictionary>

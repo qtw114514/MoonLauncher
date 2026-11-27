@@ -256,10 +256,14 @@
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionIcon}" />
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionIcon}" />
   </Style>
-  <Style Selector="TextBlock.ver-icon-text">
-    <Setter Property="FontSize" Value="12.5" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+  <Style Selector="Path.ver-icon-path">
+    <Setter Property="Width" Value="17" />
+    <Setter Property="Height" Value="17" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -331,80 +335,6 @@
     <Setter Property="Padding" Value="8,22,8,24" />
   </Style>
 
-  <!-- 资讯卡 -->
-  <Style Selector="Border.news-card">
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsCard}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.NewsCardBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.NewsCard}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-  <Style Selector="Border.news-head">
-    <Setter Property="Padding" Value="22,15,22,13" />
-  </Style>
-  <Style Selector="Border.news-hero">
-    <Setter Property="Background" Value="{DynamicResource Brush.NewsHeroBackground}" />
-    <Setter Property="MinHeight" Value="280" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-  <Style Selector="TextBlock.news-headline">
-    <Setter Property="FontSize" Value="26" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.NewsHeadline}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Button.news-btn">
-    <Setter Property="Height" Value="33" />
-    <Setter Property="Padding" Value="14,0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsButton}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.NewsButton}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.NewsButtonBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.NewsButtonText}" />
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
-    <Setter Property="FontSize" Value="12.5" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button.news-btn:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.NewsButtonHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.NewsButtonBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-  </Style>
-  <Style Selector="Button.news-btn:pressed">
-    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
-  </Style>
-  <Style Selector="Button.news-btn Path.news-btn-icon">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="12" />
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.NewsButtonText}" />
-    <Setter Property="StrokeThickness" Value="2.2" />
-    <Setter Property="Opacity" Value="0.85" />
-  </Style>
-  <Style Selector="TextBlock.news-desc">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="LineHeight" Value="19.8" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.NewsDesc}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
   <!-- 首页卡片 -->
   <Style Selector="Border.widget-card">
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsCard}" />
@@ -413,8 +343,5 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="20,16,20,18" />
     <Setter Property="Margin" Value="0,0,0,16" />
-  </Style>
-  <Style Selector="Border.widget-head">
-    <Setter Property="Padding" Value="0,0,0,13" />
   </Style>
 </Styles>
