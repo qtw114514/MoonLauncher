@@ -202,6 +202,8 @@ namespace MoonLauncher.Avalonia
                     return "InstallLayer";
                 case "IsImportDialogOpen":
                     return "ImportLayer";
+                case "IsVersionPickerDialogOpen":
+                    return "VersionPickerLayer";
                 case "IsDetailDialogOpen":
                     return "DetailLayer";
                 case "IsCrashDialogOpen":
@@ -557,6 +559,13 @@ namespace MoonLauncher.Avalonia
                     if (viewModel.Content != null)
                     {
                         viewModel.Content.CloseImportDialog();
+                    }
+
+                    break;
+                case "VersionPickerLayer":
+                    if (viewModel.Content != null)
+                    {
+                        viewModel.Content.CancelVersionPicker();
                     }
 
                     break;

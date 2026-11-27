@@ -20,6 +20,180 @@ namespace MoonLauncher.ViewModels.Content
         private string _exportName = string.Empty;
         private string _exportVersion = "1.0.0";
         private string _exportSummary = string.Empty;
+        private bool _isVersionPickerDialogOpen;
+        private bool _isPickerLoading;
+        private string _pickerErrorText = string.Empty;
+        private IList<VersionPickerItem> _pickerFiles = new List<VersionPickerItem>();
+        private VersionPickerItem _pickerSelectedFile;
+        private SearchHit _pickerHit;
+
+        public bool IsVersionPickerDialogOpen
+        {
+            get { return _isVersionPickerDialogOpen; }
+            private set
+            {
+                if (_isVersionPickerDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isVersionPickerDialogOpen = value;
+                RaisePropertyChanged("IsVersionPickerDialogOpen");
+            }
+        }
+
+        public bool IsPickerLoading
+        {
+            get { return _isPickerLoading; }
+            private set
+            {
+                if (_isPickerLoading == value)
+                {
+                    return;
+                }
+
+                _isPickerLoading = value;
+                RaisePropertyChanged("IsPickerLoading");
+                ConfirmVersionPickerCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public string PickerErrorText
+        {
+            get { return _pickerErrorText; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_pickerErrorText == next)
+                {
+                    return;
+                }
+
+                _pickerErrorText = next;
+                RaisePropertyChanged("PickerErrorText");
+                RaisePropertyChanged("HasPickerError");
+            }
+        }
+
+        public bool HasPickerError { get { return _pickerErrorText.Length > 0; } }
+
+        public IList<VersionPickerItem> PickerFiles
+        {
+            get { return _pickerFiles; }
+            private set
+            {
+                _pickerFiles = value ?? new List<VersionPickerItem>();
+                RaisePropertyChanged("PickerFiles");
+                RaisePropertyChanged("HasPickerFiles");
+            }
+        }
+
+        public bool HasPickerFiles { get { return _pickerFiles.Count > 0; } }
+
+        public VersionPickerItem PickerSelectedFile
+        {
+            get { return _pickerSelectedFile; }
+            set
+            {
+                if (ReferenceEquals(_pickerSelectedFile, value))
+                {
+                    return;
+                }
+
+                _pickerSelectedFile = value;
+                RaisePropertyChanged("PickerSelectedFile");
+                ConfirmVersionPickerCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public string VersionPickerTitle { get { return L.ContentUi.VersionPickerTitle; } }
+
+        // 整合包版本自选：先开弹窗再列文件，加载期间显示动画；只有一个文件时直接装
+        private async Task OpenVersionPickerAsync(IContentProvider provider, SearchHit hit)
+        {
+            _pickerHit = hit;
+            PickerFiles = new List<VersionPickerItem>();
+            PickerSelectedFile = null;
+            PickerErrorText = string.Empty;
+            IsPickerLoading = true;
+            IsVersionPickerDialogOpen = true;
+
+            List<ProjectFileEntry> files;
+            try
+            {
+                files = await provider.ListFilesAsync(
+                    hit.ProjectId, string.Empty, VersionLoader.Vanilla, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() =>
+                {
+                    IsPickerLoading = false;
+                    PickerErrorText = ex.Message;
+                });
+                return;
+            }
+
+            RunOnUi(() =>
+            {
+                IsPickerLoading = false;
+                if (files == null || files.Count == 0)
+                {
+                    PickerErrorText = L.ContentUi.NoCompatibleFile;
+                    return;
+                }
+
+                if (files.Count == 1)
+                {
+                    IsVersionPickerDialogOpen = false;
+                    Task pending = InstallPickedVersion(hit, files[0]);
+                    return;
+                }
+
+                var items = new List<VersionPickerItem>(files.Count);
+                for (int i = 0; i < files.Count; i++)
+                {
+                    items.Add(new VersionPickerItem(files[i]));
+                }
+
+                PickerFiles = items;
+                PickerSelectedFile = items[0];
+            });
+        }
+
+        public async Task ConfirmVersionPickerAsync()
+        {
+            VersionPickerItem selected = PickerSelectedFile;
+            SearchHit hit = _pickerHit;
+            if (selected == null || IsPickerLoading || hit == null)
+            {
+                return;
+            }
+
+            IsVersionPickerDialogOpen = false;
+            await InstallPickedVersion(hit, selected.Entry).ConfigureAwait(false);
+        }
+
+        public void CancelVersionPicker()
+        {
+            IsVersionPickerDialogOpen = false;
+            _pickerHit = null;
+        }
+
+        private async Task InstallPickedVersion(SearchHit hit, ProjectFileEntry file)
+        {
+            if (ToastRequested != null)
+            {
+                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
+            }
+
+            if (OpenTaskDrawerRequested != null)
+            {
+                OpenTaskDrawerRequested();
+            }
+
+            await InstallAsync(file).ConfigureAwait(false);
+        }
 
         public bool IsImporting
         {

@@ -89,7 +89,7 @@
         </Grid>
 
         <Grid Grid.Row="1" IsVisible="{Binding IsGameDownload}">
-          <Grid RowDefinitions="Auto,*">
+          <Grid RowDefinitions="Auto,*,Auto">
             <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,12">
               <ListBox Classes="dl-pills" ItemsSource="{Binding TypeFilters}"
                        SelectedItem="{Binding SelectedFilter, Mode=TwoWay}">
@@ -116,7 +116,7 @@
                       <Border Classes="dl-game">
                         <Grid ColumnDefinitions="38,*,Auto">
                           <Border Classes="dl-game-badge">
-                            <Path Data="{DynamicResource Icon.Cube}" />
+                            <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" />
                           </Border>
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="11,0,0,0">
                             <TextBlock Classes="dl-game-name" Text="{Binding Id}" />
@@ -151,6 +151,15 @@
                 </StackPanel>
               </Grid>
             </Border>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12"
+                        Margin="0,10,0,0">
+              <Button Content="{Binding PagerPrevLabel}" Command="{Binding PrevPageCommand}"
+                      IsEnabled="{Binding HasPrevPage}" />
+              <TextBlock Text="{Binding PageText}" VerticalAlignment="Center" />
+              <Button Content="{Binding PagerNextLabel}" Command="{Binding NextPageCommand}"
+                      IsEnabled="{Binding HasNextPage}" />
+            </StackPanel>
           </Grid>
         </Grid>
 
@@ -159,7 +168,8 @@
             <Border Classes="dl-resfilters">
               <StackPanel>
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                              IsVisible="{Binding Content.ShowTargetPicker}">
                     <TextBlock Classes="dl-target-label" Text="{Binding Content.InstallToLabel}" VerticalAlignment="Center" />
                     <ComboBox Classes="dl-select" Width="160"
                               ItemsSource="{Binding Content.Targets}"
@@ -245,14 +255,19 @@
 
             <Border Grid.Row="1" Classes="dl-listbox">
               <Grid>
-                <ListBox Classes="dl-list" ItemsSource="{Binding Content.Results}"
+                <ListBox x:Name="ResultsList" Classes="dl-list" ItemsSource="{Binding Content.Results}"
                          SelectedItem="{Binding Content.SelectedResult, Mode=TwoWay}">
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <Border Classes="dl-res">
                         <Grid ColumnDefinitions="44,*,Auto">
                           <Border Classes="dl-res-icon">
-                            <Path Data="{Binding $parent[UserControl].DataContext.Content.SelectedSection, Converter={StaticResource SectionIconConverter}}" />
+                            <Panel>
+                              <Path Data="{Binding $parent[UserControl].DataContext.Content.SelectedSection, Converter={StaticResource SectionIconConverter}}"
+                                    IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
+                              <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                                     IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
+                            </Panel>
                           </Border>
                           <StackPanel Grid.Column="1" Spacing="1" Margin="12,0,0,0">
                             <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
@@ -292,6 +307,18 @@
                   </Border>
                   <TextBlock Classes="dl-empty-title" Text="{Binding Content.EmptySearchLabel}" />
                   <TextBlock Classes="dl-empty-desc" Text="{Binding Content.EmptySearchHint}" />
+                </StackPanel>
+                <StackPanel Classes="dl-empty" IsVisible="{Binding Content.ShowInitialLoading}">
+                  <Path Classes="dl-spinner" Data="M14,2 A12,12 0 1 1 2,14" />
+                  <TextBlock Classes="dl-empty-desc" Text="{Binding Content.LoadingLabel}" />
+                </StackPanel>
+                <StackPanel Classes="dl-empty" IsVisible="{Binding Content.ShowSearchFailure}">
+                  <Border Classes="dl-empty-icon">
+                    <Path Data="{DynamicResource Icon.Search}" />
+                  </Border>
+                  <TextBlock Classes="dl-empty-title" Text="{Binding Content.SourceErrorText}" />
+                  <Button Classes="dl-mini" Content="{Binding Content.RetryLabel}"
+                          Command="{Binding Content.SearchCommand}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Grid>
             </Border>

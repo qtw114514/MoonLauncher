@@ -378,6 +378,53 @@
       </Border>
     </Grid>
 
+    <Grid x:Name="VersionPickerLayer" Classes="dl-layer" Classes.open="{Binding Content.IsVersionPickerDialogOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="480" MaxHeight="520">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="dl-dialog-title" Text="{Binding Content.VersionPickerTitle}" />
+            <Button Classes="dl-x" Command="{Binding Content.CancelVersionPickerCommand}">
+              <Path Data="{DynamicResource Icon.Close}" />
+            </Button>
+          </Grid>
+
+          <Border Grid.Row="1" Classes="dl-dialog-body">
+            <Grid MinHeight="140">
+              <StackPanel IsVisible="{Binding Content.IsPickerLoading}" HorizontalAlignment="Center"
+                          VerticalAlignment="Center" Spacing="7">
+                <Path Classes="dl-spinner" Data="M14,2 A12,12 0 1 1 2,14" />
+                <TextBlock Classes="dl-empty-desc" Text="{Binding Content.LoadingLabel}" />
+              </StackPanel>
+              <TextBlock IsVisible="{Binding Content.HasPickerError}" Classes="dl-empty-desc"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Text="{Binding Content.PickerErrorText}" />
+              <ListBox Classes="dl-list" MaxHeight="320"
+                       IsVisible="{Binding Content.HasPickerFiles}"
+                       ItemsSource="{Binding Content.PickerFiles}"
+                       SelectedItem="{Binding Content.PickerSelectedFile, Mode=TwoWay}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Spacing="1">
+                      <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
+                      <TextBlock Classes="dl-res-desc" Text="{Binding MetaText}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Border>
+
+          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
+            <Button Classes="dl-btn" Content="{Binding Content.ImportCancelLabel}"
+                    Command="{Binding Content.CancelVersionPickerCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.InstallActionLabel}"
+                    Command="{Binding Content.ConfirmVersionPickerCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
     <Grid x:Name="DetailLayer" Classes="dl-layer" Classes.open="{Binding Content.IsDetailDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-detail" Width="520" MaxHeight="620">
@@ -640,13 +687,6 @@
                 </StackPanel>
 
                 <StackPanel Classes="dl-section" IsVisible="{Binding Accounts.IsMicrosoftKind}">
-                  <Border Classes="st-note st-note-warn" IsVisible="{Binding Accounts.ShowMicrosoftGuide}">
-                    <Grid ColumnDefinitions="Auto,*">
-                      <Path Data="{DynamicResource Icon.Info}" />
-                      <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding Accounts.MicrosoftGuideText}"
-                                 Margin="7,0,0,0" />
-                    </Grid>
-                  </Border>
                   <StackPanel Spacing="6" IsVisible="{Binding Accounts.IsWaitingDeviceCode}">
                     <TextBlock Classes="dl-field-label" Text="{Binding Accounts.DeviceCodeTitleLabel}" />
                     <Border Classes="dl-targetbox">

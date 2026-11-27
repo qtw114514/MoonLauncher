@@ -333,6 +333,190 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task InitialLoadingShowsOnlyWhileSearchingWithoutResults()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
+            var harness = new Harness(provider);
+
+            Assert.False(harness.ViewModel.ShowInitialLoading);
+            Task search = harness.ViewModel.SearchAsync();
+            Assert.True(harness.ViewModel.ShowInitialLoading);
+            Assert.False(harness.ViewModel.IsResultEmpty);
+
+            gate.SetResult(new List<SearchHit> { Hit(ContentSource.Modrinth, "a", "A", 1) });
+            await search;
+
+            Assert.False(harness.ViewModel.ShowInitialLoading);
+            Assert.True(harness.ViewModel.HasResults);
+        }
+
+        [Fact]
+        public async Task AllSourcesFailedShowsFailureStateInsteadOfEmpty()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.SearchHandler = (q, v, t, l, offset, ct) =>
+                Task.FromException<List<SearchHit>>(new InvalidOperationException("down"));
+            var harness = new Harness(provider);
+
+            Assert.False(harness.ViewModel.ShowSearchFailure);
+            await harness.ViewModel.SearchAsync();
+
+            Assert.True(harness.ViewModel.ShowSearchFailure);
+            Assert.False(harness.ViewModel.IsResultEmpty);
+            Assert.True(harness.ViewModel.SearchCommand.CanExecute(null));
+        }
+
+        [Fact]
+        public async Task TwoSequentialModpackInstallsBothReachInstaller()
+        {
+            var tasks = new TaskService();
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "a.mrpack", DisplayName = "Pack A", Url = "https://example.com/a.mrpack", Size = 100 },
+            };
+            var harness = new Harness(tasks, provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            int canExecuteChanges = 0;
+            harness.ViewModel.InstallHitCommand.CanExecuteChanged += (sender, args) => canExecuteChanges++;
+            var hitA = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "Pack A" };
+            var hitB = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "b", Name = "Pack B" };
+
+            await harness.ViewModel.InstallHitAsync(hitA);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+
+            // IsInstalling 复位必须通知 InstallHitCommand，否则按钮永久禁用
+            Assert.True(canExecuteChanges >= 2);
+            Assert.True(harness.ViewModel.InstallHitCommand.CanExecute(hitB));
+
+            await harness.ViewModel.InstallHitAsync(hitB);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+
+            Assert.Equal(2, harness.Installer.Requests.Count);
+            Assert.All(harness.Installer.Requests, r => Assert.True(r.CreateInstanceIfMissing));
+        }
+
+        private static async Task WaitUntilAsync(Func<bool> condition)
+        {
+            for (int i = 0; i < 300 && !condition(); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(condition());
+        }
+
+        [Fact]
+        public async Task SectionSwitchClearsResultsAndShowsLoading()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit> { Hit(ContentSource.Modrinth, "a", "A", 1) };
+            var harness = new Harness(provider);
+            await harness.ViewModel.SearchAsync();
+            Assert.True(harness.ViewModel.HasResults);
+
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
+            harness.ViewModel.SelectSection(ContentSection.ResourcePack);
+
+            // 切换即清空，加载动画立刻接管
+            Assert.Empty(harness.ViewModel.Results);
+            Assert.True(harness.ViewModel.ShowInitialLoading);
+
+            gate.SetResult(new List<SearchHit> { Hit(ContentSource.Modrinth, "b", "B", 1) });
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching);
+            Assert.True(harness.ViewModel.HasResults);
+        }
+
+        [Fact]
+        public async Task ModpackInstallWithMultipleFilesOpensVersionPicker()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
+                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" };
+
+            await harness.ViewModel.InstallHitAsync(hit);
+
+            Assert.True(harness.ViewModel.IsVersionPickerDialogOpen);
+            Assert.False(harness.ViewModel.IsPickerLoading);
+            Assert.False(harness.ViewModel.HasPickerError);
+            Assert.Equal(2, harness.ViewModel.PickerFiles.Count);
+            Assert.Same(provider.Files[0], harness.ViewModel.PickerSelectedFile.Entry);
+            Assert.Empty(harness.Installer.Requests);
+        }
+
+        [Fact]
+        public async Task ConfirmVersionPickerInstallsChosenVersion()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
+                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+
+            harness.ViewModel.PickerSelectedFile = harness.ViewModel.PickerFiles[1];
+            await harness.ViewModel.ConfirmVersionPickerAsync();
+
+            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Same(provider.Files[1], request.File);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.True(request.CreateInstanceIfMissing);
+        }
+
+        [Fact]
+        public async Task CancelVersionPickerSkipsInstall()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
+                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+            Assert.True(harness.ViewModel.IsVersionPickerDialogOpen);
+
+            harness.ViewModel.CancelVersionPickerCommand.Execute(null);
+
+            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
+            Assert.Empty(harness.Installer.Requests);
+        }
+
+        [Fact]
+        public async Task SingleFileModpackSkipsVersionPicker()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.mrpack", DisplayName = "Pack", Url = "https://example.com/p.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+
+            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+
+            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Same(provider.Files[0], request.File);
+        }
+
+        [Fact]
         public async Task ModInstallWithoutTargetStaysDisabled()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);

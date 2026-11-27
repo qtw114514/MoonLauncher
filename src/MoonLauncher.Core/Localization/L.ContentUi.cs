@@ -38,6 +38,9 @@ namespace MoonLauncher.Core.Localization
             public static string Details { get { return Localizer.Get(_culture, "content.ui.details"); } }
             public static string Close { get { return Localizer.Get(_culture, "content.ui.close"); } }
             public static string Install { get { return Localizer.Get(_culture, "content.ui.install"); } }
+            public static string Loading { get { return Localizer.Get(_culture, "content.ui.loading"); } }
+            public static string Retry { get { return Localizer.Get(_culture, "content.ui.retry"); } }
+            public static string VersionPickerTitle { get { return Localizer.Get(_culture, "content.ui.versionPickerTitle"); } }
             public static string Installing { get { return Localizer.Get(_culture, "content.ui.installing"); } }
             public static string Cancel { get { return Localizer.Get(_culture, "content.ui.cancel"); } }
             public static string OpenWebsite { get { return Localizer.Get(_culture, "content.ui.openWebsite"); } }
@@ -93,6 +96,7 @@ namespace MoonLauncher.Core.Localization
 
             public static string InstallTo { get { return Localizer.Get(_culture, "content.ui.installTo"); } }
             public static string TargetHint { get { return Localizer.Get(_culture, "content.ui.targetHint"); } }
+            public static string TargetHintModpack { get { return Localizer.Get(_culture, "content.ui.targetHintModpack"); } }
             public static string ResultCountFormat { get { return Localizer.Get(_culture, "content.ui.resultCountFormat"); } }
             public static string EmptySearch { get { return Localizer.Get(_culture, "content.ui.emptySearch"); } }
             public static string EmptySearchHint { get { return Localizer.Get(_culture, "content.ui.emptySearchHint"); } }
@@ -131,6 +135,7 @@ namespace MoonLauncher.Core.Localization
             public static string NoCompatibleFileTitle { get { return Localizer.Get(_culture, "content.ui.noCompatibleFileTitle"); } }
             public static string NoLocalItems { get { return Localizer.Get(_culture, "content.ui.noLocalItems"); } }
             public static string LocalHint { get { return Localizer.Get(_culture, "content.ui.localHint"); } }
+            public static string SourceUnavailableFormat { get { return Localizer.Get(_culture, "content.ui.sourceUnavailableFormat"); } }
         }
     }
 }

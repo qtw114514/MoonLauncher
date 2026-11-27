@@ -213,6 +213,9 @@ namespace MoonLauncher.ViewModels.Content
             OpenImportDialogCommand = new RelayCommand(OpenImportDialog, null);
             CloseImportDialogCommand = new RelayCommand(CloseImportDialog, null);
             ConfirmImportCommand = new AsyncRelayCommand(ConfirmImportAsync, null);
+            ConfirmVersionPickerCommand = new AsyncRelayCommand(ConfirmVersionPickerAsync,
+                () => PickerSelectedFile != null && !IsPickerLoading);
+            CancelVersionPickerCommand = new RelayCommand(CancelVersionPicker, null);
             ExportModpackCommand = new AsyncRelayCommand(ExportModpackAsync, () => SelectedTarget != null && !IsExporting);
             RefreshTargetsCommand = new AsyncRelayCommand(RefreshTargetsAsync, null);
             RefreshLocalCommand = new AsyncRelayCommand(RefreshLocalContentAsync, null);
@@ -347,6 +350,8 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand OpenImportDialogCommand { get; private set; }
         public RelayCommand CloseImportDialogCommand { get; private set; }
         public AsyncRelayCommand ConfirmImportCommand { get; private set; }
+        public AsyncRelayCommand ConfirmVersionPickerCommand { get; private set; }
+        public RelayCommand CancelVersionPickerCommand { get; private set; }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -432,6 +437,8 @@ namespace MoonLauncher.ViewModels.Content
         public string InstallLabel { get { return IsInstalling ? L.ContentUi.Installing : L.ContentUi.Install; } }
 
         public string InstallActionLabel { get { return L.ContentUi.Install; } }
+        public string LoadingLabel { get { return L.ContentUi.Loading; } }
+        public string RetryLabel { get { return L.ContentUi.Retry; } }
         public string CancelLabel { get { return L.ContentUi.Cancel; } }
         public string OpenWebsiteLabel { get { return L.ContentUi.OpenWebsite; } }
         public string McmodIntroLabel { get { return L.ContentUi.McmodIntro; } }
@@ -749,12 +756,27 @@ namespace MoonLauncher.ViewModels.Content
                 _results = value ?? new List<SearchResultRow>();
                 RaisePropertyChanged("Results");
                 RaisePropertyChanged("HasResults");
-                RaisePropertyChanged("IsResultEmpty");
+                RaiseEmptyStateChanged();
             }
         }
 
         public bool HasResults { get { return Results.Count > 0; } }
-        public bool IsResultEmpty { get { return IsResourceSection && !IsSearching && !HasResults; } }
+
+        // 有源错误时由失败态（错误 + 重试）接管，不再显示「没有找到资源」
+        public bool IsResultEmpty { get { return IsResourceSection && !IsSearching && !HasResults && !HasSourceError; } }
+
+        // 初始加载态：搜索中且还没有任何结果；有结果时的翻页加载不显示
+        public bool ShowInitialLoading { get { return IsResourceSection && IsSearching && !HasResults; } }
+
+        // 全部来源失败且没有结果可显示时给出错误与重试
+        public bool ShowSearchFailure { get { return IsResourceSection && !IsSearching && !HasResults && HasSourceError; } }
+
+        private void RaiseEmptyStateChanged()
+        {
+            RaisePropertyChanged("IsResultEmpty");
+            RaisePropertyChanged("ShowInitialLoading");
+            RaisePropertyChanged("ShowSearchFailure");
+        }
 
         public SearchResultRow SelectedResult
         {
@@ -903,7 +925,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _isSearching = value;
                 RaisePropertyChanged("IsSearching");
-                RaisePropertyChanged("IsResultEmpty");
+                RaiseEmptyStateChanged();
             }
         }
 
@@ -936,6 +958,7 @@ namespace MoonLauncher.ViewModels.Content
                 _sourceErrorText = next;
                 RaisePropertyChanged("SourceErrorText");
                 RaisePropertyChanged("HasSourceError");
+                RaiseEmptyStateChanged();
             }
         }
 
@@ -971,6 +994,9 @@ namespace MoonLauncher.ViewModels.Content
                 RaisePropertyChanged("InstallLabel");
                 RaisePropertyChanged("InstallActionLabel");
                 InstallCommand.RaiseCanExecuteChanged();
+                // InstallHitCommand 的 CanExecute 也依赖 IsInstalling；不通知的话
+                // 安装期间被其他触发点（如 RefreshTargets）刷成禁用的按钮永远不会恢复
+                InstallHitCommand.RaiseCanExecuteChanged();
                 CancelInstallCommand.RaiseCanExecuteChanged();
             }
         }
@@ -1063,6 +1089,9 @@ namespace MoonLauncher.ViewModels.Content
             if (reset)
             {
                 SourceErrorText = string.Empty;
+                // 换分区/来源/筛选时旧结果立即清空，加载动画才有意义；
+                // 滚动加载（reset=false）是追加，不动列表
+                Results = new List<SearchResultRow>();
             }
 
             CancelToken(_searchCts);
@@ -1284,6 +1313,17 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             SelectedResult = FindRow(hit);
+
+            // 整合包分区完全忽略 SelectedTarget：目标选择器在该分区隐藏，自动选中的第一个实例
+            // 用户看不到也改不了，按它过滤会把不匹配的文件滤空。整合包自带 mc/loader，
+            // Core 按清单决定装入同名兼容实例还是新建实例
+            if (IsModpackSection)
+            {
+                // 版本交给用户在弹窗里选；toast 与任务抽屉推迟到确认之后
+                await OpenVersionPickerAsync(provider, hit).ConfigureAwait(false);
+                return;
+            }
+
             if (ToastRequested != null)
             {
                 ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
@@ -1294,12 +1334,9 @@ namespace MoonLauncher.ViewModels.Content
                 OpenTaskDrawerRequested();
             }
 
-            // 整合包分区完全忽略 SelectedTarget：目标选择器在该分区隐藏，自动选中的第一个实例
-            // 用户看不到也改不了，按它过滤会把不匹配的文件滤空。整合包自带 mc/loader，
-            // Core 按清单决定装入同名兼容实例还是新建实例
-            ContentTarget target = IsModpackSection ? null : SelectedTarget;
-            string mcVersion = target != null ? target.McVersion ?? string.Empty : string.Empty;
-            VersionLoader loader = target != null ? target.Loader : VersionLoader.Vanilla;
+            ContentTarget target = SelectedTarget;
+            string mcVersion = target.McVersion ?? string.Empty;
+            VersionLoader loader = target.Loader;
             ProjectFileEntry file = null;
             try
             {
@@ -1537,6 +1574,9 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("CloseLabel");
             RaisePropertyChanged("InstallLabel");
             RaisePropertyChanged("InstallActionLabel");
+            RaisePropertyChanged("LoadingLabel");
+            RaisePropertyChanged("RetryLabel");
+            RaisePropertyChanged("VersionPickerTitle");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("OpenWebsiteLabel");
             RaisePropertyChanged("McmodIntroLabel");
@@ -1782,7 +1822,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("ShowLoaderFilter");
             RaisePropertyChanged("SupportsLocalContent");
             RaisePropertyChanged("ProjectType");
-            RaisePropertyChanged("IsResultEmpty");
+            RaiseEmptyStateChanged();
             InstallCommand.RaiseCanExecuteChanged();
             InstallHitCommand.RaiseCanExecuteChanged();
         }
