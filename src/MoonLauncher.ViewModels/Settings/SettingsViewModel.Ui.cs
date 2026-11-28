@@ -19,6 +19,7 @@ namespace MoonLauncher.ViewModels.Settings
         private string _mirrorUrl = string.Empty;
         private bool _hasMirrorUrlError;
         private string _motionMode = MotionFullValue;
+        private string _themeMode = ThemeTokens.ThemeDarkValue;
         private bool _glowEnabled = true;
         private bool _blurEnabled = true;
 
@@ -27,6 +28,10 @@ namespace MoonLauncher.ViewModels.Settings
         public RelayCommand SelectFullMotionCommand { get; private set; }
 
         public RelayCommand SelectReducedMotionCommand { get; private set; }
+
+        public RelayCommand SelectLightThemeCommand { get; private set; }
+
+        public RelayCommand SelectDarkThemeCommand { get; private set; }
 
         public RelayCommand ResetAppearanceCommand { get; private set; }
 
@@ -74,6 +79,9 @@ namespace MoonLauncher.ViewModels.Settings
         public string AccountManage { get { return L.SettingsUi.AccountManage; } }
         public string AccountLead { get { return L.SettingsUi.AccountLead; } }
         public string AppearanceLead { get { return L.SettingsUi.AppearanceLead; } }
+        public string ThemeLabel { get { return L.SettingsUi.ThemeLabel; } }
+        public string ThemeLight { get { return L.SettingsUi.ThemeLight; } }
+        public string ThemeDark { get { return L.SettingsUi.ThemeDark; } }
         public string MotionLabel { get { return L.SettingsUi.MotionLabel; } }
         public string MotionHint { get { return L.SettingsUi.MotionHint; } }
         public string MotionFull { get { return L.SettingsUi.MotionFull; } }
@@ -108,6 +116,10 @@ namespace MoonLauncher.ViewModels.Settings
         public string MotionMode { get { return _motionMode; } }
         public bool IsMotionFull { get { return _motionMode == MotionFullValue; } }
         public bool IsMotionReduced { get { return _motionMode == MotionReducedValue; } }
+
+        public string ThemeMode { get { return _themeMode; } }
+        public bool IsLightTheme { get { return _themeMode == ThemeTokens.ThemeLightValue; } }
+        public bool IsDarkTheme { get { return _themeMode == ThemeTokens.ThemeDarkValue; } }
 
         public bool GlowEnabled
         {
@@ -435,12 +447,20 @@ namespace MoonLauncher.ViewModels.Settings
 
             RefreshCustomMirrors();
             _motionMode = _settings.GetString("ui.motion", MotionFullValue);
+            _themeMode = _settings.GetString("ui.theme", ThemeTokens.ThemeDarkValue);
+            if (_themeMode != ThemeTokens.ThemeLightValue && _themeMode != ThemeTokens.ThemeDarkValue)
+            {
+                _themeMode = ThemeTokens.ThemeDarkValue;
+            }
+
             _glowEnabled = _settings.GetBool("ui.glow", true);
             _blurEnabled = _settings.GetBool("ui.blur", true);
 
             BackToMoreCommand = new RelayCommand(GoToMore, () => _navigation != null);
             SelectFullMotionCommand = new RelayCommand(() => SetMotion(MotionFullValue), null);
             SelectReducedMotionCommand = new RelayCommand(() => SetMotion(MotionReducedValue), null);
+            SelectLightThemeCommand = new RelayCommand(() => SetTheme(ThemeTokens.ThemeLightValue), null);
+            SelectDarkThemeCommand = new RelayCommand(() => SetTheme(ThemeTokens.ThemeDarkValue), null);
             ResetAppearanceCommand = new RelayCommand(ResetAppearance, null);
         }
 
@@ -465,8 +485,23 @@ namespace MoonLauncher.ViewModels.Settings
             _settings.Set("ui.motion", mode);
         }
 
+        private void SetTheme(string mode)
+        {
+            if (_themeMode == mode || !ThemeTokens.SetTheme(mode))
+            {
+                return;
+            }
+
+            _themeMode = mode;
+            RaisePropertyChanged("ThemeMode");
+            RaisePropertyChanged("IsLightTheme");
+            RaisePropertyChanged("IsDarkTheme");
+            _settings.Set("ui.theme", mode);
+        }
+
         private void ResetAppearance()
         {
+            SetTheme(ThemeTokens.ThemeDarkValue);
             SetMotion(MotionFullValue);
             GlowEnabled = true;
             BlurEnabled = true;
@@ -489,7 +524,7 @@ namespace MoonLauncher.ViewModels.Settings
                 "BackToMore", "BasicLaunchTitle", "IsolationHint", "AfterLaunchHint", "AutoMemoryHint",
                 "WindowSizeLabel", "WindowSizeHint", "WindowTitleHint", "WindowTitleNote", "GameSourceHint",
                 "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead",
-                "AppearanceLead", "MotionLabel", "MotionHint", "MotionFull", "MotionReduced", "GlowLabel",
+                "AppearanceLead", "ThemeLabel", "ThemeLight", "ThemeDark", "MotionLabel", "MotionHint", "MotionFull", "MotionReduced", "GlowLabel",
                 "GlowHint", "BlurLabel", "BlurHint", "AppearanceReset", "UpdateStatusLabel",
                 "UpdateAutoCheckHint", "JavaLead", "JavaGlobalHint", "JavaBits64", "JavaSourceScan",
                 "ArgumentsTitle", "ArgumentsLead", "JvmPlaceholder", "GamePlaceholder", "ArgumentsWarning",

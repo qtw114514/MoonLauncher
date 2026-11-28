@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -17,6 +18,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Settings;
 
 namespace MoonLauncher.Avalonia
 {
@@ -41,6 +43,11 @@ namespace MoonLauncher.Avalonia
 
             DataContextChanged += OnDataContextChanged;
             LayoutUpdated += OnLayoutUpdated;
+
+            if (OperatingSystem.IsWindows())
+            {
+                Win32Properties.AddWndProcHookCallback(this, ResizeWndProc);
+            }
         }
 
         private void InitializeComponent()
@@ -48,10 +55,171 @@ namespace MoonLauncher.Avalonia
             AvaloniaXamlLoader.Load(this);
         }
 
+        // 平台视觉代码：NoChrome 扩展客户区把边缘全报成 HTCAPTION，DWM 拿不到缩放区，
+        // 需要自己回边缘命中；lParam 与 GetWindowRect 都是物理像素，阈值按 RenderScaling 放大
+        private IntPtr ResizeWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg != WmNcHitTest || !CanResize
+                || WindowState == WindowState.Maximized || WindowState == WindowState.FullScreen)
+            {
+                return IntPtr.Zero;
+            }
+
+            RECT rect;
+            if (!GetWindowRect(hWnd, out rect))
+            {
+                return IntPtr.Zero;
+            }
+
+            int x = (short)((long)lParam & 0xFFFF);
+            int y = (short)(((long)lParam >> 16) & 0xFFFF);
+            int border = (int)Math.Max(4, Math.Round(ResizeEdgeLogical * RenderScaling));
+            bool left = x >= rect.Left && x < rect.Left + border;
+            bool right = x >= rect.Right - border && x < rect.Right;
+            bool top = y >= rect.Top && y < rect.Top + border;
+            bool bottom = y >= rect.Bottom - border && y < rect.Bottom;
+            if (!left && !right && !top && !bottom)
+            {
+                return IntPtr.Zero;
+            }
+
+            int code;
+            if (top)
+            {
+                code = left ? HtTopLeft : right ? HtTopRight : HtTop;
+            }
+            else if (bottom)
+            {
+                code = left ? HtBottomLeft : right ? HtBottomRight : HtBottom;
+            }
+            else
+            {
+                code = left ? HtLeft : HtRight;
+            }
+
+            handled = true;
+            return new IntPtr(code);
+        }
+
+        private const uint WmNcHitTest = 0x84;
+        private const double ResizeEdgeLogical = 8;
+        private const int HtLeft = 10;
+        private const int HtRight = 11;
+        private const int HtTop = 12;
+        private const int HtTopLeft = 13;
+        private const int HtTopRight = 14;
+        private const int HtBottom = 15;
+        private const int HtBottomLeft = 16;
+        private const int HtBottomRight = 17;
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        // Avalonia 的 Blur 提示在 Windows 上回退为 Transparent，模糊改为 ACCENT_POLICY 提供；
+        // 半透明像素由 DWM 合成在模糊层之上，关闭玻璃时必须同时禁用 Accent，否则白耗 GPU
+        private const int WcaAccentPolicy = 19;
+        private const uint AccentDisabled = 0;
+        private const uint AccentEnableBlurBehind = 3;
+
+        [DllImport("user32.dll")]
+        private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WindowCompositionAttributeData
+        {
+            public int Attribute;
+            public IntPtr Data;
+            public int Size;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AccentPolicy
+        {
+            public uint AccentState;
+            public uint AccentFlags;
+            public uint GradientColor;
+            public uint AnimationId;
+        }
+
+        private void OnSettingsPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == "BlurEnabled")
+            {
+                ApplyGlassBlur(((SettingsViewModel)sender).BlurEnabled);
+            }
+        }
+
+        private void OnThemeTokensChanged(object sender, EventArgs e)
+        {
+            MainViewModel vm = DataContext as MainViewModel;
+            if (vm != null && vm.Settings != null)
+            {
+                ApplyGlassBlur(vm.Settings.BlurEnabled);
+            }
+        }
+
+        private void ApplyGlassBlur(bool enabled)
+        {
+            // 深色底色不透明，开模糊只是空耗 GPU
+            bool active = enabled && ThemeTokens.CurrentTheme == ThemeTokens.ThemeLightValue;
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            IPlatformHandle platform = TryGetPlatformHandle();
+            if (platform == null || platform.Handle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var policy = new AccentPolicy
+            {
+                AccentState = active ? AccentEnableBlurBehind : AccentDisabled,
+                AccentFlags = 0,
+                GradientColor = 0xFFFFFFFF,
+                AnimationId = 0,
+            };
+
+            GCHandle pinned = GCHandle.Alloc(policy, GCHandleType.Pinned);
+            try
+            {
+                var data = new WindowCompositionAttributeData
+                {
+                    Attribute = WcaAccentPolicy,
+                    Size = Marshal.SizeOf<AccentPolicy>(),
+                    Data = pinned.AddrOfPinnedObject(),
+                };
+                SetWindowCompositionAttribute(platform.Handle, ref data);
+            }
+            finally
+            {
+                pinned.Free();
+            }
+        }
+
         // 纯视觉：把窗口摆到工作区中央，尺寸超出工作区时按工作区收缩
         protected override void OnOpened(EventArgs args)
         {
             base.OnOpened(args);
+            MainViewModel vm = DataContext as MainViewModel;
+            if (vm != null && vm.Settings != null)
+            {
+                vm.Settings.PropertyChanged += OnSettingsPropertyChanged;
+                ApplyGlassBlur(vm.Settings.BlurEnabled);
+            }
+
+            ThemeTokens.ThemeChanged += OnThemeTokensChanged;
+
             Screen screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
             if (screen == null)
             {
@@ -202,10 +370,6 @@ namespace MoonLauncher.Avalonia
                     return "InstallLayer";
                 case "IsImportDialogOpen":
                     return "ImportLayer";
-                case "IsVersionPickerDialogOpen":
-                    return "VersionPickerLayer";
-                case "IsDetailDialogOpen":
-                    return "DetailLayer";
                 case "IsCrashDialogOpen":
                     return "CrashLayer";
                 case "IsLogDialogOpen":
@@ -378,8 +542,16 @@ namespace MoonLauncher.Avalonia
 
             if (!_pillPositioned || !IsVisible)
             {
-                PlacePill(x, y, width, height);
                 _pillPositioned = true;
+                MainViewModel viewModel = DataContext as MainViewModel;
+                bool reduced = viewModel != null && viewModel.Settings != null && viewModel.Settings.IsMotionReduced;
+                if (!IsVisible || reduced)
+                {
+                    PlacePill(x, y, width, height);
+                    return;
+                }
+
+                await AnimatePillEntrance(x, y, width, height);
                 return;
             }
 
@@ -391,12 +563,16 @@ namespace MoonLauncher.Avalonia
                 return;
             }
 
-            var easing = new SplineEasing(ThemeTokens.EaseSpringX1, ThemeTokens.EaseSpringY1,
-                ThemeTokens.EaseSpringX2, ThemeTokens.EaseSpringY2);
-            var animation = new Animation
+            // 关键帧编排形变：0.55 处向行进方向拉伸，0.8 处冲过落点，末端回到实测值
+            // SplineEasing 超过 1 的时间会被关键帧插值截断，弹跳只能靠显式过冲关键帧表达
+            double travel = x - currentX;
+            double overshoot = Math.Sign(travel) * Math.Min(10, Math.Abs(travel) * 0.25 + 4);
+            double stretched = Math.Max(width, _tabPill.Width) + Math.Min(16, Math.Abs(travel) * 0.35 + 8);
+            var transit = new Animation
             {
                 Duration = TimeSpan.FromSeconds(ThemeTokens.DurationTabPillSeconds),
-                Easing = easing,
+                Easing = new SplineEasing(ThemeTokens.EaseControlX1, ThemeTokens.EaseControlY1,
+                    ThemeTokens.EaseControlX2, ThemeTokens.EaseControlY2),
                 FillMode = FillMode.Forward,
                 Children =
                 {
@@ -413,6 +589,28 @@ namespace MoonLauncher.Avalonia
                     },
                     new KeyFrame
                     {
+                        Cue = new Cue(0.55),
+                        Setters =
+                        {
+                            new Setter(Canvas.LeftProperty, currentX + travel * 0.55),
+                            new Setter(Canvas.TopProperty, y),
+                            new Setter(WidthProperty, stretched),
+                            new Setter(HeightProperty, height),
+                        },
+                    },
+                    new KeyFrame
+                    {
+                        Cue = new Cue(0.8),
+                        Setters =
+                        {
+                            new Setter(Canvas.LeftProperty, x + overshoot),
+                            new Setter(Canvas.TopProperty, y),
+                            new Setter(WidthProperty, width),
+                            new Setter(HeightProperty, height),
+                        },
+                    },
+                    new KeyFrame
+                    {
                         Cue = new Cue(1),
                         Setters =
                         {
@@ -425,6 +623,49 @@ namespace MoonLauncher.Avalonia
                 },
             };
 
+            await RunPillAnimation(transit, x, y, width, height);
+        }
+
+        // 纯视觉：首次定位时胶囊自上而下滑入，配合 UpdateTabPill 的取消逻辑
+        private async Task AnimatePillEntrance(double x, double y, double width, double height)
+        {
+            PlacePill(x, y - 12, width, height);
+            _tabPill.Opacity = 0;
+
+            var entrance = new Animation
+            {
+                Duration = TimeSpan.FromSeconds(ThemeTokens.DurationTabPillSeconds),
+                Easing = new SplineEasing(ThemeTokens.EaseControlX1, ThemeTokens.EaseControlY1,
+                    ThemeTokens.EaseControlX2, ThemeTokens.EaseControlY2),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame
+                    {
+                        Cue = new Cue(0),
+                        Setters =
+                        {
+                            new Setter(Canvas.TopProperty, y - 12),
+                            new Setter(Visual.OpacityProperty, 0.0),
+                        },
+                    },
+                    new KeyFrame
+                    {
+                        Cue = new Cue(1),
+                        Setters =
+                        {
+                            new Setter(Canvas.TopProperty, y),
+                            new Setter(Visual.OpacityProperty, 1.0),
+                        },
+                    },
+                },
+            };
+
+            await RunPillAnimation(entrance, x, y, width, height);
+        }
+
+        private async Task RunPillAnimation(Animation animation, double x, double y, double width, double height)
+        {
             var source = new CancellationTokenSource();
             _pillAnimation = source;
             try
@@ -559,20 +800,6 @@ namespace MoonLauncher.Avalonia
                     if (viewModel.Content != null)
                     {
                         viewModel.Content.CloseImportDialog();
-                    }
-
-                    break;
-                case "VersionPickerLayer":
-                    if (viewModel.Content != null)
-                    {
-                        viewModel.Content.CancelVersionPicker();
-                    }
-
-                    break;
-                case "DetailLayer":
-                    if (viewModel.Content != null)
-                    {
-                        viewModel.Content.CloseDetailDialog();
                     }
 
                     break;

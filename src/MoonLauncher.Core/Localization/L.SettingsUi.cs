@@ -105,6 +105,9 @@ namespace MoonLauncher.Core.Localization
             public static string AccountManage { get { return Localizer.Get(_culture, "settings.ui.account.manage"); } }
             public static string AccountLead { get { return Localizer.Get(_culture, "settings.ui.account.lead"); } }
             public static string AppearanceLead { get { return Localizer.Get(_culture, "settings.ui.appearance.lead"); } }
+            public static string ThemeLabel { get { return Localizer.Get(_culture, "settings.ui.appearance.theme"); } }
+            public static string ThemeLight { get { return Localizer.Get(_culture, "settings.ui.appearance.themeLight"); } }
+            public static string ThemeDark { get { return Localizer.Get(_culture, "settings.ui.appearance.themeDark"); } }
             public static string MotionLabel { get { return Localizer.Get(_culture, "settings.ui.appearance.motion"); } }
             public static string MotionHint { get { return Localizer.Get(_culture, "settings.ui.appearance.motionHint"); } }
             public static string MotionFull { get { return Localizer.Get(_culture, "settings.ui.appearance.motionFull"); } }

@@ -36,7 +36,8 @@
   </Window.DataTemplates>
 
   <Grid>
-    <Border Background="{DynamicResource Brush.Background}" />
+    <Border Classes="window-bg" />
+    <Border Background="{DynamicResource Brush.BackgroundWash}" IsHitTestVisible="False" />
     <Border Background="{DynamicResource Brush.BackgroundGlowTop}" IsHitTestVisible="False"
             IsVisible="{Binding Settings.GlowEnabled}" />
     <Border Background="{DynamicResource Brush.BackgroundGlowLeft}" IsHitTestVisible="False"

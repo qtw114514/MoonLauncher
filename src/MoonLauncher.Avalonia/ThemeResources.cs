@@ -14,6 +14,7 @@ namespace MoonLauncher.Avalonia
             var r = new ResourceDictionary();
             AddBrush(r, "Brush.Transparent", ThemeTokens.ColorTransparent);
             AddBrush(r, "Brush.Background", ThemeTokens.ColorBackground);
+            AddLinear(r, "Brush.BackgroundWash", ThemeTokens.ColorBackgroundWashStart, ThemeTokens.ColorBackgroundWashEnd, 0, 0, 0, 1);
             AddBrush(r, "Brush.BackgroundGlowPrimary", ThemeTokens.ColorBackgroundGlowPrimary);
             AddBrush(r, "Brush.BackgroundGlowSecondary", ThemeTokens.ColorBackgroundGlowSecondary);
             AddBrush(r, "Brush.TopBarBackgroundStart", ThemeTokens.ColorTopBarBackgroundStart);
@@ -62,8 +63,6 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.AccountDot", ThemeTokens.ColorAccountDot);
             AddBrush(r, "Brush.MenuText", ThemeTokens.ColorMenuText);
             AddBrush(r, "Brush.MenuItemHover", ThemeTokens.ColorMenuItemHover);
-            AddBrush(r, "Brush.NewsDesc", ThemeTokens.ColorNewsDescText);
-            AddBrush(r, "Brush.NewsButtonText", ThemeTokens.ColorNewsButtonText);
             AddBrush(r, "Brush.WidgetBackground", ThemeTokens.ColorWidgetBackground);
             AddBrush(r, "Brush.WidgetBorder", ThemeTokens.ColorWidgetBorder);            AddBrush(r, "Brush.DlRailTop", ThemeTokens.ColorDlRailTop);
             AddBrush(r, "Brush.DlTitle", ThemeTokens.ColorDlTitle);
@@ -91,6 +90,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.NoBlurDialog", ThemeTokens.ColorNoBlurDialog);
             AddBrush(r, "Brush.NoBlurDrawer", ThemeTokens.ColorNoBlurDrawer);
             AddBrush(r, "Brush.NoBlurToast", ThemeTokens.ColorNoBlurToast);
+            AddBrush(r, "Brush.NoBlurBackground", ThemeTokens.ColorNoBlurBackground);
             AddLinear(r, "Brush.AccountAvatarOffline", ThemeTokens.ColorAccountOfflineTop, ThemeTokens.ColorAccountOfflineBottom, 0, 0, 0, 1);
             AddLinear(r, "Brush.AccountAvatarMicrosoft", ThemeTokens.ColorAccountMicrosoftTop, ThemeTokens.ColorAccountMicrosoftBottom, 0, 0, 0, 1);
             AddLinear(r, "Brush.AccountAvatarYggdrasil", ThemeTokens.ColorAccountYggdrasilTop, ThemeTokens.ColorAccountYggdrasilBottom, 0, 0, 0, 1);
@@ -158,6 +158,8 @@ namespace MoonLauncher.Avalonia
             r["TextControlBorderBrushFocused"] = new SolidColorBrush(Colors.Transparent);
             r["TextControlBorderBrushPointerOver"] = new SolidColorBrush(Colors.Transparent);
             r["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+            r["TextControlBackground"] = new SolidColorBrush(Colors.Transparent);
+            r["TextControlBackgroundPointerOver"] = new SolidColorBrush(Colors.Transparent);
             r["TextControlBackgroundFocused"] = new SolidColorBrush(Colors.Transparent);
             r["SliderTrackFill"] = new SolidColorBrush(Colors.Transparent);
             r["SliderTrackFillPointerOver"] = new SolidColorBrush(Colors.Transparent);
@@ -194,17 +196,6 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.VersionBadgeTextBright", ThemeTokens.ColorVersionBadgeTextBright);
             AddBrush(r, "Brush.AvatarBackground", ThemeTokens.ColorAvatarBackground);
             AddBrush(r, "Brush.AccountStatus", ThemeTokens.ColorAccountStatus);
-            AddBrush(r, "Brush.NewsRuleStart", ThemeTokens.ColorNewsRuleStart);
-            AddBrush(r, "Brush.NewsRuleMiddle", ThemeTokens.ColorNewsRuleMiddle);
-            AddBrush(r, "Brush.NewsRuleEnd", ThemeTokens.ColorNewsRuleEnd);
-            AddBrush(r, "Brush.NewsHeroStart", ThemeTokens.ColorNewsHeroStart);
-            AddBrush(r, "Brush.NewsHeroMiddle", ThemeTokens.ColorNewsHeroMiddle);
-            AddBrush(r, "Brush.NewsHeroEnd", ThemeTokens.ColorNewsHeroEnd);
-            AddBrush(r, "Brush.NewsShadeMiddle", ThemeTokens.ColorNewsShadeMiddle);
-            AddBrush(r, "Brush.NewsShadeEnd", ThemeTokens.ColorNewsShadeEnd);
-            AddBrush(r, "Brush.NewsDescription", ThemeTokens.ColorNewsDescription);
-            AddBrush(r, "Brush.NewsButton", ThemeTokens.ColorNewsButton);
-            AddBrush(r, "Brush.NewsButtonBorder", ThemeTokens.ColorNewsButtonBorder);
             AddBrush(r, "Brush.RoomPickHover", ThemeTokens.ColorRoomPickHover);
             AddBrush(r, "Brush.RoomState", ThemeTokens.ColorRoomState);
             AddBrush(r, "Brush.RoomText", ThemeTokens.ColorRoomText);
@@ -218,7 +209,6 @@ namespace MoonLauncher.Avalonia
 
             AddGradient(r, "Brush.AccentButton", ThemeTokens.ColorAccentHover, ThemeTokens.ColorAccent, ThemeTokens.ColorAccentPressed, 0.52, 0, 0, 1, 0);
             AddGradient(r, "Brush.TabPill", ThemeTokens.ColorTabPillStart, ThemeTokens.ColorTabPillStart, ThemeTokens.ColorTabPillEnd, 0.5, 0, 0, 1, 0);
-            AddGradient(r, "Brush.NewsSky", ThemeTokens.ColorNewsSkyStart, ThemeTokens.ColorNewsSkyStart, ThemeTokens.ColorNewsSkyEnd, 0.5, 0, 0, 1, 0);
             AddGradient(r, "Brush.Moon", ThemeTokens.ColorMoonGradientStart, ThemeTokens.ColorMoonGradientMiddle, ThemeTokens.ColorMoonGradientEnd, 0.55, 0.1667, 0.0833, 0.8333, 0.9167);
 
             r["FontFamily.Default"] = new FontFamily("PingFang SC, Microsoft YaHei UI, Segoe UI, Helvetica Neue, sans-serif");
@@ -406,12 +396,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.GhostBackground", ThemeTokens.ColorGhostBackground);
             AddBrush(r, "Brush.GhostBackgroundHover", ThemeTokens.ColorGhostBackgroundHover);
             AddBrush(r, "Brush.GhostBorderHover", ThemeTokens.ColorGhostBorderHover);
-            AddBrush(r, "Brush.NewsCardBackground", ThemeTokens.ColorNewsCardBackground);
             AddBrush(r, "Brush.NewsTitleText", ThemeTokens.ColorNewsTitleText);
-            AddBrush(r, "Brush.NewsHeadline", ThemeTokens.ColorNewsHeadline);
-            AddBrush(r, "Brush.NewsGridLine", ThemeTokens.ColorNewsGridLine);
-            AddBrush(r, "Brush.NewsButtonHover", ThemeTokens.ColorNewsButtonHover);
-            AddBrush(r, "Brush.NewsButtonBorderHover", ThemeTokens.ColorNewsButtonBorderHover);
             AddBrush(r, "Brush.DockBackground", ThemeTokens.ColorDockBackground);
             AddBrush(r, "Brush.DockBackgroundHover", ThemeTokens.ColorDockBackgroundHover);
             AddBrush(r, "Brush.DockBorderHover", ThemeTokens.ColorDockBorderHover);
@@ -440,24 +425,13 @@ namespace MoonLauncher.Avalonia
             AddLinear(r, "Brush.PlayButton", ThemeTokens.ColorPlayStart, ThemeTokens.ColorPlayMiddle, ThemeTokens.ColorPlayEnd, 0.52);
             AddLinear(r, "Brush.AccountCard", ThemeTokens.ColorAccountCardTop, ThemeTokens.ColorAccountCardBottom, 0, 0, 0, 1);
             AddLinear(r, "Brush.VersionActiveRow", ThemeTokens.ColorVersionActiveTop, ThemeTokens.ColorVersionActiveBottom, 0, 0, 0, 1);
-            AddLinear(r, "Brush.NewsHeroBackground", ThemeTokens.ColorNewsHeroStart, ThemeTokens.ColorNewsHeroMiddle, ThemeTokens.ColorNewsHeroEnd, 0.46);
             AddLinear45(r, "Brush.VersionIconFabric", ThemeTokens.ColorVersionIconFabricStart, ThemeTokens.ColorVersionIconFabricEnd, 160);
             AddLinear45(r, "Brush.VersionIconForge", ThemeTokens.ColorVersionIconForgeStart, ThemeTokens.ColorVersionIconForgeEnd, 160);
             AddLinear45(r, "Brush.VersionIconNeoForge", ThemeTokens.ColorVersionIconNeoForgeStart, ThemeTokens.ColorVersionIconNeoForgeEnd, 160);
             AddLinear45(r, "Brush.VersionIconVanilla", ThemeTokens.ColorVersionIconVanillaStart, ThemeTokens.ColorVersionIconVanillaEnd, 160);
             AddLinear45(r, "Brush.VersionIconOptiFine", ThemeTokens.ColorVersionIconOptiFineStart, ThemeTokens.ColorVersionIconOptiFineEnd, 160);
-            AddLinear(r, "Brush.NewsButton", ThemeTokens.ColorNewsButton, ThemeTokens.ColorNewsButton, 0, 0, 0, 1);
             AddLinear(r, "Brush.PlayButtonHover", ThemeTokens.ColorPlayStartHover, ThemeTokens.ColorPlayMiddleHover,
                 ThemeTokens.ColorPlayEndHover, 0.52);
-            AddStops(r, "Brush.NewsHeroTopShade", false,
-                new GradientStop(Color.Parse(ThemeTokens.ColorNewsTopShade), 0),
-                new GradientStop(Color.Parse("#00090B12"), 0.13));
-            AddStops(r, "Brush.NewsHeroBottomShade", false,
-                new GradientStop(Color.Parse("#0008090D"), 0.4),
-                new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeMiddle), 0.76),
-                new GradientStop(Color.Parse(ThemeTokens.ColorNewsBottomShadeEnd), 1));
-            r["Brush.NewsGrid"] = CreateGridBrush(64, ThemeTokens.ColorNewsGridLine);
-            r["Brush.NewsGridFade"] = CreateRadialFade(ThemeTokens.ColorNewsGridFade);
             r["Brush.TaskProgress"] = CreateHorizontalGradient(ThemeTokens.ColorTaskProgressStart, ThemeTokens.ColorTaskProgressEnd);
             r["Brush.DlRail"] = CreateVerticalGradient(ThemeTokens.ColorDlRailTop, ThemeTokens.ColorDlRailBottom);
             r["Brush.DlListbox"] = new SolidColorBrush(Color.Parse(ThemeTokens.ColorDlListbox));
@@ -503,8 +477,6 @@ namespace MoonLauncher.Avalonia
             AddRadial(r, "Brush.BackgroundGlowTop", ThemeTokens.ColorBackgroundGlowPrimary, 0.5, -0.14, 1100, 460, 0.7);
             AddRadial(r, "Brush.BackgroundGlowLeft", ThemeTokens.ColorBackgroundGlowLeft, 0.06, -0.06, 680, 340, 0.62);
             AddRadial(r, "Brush.BackgroundGlowRight", ThemeTokens.ColorBackgroundGlowRight, 0.96, 0.02, 620, 320, 0.6);
-            AddRadial(r, "Brush.NewsGlowPrimary", ThemeTokens.ColorNewsGlowPrimary, 0.78, 0.04, 1.2, 0.92, 0.58);
-            AddRadial(r, "Brush.NewsGlowSecondary", ThemeTokens.ColorNewsGlowSecondary, 0.1, 1, 0.88, 0.7, 0.64);
 
             r["Shadow.TopBar"] = Shadows(Child(0, 1, 0, 0, ThemeTokens.ColorTopBarHighlight, true));
             r["Shadow.Tabs"] = Shadows(
@@ -557,14 +529,12 @@ namespace MoonLauncher.Avalonia
             r["CornerRadius.VersionIcon"] = new CornerRadius(ThemeTokens.CornerRadiusVersionIcon);
             r["CornerRadius.Menu"] = new CornerRadius(ThemeTokens.CornerRadiusMenu);
             r["CornerRadius.FullPill"] = new CornerRadius(ThemeTokens.CornerRadiusFullPill);
-            r["CornerRadius.NewsButton"] = new CornerRadius(ThemeTokens.CornerRadiusNewsButton);
 
             r["Size.TabPadding"] = ThemeTokens.SizeTabPadding;
             r["Size.AccountMore"] = ThemeTokens.SizeAccountMore;
             r["Size.VersionIcon"] = ThemeTokens.SizeVersionIcon;
             r["Size.VersionGear"] = ThemeTokens.SizeVersionGear;
             r["Size.ListHeadSearch"] = ThemeTokens.SizeListHeadSearch;
-            r["Size.NewsButton"] = ThemeTokens.SizeNewsButton;
             r["Size.AccountSkin"] = ThemeTokens.SizeAccountSkin;
             r["Size.DockButton"] = ThemeTokens.SizeDockButton;
             r["Size.WindowControl"] = ThemeTokens.SizeWindowControl;
@@ -576,8 +546,6 @@ namespace MoonLauncher.Avalonia
             r["FontSize.ListHeadTitle"] = 12.0;
             r["FontSize.VerName"] = 12.5;
             r["FontSize.VerSub"] = 10.5;
-            r["FontSize.NewsHeadline"] = ThemeTokens.FontSizeNewsTitle;
-            r["FontSize.NewsDesc"] = 11.5;
         }
 
         private static void AddLinear(IResourceDictionary r, string key, string start, string end,
@@ -621,30 +589,6 @@ namespace MoonLauncher.Avalonia
             r[key] = brush;
         }
 
-        private static DrawingBrush CreateGridBrush(double size, string color)
-        {
-            var pen = new Pen(new SolidColorBrush(Color.Parse(color)), 1);
-            var group = new DrawingGroup();
-            group.Children.Add(new GeometryDrawing
-            {
-                Geometry = new LineGeometry(new Point(0.5, 0), new Point(0.5, size)),
-                Pen = pen,
-            });
-            group.Children.Add(new GeometryDrawing
-            {
-                Geometry = new LineGeometry(new Point(0, 0.5), new Point(size, 0.5)),
-                Pen = pen,
-            });
-
-            return new DrawingBrush(group)
-            {
-                TileMode = TileMode.Tile,
-                SourceRect = new RelativeRect(0, 0, 1, 1, RelativeUnit.Relative),
-                DestinationRect = new RelativeRect(0, 0, size, size, RelativeUnit.Absolute),
-                Stretch = Stretch.None,
-            };
-        }
-
         private static LinearGradientBrush CreateHorizontalGradient(string start, string end)
         {
             var brush = new LinearGradientBrush
@@ -681,22 +625,6 @@ namespace MoonLauncher.Avalonia
             };
             brush.GradientStops.Add(new GradientStop(Color.Parse(start), 0));
             brush.GradientStops.Add(new GradientStop(Color.Parse(end), 1));
-            return brush;
-        }
-
-        private static RadialGradientBrush CreateRadialFade(string edgeColor)
-        {
-            var brush = new RadialGradientBrush
-            {
-                Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
-                GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
-                RadiusX = new RelativeScalar(1.1, RelativeUnit.Relative),
-                RadiusY = new RelativeScalar(0.88, RelativeUnit.Relative),
-            };
-            Color edge = Color.Parse(edgeColor);
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, edge.R, edge.G, edge.B), 0.3));
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(edge.A * 0.55), edge.R, edge.G, edge.B), 0.72));
-            brush.GradientStops.Add(new GradientStop(edge, 1));
             return brush;
         }
 
@@ -761,17 +689,6 @@ namespace MoonLauncher.Avalonia
             var rest = new BoxShadow[shadows.Length - 1];
             Array.Copy(shadows, 1, rest, 0, rest.Length);
             return new BoxShadows(shadows[0], rest);
-        }
-
-        public static void ApplyAccent(IResourceDictionary r)
-        {
-            AddBrush(r, "Brush.Accent", ThemeTokens.ColorAccent);
-            AddBrush(r, "Brush.AccentHover", ThemeTokens.ColorAccentHover);
-            AddBrush(r, "Brush.AccentPressed", ThemeTokens.ColorAccentPressed);
-            AddBrush(r, "Brush.AccentSoft", ThemeTokens.ColorAccentSoft);
-            AddBrush(r, "Brush.AccentSoft2", ThemeTokens.ColorAccentSoft2);
-            AddBrush(r, "Brush.AccentForeground", ThemeTokens.ColorAccentForeground);
-            AddGradient(r, "Brush.AccentButton", ThemeTokens.ColorAccentHover, ThemeTokens.ColorAccent, ThemeTokens.ColorAccentPressed, 0.52, 0, 0, 1, 0);
         }
 
         private static void AddBrush(IResourceDictionary r, string key, string token)

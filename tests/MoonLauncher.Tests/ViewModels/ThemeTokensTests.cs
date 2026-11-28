@@ -134,5 +134,46 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(2.8, ThemeTokens.NotificationSeconds);
             Assert.Equal(ThemeTokens.NotificationSeconds, ThemeTokens.ToastSeconds);
         }
+
+        [Fact]
+        public void ThemeSwitchAppliesDarkSnapshotAndRestoresLight()
+        {
+            string lightBackground = ThemeTokens.ColorBackground;
+            int changes = 0;
+            EventHandler handler = delegate { changes++; };
+            ThemeTokens.ThemeChanged += handler;
+
+            try
+            {
+                Assert.True(ThemeTokens.SetTheme(ThemeTokens.ThemeDarkValue));
+                Assert.Equal(ThemeTokens.ThemeDarkValue, ThemeTokens.CurrentTheme);
+                Assert.Equal(ClassicDarkTokens.ColorBackground, ThemeTokens.ColorBackground);
+                Assert.Equal(ClassicDarkTokens.ColorTextPrimary, ThemeTokens.ColorTextPrimary);
+                Assert.True(changes >= 1);
+
+                Assert.True(ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue));
+                Assert.Equal(lightBackground, ThemeTokens.ColorBackground);
+            }
+            finally
+            {
+                ThemeTokens.ThemeChanged -= handler;
+                ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue);
+            }
+        }
+
+        [Fact]
+        public void ThemeSwitchRejectsUnknownValue()
+        {
+            string before = ThemeTokens.CurrentTheme;
+            try
+            {
+                Assert.False(ThemeTokens.SetTheme("neon"));
+                Assert.Equal(before, ThemeTokens.CurrentTheme);
+            }
+            finally
+            {
+                ThemeTokens.SetTheme(before);
+            }
+        }
     }
 }

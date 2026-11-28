@@ -343,6 +343,21 @@
                     <Border Classes="st-row first">
                       <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
+                        <TextBlock Classes="st-row-label" Text="{Binding ThemeLabel}" />
+                      </StackPanel>
+                      <Border Grid.Column="1" Classes="st-seg" Margin="18,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                          <Button Classes="st-seg-btn" Classes.active="{Binding IsLightTheme}"
+                                  Content="{Binding ThemeLight}" Command="{Binding SelectLightThemeCommand}" />
+                          <Button Classes="st-seg-btn" Classes.active="{Binding IsDarkTheme}"
+                                  Content="{Binding ThemeDark}" Command="{Binding SelectDarkThemeCommand}" />
+                        </StackPanel>
+                      </Border>
+                      </Grid>
+                    </Border>
+                    <Border Classes="st-row">
+                      <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
                         <TextBlock Classes="st-row-label" Text="{Binding MotionLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding MotionHint}" />
                       </StackPanel>
@@ -365,7 +380,7 @@
                       <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding GlowEnabled, Mode=TwoWay}" />
                       </Grid>
                     </Border>
-                    <Border Classes="st-row">
+                    <Border Classes="st-row" IsVisible="{Binding IsLightTheme}">
                       <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="st-row-label" Text="{Binding BlurLabel}" />

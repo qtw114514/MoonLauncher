@@ -44,22 +44,30 @@
 
     <Grid Grid.Row="2">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
         <ItemsControl ItemsSource="{Binding Results}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Border Classes="card" Padding="12" Margin="0,0,0,8">
+              <Border Classes="card" Padding="12" Margin="0,0,0,8" Height="128">
                 <Grid ColumnDefinitions="64,*,Auto">
-                  <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
-                    <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
-                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}"
+                          VerticalAlignment="Center">
+                    <Panel>
+                      <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
+                      <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                             IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
+                    </Panel>
                   </Border>
                   <StackPanel Grid.Column="1" Margin="12,0">
-                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Author}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
-                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3" Foreground="{DynamicResource Brush.TextSecondary}" />
-                    <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Author}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                               Margin="0,3" Foreground="{DynamicResource Brush.TextSecondary}" />
+                    <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" />
                   </StackPanel>
-                  <StackPanel Grid.Column="2" Spacing="6">
+                  <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
                     <Button Content="{Binding $parent[ItemsControl].DataContext.DetailsLabel}"
                             Command="{Binding $parent[ItemsControl].DataContext.OpenDetailsCommand}" CommandParameter="{Binding}" Classes="small" />
                     <Button Content="{Binding $parent[ItemsControl].DataContext.InstallLabel}"
@@ -70,6 +78,9 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Text="{Binding SourceErrorText}" Margin="0,4" TextAlignment="Center" TextWrapping="Wrap"
+                   IsVisible="{Binding HasSourceError}" Foreground="{DynamicResource Brush.TextTertiary}" />
+        </StackPanel>
       </ScrollViewer>
       <TextBlock Text="{Binding StatusText}" Padding="36" TextAlignment="Center" TextWrapping="Wrap"
                  IsVisible="{Binding IsResultEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
@@ -79,9 +90,19 @@
               HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Brush.Dialog}"
               IsVisible="{Binding IsDetailsOpen}">
         <Grid RowDefinitions="Auto,*,Auto">
-          <Grid Margin="0,0,0,12">
-            <TextBlock Text="{Binding Details.Name}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <Button Content="{Binding CloseLabel}" Command="{Binding CloseDetailsCommand}" Classes="icon" HorizontalAlignment="Right" />
+          <Grid Margin="0,0,0,12" ColumnDefinitions="Auto,*">
+            <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
+              <Panel>
+                <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      IsVisible="{Binding HasDetailsIcon, Converter={StaticResource BoolNotConverter}}" />
+                <Image Source="{Binding DetailsIcon, Converter={StaticResource BytesToBitmapConverter}}"
+                       IsVisible="{Binding HasDetailsIcon}" Stretch="UniformToFill" />
+              </Panel>
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding Details.Name}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" Margin="12,0" />
+            <Button Grid.Column="1" Content="{Binding CloseLabel}" Command="{Binding CloseDetailsCommand}" Classes="icon" HorizontalAlignment="Right" />
           </Grid>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel>

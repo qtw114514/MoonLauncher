@@ -39,6 +39,9 @@ namespace MoonLauncher.Avalonia
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
+            var bootSettings = new MoonLauncher.Core.Settings.Settings();
+            MoonLauncher.ViewModels.Ui.ThemeTokens.SetTheme(
+                bootSettings.GetString("ui.theme", MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeDarkValue));
             foreach (var pair in ThemeResources.Create())
             {
                 Resources[pair.Key] = pair.Value;
@@ -53,7 +56,10 @@ namespace MoonLauncher.Avalonia
             {
                 if (Current != null)
                 {
-                    ThemeResources.ApplyAccent(Current.Resources);
+                    foreach (var pair in ThemeResources.Create())
+                    {
+                        Current.Resources[pair.Key] = pair.Value;
+                    }
                 }
             });
         }
