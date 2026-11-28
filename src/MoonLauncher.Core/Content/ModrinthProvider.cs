@@ -375,10 +375,28 @@ namespace MoonLauncher.Core.Content
                 Sha1 = JsonFields.String(picked["hashes"], "sha1"),
                 Size = JsonFields.Long(picked, "size", -1),
                 ReleaseType = JsonFields.String(version, "version_type") ?? "release",
+                PublishTime = ParseFileTime(JsonFields.String(version, "date_published")),
             };
             AppendStrings(entry.GameVersions, version["game_versions"]);
             AppendStrings(entry.Loaders, version["loaders"]);
             return entry;
+        }
+
+        private static DateTimeOffset? ParseFileTime(string text)
+        {
+            DateTimeOffset value;
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            return DateTimeOffset.TryParse(
+                text,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out value)
+                ? value
+                : (DateTimeOffset?)null;
         }
 
         private static DateTime ParseTime(string text)

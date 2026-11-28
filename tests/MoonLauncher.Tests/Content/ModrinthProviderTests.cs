@@ -15,14 +15,14 @@ namespace MoonLauncher.Tests.Content
         {
             string facets = Uri.EscapeDataString("[[\"project_type:mod\"],[\"versions:1.20.1\"]]");
             var fake = new FakeHttpClient();
-            fake.Texts["https://api.modrinth.com/v2/search?limit=20&query=sodium&facets=" + facets] =
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&query=sodium&facets=" + facets] =
                 "{\"hits\":[{\"project_id\":\"AABBCC\",\"slug\":\"sodium\",\"title\":\"Sodium\","
                 + "\"description\":\"A rendering optimization mod\",\"author\":\"jellysquid\","
                 + "\"downloads\":1000000,\"icon_url\":\"https://cdn.test/icon.png\","
                 + "\"versions\":[\"1.20.1\",\"1.20\"]}],\"total_hits\":1}";
             var provider = new ModrinthProvider(fake);
 
-            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, CancellationToken.None);
+            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, 0, CancellationToken.None);
 
             var hit = Assert.Single(hits);
             Assert.Equal(ContentSource.Modrinth, hit.Source);
@@ -40,13 +40,13 @@ namespace MoonLauncher.Tests.Content
         {
             string facets = Uri.EscapeDataString("[[\"project_type:mod\"],[\"versions:1.20.1\"]]");
             var fake = new FakeHttpClient();
-            fake.Texts["https://api.modrinth.com/v2/search?limit=20&query=sodium&facets=" + facets] =
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&query=sodium&facets=" + facets] =
                 "{\"hits\":[{\"project_id\":\"AABBCC\",\"title\":\"Sodium\",\"author\":\"jellysquid\","
                 + "\"description\":\"render\",\"downloads\":10,\"versions\":[\"1.20.1\"],"
                 + "\"categories\":[\"fabric\",\"optimization\"]}],\"total_hits\":1}";
             var provider = new ModrinthProvider(fake);
 
-            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, CancellationToken.None);
+            var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, 0, CancellationToken.None);
 
             Assert.Equal("Fabric", Assert.Single(hits).LoaderLabel);
         }
@@ -55,11 +55,11 @@ namespace MoonLauncher.Tests.Content
         public async Task SearchWithoutGameVersionOmitsVersionFacet()
         {
             var fake = new FakeHttpClient();
-            fake.Texts["https://api.modrinth.com/v2/search?limit=20&query=&facets="
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&query=&facets="
                 + Uri.EscapeDataString("[[\"project_type:modpack\"]]")] = "{\"hits\":[]}";
             var provider = new ModrinthProvider(fake);
 
-            var hits = await provider.SearchAsync(null, null, ContentProjectType.Modpack, CancellationToken.None);
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Modpack, 0, CancellationToken.None);
 
             Assert.Empty(hits);
         }
@@ -91,6 +91,7 @@ namespace MoonLauncher.Tests.Content
             fake.Texts[url] =
                 "[{\"id\":\"v1\",\"name\":\"Sodium 0.5.0\",\"version_number\":\"0.5.0\","
                 + "\"game_versions\":[\"1.20.1\"],\"version_type\":\"release\","
+                + "\"date_published\":\"2024-03-04T05:06:07Z\","
                 + "\"files\":[{\"filename\":\"sodium.jar\",\"url\":\"https://cdn.test/sodium.jar\","
                 + "\"size\":42,\"primary\":false,\"hashes\":{\"sha1\":\"abc\"}},"
                 + "{\"filename\":\"sodium-main.jar\",\"url\":\"https://cdn.test/sodium-main.jar\","
@@ -106,6 +107,7 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal("def", entry.Sha1);
             Assert.Equal(43, entry.Size);
             Assert.Equal("release", entry.ReleaseType);
+            Assert.Equal(new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero), entry.PublishTime);
         }
 
         [Fact]
@@ -113,17 +115,34 @@ namespace MoonLauncher.Tests.Content
         {
             var fake = new FakeHttpClient();
             string searchFacets = Uri.EscapeDataString("[[\"project_type:mod\"],[\"versions:1.20.1\"],[\"categories:fabric\"]]");
-            fake.Texts["https://api.modrinth.com/v2/search?limit=20&query=sodium&facets=" + searchFacets] = "{\"hits\":[]}";
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&query=sodium&facets=" + searchFacets] = "{\"hits\":[]}";
             string fileUrl = "https://api.modrinth.com/v2/project/AABBCC/version?game_versions="
                 + Uri.EscapeDataString("[\"1.20.1\"]")
                 + "&loaders=" + Uri.EscapeDataString("[\"fabric\"]");
             fake.Texts[fileUrl] = "[{\"id\":\"v1\",\"loaders\":[\"fabric\"],\"files\":[{\"filename\":\"sodium.jar\",\"url\":\"https://cdn.test/sodium.jar\",\"size\":1}]}]";
             var provider = new ModrinthProvider(fake);
 
-            Assert.Empty(await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None));
+            Assert.Empty(await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.Fabric, 0, CancellationToken.None));
             ProjectFileEntry file = Assert.Single(await provider.ListFilesAsync("AABBCC", "1.20.1", MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None));
 
             Assert.Equal(new[] { "fabric" }, file.Loaders);
+        }
+
+        [Fact]
+        public async Task SearchPassesOffsetToApi()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=50&query=&facets=" + facets] =
+                "{\"hits\":[]}";
+            var provider = new ModrinthProvider(fake);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 50, CancellationToken.None);
+
+            Assert.Empty(hits);
+            Assert.Equal(
+                "https://api.modrinth.com/v2/search?limit=50&offset=50&query=&facets=" + facets,
+                Assert.Single(fake.RequestedUrls));
         }
 
         [Fact]
@@ -140,6 +159,66 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal("p1", map["aa"]["project_id"].AsString());
             Assert.Single(fake.PostedBodies);
             Assert.Equal("sha1", fake.PostedBodies[0]["algorithm"].AsString());
+        }
+
+        [Fact]
+        public async Task SearchFallsBackToMirrorWhenOfficialFails()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            string mirrorUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=50&offset=0&query=&facets=" + facets;
+            var fake = new FakeHttpClient();
+            // 官方源无路由必然失败；镜像有数据
+            fake.Texts[mirrorUrl] = "{\"hits\":[{\"project_id\":\"AABBCC\",\"title\":\"Sodium\",\"downloads\":1}]}";
+            var provider = new ModrinthProvider(fake, () => true);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Equal("AABBCC", Assert.Single(hits).ProjectId);
+            Assert.Equal(2, fake.RequestedUrls.Count);
+            Assert.StartsWith("https://api.modrinth.com/", fake.RequestedUrls[0]);
+            Assert.Equal(mirrorUrl, fake.RequestedUrls[1]);
+        }
+
+        [Fact]
+        public async Task MirrorFallbackRespectsSwitch()
+        {
+            var fake = new FakeHttpClient();
+            var provider = new ModrinthProvider(fake, () => false);
+
+            await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(
+                () => provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+
+            Assert.Single(fake.RequestedUrls);
+            Assert.StartsWith("https://api.modrinth.com/", fake.RequestedUrls[0]);
+        }
+
+        [Fact]
+        public async Task SearchTreatsErrorBodyAsSourceFailure()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            string mirrorUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=50&offset=0&query=&facets=" + facets;
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"error\":\"bad gateway\"}";
+            var provider = new ModrinthProvider(fake, () => true);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+
+            Assert.Equal("这个内容源当前不可用", ex.Message);
+        }
+
+        [Fact]
+        public async Task ListFilesTreatsErrorBodyAsSourceFailure()
+        {
+            string mirrorUrl = "https://mod.mcimirror.top/modrinth/v2/project/AABBCC/version";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "{\"error\":\"bad gateway\"}";
+            var provider = new ModrinthProvider(fake, () => true);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => provider.ListFilesAsync("AABBCC", string.Empty, CancellationToken.None));
+
+            Assert.Equal("这个内容源当前不可用", ex.Message);
         }
     }
 }

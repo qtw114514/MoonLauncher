@@ -20,180 +20,6 @@ namespace MoonLauncher.ViewModels.Content
         private string _exportName = string.Empty;
         private string _exportVersion = "1.0.0";
         private string _exportSummary = string.Empty;
-        private bool _isVersionPickerDialogOpen;
-        private bool _isPickerLoading;
-        private string _pickerErrorText = string.Empty;
-        private IList<VersionPickerItem> _pickerFiles = new List<VersionPickerItem>();
-        private VersionPickerItem _pickerSelectedFile;
-        private SearchHit _pickerHit;
-
-        public bool IsVersionPickerDialogOpen
-        {
-            get { return _isVersionPickerDialogOpen; }
-            private set
-            {
-                if (_isVersionPickerDialogOpen == value)
-                {
-                    return;
-                }
-
-                _isVersionPickerDialogOpen = value;
-                RaisePropertyChanged("IsVersionPickerDialogOpen");
-            }
-        }
-
-        public bool IsPickerLoading
-        {
-            get { return _isPickerLoading; }
-            private set
-            {
-                if (_isPickerLoading == value)
-                {
-                    return;
-                }
-
-                _isPickerLoading = value;
-                RaisePropertyChanged("IsPickerLoading");
-                ConfirmVersionPickerCommand.RaiseCanExecuteChanged();
-            }
-        }
-
-        public string PickerErrorText
-        {
-            get { return _pickerErrorText; }
-            private set
-            {
-                string next = value ?? string.Empty;
-                if (_pickerErrorText == next)
-                {
-                    return;
-                }
-
-                _pickerErrorText = next;
-                RaisePropertyChanged("PickerErrorText");
-                RaisePropertyChanged("HasPickerError");
-            }
-        }
-
-        public bool HasPickerError { get { return _pickerErrorText.Length > 0; } }
-
-        public IList<VersionPickerItem> PickerFiles
-        {
-            get { return _pickerFiles; }
-            private set
-            {
-                _pickerFiles = value ?? new List<VersionPickerItem>();
-                RaisePropertyChanged("PickerFiles");
-                RaisePropertyChanged("HasPickerFiles");
-            }
-        }
-
-        public bool HasPickerFiles { get { return _pickerFiles.Count > 0; } }
-
-        public VersionPickerItem PickerSelectedFile
-        {
-            get { return _pickerSelectedFile; }
-            set
-            {
-                if (ReferenceEquals(_pickerSelectedFile, value))
-                {
-                    return;
-                }
-
-                _pickerSelectedFile = value;
-                RaisePropertyChanged("PickerSelectedFile");
-                ConfirmVersionPickerCommand.RaiseCanExecuteChanged();
-            }
-        }
-
-        public string VersionPickerTitle { get { return L.ContentUi.VersionPickerTitle; } }
-
-        // 整合包版本自选：先开弹窗再列文件，加载期间显示动画；只有一个文件时直接装
-        private async Task OpenVersionPickerAsync(IContentProvider provider, SearchHit hit)
-        {
-            _pickerHit = hit;
-            PickerFiles = new List<VersionPickerItem>();
-            PickerSelectedFile = null;
-            PickerErrorText = string.Empty;
-            IsPickerLoading = true;
-            IsVersionPickerDialogOpen = true;
-
-            List<ProjectFileEntry> files;
-            try
-            {
-                files = await provider.ListFilesAsync(
-                    hit.ProjectId, string.Empty, VersionLoader.Vanilla, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                RunOnUi(() =>
-                {
-                    IsPickerLoading = false;
-                    PickerErrorText = ex.Message;
-                });
-                return;
-            }
-
-            RunOnUi(() =>
-            {
-                IsPickerLoading = false;
-                if (files == null || files.Count == 0)
-                {
-                    PickerErrorText = L.ContentUi.NoCompatibleFile;
-                    return;
-                }
-
-                if (files.Count == 1)
-                {
-                    IsVersionPickerDialogOpen = false;
-                    Task pending = InstallPickedVersion(hit, files[0]);
-                    return;
-                }
-
-                var items = new List<VersionPickerItem>(files.Count);
-                for (int i = 0; i < files.Count; i++)
-                {
-                    items.Add(new VersionPickerItem(files[i]));
-                }
-
-                PickerFiles = items;
-                PickerSelectedFile = items[0];
-            });
-        }
-
-        public async Task ConfirmVersionPickerAsync()
-        {
-            VersionPickerItem selected = PickerSelectedFile;
-            SearchHit hit = _pickerHit;
-            if (selected == null || IsPickerLoading || hit == null)
-            {
-                return;
-            }
-
-            IsVersionPickerDialogOpen = false;
-            await InstallPickedVersion(hit, selected.Entry).ConfigureAwait(false);
-        }
-
-        public void CancelVersionPicker()
-        {
-            IsVersionPickerDialogOpen = false;
-            _pickerHit = null;
-        }
-
-        private async Task InstallPickedVersion(SearchHit hit, ProjectFileEntry file)
-        {
-            if (ToastRequested != null)
-            {
-                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
-            await InstallAsync(file).ConfigureAwait(false);
-        }
 
         public bool IsImporting
         {
@@ -358,11 +184,46 @@ namespace MoonLauncher.ViewModels.Content
                     {
                         SetStatus(StatusKind.InstallFailed);
                         IsInstalling = false;
-                        var ignored = ShowError(ex.Message);
+                        var ignored = ShowInstallErrorAsync(ex, file, request, displayName);
                     });
                     throw;
                 }
             }, L.ContentUi.Installing);
+        }
+
+        // 安装失败：附最内层原因并给重试入口；重试走同一文件、同一请求（.mltmp 断点续传）
+        private async Task ShowInstallErrorAsync(Exception error, ProjectFileEntry file, ContentInstallRequest request, string displayName)
+        {
+            bool retry = await _dialogs.ShowRetryAsync(L.Ui.ErrorTitle, DescribeError(error), L.ContentUi.Retry).ConfigureAwait(false);
+            if (!retry)
+            {
+                return;
+            }
+
+            if (_tasks != null)
+            {
+                StartInstallTask(file, request, displayName);
+                return;
+            }
+
+            // 直连路径此刻还在 catch 里，finally 未跑，先复位再重试，否则被 IsInstalling 守卫吞掉
+            IsInstalling = false;
+            await InstallAsync(file).ConfigureAwait(false);
+        }
+
+        private static string DescribeError(Exception error)
+        {
+            string message = error == null ? string.Empty : error.Message ?? string.Empty;
+            string root = null;
+            for (Exception inner = error == null ? null : error.InnerException; inner != null; inner = inner.InnerException)
+            {
+                if (!string.IsNullOrWhiteSpace(inner.Message))
+                {
+                    root = inner.Message;
+                }
+            }
+
+            return string.IsNullOrEmpty(root) || root == message ? message : message + "（" + root + "）";
         }
 
         public async Task InstallAsync(ProjectFileEntry file)
@@ -442,7 +303,7 @@ namespace MoonLauncher.ViewModels.Content
             catch (Exception ex)
             {
                 SetStatus(StatusKind.InstallFailed);
-                await ShowError(ex.Message).ConfigureAwait(false);
+                await ShowInstallErrorAsync(ex, file, request, displayName).ConfigureAwait(false);
             }
             finally
             {

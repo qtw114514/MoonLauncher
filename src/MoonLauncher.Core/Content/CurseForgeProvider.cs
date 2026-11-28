@@ -424,6 +424,7 @@ namespace MoonLauncher.Core.Content
                 FileName = fileName,
                 Url = JsonFields.String(file, "downloadUrl"),
                 Size = JsonFields.Long(file, "fileLength", -1),
+                PublishTime = ParseFileTime(file["fileDate"]),
             };
 
             // 作者关闭第三方分发时 downloadUrl 为 null，按 forgecdn 路径规则拼 CDN 地址；
@@ -496,6 +497,12 @@ namespace MoonLauncher.Core.Content
         {
             long result;
             return long.TryParse(value, out result) ? result : 0;
+        }
+
+        private static DateTimeOffset? ParseFileTime(JNode node)
+        {
+            DateTime value = ParseTime(node);
+            return value == DateTime.MinValue ? (DateTimeOffset?)null : new DateTimeOffset(value);
         }
 
         // dateCreated/dateModified 可能是 epoch 秒（数字）或 ISO 8601 字符串，两种都收

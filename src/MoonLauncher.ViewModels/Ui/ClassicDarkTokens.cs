@@ -29,6 +29,9 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ColorDanger = "#FFFF7075";
         public const string ColorSuccess = "#FF65C99A";
         public const string ColorWarning = "#FFE8B45F";
+        public const string ColorTypeBadgeReleaseBackground = "#2465C99A";
+        public const string ColorTypeBadgeBetaBackground = "#24E8B45F";
+        public const string ColorTypeBadgeAlphaBackground = "#24FF7075";
         public const string ColorSelection = "#4293A7FF";
         public const string ColorFocusHalo = "#1C93A7FF";
         public const string ColorInputFocusHalo = "#1A93A7FF";

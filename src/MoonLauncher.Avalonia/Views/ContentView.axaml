@@ -1,6 +1,51 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.ContentView">
+  <UserControl.Styles>
+    <Style Selector="Button.detail-group">
+      <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,6" />
+    </Style>
+    <Style Selector="Button.detail-group:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.CardHover}" />
+    </Style>
+    <Style Selector="Path.detail-chevron">
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+    </Style>
+    <Style Selector="Path.detail-chevron.expanded">
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    </Style>
+    <Style Selector="Border.detail-type-badge">
+      <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Badge}" />
+      <Setter Property="Padding" Value="7,3" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.detail-type-badge TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Micro}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.release">
+      <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeReleaseBackground}" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.release TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.beta">
+      <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeBetaBackground}" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.beta TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.alpha">
+      <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeAlphaBackground}" />
+    </Style>
+    <Style Selector="Border.detail-type-badge.alpha TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+    </Style>
+  </UserControl.Styles>
   <Grid Margin="22,18,22,10" RowDefinitions="Auto,Auto,*,Auto,Auto">
     <StackPanel Margin="0,0,0,10">
       <TextBlock Text="{Binding SectionTitle}" FontSize="21" FontWeight="SemiBold" />
@@ -46,10 +91,15 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
         <ItemsControl ItemsSource="{Binding Results}">
+          <ItemsControl.Styles>
+            <Style Selector="StackPanel > ContentPresenter">
+              <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+          </ItemsControl.Styles>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Border Classes="card" Padding="12" Margin="0,0,0,8" Height="128">
-                <Grid ColumnDefinitions="64,*,Auto">
+                <Grid ColumnDefinitions="64,*,100">
                   <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}"
                           VerticalAlignment="Center">
                     <Panel>
@@ -68,10 +118,10 @@
                     <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
-                    <Button Content="{Binding $parent[ItemsControl].DataContext.DetailsLabel}"
-                            Command="{Binding $parent[ItemsControl].DataContext.OpenDetailsCommand}" CommandParameter="{Binding}" Classes="small" />
-                    <Button Content="{Binding $parent[ItemsControl].DataContext.InstallLabel}"
-                            Command="{Binding $parent[ItemsControl].DataContext.OpenDetailsCommand}" CommandParameter="{Binding}" Classes="ghost" />
+                    <Button Content="{Binding $parent[UserControl].DataContext.DetailsLabel}"
+                            Command="{Binding $parent[UserControl].DataContext.OpenDetailsCommand}" CommandParameter="{Binding}" Classes="small" />
+                    <Button Content="{Binding $parent[UserControl].DataContext.InstallLabel}"
+                            Command="{Binding $parent[UserControl].DataContext.OpenDetailsCommand}" CommandParameter="{Binding}" Classes="ghost" />
                   </StackPanel>
                 </Grid>
               </Border>
@@ -86,8 +136,8 @@
                  IsVisible="{Binding IsResultEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
       <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsSearching}" />
 
-      <Border Classes="card" Padding="16" Margin="0" Width="760" MaxHeight="560"
-              HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Brush.Dialog}"
+      <Border Classes="card" Padding="16" Margin="0"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource Brush.Dialog}"
               IsVisible="{Binding IsDetailsOpen}">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid Margin="0,0,0,12" ColumnDefinitions="Auto,*">
@@ -109,17 +159,43 @@
               <TextBlock Text="{Binding Details.Description}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
               <TextBlock Text="{Binding Details.Author}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
               <TextBlock Text="{Binding Details.Body}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
-              <ItemsControl ItemsSource="{Binding Files}">
+              <ItemsControl ItemsSource="{Binding DetailFileGroups}" Margin="0,12,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Classes="nested" Padding="12" Margin="0,4">
-                      <StackPanel>
-                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding FileName}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
-                        <RadioButton Content="{Binding FileName}" GroupName="InstallFile"
-                                     IsChecked="{Binding $parent[ItemsControl].DataContext.SelectedFile, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding}}" />
-                      </StackPanel>
-                    </Border>
+                    <StackPanel Margin="0,0,0,8">
+                      <Button Classes="detail-group" Command="{Binding ToggleCommand}">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <Path Classes="detail-chevron" Classes.expanded="{Binding IsExpanded}"
+                                Data="{DynamicResource Icon.CaretDown}" Width="10" Height="7"
+                                Fill="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0"
+                                     FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                      <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="nested" Padding="12" Margin="0,4,0,0">
+                              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                <Border Classes="detail-type-badge"
+                                        Classes.release="{Binding IsRelease}" Classes.beta="{Binding IsBeta}" Classes.alpha="{Binding IsAlpha}">
+                                  <TextBlock Text="{Binding TypeLabel}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding Entry.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Text="{Binding Entry.FileName}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                             Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding PublishDateText}" FontSize="11"
+                                           Foreground="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
+                                <RadioButton Grid.Column="3" GroupName="InstallFile" Margin="12,0,0,0" VerticalAlignment="Center"
+                                             IsChecked="{Binding $parent[UserControl].DataContext.SelectedFile, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding Entry}}" />
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

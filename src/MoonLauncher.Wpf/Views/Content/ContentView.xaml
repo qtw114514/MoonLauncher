@@ -41,9 +41,10 @@
             </StackPanel>
         </Border>
         <Grid Grid.Row="2">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Results}">
-                    <ItemsControl.ItemTemplate>
+            <ScrollViewer x:Name="ResultsScrollViewer" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Results}">
+                        <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{DynamicResource Style.Card}" Padding="12" Margin="0,0,0,8">
                                 <Grid>
@@ -51,8 +52,13 @@
                                         <ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
-                                        <Path Style="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Grid>
+                                            <Path Style="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Visibility="{Binding HasIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                            <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                                   Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0">
                                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
@@ -73,6 +79,10 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Text="{Binding SourceErrorText}" Margin="0,4" TextAlignment="Center" TextWrapping="Wrap"
+                           Visibility="{Binding HasSourceError, Converter={StaticResource BooleanToVisibilityConverter}}"
+                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                </StackPanel>
             </ScrollViewer>
             <TextBlock Text="{Binding NoResults}" Padding="36" TextAlignment="Center" TextWrapping="Wrap"
                        Visibility="{Binding IsResultEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -85,9 +95,22 @@
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid Margin="0,0,0,12">
-                        <TextBlock Text="{Binding Details.Name}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
+                            <Grid>
+                                <Path Style="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Visibility="{Binding HasDetailsIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                <Image Source="{Binding DetailsIcon, Converter={StaticResource BytesToImageConverter}}"
+                                       Visibility="{Binding HasDetailsIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Details.Name}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" Margin="12,0"
                                    Foreground="{DynamicResource Brush.TextPrimary}" />
-                        <Button Content="{Binding CloseLabel}" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource IconButton}" HorizontalAlignment="Right" />
+                        <Button Grid.Column="1" Content="{Binding CloseLabel}" Command="{Binding CloseDetailsCommand}" Style="{DynamicResource IconButton}" HorizontalAlignment="Right" />
                     </Grid>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel>

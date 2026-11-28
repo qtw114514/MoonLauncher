@@ -1,0 +1,109 @@
+using System;
+using System.Globalization;
+using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Localization;
+
+namespace MoonLauncher.ViewModels.Content
+{
+    public enum DetailFileBadgeKind
+    {
+        Release,
+        Beta,
+        Alpha,
+    }
+
+    public sealed class DetailFileRow
+    {
+        public DetailFileRow(ProjectFileEntry entry)
+        {
+            if (entry == null)
+            {
+                throw new ArgumentNullException("entry");
+            }
+
+            Entry = entry;
+            TypeBadgeKind = ParseBadgeKind(entry.ReleaseType);
+        }
+
+        public ProjectFileEntry Entry { get; private set; }
+
+        public string Name
+        {
+            get { return Entry.DisplayName ?? Entry.FileName; }
+        }
+
+        public string MetaText
+        {
+            get
+            {
+                if (Entry.Size <= 0)
+                {
+                    return PublishDateText;
+                }
+
+                return PublishDateText.Length == 0 ? FormatSize(Entry.Size) : PublishDateText + " · " + FormatSize(Entry.Size);
+            }
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            if (bytes >= 1024 * 1024)
+            {
+                return (bytes / 1048576.0).ToString("F1", CultureInfo.InvariantCulture) + " MB";
+            }
+
+            if (bytes >= 1024)
+            {
+                return (bytes / 1024.0).ToString("F0", CultureInfo.InvariantCulture) + " KB";
+            }
+
+            return bytes.ToString(CultureInfo.InvariantCulture) + " B";
+        }
+
+        public DetailFileBadgeKind TypeBadgeKind { get; private set; }
+
+        public string TypeLabel
+        {
+            get
+            {
+                switch (TypeBadgeKind)
+                {
+                    case DetailFileBadgeKind.Beta:
+                        return L.ContentUi.TypeBeta;
+                    case DetailFileBadgeKind.Alpha:
+                        return L.ContentUi.TypeAlpha;
+                    default:
+                        return L.ContentUi.TypeRelease;
+                }
+            }
+        }
+
+        public bool IsRelease { get { return TypeBadgeKind == DetailFileBadgeKind.Release; } }
+
+        public bool IsBeta { get { return TypeBadgeKind == DetailFileBadgeKind.Beta; } }
+
+        public bool IsAlpha { get { return TypeBadgeKind == DetailFileBadgeKind.Alpha; } }
+
+        public string PublishDateText
+        {
+            get
+            {
+                return Entry.PublishTime.HasValue
+                    ? Entry.PublishTime.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    : string.Empty;
+            }
+        }
+
+        private static DetailFileBadgeKind ParseBadgeKind(string releaseType)
+        {
+            if (string.Equals(releaseType, "beta", StringComparison.OrdinalIgnoreCase))
+            {
+                return DetailFileBadgeKind.Beta;
+            }
+
+            return string.Equals(releaseType, "alpha", StringComparison.OrdinalIgnoreCase)
+                ? DetailFileBadgeKind.Alpha
+                : DetailFileBadgeKind.Release;
+        }
+    }
+}

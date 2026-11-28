@@ -59,7 +59,10 @@ namespace MoonLauncher.ViewModels.Content
         private bool _isLoadingDetails;
         private bool _isInstalling;
         private bool _isDetailsOpen;
-        private bool _isDetailDialogOpen;
+        private bool _detailsLoadFailed;
+        private string _detailErrorText = string.Empty;
+        private IList<VersionGroup> _detailGroups = new List<VersionGroup>();
+        private IList<DetailFileGroup> _detailFileGroups = new List<DetailFileGroup>();
         private bool _isLocalDialogOpen;
         private int _installPercent;
         private int _searchSequence;
@@ -198,12 +201,9 @@ namespace MoonLauncher.ViewModels.Content
             SearchCommand = new AsyncRelayCommand(SearchAsync, () => !IsGameSection);
             RequestMoreCommand = new AsyncRelayCommand(RequestMoreAsync, () => CanLoadMore && !IsSearching);
             OpenDetailsCommand = new AsyncRelayCommand(parameter => OpenDetailsAsync(ResolveHit(parameter)), parameter => ResolveHit(parameter) != null);
-            OpenDetailDialogCommand = new RelayCommand(parameter => OpenDetailDialog(ResolveHit(parameter)), parameter => ResolveHit(parameter) != null);
-            CloseDetailDialogCommand = new RelayCommand(CloseDetailDialog, null);
-            InstallDetailCommand = new AsyncRelayCommand(InstallFromDetailAsync, null);
-            InstallHitCommand = new AsyncRelayCommand(parameter => InstallHitAsync(ResolveHit(parameter)),
-                parameter => ResolveHit(parameter) != null && (IsModpackSection || SelectedTarget != null) && !IsInstalling);
             CloseDetailsCommand = new RelayCommand(CloseDetails, null);
+            InstallVersionItemCommand = new AsyncRelayCommand(InstallVersionItemAsync, parameter => parameter is VersionPickerItem && !IsInstalling);
+            RetryDetailsCommand = new AsyncRelayCommand(RetryDetailsAsync, () => SelectedResult != null && !IsLoadingDetails);
             InstallCommand = new AsyncRelayCommand(InstallSelectedAsync, () => SelectedFile != null && (IsModpackSection || SelectedTarget != null) && !IsInstalling);
             CancelInstallCommand = new RelayCommand(CancelInstall, () => IsInstalling);
             LoadMcmodIntroCommand = new AsyncRelayCommand(LoadMcmodIntroAsync, () => Details != null);
@@ -213,9 +213,6 @@ namespace MoonLauncher.ViewModels.Content
             OpenImportDialogCommand = new RelayCommand(OpenImportDialog, null);
             CloseImportDialogCommand = new RelayCommand(CloseImportDialog, null);
             ConfirmImportCommand = new AsyncRelayCommand(ConfirmImportAsync, null);
-            ConfirmVersionPickerCommand = new AsyncRelayCommand(ConfirmVersionPickerAsync,
-                () => PickerSelectedFile != null && !IsPickerLoading);
-            CancelVersionPickerCommand = new RelayCommand(CancelVersionPicker, null);
             ExportModpackCommand = new AsyncRelayCommand(ExportModpackAsync, () => SelectedTarget != null && !IsExporting);
             RefreshTargetsCommand = new AsyncRelayCommand(RefreshTargetsAsync, null);
             RefreshLocalCommand = new AsyncRelayCommand(RefreshLocalContentAsync, null);
@@ -265,35 +262,16 @@ namespace MoonLauncher.ViewModels.Content
         public AsyncRelayCommand SearchCommand { get; private set; }
         public AsyncRelayCommand RequestMoreCommand { get; private set; }
         public AsyncRelayCommand OpenDetailsCommand { get; private set; }
-        public RelayCommand OpenDetailDialogCommand { get; private set; }
-        public RelayCommand CloseDetailDialogCommand { get; private set; }
-        public AsyncRelayCommand InstallDetailCommand { get; private set; }
+        public AsyncRelayCommand InstallVersionItemCommand { get; private set; }
+        public AsyncRelayCommand RetryDetailsCommand { get; private set; }
 
-        public AsyncRelayCommand InstallHitCommand { get; private set; }
-
-        public bool IsDetailDialogOpen
-        {
-            get { return _isDetailDialogOpen; }
-            private set
-            {
-                if (_isDetailDialogOpen == value)
-                {
-                    return;
-                }
-
-                _isDetailDialogOpen = value;
-                RaisePropertyChanged("IsDetailDialogOpen");
-            }
-        }
-
-        public string DetailDialogTitle { get { return L.ContentUi.DetailTitle; } }
         public string DetailDownloadsLabel { get { return L.ContentUi.DetailDownloads; } }
         public string DetailVersionsLabel { get { return L.ContentUi.DetailVersions; } }
         public string DetailLoaderLabel { get { return L.ContentUi.DetailLoader; } }
         public string DetailUpdatedLabel { get { return L.ContentUi.DetailUpdated; } }
         public string DetailNoteFormat { get { return L.ContentUi.DetailNoteFormat; } }
-        public string DetailCloseLabel { get { return L.ContentUi.Close; } }
-        public string DetailInstallLabel { get { return L.ContentUi.Install; } }
+        public string DetailBackLabel { get { return L.ContentUi.DetailBack; } }
+        public string DetailVersionsTitleLabel { get { return L.ContentUi.DetailVersionsTitle; } }
 
         public string DetailTargetSummary
         {
@@ -350,8 +328,6 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand OpenImportDialogCommand { get; private set; }
         public RelayCommand CloseImportDialogCommand { get; private set; }
         public AsyncRelayCommand ConfirmImportCommand { get; private set; }
-        public AsyncRelayCommand ConfirmVersionPickerCommand { get; private set; }
-        public RelayCommand CancelVersionPickerCommand { get; private set; }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -711,7 +687,6 @@ namespace MoonLauncher.ViewModels.Content
                 _selectedTarget = value;
                 RaisePropertyChanged("SelectedTarget");
                 InstallCommand.RaiseCanExecuteChanged();
-                InstallHitCommand.RaiseCanExecuteChanged();
                 ImportModpackCommand.RaiseCanExecuteChanged();
                 ExportModpackCommand.RaiseCanExecuteChanged();
                 RefreshWorlds();
@@ -862,6 +837,62 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        // 页内详情的版本分组列表：加载器 + MC 版本，当前实例匹配组置顶
+        public IList<VersionGroup> DetailGroups
+        {
+            get { return _detailGroups; }
+            private set
+            {
+                _detailGroups = value ?? new List<VersionGroup>();
+                RaisePropertyChanged("DetailGroups");
+                RaisePropertyChanged("HasDetailGroups");
+            }
+        }
+
+        public bool HasDetailGroups { get { return DetailFileGroups.Count > 0; } }
+
+        public IList<DetailFileGroup> DetailFileGroups
+        {
+            get { return _detailFileGroups; }
+            private set
+            {
+                _detailFileGroups = value ?? new List<DetailFileGroup>();
+                RaisePropertyChanged("DetailFileGroups");
+                RaisePropertyChanged("HasDetailGroups");
+            }
+        }
+
+        public bool DetailsLoadFailed
+        {
+            get { return _detailsLoadFailed; }
+            private set
+            {
+                if (_detailsLoadFailed == value)
+                {
+                    return;
+                }
+
+                _detailsLoadFailed = value;
+                RaisePropertyChanged("DetailsLoadFailed");
+            }
+        }
+
+        public string DetailErrorText
+        {
+            get { return _detailErrorText; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_detailErrorText == next)
+                {
+                    return;
+                }
+
+                _detailErrorText = next;
+                RaisePropertyChanged("DetailErrorText");
+            }
+        }
+
         public McmodIntroText McmodIntro
         {
             get { return _mcmodIntro; }
@@ -976,6 +1007,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _isLoadingDetails = value;
                 RaisePropertyChanged("IsLoadingDetails");
+                RetryDetailsCommand.RaiseCanExecuteChanged();
             }
         }
 
@@ -994,9 +1026,9 @@ namespace MoonLauncher.ViewModels.Content
                 RaisePropertyChanged("InstallLabel");
                 RaisePropertyChanged("InstallActionLabel");
                 InstallCommand.RaiseCanExecuteChanged();
-                // InstallHitCommand 的 CanExecute 也依赖 IsInstalling；不通知的话
-                // 安装期间被其他触发点（如 RefreshTargets）刷成禁用的按钮永远不会恢复
-                InstallHitCommand.RaiseCanExecuteChanged();
+                // 各安装按钮的 CanExecute 依赖 IsInstalling；不通知的话
+                // 安装期间被其他触发点刷成禁用的按钮永远不会恢复
+                InstallVersionItemCommand.RaiseCanExecuteChanged();
                 CancelInstallCommand.RaiseCanExecuteChanged();
             }
         }
@@ -1250,119 +1282,37 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        public void OpenDetailDialog(SearchHit hit)
+        public async Task InstallVersionItemAsync(object parameter)
         {
-            if (hit == null)
+            var row = parameter as DetailFileRow;
+            var item = parameter as VersionPickerItem;
+            ProjectFileEntry entry = row != null ? row.Entry : (item == null ? null : item.Entry);
+            if (entry == null || IsInstalling)
             {
                 return;
             }
 
-            SelectedResult = FindRow(hit);
-            IsDetailDialogOpen = true;
-            RaisePropertyChanged("DetailTargetSummary");
-            RaisePropertyChanged("DetailNoteText");
-            Task prefetch = OpenDetailsAsync(hit);
-        }
-
-        public void CloseDetailDialog()
-        {
-            IsDetailDialogOpen = false;
-        }
-
-        private async Task InstallFromDetailAsync()
-        {
             SearchHit hit = SelectedResult == null ? null : SelectedResult.Hit;
-            if (hit == null)
+            if (hit != null)
             {
-                return;
-            }
-
-            IsDetailDialogOpen = false;
-            if (ToastRequested != null)
-            {
-                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
-            if (SelectedFile == null)
-            {
-                await OpenDetailsAsync(hit).ConfigureAwait(false);
-            }
-
-            if (SelectedFile != null)
-            {
-                await InstallSelectedAsync().ConfigureAwait(false);
-            }
-        }
-
-        public async Task InstallHitAsync(SearchHit hit)
-        {
-            if (hit == null || IsInstalling || (SelectedTarget == null && !IsModpackSection))
-            {
-                return;
-            }
-
-            IContentProvider provider = FindProvider(hit.Source);
-            if (provider == null)
-            {
-                return;
-            }
-
-            SelectedResult = FindRow(hit);
-
-            // 整合包分区完全忽略 SelectedTarget：目标选择器在该分区隐藏，自动选中的第一个实例
-            // 用户看不到也改不了，按它过滤会把不匹配的文件滤空。整合包自带 mc/loader，
-            // Core 按清单决定装入同名兼容实例还是新建实例
-            if (IsModpackSection)
-            {
-                // 版本交给用户在弹窗里选；toast 与任务抽屉推迟到确认之后
-                await OpenVersionPickerAsync(provider, hit).ConfigureAwait(false);
-                return;
-            }
-
-            if (ToastRequested != null)
-            {
-                ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
-
-            ContentTarget target = SelectedTarget;
-            string mcVersion = target.McVersion ?? string.Empty;
-            VersionLoader loader = target.Loader;
-            ProjectFileEntry file = null;
-            try
-            {
-                List<ProjectFileEntry> files = await provider.ListFilesAsync(
-                    hit.ProjectId,
-                    mcVersion,
-                    loader,
-                    CancellationToken.None).ConfigureAwait(false);
-                if (files != null && files.Count > 0)
+                if (ToastRequested != null)
                 {
-                    file = files[0];
+                    ToastRequested(string.Format(L.ContentUi.InstallAddedToast, hit.Name));
+                }
+
+                if (OpenTaskDrawerRequested != null)
+                {
+                    OpenTaskDrawerRequested();
                 }
             }
-            catch (Exception ex)
-            {
-                await ShowError(ex.Message).ConfigureAwait(false);
-                return;
-            }
 
-            if (file == null)
-            {
-                await ShowError(L.ContentUi.NoCompatibleFile).ConfigureAwait(false);
-                return;
-            }
+            await InstallAsync(entry).ConfigureAwait(false);
+        }
 
-            await InstallAsync(file).ConfigureAwait(false);
+        private Task RetryDetailsAsync()
+        {
+            SearchHit hit = SelectedResult == null ? null : SelectedResult.Hit;
+            return hit == null ? Task.CompletedTask : OpenDetailsAsync(hit);
         }
 
         public async Task OpenDetailsAsync(SearchHit hit)
@@ -1384,20 +1334,27 @@ namespace MoonLauncher.ViewModels.Content
             var cts = new CancellationTokenSource();
             _detailsCts = cts;
             SelectedResult = FindRow(hit);
+            RaisePropertyChanged("DetailTargetSummary");
+            RaisePropertyChanged("DetailNoteText");
             Details = null;
             DetailsIcon = null;
             Files = new List<ProjectFileEntry>();
+            DetailGroups = new List<VersionGroup>();
+            DetailFileGroups = new List<DetailFileGroup>();
             SelectedFile = null;
             McmodIntro = null;
+            DetailsLoadFailed = false;
+            DetailErrorText = string.Empty;
             IsDetailsOpen = true;
             IsLoadingDetails = true;
-            string mcVersion = _selectedGameVersion == null ? string.Empty : _selectedGameVersion.Value;
-            VersionLoader loader = _selectedLoader == null || _selectedLoader.IsAll ? VersionLoader.Vanilla : _selectedLoader.Loader;
+            VersionLoader loader = IsModpackSection
+                ? VersionLoader.Vanilla
+                : (_selectedLoader == null || _selectedLoader.IsAll ? VersionLoader.Vanilla : _selectedLoader.Loader);
 
             try
             {
                 Task<ProjectDetails> detailsTask = provider.GetDetailsAsync(hit.ProjectId, cts.Token);
-                Task<List<ProjectFileEntry>> filesTask = provider.ListFilesAsync(hit.ProjectId, mcVersion, loader, cts.Token);
+                Task<List<ProjectFileEntry>> filesTask = provider.ListFilesAsync(hit.ProjectId, string.Empty, loader, cts.Token);
                 await Task.WhenAll(detailsTask, filesTask).ConfigureAwait(false);
                 if (sequence != _detailsSequence)
                 {
@@ -1407,6 +1364,8 @@ namespace MoonLauncher.ViewModels.Content
                 Details = await detailsTask.ConfigureAwait(false);
                 Files = await filesTask.ConfigureAwait(false);
                 SelectedFile = Files.Count > 0 ? Files[0] : null;
+                DetailGroups = VersionGroup.Build(Files, SelectedTarget);
+                DetailFileGroups = DetailFileGroup.Build(Files, SelectedTarget == null ? null : SelectedTarget.McVersion);
                 string iconUrl = Details != null && !string.IsNullOrEmpty(Details.IconUrl) ? Details.IconUrl : hit.IconUrl;
                 Task pendingIcon = LoadDetailsIconAsync(iconUrl);
                 SetStatus(StatusKind.Ready);
@@ -1422,8 +1381,13 @@ namespace MoonLauncher.ViewModels.Content
             {
                 if (sequence == _detailsSequence)
                 {
+                    // 页内详情自己显示错误与重试，不弹对话框
                     SetStatus(StatusKind.DetailsFailed);
-                    await ShowError(ex.Message).ConfigureAwait(false);
+                    RunOnUi(() =>
+                    {
+                        DetailErrorText = ex.Message;
+                        DetailsLoadFailed = true;
+                    });
                 }
             }
             finally
@@ -1449,8 +1413,12 @@ namespace MoonLauncher.ViewModels.Content
             Details = null;
             DetailsIcon = null;
             Files = new List<ProjectFileEntry>();
+            DetailGroups = new List<VersionGroup>();
+            DetailFileGroups = new List<DetailFileGroup>();
             SelectedFile = null;
             McmodIntro = null;
+            DetailsLoadFailed = false;
+            DetailErrorText = string.Empty;
         }
 
         public async Task LoadMcmodIntroAsync()
@@ -1551,7 +1519,6 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("GameVersions");
             RaisePropertyChanged("SelectedGameVersion");
             InstallCommand.RaiseCanExecuteChanged();
-            InstallHitCommand.RaiseCanExecuteChanged();
             RefreshWorlds();
             RefreshLocalContent();
         }
@@ -1576,7 +1543,8 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("InstallActionLabel");
             RaisePropertyChanged("LoadingLabel");
             RaisePropertyChanged("RetryLabel");
-            RaisePropertyChanged("VersionPickerTitle");
+            RaisePropertyChanged("DetailBackLabel");
+            RaisePropertyChanged("DetailVersionsTitleLabel");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("OpenWebsiteLabel");
             RaisePropertyChanged("McmodIntroLabel");
@@ -1609,6 +1577,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Sorts");
             RaisePropertyChanged("Loaders");
             RaisePropertyChanged("GameVersions");
+            RaisePropertyChanged("DetailFileGroups");
         }
 
         private async Task<ProviderSearchResult> SearchProviderAsync(
@@ -1824,7 +1793,6 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("ProjectType");
             RaiseEmptyStateChanged();
             InstallCommand.RaiseCanExecuteChanged();
-            InstallHitCommand.RaiseCanExecuteChanged();
         }
 
         private void SetStatus(StatusKind kind, object argument = null)

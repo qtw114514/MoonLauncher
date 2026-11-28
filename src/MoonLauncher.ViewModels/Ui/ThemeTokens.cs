@@ -37,6 +37,9 @@ namespace MoonLauncher.ViewModels.Ui
         public static string ColorDanger { get; private set; } = "#FFE5484D";
         public static string ColorSuccess { get; private set; } = "#FF34A47B";
         public static string ColorWarning { get; private set; } = "#FFB45309";
+        public static string ColorTypeBadgeReleaseBackground { get; private set; } = "#1434A47B";
+        public static string ColorTypeBadgeBetaBackground { get; private set; } = "#14B45309";
+        public static string ColorTypeBadgeAlphaBackground { get; private set; } = "#14E5484D";
         public static string ColorSelection { get; private set; } = "#4293A7FF";
         public static string ColorFocusHalo { get; private set; } = "#1C93A7FF";
         public static string ColorInputFocusHalo { get; private set; } = "#1A93A7FF";

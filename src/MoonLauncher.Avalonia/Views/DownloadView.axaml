@@ -386,19 +386,35 @@
                               Command="{Binding Content.RetryDetailsCommand}" HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <ItemsControl IsVisible="{Binding Content.HasDetailGroups}" ItemsSource="{Binding Content.DetailGroups}">
+                    <ItemsControl IsVisible="{Binding Content.HasDetailGroups}" ItemsSource="{Binding Content.DetailFileGroups}">
+                      <ItemsControl.Styles>
+                        <Style Selector="StackPanel > ContentPresenter">
+                          <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        </Style>
+                      </ItemsControl.Styles>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
                           <StackPanel Spacing="4" Margin="0,0,0,6">
-                            <TextBlock Classes="dl-section-title" Text="{Binding Title}" />
-                            <ItemsControl ItemsSource="{Binding Items}">
+                            <Button Classes="dl-group-head" Command="{Binding ToggleCommand}">
+                              <Grid ColumnDefinitions="Auto,*">
+                                <Path Classes="dl-group-chevron" Classes.open="{Binding IsExpanded}"
+                                      Data="{DynamicResource Icon.CaretDown}" Width="10" Height="7" VerticalAlignment="Center"
+                                      Fill="{DynamicResource Brush.TextDim}" />
+                                <TextBlock Grid.Column="1" Classes="dl-section-title" Text="{Binding Title}" Margin="6,0,0,0" />
+                              </Grid>
+                            </Button>
+                            <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
+                              <ItemsControl.Styles>
+                                <Style Selector="StackPanel > ContentPresenter">
+                                  <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                </Style>
+                              </ItemsControl.Styles>
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                  <!-- 版本行统一高度，缺日期/大小的元信息行不塌陷 -->
-                                  <Border Classes="dl-res" MinHeight="64">
+                                  <Border Classes="dl-res" Height="64">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
-                                      <Border Classes="dl-tag dl-tag-source" VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding Entry.ReleaseType}" />
+                                      <Border Classes="dl-type-badge" Classes.release="{Binding IsRelease}" Classes.beta="{Binding IsBeta}" Classes.alpha="{Binding IsAlpha}" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding TypeLabel}" />
                                       </Border>
                                       <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                         <TextBlock Classes="dl-res-name" Text="{Binding Name}" />

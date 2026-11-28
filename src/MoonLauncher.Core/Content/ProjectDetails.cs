@@ -58,6 +58,8 @@ namespace MoonLauncher.Core.Content
 
         public string ReleaseType { get; set; }
 
+        public DateTimeOffset? PublishTime { get; set; }
+
         public List<string> GameVersions { get; private set; }
 
         public List<string> Loaders { get; private set; }

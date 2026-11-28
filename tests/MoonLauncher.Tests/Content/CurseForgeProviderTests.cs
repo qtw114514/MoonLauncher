@@ -58,6 +58,7 @@ namespace MoonLauncher.Tests.Content
             fake.PostResponses["https://api.curseforge.com/v1/mods/files"] = JNode.Parse(
                 "{\"data\":[{\"id\":22,\"modId\":7,\"fileName\":\"mod.jar\",\"displayName\":\"Mod 1.0\","
                 + "\"downloadUrl\":\"https://cf.test/mod.jar\",\"fileLength\":10,\"releaseType\":1,"
+                + "\"fileDate\":\"2024-03-04T05:06:07Z\","
                 + "\"hashes\":[{\"algo\":1,\"value\":\"abc\"}],\"gameVersions\":[\"1.20.1\",\"Forge\"]},"
                 + "{\"id\":33,\"modId\":8,\"fileName\":\"closed.jar\",\"downloadUrl\":null,"
                 + "\"fileLength\":5,\"releaseType\":3,\"hashes\":[],\"gameVersions\":[] }]}");
@@ -69,6 +70,8 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal("https://cf.test/mod.jar", map["22"].Url);
             Assert.Equal("abc", map["22"].Sha1);
             Assert.Equal("release", map["22"].ReleaseType);
+            Assert.Equal(new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero), map["22"].PublishTime);
+            Assert.Null(map["33"].PublishTime);
             Assert.Equal(new[] { "1.20.1" }, map["22"].GameVersions);
             Assert.Equal(new[] { "Forge" }, map["22"].Loaders);
 

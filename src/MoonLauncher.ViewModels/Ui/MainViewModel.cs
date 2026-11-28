@@ -514,9 +514,10 @@ namespace MoonLauncher.ViewModels.Ui
                 Content.CloseImportDialog();
             }
 
-            if (Content != null && Content.IsDetailDialogOpen)
+            // 页内详情同样响应返回：先回列表，而不是直接跳走
+            if (Content != null && Content.IsDetailsOpen)
             {
-                Content.CloseDetailDialog();
+                Content.CloseDetails();
             }
 
             if (More != null && More.IsCrashDialogOpen)

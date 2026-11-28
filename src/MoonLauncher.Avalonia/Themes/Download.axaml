@@ -547,7 +547,56 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- 详情折叠组 -->
+  <Style Selector="Button.dl-group-head">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="6,4" />
+  </Style>
+  <Style Selector="Button.dl-group-head:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.CardHover}" />
+  </Style>
+  <Style Selector="Path.dl-group-chevron">
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+  </Style>
+  <Style Selector="Path.dl-group-chevron.open">
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+  <Style Selector="Border.dl-type-badge">
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Badge}" />
+    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.dl-type-badge TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource FontSize.Micro}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.release">
+    <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeReleaseBackground}" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.release TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.beta">
+    <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeBetaBackground}" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.beta TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.alpha">
+    <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeAlphaBackground}" />
+  </Style>
+  <Style Selector="Border.dl-type-badge.alpha TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+  </Style>
+
   <!-- 资源行 -->
+  <Style Selector="ListBox.dl-list ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
   <Style Selector="Border.dl-res">
     <Setter Property="Padding" Value="11,11,12,12" />
     <Setter Property="CornerRadius" Value="12" />
@@ -557,6 +606,33 @@
     <Setter Property="Margin" Value="0,0,0,2" />
   </Style>
   <Style Selector="Border.dl-res:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.DlRowHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+  </Style>
+  <!-- 整行可点的资源行：与 Border.dl-res 同外观 -->
+  <Style Selector="Button.dl-res">
+    <Setter Property="Padding" Value="11,11,12,12" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-res:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.DlRowHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
   </Style>

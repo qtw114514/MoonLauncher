@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
@@ -98,7 +99,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task DetailsUseFiltersAndInstallUsesIndependentTarget()
+        public async Task DetailsUseLoaderFilterAndInstallUsesIndependentTarget()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             var file = new ProjectFileEntry
@@ -124,7 +125,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await harness.ViewModel.InstallSelectedAsync();
 
             Assert.Equal("sodium", provider.DetailsProjectId);
-            Assert.Equal("1.20.1", provider.FilesMcVersion);
+            Assert.Equal(string.Empty, provider.FilesMcVersion);
             Assert.Equal(VersionLoader.Fabric, provider.FilesLoader);
             ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
             Assert.Same(file, request.File);
@@ -194,7 +195,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task ListInstallResolvesFirstFileAndInstalls()
+        public async Task DetailInstallUsesLoaderFilterAndChosenRow()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
@@ -203,25 +204,30 @@ namespace MoonLauncher.Tests.ViewModels.Content
             };
             var harness = new Harness(provider);
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedGameVersion = harness.ViewModel.GameVersions[1];
+            harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
             string toast = null;
             bool drawerOpened = false;
             harness.ViewModel.ToastRequested = message => toast = message;
             harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+            provider.Results = new List<SearchHit> { hit };
+            await harness.ViewModel.SearchAsync();
 
-            await harness.ViewModel.InstallHitAsync(hit);
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
             ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
             Assert.Equal("sodium.jar", request.File.FileName);
             Assert.Equal("target-1", request.VersionId);
             Assert.Contains("Sodium", toast);
             Assert.True(drawerOpened);
-            Assert.Equal("1.20.1", provider.FilesMcVersion);
+            Assert.Equal(string.Empty, provider.FilesMcVersion);
             Assert.Equal(VersionLoader.Fabric, provider.FilesLoader);
         }
 
         [Fact]
-        public async Task ModpackInstallWithoutTargetReachesInstaller()
+        public async Task ModpackDetailInstallWithoutTargetReachesInstaller()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
@@ -235,9 +241,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Cool Pack" };
 
             Assert.Null(harness.ViewModel.SelectedTarget);
-            Assert.True(harness.ViewModel.InstallHitCommand.CanExecute(hit));
-
-            await harness.ViewModel.InstallHitAsync(hit);
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
             ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
             Assert.Equal(ContentProjectType.Modpack, request.Type);
@@ -246,7 +251,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task ModpackInstallWithoutTargetIgnoresUiLoaderFilter()
+        public async Task ModpackDetailsIgnoreUiLoaderFilter()
         {
             var provider = new FakeProvider(ContentSource.CurseForge);
             provider.Files = new List<ProjectFileEntry>
@@ -257,41 +262,38 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.Targets.Result.Clear();
             harness.ViewModel.RefreshTargets();
             harness.ViewModel.SelectSection(ContentSection.Modpack);
-            // 筛选条停在 Fabric：Forge 整合包按它过滤会被滤成空列表
+            // 筛选条停在 Fabric：Forge 整合包按它过滤会没有版本可装
             harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
             var hit = new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" };
 
-            await harness.ViewModel.InstallHitAsync(hit);
+            await harness.ViewModel.OpenDetailsAsync(hit);
 
             Assert.Equal(string.Empty, provider.FilesMcVersion);
             Assert.Equal(VersionLoader.Vanilla, provider.FilesLoader);
-            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
-            Assert.Equal(ContentProjectType.Modpack, request.Type);
-            Assert.True(request.CreateInstanceIfMissing);
+            Assert.True(harness.ViewModel.HasDetailGroups);
         }
 
         [Fact]
-        public async Task ModpackInstallWithInstalledInstancesIgnoresSelectedTarget()
+        public async Task DetailGroupsPinCurrentInstanceGroup()
         {
             var provider = new FakeProvider(ContentSource.CurseForge);
             provider.Files = new List<ProjectFileEntry>
             {
-                new ProjectFileEntry { FileName = "pack.zip", DisplayName = "Souls of Lunareth", Url = "https://example.com/pack.zip", Size = 100 },
+                FileEntry("pack-forge.zip", "Forge 版", "1.20.1", "forge"),
+                FileEntry("pack-fabric.zip", "Fabric 版", "1.20.1", "fabric"),
+                FileEntry("pack-fabric-new.zip", "Fabric 新版", "1.21.1", "fabric"),
             };
             var harness = new Harness(provider);
             harness.ViewModel.SelectSection(ContentSection.Modpack);
-            var hit = new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" };
+            // 当前实例是 target-1（Fabric 1.20.1），对应组应置顶，即使列表顺序靠后
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
 
-            // FakeTargetService 有两个实例，SelectedTarget 已被自动赋值；整合包分区必须忽略它
-            Assert.NotNull(harness.ViewModel.SelectedTarget);
-            await harness.ViewModel.InstallHitAsync(hit);
+            await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" });
 
-            Assert.Equal(string.Empty, provider.FilesMcVersion);
-            Assert.Equal(VersionLoader.Vanilla, provider.FilesLoader);
-            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
-            Assert.Equal(ContentProjectType.Modpack, request.Type);
-            Assert.Null(request.VersionId);
-            Assert.True(request.CreateInstanceIfMissing);
+            Assert.Equal(3, harness.ViewModel.DetailGroups.Count);
+            Assert.Equal(VersionLoader.Fabric, harness.ViewModel.DetailGroups[0].Loader);
+            Assert.Equal("1.20.1", harness.ViewModel.DetailGroups[0].McVersion);
+            Assert.Equal("Fabric 版", harness.ViewModel.DetailGroups[0].Items[0].Name);
         }
 
         [Fact]
@@ -382,22 +384,73 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.RefreshTargets();
             harness.ViewModel.SelectSection(ContentSection.Modpack);
             int canExecuteChanges = 0;
-            harness.ViewModel.InstallHitCommand.CanExecuteChanged += (sender, args) => canExecuteChanges++;
-            var hitA = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "Pack A" };
-            var hitB = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "b", Name = "Pack B" };
+            harness.ViewModel.InstallVersionItemCommand.CanExecuteChanged += (sender, args) => canExecuteChanges++;
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "Pack A" };
 
-            await harness.ViewModel.InstallHitAsync(hitA);
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
+            await harness.ViewModel.InstallVersionItemAsync(item);
             await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
 
-            // IsInstalling 复位必须通知 InstallHitCommand，否则按钮永久禁用
+            // IsInstalling 复位必须通知安装命令，否则按钮永久禁用
             Assert.True(canExecuteChanges >= 2);
-            Assert.True(harness.ViewModel.InstallHitCommand.CanExecute(hitB));
+            Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
 
-            await harness.ViewModel.InstallHitAsync(hitB);
+            await harness.ViewModel.InstallVersionItemAsync(item);
             await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
 
             Assert.Equal(2, harness.Installer.Requests.Count);
             Assert.All(harness.Installer.Requests, r => Assert.True(r.CreateInstanceIfMissing));
+        }
+
+        [Fact]
+        public async Task InstallVersionItemDisabledWhileInstalling()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.mrpack", DisplayName = "Pack", Url = "https://example.com/p.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+            VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Gate = gate;
+
+            Task install = harness.ViewModel.InstallVersionItemAsync(item);
+
+            Assert.True(harness.ViewModel.IsInstalling);
+            Assert.False(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
+
+            gate.SetResult(true);
+            await install;
+
+            Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
+            Assert.Single(harness.Installer.Requests);
+        }
+
+        [Fact]
+        public async Task DetailVersionRowInstallsChosenFile()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                FileEntry("pack-2.0.mrpack", "Pack 2.0", "1.20.1", "fabric"),
+                FileEntry("pack-1.0.mrpack", "Pack 1.0", "1.19.4", "forge"),
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+
+            // 选非默认组（Forge 1.19.4）的一行，验证安装的就是那一版
+            VersionPickerItem chosen = harness.ViewModel.DetailGroups[1].Items[0];
+            await harness.ViewModel.InstallVersionItemAsync(chosen);
+
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Same(provider.Files[1], request.File);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.True(request.CreateInstanceIfMissing);
         }
 
         private static async Task WaitUntilAsync(Func<bool> condition)
@@ -433,73 +486,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task ModpackInstallWithMultipleFilesOpensVersionPicker()
-        {
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            provider.Files = new List<ProjectFileEntry>
-            {
-                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
-                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
-            };
-            var harness = new Harness(provider);
-            harness.ViewModel.SelectSection(ContentSection.Modpack);
-            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" };
-
-            await harness.ViewModel.InstallHitAsync(hit);
-
-            Assert.True(harness.ViewModel.IsVersionPickerDialogOpen);
-            Assert.False(harness.ViewModel.IsPickerLoading);
-            Assert.False(harness.ViewModel.HasPickerError);
-            Assert.Equal(2, harness.ViewModel.PickerFiles.Count);
-            Assert.Same(provider.Files[0], harness.ViewModel.PickerSelectedFile.Entry);
-            Assert.Empty(harness.Installer.Requests);
-        }
-
-        [Fact]
-        public async Task ConfirmVersionPickerInstallsChosenVersion()
-        {
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            provider.Files = new List<ProjectFileEntry>
-            {
-                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
-                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
-            };
-            var harness = new Harness(provider);
-            harness.ViewModel.SelectSection(ContentSection.Modpack);
-            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
-
-            harness.ViewModel.PickerSelectedFile = harness.ViewModel.PickerFiles[1];
-            await harness.ViewModel.ConfirmVersionPickerAsync();
-
-            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
-            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
-            Assert.Same(provider.Files[1], request.File);
-            Assert.Equal(ContentProjectType.Modpack, request.Type);
-            Assert.True(request.CreateInstanceIfMissing);
-        }
-
-        [Fact]
-        public async Task CancelVersionPickerSkipsInstall()
-        {
-            var provider = new FakeProvider(ContentSource.Modrinth);
-            provider.Files = new List<ProjectFileEntry>
-            {
-                new ProjectFileEntry { FileName = "pack-2.0.mrpack", DisplayName = "Pack 2.0", Url = "https://example.com/2.mrpack", Size = 200 },
-                new ProjectFileEntry { FileName = "pack-1.0.mrpack", DisplayName = "Pack 1.0", Url = "https://example.com/1.mrpack", Size = 100 },
-            };
-            var harness = new Harness(provider);
-            harness.ViewModel.SelectSection(ContentSection.Modpack);
-            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
-            Assert.True(harness.ViewModel.IsVersionPickerDialogOpen);
-
-            harness.ViewModel.CancelVersionPickerCommand.Execute(null);
-
-            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
-            Assert.Empty(harness.Installer.Requests);
-        }
-
-        [Fact]
-        public async Task SingleFileModpackSkipsVersionPicker()
+        public async Task InstallFailureRetryReissuesSameFile()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
@@ -508,31 +495,63 @@ namespace MoonLauncher.Tests.ViewModels.Content
             };
             var harness = new Harness(provider);
             harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" };
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
+            harness.Installer.FirstError = new InvalidOperationException("下载失败：pack.mrpack");
+            harness.Dialogs.RetryResult = true;
 
-            await harness.ViewModel.InstallHitAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+            await harness.ViewModel.InstallVersionItemAsync(item);
 
-            Assert.False(harness.ViewModel.IsVersionPickerDialogOpen);
-            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
-            Assert.Same(provider.Files[0], request.File);
+            Assert.Equal(2, harness.Installer.Requests.Count);
+            Assert.Same(provider.Files[0], harness.Installer.Requests[1].File);
+            Assert.True(harness.Installer.Requests[1].CreateInstanceIfMissing);
+            Assert.False(harness.ViewModel.IsInstalling);
         }
 
         [Fact]
-        public async Task ModInstallWithoutTargetStaysDisabled()
+        public async Task InstallFailureMessageIncludesInnermostCause()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.mrpack", DisplayName = "Pack", Url = "https://example.com/p.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+            harness.Installer.FirstError = new InvalidOperationException(
+                "下载失败：pack.mrpack",
+                new IOException("所有下载源都不可用", new System.Net.Http.HttpRequestException("TLS EOF")));
+            harness.Dialogs.RetryResult = false;
+
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
+
+            Assert.NotNull(harness.Dialogs.LastRetryMessage);
+            Assert.Contains("下载失败：pack.mrpack", harness.Dialogs.LastRetryMessage);
+            Assert.Contains("TLS EOF", harness.Dialogs.LastRetryMessage);
+        }
+
+        [Fact]
+        public async Task ModInstallWithoutTargetShowsSelectTargetError()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium", Url = "https://example.com/sodium.jar", Size = 100 },
+            };
             var harness = new Harness(provider);
             harness.Targets.Result.Clear();
             harness.ViewModel.RefreshTargets();
             harness.ViewModel.SelectSection(ContentSection.Mod);
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
 
-            Assert.False(harness.ViewModel.InstallHitCommand.CanExecute(hit));
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
-            await harness.ViewModel.InstallHitAsync(hit);
-
+            Assert.Equal(MoonLauncher.Core.Localization.L.ContentUi.SelectTarget, harness.Dialogs.LastMessage);
             Assert.Empty(harness.Installer.Requests);
         }
-
         [Fact]
         public async Task InstallThroughTasksRegistersCompletedTask()
         {
@@ -546,7 +565,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
 
-            await harness.ViewModel.InstallHitAsync(hit);
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
             TaskSnapshot snapshot = null;
             for (int i = 0; i < 200; i++)
@@ -648,10 +668,24 @@ namespace MoonLauncher.Tests.ViewModels.Content
             return new SearchHit { Source = source, ProjectId = id, Name = name, Downloads = downloads };
         }
 
+        private static ProjectFileEntry FileEntry(string fileName, string displayName, string mcVersion, string loader)
+        {
+            var entry = new ProjectFileEntry
+            {
+                FileName = fileName,
+                DisplayName = displayName,
+                Url = "https://example.com/" + fileName,
+                Size = 100,
+            };
+            entry.GameVersions.Add(mcVersion);
+            entry.Loaders.Add(loader);
+            return entry;
+        }
+
 
 
         [Fact]
-        public async Task OpenDetailDialogSelectsResultAndCloses()
+        public async Task OpenDetailsShowsDetailViewAndCloseKeepsResults()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             var hit = new SearchHit
@@ -667,19 +701,23 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var harness = new Harness(provider);
             ContentTarget target = harness.Targets.ListTargets()[0];
             harness.ViewModel.SelectedTarget = target;
+            harness.ViewModel.SearchText = "sodium";
             await harness.ViewModel.SearchAsync();
             var row = harness.ViewModel.Results[0];
 
-            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
+            harness.ViewModel.OpenDetailsCommand.Execute(row);
 
-            Assert.True(harness.ViewModel.IsDetailDialogOpen);
+            Assert.True(harness.ViewModel.IsDetailsOpen);
             Assert.Same(row, harness.ViewModel.SelectedResult);
             Assert.Same(hit, harness.ViewModel.SelectedResult.Hit);
             Assert.Contains(target.McVersion, harness.ViewModel.DetailNoteText);
 
-            harness.ViewModel.CloseDetailDialogCommand.Execute(null);
+            harness.ViewModel.CloseDetailsCommand.Execute(null);
 
-            Assert.False(harness.ViewModel.IsDetailDialogOpen);
+            Assert.False(harness.ViewModel.IsDetailsOpen);
+            // 返回不丢搜索状态
+            Assert.Equal("sodium", harness.ViewModel.SearchText);
+            Assert.Same(row, harness.ViewModel.Results[0]);
         }
 
         [Fact]
@@ -737,6 +775,10 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var provider = new FakeProvider(ContentSource.Modrinth);
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
             provider.Results = new List<SearchHit> { hit };
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium", Url = "https://example.com/sodium.jar", Size = 100 },
+            };
             var harness = new Harness(provider);
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
             string toast = null;
@@ -744,16 +786,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.ToastRequested = message => toast = message;
             harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
             await harness.ViewModel.SearchAsync();
-            var row = harness.ViewModel.Results[0];
-            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
-            await Task.Delay(30);
 
-            harness.ViewModel.InstallDetailCommand.Execute(null);
-            await Task.Delay(30);
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
             Assert.Contains("Sodium", toast);
             Assert.True(drawerOpened);
-            Assert.False(harness.ViewModel.IsDetailDialogOpen);
         }
 
         [Fact]
@@ -823,7 +861,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var changed = new List<string>();
             harness.ViewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
 
-            harness.ViewModel.OpenDetailDialogCommand.Execute(row);
+            Task pending = harness.ViewModel.OpenDetailsAsync(row.Hit);
             gate.SetResult(new byte[] { 7 });
             for (int i = 0; i < 200 && !harness.ViewModel.HasDetailsIcon; i++)
             {
@@ -1097,12 +1135,26 @@ namespace MoonLauncher.Tests.ViewModels.Content
         private sealed class FakeInstaller : IContentInstaller
         {
             public readonly List<ContentInstallRequest> Requests = new List<ContentInstallRequest>();
+            public TaskCompletionSource<bool> Gate;
+            public Exception FirstError;
 
-            public Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            public async Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 Requests.Add(request);
+                if (FirstError != null)
+                {
+                    Exception error = FirstError;
+                    FirstError = null;
+                    throw error;
+                }
+
+                if (Gate != null)
+                {
+                    await Gate.Task;
+                }
+
                 progress.Report(1.0);
-                return Task.FromResult("installed");
+                return "installed";
             }
         }
 
@@ -1197,12 +1249,20 @@ namespace MoonLauncher.Tests.ViewModels.Content
         private sealed class FakeDialogs : IDialogService
         {
             public string LastMessage { get; private set; }
+            public string LastRetryMessage { get; private set; }
             public bool ConfirmResult { get; set; }
+            public bool RetryResult { get; set; }
 
             public Task ShowMessageAsync(string title, string message)
             {
                 LastMessage = message;
                 return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+            {
+                LastRetryMessage = message;
+                return Task.FromResult(RetryResult);
             }
 
             public Task<bool> ShowConfirmAsync(string title, string message)

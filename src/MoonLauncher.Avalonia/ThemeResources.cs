@@ -45,6 +45,9 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.Danger", ThemeTokens.ColorDanger);
             AddBrush(r, "Brush.Success", ThemeTokens.ColorSuccess);
             AddBrush(r, "Brush.Warning", ThemeTokens.ColorWarning);
+            AddBrush(r, "Brush.TypeBadgeReleaseBackground", ThemeTokens.ColorTypeBadgeReleaseBackground);
+            AddBrush(r, "Brush.TypeBadgeBetaBackground", ThemeTokens.ColorTypeBadgeBetaBackground);
+            AddBrush(r, "Brush.TypeBadgeAlphaBackground", ThemeTokens.ColorTypeBadgeAlphaBackground);
             AddBrush(r, "Brush.Selection", ThemeTokens.ColorSelection);
             AddBrush(r, "Brush.FocusHalo", ThemeTokens.ColorFocusHalo);
             AddBrush(r, "Brush.InputFocusHalo", ThemeTokens.ColorInputFocusHalo);

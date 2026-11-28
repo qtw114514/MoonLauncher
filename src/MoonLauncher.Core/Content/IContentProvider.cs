@@ -9,9 +9,9 @@ namespace MoonLauncher.Core.Content
     {
         ContentSource Source { get; }
 
-        Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, CancellationToken cancellationToken);
+        Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken);
 
-        Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, CancellationToken cancellationToken);
+        Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken);
 
         Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken);
 
