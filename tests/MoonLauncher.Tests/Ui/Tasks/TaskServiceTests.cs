@@ -12,7 +12,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task ReportedProgressAndSpeedReachCompletedSnapshot()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var reported = Signal();
             var release = Signal();
             int changed = 0;
@@ -48,7 +48,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task PauseBlocksCheckpointUntilResume()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var entered = Signal();
             var continueWork = Signal();
             var passedCheckpoint = Signal();
@@ -78,7 +78,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task NonPausableTaskRejectsPause()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var gate = Signal();
 
             string id = service.Start("Install", async context => await gate.Task, null, false);
@@ -94,7 +94,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task CancelWakesPausedWorkAndMarksCancelled()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var entered = Signal();
             var continueWork = Signal();
 
@@ -119,7 +119,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task FailedTaskRetriesSameWorkWithANewAttempt()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             int calls = 0;
             string id = service.Start("Retry", context =>
             {
@@ -149,7 +149,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task ClearEndedKeepsRunningTasks()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var release = Signal();
             string runningId = service.Start("Running", async context =>
             {
@@ -173,7 +173,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
         [Fact]
         public async Task ConcurrentWorkersAndReadersKeepSnapshotsConsistent()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var ids = new string[4];
             int changed = 0;
             service.Changed += (sender, args) => Interlocked.Increment(ref changed);
@@ -220,6 +220,58 @@ namespace MoonLauncher.Tests.Ui.Tasks
             Assert.Equal(4, service.GetHistory().Count);
             Assert.Empty(service.GetActiveTasks());
             Assert.True(changed >= 800);
+        }
+
+        [Fact]
+        public async Task QueuedTasksHonorLimitPauseResumeCancelAndStartAfterFailure()
+        {
+            string settingsPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ml-tasks-" + Guid.NewGuid().ToString("N") + ".json");
+            var settings = new MoonLauncher.Core.Settings.Settings(settingsPath);
+            settings.Set("download.maxTasks", 1);
+            var release = Signal();
+            try
+            {
+                var service = new TaskService(settings);
+                var entered = Signal();
+                string firstId = service.Start("First", async context =>
+                {
+                    entered.TrySetResult(true);
+                    await release.Task;
+                    throw new InvalidOperationException("stop");
+                });
+                await entered.Task;
+                bool thirdRan = false;
+                string secondId = service.Start("Second", context => Task.CompletedTask);
+                string thirdId = service.Start("Third", context =>
+                {
+                    thirdRan = true;
+                    return Task.CompletedTask;
+                });
+
+                Assert.Equal(TaskState.Queued, service.GetTasks().First(task => task.Id == secondId).State);
+                Assert.True(service.Pause(secondId));
+                Assert.Equal(TaskState.Paused, service.GetTasks().First(task => task.Id == secondId).State);
+                Assert.True(service.Resume(secondId));
+                Assert.Equal(TaskState.Queued, service.GetTasks().First(task => task.Id == secondId).State);
+                Assert.True(service.Cancel(thirdId));
+                Assert.Equal(TaskState.Cancelled, service.GetTasks().First(task => task.Id == thirdId).State);
+                Assert.False(service.Cancel(thirdId));
+
+                release.TrySetResult(true);
+                await WaitForState(service, firstId, TaskState.Failed);
+                await WaitForState(service, secondId, TaskState.Completed);
+                Assert.False(thirdRan);
+                Assert.Equal(3, service.GetHistory().Count);
+            }
+            finally
+            {
+                release.TrySetResult(true);
+                settings.SaveNow();
+                if (System.IO.File.Exists(settingsPath))
+                {
+                    System.IO.File.Delete(settingsPath);
+                }
+            }
         }
 
         private static TaskCompletionSource<bool> Signal()

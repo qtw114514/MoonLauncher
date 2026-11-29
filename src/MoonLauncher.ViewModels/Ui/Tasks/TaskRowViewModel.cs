@@ -108,6 +108,8 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
                 {
                     case TaskState.Running:
                         return L.Tasks.StatusRunning;
+                    case TaskState.Queued:
+                        return L.Tasks.StatusQueued;
                     case TaskState.Paused:
                         return L.Tasks.StatusPaused;
                     case TaskState.Completed:
@@ -124,7 +126,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 
         public bool CanPause
         {
-            get { return _snapshot.CanPause && State == TaskState.Running && !_snapshot.IsCancellationRequested; }
+            get { return _snapshot.CanPause && (State == TaskState.Running || State == TaskState.Queued) && !_snapshot.IsCancellationRequested; }
         }
 
         public bool CanResume

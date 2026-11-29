@@ -9,6 +9,19 @@ namespace MoonLauncher.Core.Ui.Tasks
     {
         private readonly object _gate = new object();
         private readonly List<TaskEntry> _entries = new List<TaskEntry>();
+        private readonly List<TaskEntry> _queue = new List<TaskEntry>();
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
+        private int _runningCount;
+
+        public TaskService()
+            : this(new MoonLauncher.Core.Settings.Settings())
+        {
+        }
+
+        public TaskService(MoonLauncher.Core.Settings.Settings settings)
+        {
+            _settings = settings;
+        }
 
         public event EventHandler Changed;
 
@@ -52,43 +65,54 @@ namespace MoonLauncher.Core.Ui.Tasks
             DateTime now = DateTime.UtcNow;
             var entry = new TaskEntry(id, title, detail ?? string.Empty, work, now, pausable);
             entry.Control = new TaskWorkContext(this, id, entry.Attempt);
+            List<TaskEntry> scheduled;
             lock (_gate)
             {
                 _entries.Insert(0, entry);
+                _queue.Add(entry);
+                scheduled = ScheduleLocked();
             }
 
             NotifyChanged();
-            StartWork(entry, entry.Control);
+            Launch(scheduled);
             return id;
         }
 
         public bool Pause(string taskId)
         {
-            TaskWorkContext control;
+            List<TaskEntry> scheduled = null;
             lock (_gate)
             {
                 TaskEntry entry = Find(taskId);
                 if (entry == null
-                    || entry.State != TaskState.Running
+                    || (entry.State != TaskState.Running && entry.State != TaskState.Queued)
                     || entry.IsCancellationRequested
                     || !entry.CanPause)
                 {
                     return false;
                 }
 
+                if (entry.HasSlot)
+                {
+                    entry.HasSlot = false;
+                    _runningCount--;
+                    _queue.Add(entry);
+                    scheduled = ScheduleLocked();
+                }
+
                 entry.State = TaskState.Paused;
                 entry.SpeedBytesPerSecond = 0;
-                control = entry.Control;
-                control.Pause();
+                entry.Control.Pause();
             }
 
             NotifyChanged();
+            Launch(scheduled);
             return true;
         }
 
         public bool Resume(string taskId)
         {
-            TaskWorkContext control;
+            List<TaskEntry> scheduled;
             lock (_gate)
             {
                 TaskEntry entry = Find(taskId);
@@ -99,18 +123,19 @@ namespace MoonLauncher.Core.Ui.Tasks
                     return false;
                 }
 
-                entry.State = TaskState.Running;
-                control = entry.Control;
-                control.Resume();
+                entry.State = TaskState.Queued;
+                scheduled = ScheduleLocked();
             }
 
             NotifyChanged();
+            Launch(scheduled);
             return true;
         }
 
         public bool Cancel(string taskId)
         {
             TaskWorkContext control;
+            bool dispose = false;
             lock (_gate)
             {
                 TaskEntry entry = Find(taskId);
@@ -122,11 +147,24 @@ namespace MoonLauncher.Core.Ui.Tasks
                 entry.IsCancellationRequested = true;
                 entry.SpeedBytesPerSecond = 0;
                 control = entry.Control;
+                if (!entry.IsExecuting)
+                {
+                    _queue.Remove(entry);
+                    entry.State = TaskState.Cancelled;
+                    entry.Detail = L.Tasks.CancelledDetail;
+                    entry.Error = null;
+                    entry.FinishedAt = DateTime.UtcNow;
+                    dispose = true;
+                }
             }
 
             try
             {
                 control.Cancel();
+                if (dispose)
+                {
+                    control.Dispose();
+                }
             }
             catch (ObjectDisposedException)
             {
@@ -139,11 +177,10 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         public bool Retry(string taskId)
         {
-            TaskEntry entry;
-            TaskWorkContext control;
+            List<TaskEntry> scheduled;
             lock (_gate)
             {
-                entry = Find(taskId);
+                TaskEntry entry = Find(taskId);
                 if (entry == null
                     || (entry.State != TaskState.Failed && entry.State != TaskState.Cancelled))
                 {
@@ -151,20 +188,23 @@ namespace MoonLauncher.Core.Ui.Tasks
                 }
 
                 entry.Attempt++;
-                entry.State = TaskState.Running;
+                entry.State = TaskState.Queued;
                 entry.Detail = L.Tasks.Retrying;
                 entry.Progress = 0;
                 entry.SpeedBytesPerSecond = 0;
                 entry.Error = null;
                 entry.IsCancellationRequested = false;
+                entry.IsExecuting = false;
+                entry.HasSlot = false;
                 entry.StartedAt = DateTime.UtcNow;
                 entry.FinishedAt = null;
-                control = new TaskWorkContext(this, entry.Id, entry.Attempt);
-                entry.Control = control;
+                entry.Control = new TaskWorkContext(this, entry.Id, entry.Attempt);
+                _queue.Add(entry);
+                scheduled = ScheduleLocked();
             }
 
             NotifyChanged();
-            StartWork(entry, control);
+            Launch(scheduled);
             return true;
         }
 
@@ -226,9 +266,65 @@ namespace MoonLauncher.Core.Ui.Tasks
             NotifyChanged();
         }
 
-        private void StartWork(TaskEntry entry, TaskWorkContext control)
+        private List<TaskEntry> ScheduleLocked()
         {
-            Task.Run(() => RunAsync(entry, control));
+            var scheduled = new List<TaskEntry>();
+            int maxTasks = _settings == null ? 3 : _settings.GetInt("download.maxTasks", 3);
+            maxTasks = Math.Max(1, Math.Min(8, maxTasks));
+            int index = 0;
+            while (_runningCount < maxTasks && index < _queue.Count)
+            {
+                TaskEntry entry = _queue[index];
+                if (entry.State != TaskState.Queued)
+                {
+                    index++;
+                    continue;
+                }
+
+                _queue.RemoveAt(index);
+                entry.State = TaskState.Running;
+                entry.HasSlot = true;
+                if (!entry.IsExecuting)
+                {
+                    entry.StartedAt = DateTime.UtcNow;
+                }
+
+                _runningCount++;
+                scheduled.Add(entry);
+            }
+
+            return scheduled;
+        }
+
+        private void Launch(List<TaskEntry> entries)
+        {
+            if (entries == null)
+            {
+                return;
+            }
+
+            foreach (TaskEntry entry in entries)
+            {
+                TaskWorkContext control;
+                lock (_gate)
+                {
+                    if (entry.State != TaskState.Running)
+                    {
+                        continue;
+                    }
+
+                    entry.Control.Resume();
+                    if (entry.IsExecuting)
+                    {
+                        continue;
+                    }
+
+                    entry.IsExecuting = true;
+                    control = entry.Control;
+                }
+
+                Task.Run(() => RunAsync(entry, control));
+            }
         }
 
         private async Task RunAsync(TaskEntry entry, TaskWorkContext control)
@@ -255,6 +351,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         private void Finish(TaskEntry entry, TaskWorkContext control, TaskState state, Exception error)
         {
+            List<TaskEntry> scheduled;
             lock (_gate)
             {
                 if (!ReferenceEquals(entry.Control, control) || !IsActive(entry.State))
@@ -267,6 +364,13 @@ namespace MoonLauncher.Core.Ui.Tasks
                     state = TaskState.Cancelled;
                 }
 
+                if (entry.HasSlot)
+                {
+                    entry.HasSlot = false;
+                    _runningCount--;
+                }
+
+                _queue.Remove(entry);
                 entry.State = state;
                 entry.SpeedBytesPerSecond = 0;
                 entry.FinishedAt = DateTime.UtcNow;
@@ -290,9 +394,12 @@ namespace MoonLauncher.Core.Ui.Tasks
 
                     entry.Detail = entry.Error;
                 }
+
+                scheduled = ScheduleLocked();
             }
 
             NotifyChanged();
+            Launch(scheduled);
         }
 
         private TaskEntry Find(string taskId)
@@ -355,7 +462,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         private static bool IsActive(TaskState state)
         {
-            return state == TaskState.Running || state == TaskState.Paused;
+            return state == TaskState.Running || state == TaskState.Paused || state == TaskState.Queued;
         }
 
         private enum TaskSelection
@@ -374,7 +481,7 @@ namespace MoonLauncher.Core.Ui.Tasks
                 Title = title;
                 Detail = detail;
                 Work = work;
-                State = TaskState.Running;
+                State = TaskState.Queued;
                 Attempt = 1;
                 CreatedAt = now;
                 StartedAt = now;
@@ -402,6 +509,10 @@ namespace MoonLauncher.Core.Ui.Tasks
             public bool IsCancellationRequested { get; set; }
 
             public bool CanPause { get; set; }
+
+            public bool IsExecuting { get; set; }
+
+            public bool HasSlot { get; set; }
 
             public int Attempt { get; set; }
 

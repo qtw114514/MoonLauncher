@@ -62,7 +62,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
         public bool IsActive
         {
-            get { return State == TaskState.Running || State == TaskState.Paused; }
+            get { return State == TaskState.Running || State == TaskState.Queued || State == TaskState.Paused; }
         }
     }
 }
