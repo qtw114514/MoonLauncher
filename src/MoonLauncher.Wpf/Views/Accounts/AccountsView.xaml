@@ -102,13 +102,6 @@
                                FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"
                                Foreground="{StaticResource Brush.TextPrimary}"
                                Margin="{StaticResource Thickness.BlockBottom}" />
-                    <StackPanel Visibility="{Binding ShowMicrosoftGuide, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Text="{Binding MicrosoftGuideText}"
-                                   FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
-                                   Foreground="{StaticResource Brush.TextSecondary}"
-                                   TextWrapping="Wrap"
-                                   Margin="{StaticResource Thickness.BlockBottom}" />
-                    </StackPanel>
                     <StackPanel Visibility="{Binding IsWaitingDeviceCode, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="{Binding DeviceCodeTitleLabel}"
                                    FontSize="{x:Static vmui:ThemeTokens.FontSizeBody}"

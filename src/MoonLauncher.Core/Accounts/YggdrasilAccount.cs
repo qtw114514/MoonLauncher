@@ -37,7 +37,7 @@ namespace MoonLauncher.Core.Accounts
             return new Session(this);
         }
 
-        private sealed class Session : IGameSession
+        private sealed class Session : IGameSession, IAuthServerSession
         {
             private readonly YggdrasilAccount _account;
 
@@ -71,6 +71,11 @@ namespace MoonLauncher.Core.Accounts
             public string Xuid
             {
                 get { return null; }
+            }
+
+            public string AuthServerUrl
+            {
+                get { return _account.BaseUrl; }
             }
         }
     }

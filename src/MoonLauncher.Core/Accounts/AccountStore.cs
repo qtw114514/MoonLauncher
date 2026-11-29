@@ -412,6 +412,12 @@ namespace MoonLauncher.Core.Accounts
                 return node;
             }
 
+            var offline = account as OfflineAccount;
+            if (offline != null && !string.IsNullOrEmpty(offline.Skin))
+            {
+                node["skin"] = JNode.CreateString(offline.Skin);
+            }
+
             return node;
         }
 
@@ -455,6 +461,7 @@ namespace MoonLauncher.Core.Accounts
                 case "offline":
                     var offline = new OfflineAccount(userName);
                     offline.Id = id;
+                    offline.Skin = AuthErrors.Str(node["skin"]);
                     return offline;
                 default:
                     return null;

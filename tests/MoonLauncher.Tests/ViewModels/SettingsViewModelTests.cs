@@ -65,23 +65,11 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void ClientIdUsesAccountServiceKey()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var viewModel = CreateViewModel(settings);
-
-            viewModel.MicrosoftClientId = "abc";
-
-            Assert.Equal("abc", settings.GetString(Core.Accounts.AccountService.MicrosoftClientIdKey, string.Empty));
-        }
-
-
-        [Fact]
         public void AccountCardRefreshesAfterSwitch()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
             var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
-            var service = new AccountService(store, settings);
+            var service = new AccountService(store);
             store.Add(new OfflineAccount("Steve"));
             store.Add(new OfflineAccount("Alex"));
             var viewModel = CreateViewModel(settings, service);

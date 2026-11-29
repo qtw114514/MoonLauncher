@@ -21,21 +21,23 @@ namespace MoonLauncher.ViewModels.Accounts
         private readonly IAvatarService _avatarService;
         private readonly IImageDecoder _imageDecoder;
         private readonly IShellService _shell;
+        private readonly IClipboardService _clipboard;
         private readonly IDialogService _dialogs;
 
         private List<AccountRow> _accountsList = new List<AccountRow>();
         private AccountRow _selectedAccount;
         private bool _syncingSelection;
         private string _offlineName = string.Empty;
-        private string _yggdrasilBaseUrl = string.Empty;
+        // LittleSkin 是国内最常用的外置登录服，默认值降低上手成本，用户仍可改
+        private string _yggdrasilBaseUrl = "https://littleskin.cn/api/yggdrasil";
         private string _yggdrasilUserName = string.Empty;
         private string _yggdrasilPassword = string.Empty;
-        private bool _showMicrosoftGuide;
         private bool _isWaitingDeviceCode;
         private DeviceCode _activeDeviceCode;
         private string _microsoftStatusText = string.Empty;
         private string _statusText;
         private CancellationTokenSource _loginCts;
+        private CancellationTokenSource _yggdrasilCts;
         private bool _isManagerDialogOpen;
         private bool _isAddDialogOpen;
         private string _addKind = AddKindOffline;
@@ -51,6 +53,7 @@ namespace MoonLauncher.ViewModels.Accounts
             IAvatarService avatarService,
             IImageDecoder imageDecoder,
             IShellService shell,
+            IClipboardService clipboard,
             IDialogService dialogs)
             : base(dispatcher)
         {
@@ -84,6 +87,11 @@ namespace MoonLauncher.ViewModels.Accounts
                 throw new ArgumentNullException("shell");
             }
 
+            if (clipboard == null)
+            {
+                throw new ArgumentNullException("clipboard");
+            }
+
             if (dialogs == null)
             {
                 throw new ArgumentNullException("dialogs");
@@ -95,6 +103,7 @@ namespace MoonLauncher.ViewModels.Accounts
             _avatarService = avatarService;
             _imageDecoder = imageDecoder;
             _shell = shell;
+            _clipboard = clipboard;
             _dialogs = dialogs;
 
             DeleteAccountCommand = new AsyncRelayCommand(parameter => DeleteAccountAsync((AccountRow)parameter), null);
@@ -102,17 +111,19 @@ namespace MoonLauncher.ViewModels.Accounts
             AddMicrosoftCommand = new AsyncRelayCommand(AddMicrosoftAsync, () => !_isWaitingDeviceCode);
             CancelMicrosoftCommand = new RelayCommand(CancelMicrosoftLogin, () => _isWaitingDeviceCode);
             OpenVerificationCommand = new RelayCommand(OpenVerificationPage, () => _activeDeviceCode != null);
+            CopyUserCodeCommand = new RelayCommand(CopyUserCode, () => _activeDeviceCode != null);
             AddYggdrasilCommand = new AsyncRelayCommand(AddYggdrasilAsync, null);
             OpenManagerCommand = new RelayCommand(OpenManager, null);
             CloseManagerCommand = new RelayCommand(CloseManagerDialog, null);
             OpenAddDialogCommand = new RelayCommand(OpenAddDialog, null);
             CloseAddDialogCommand = new RelayCommand(CloseAddDialog, null);
-            SelectAddKindCommand = new RelayCommand(parameter => SelectAddKind(parameter as string), null);
+            SelectAddKindCommand = new RelayCommand(parameter => SelectAddKind(parameter as string), parameter => !_isWaitingDeviceCode);
             ConfirmAddCommand = new AsyncRelayCommand(ConfirmAddAsync, () => !_isWaitingDeviceCode);
             SelectAccountCommand = new RelayCommand(parameter => SelectedAccount = parameter as AccountRow, null);
 
             _statusText = L.App.StatusReady;
             _accounts.Store.Changed += OnStoreChanged;
+            _accounts.ReloginStateChanged += OnReloginStateChanged;
             RefreshAccounts();
         }
 
@@ -125,6 +136,8 @@ namespace MoonLauncher.ViewModels.Accounts
         public RelayCommand CancelMicrosoftCommand { get; private set; }
 
         public RelayCommand OpenVerificationCommand { get; private set; }
+
+        public RelayCommand CopyUserCodeCommand { get; private set; }
 
         public AsyncRelayCommand AddYggdrasilCommand { get; private set; }
 
@@ -194,11 +207,6 @@ namespace MoonLauncher.ViewModels.Accounts
             get { return L.AccountsUi.MicrosoftSection; }
         }
 
-        public string MicrosoftGuideText
-        {
-            get { return L.AccountsUi.MicrosoftGuide; }
-        }
-
         public string MicrosoftStartLabel
         {
             get { return L.AccountsUi.MicrosoftStart; }
@@ -222,6 +230,11 @@ namespace MoonLauncher.ViewModels.Accounts
         public string OpenVerificationLabel
         {
             get { return L.AccountsUi.OpenVerification; }
+        }
+
+        public string CopyCodeLabel
+        {
+            get { return L.AccountsUi.CopyCode; }
         }
 
         public string MicrosoftCancelLabel
@@ -458,21 +471,6 @@ namespace MoonLauncher.ViewModels.Accounts
             }
         }
 
-        public bool ShowMicrosoftGuide
-        {
-            get { return _showMicrosoftGuide; }
-            private set
-            {
-                if (_showMicrosoftGuide == value)
-                {
-                    return;
-                }
-
-                _showMicrosoftGuide = value;
-                RaisePropertyChanged("ShowMicrosoftGuide");
-            }
-        }
-
         public bool IsWaitingDeviceCode
         {
             get { return _isWaitingDeviceCode; }
@@ -487,6 +485,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 RaisePropertyChanged("IsWaitingDeviceCode");
                 AddMicrosoftCommand.RaiseCanExecuteChanged();
                 CancelMicrosoftCommand.RaiseCanExecuteChanged();
+                SelectAddKindCommand.RaiseCanExecuteChanged();
                 ConfirmAddCommand.RaiseCanExecuteChanged();
             }
         }
@@ -504,6 +503,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 _activeDeviceCode = value;
                 RaisePropertyChanged("ActiveDeviceCode");
                 OpenVerificationCommand.RaiseCanExecuteChanged();
+                CopyUserCodeCommand.RaiseCanExecuteChanged();
             }
         }
 
@@ -552,7 +552,6 @@ namespace MoonLauncher.ViewModels.Accounts
         {
             OfflineName = string.Empty;
             YggdrasilPassword = string.Empty;
-            ShowMicrosoftGuide = false;
             HasAddError = false;
             AddErrorText = string.Empty;
             AddKind = AddKindOffline;
@@ -568,6 +567,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 CancelMicrosoftLogin();
             }
 
+            CancelYggdrasilLogin();
             IsAddDialogOpen = false;
             if (_returnToManager)
             {
@@ -628,27 +628,23 @@ namespace MoonLauncher.ViewModels.Accounts
 
             HasAddError = false;
             AddErrorText = string.Empty;
-            string clientId = _accounts.MicrosoftClientId;
-            if (clientId.Length == 0)
-            {
-                ShowMicrosoftGuide = true;
-                return;
-            }
-
-            ShowMicrosoftGuide = false;
             IsWaitingDeviceCode = true;
             MicrosoftStatusText = string.Empty;
             _loginCts = new CancellationTokenSource();
             bool added = false;
+            // Core 层 ConfigureAwait(false)，await 之后已不在 UI 线程；状态变更统一经 RunOnUi 回 UI，
+            // 否则 PropertyChanged 在非 UI 线程触发会让 Avalonia 直接抛未处理异常（进程闪退）
             try
             {
-                DeviceCode code = await _microsoftAuth.BeginAsync(clientId, _loginCts.Token).ConfigureAwait(false);
-                ActiveDeviceCode = code;
-                var status = new Progress<string>(text => MicrosoftStatusText = text);
+                DeviceCode code = await _microsoftAuth.BeginAsync(AccountService.MicrosoftClientId, _loginCts.Token).ConfigureAwait(false);
+                RunOnUi(() => ActiveDeviceCode = code);
+                var status = new Progress<string>(text => RunOnUi(() => MicrosoftStatusText = text));
                 MicrosoftAccount account = await _microsoftAuth.CompleteAsync(code, status, _loginCts.Token).ConfigureAwait(false);
-                _accounts.Store.Add(account);
-                StatusText = string.Format(L.AccountsUi.Added, account.UserName);
-                added = true;
+                added = TryStoreAccount(account);
+                if (added)
+                {
+                    RunOnUi(() => StatusText = string.Format(L.AccountsUi.Added, account.UserName));
+                }
             }
             catch (OperationCanceledException)
             {
@@ -656,27 +652,37 @@ namespace MoonLauncher.ViewModels.Accounts
             catch (Exception ex)
             {
                 // AccountAuthException.Message 已是面向用户的词条
-                StatusText = ex.Message;
-                if (IsAddDialogOpen)
+                RunOnUi(() =>
                 {
-                    ShowAddError(ex.Message);
-                }
+                    StatusText = ex.Message;
+                    if (IsAddDialogOpen)
+                    {
+                        ShowAddError(ex.Message);
+                    }
+                });
             }
             finally
             {
-                _loginCts = null;
-                ActiveDeviceCode = null;
-                MicrosoftStatusText = string.Empty;
-                IsWaitingDeviceCode = false;
+                RunOnUi(() =>
+                {
+                    _loginCts = null;
+                    ActiveDeviceCode = null;
+                    MicrosoftStatusText = string.Empty;
+                    IsWaitingDeviceCode = false;
+                });
             }
 
             if (added)
             {
-                Notify(StatusText);
-                if (IsAddDialogOpen)
+                string message = StatusText;
+                RunOnUi(() =>
                 {
-                    CloseAddDialog();
-                }
+                    Notify(message);
+                    if (IsAddDialogOpen)
+                    {
+                        CloseAddDialog();
+                    }
+                });
             }
         }
 
@@ -700,28 +706,73 @@ namespace MoonLauncher.ViewModels.Accounts
 
             HasAddError = false;
             AddErrorText = string.Empty;
+            _yggdrasilCts = new CancellationTokenSource();
+            CancellationToken cancellationToken = _yggdrasilCts.Token;
             try
             {
-                YggdrasilAccount account = await _yggdrasilAuth.LoginAsync(baseUrl, userName, _yggdrasilPassword, CancellationToken.None).ConfigureAwait(false);
-                YggdrasilPassword = string.Empty;
-                _accounts.Store.Add(account);
-                StatusText = string.Format(L.AccountsUi.Added, account.UserName);
-                Notify(StatusText);
-                if (IsAddDialogOpen)
+                YggdrasilAccount account = await _yggdrasilAuth.LoginAsync(baseUrl, userName, _yggdrasilPassword, cancellationToken).ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
                 {
-                    CloseAddDialog();
+                    // 对话框已关闭：登录结果直接丢弃，不静默加账户
+                    return;
                 }
+
+                if (!TryStoreAccount(account))
+                {
+                    return;
+                }
+
+                RunOnUi(() =>
+                {
+                    YggdrasilPassword = string.Empty;
+                    StatusText = string.Format(L.AccountsUi.Added, account.UserName);
+                    Notify(StatusText);
+                    if (IsAddDialogOpen)
+                    {
+                        CloseAddDialog();
+                    }
+                });
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception ex)
             {
                 if (IsAddDialogOpen)
                 {
-                    ShowAddError(ex.Message);
+                    RunOnUi(() => ShowAddError(ex.Message));
                 }
                 else
                 {
                     await ShowError(ex.Message).ConfigureAwait(false);
                 }
+            }
+            finally
+            {
+                _yggdrasilCts = null;
+            }
+        }
+
+        // 写盘失败（IO/加密）在 UI 呈现错误而不是闪退；必须在调用线程接住，
+        // 放进 RunOnUi 的 lambda 里异常会逃出到 UI 线程
+        private bool TryStoreAccount(IAccount account)
+        {
+            try
+            {
+                _accounts.Store.Add(account);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() =>
+                {
+                    StatusText = ex.Message;
+                    if (IsAddDialogOpen)
+                    {
+                        ShowAddError(ex.Message);
+                    }
+                });
+                return false;
             }
         }
 
@@ -742,14 +793,13 @@ namespace MoonLauncher.ViewModels.Accounts
 
         private void SelectAddKind(string kind)
         {
-            if (string.IsNullOrEmpty(kind))
+            if (string.IsNullOrEmpty(kind) || _isWaitingDeviceCode)
             {
                 return;
             }
 
             HasAddError = false;
             AddErrorText = string.Empty;
-            ShowMicrosoftGuide = false;
             AddKind = kind;
         }
 
@@ -781,10 +831,26 @@ namespace MoonLauncher.ViewModels.Accounts
                 return;
             }
 
-            if (_accounts.Store.Remove(row.Account.Id))
+            // await 之后在线程池：Remove 会触发 Store.Changed，落盘失败也可能抛 IOException，都在这里接住
+            bool removed;
+            try
             {
-                StatusText = string.Format(L.AccountsUi.Removed, row.UserName);
-                Notify(StatusText);
+                removed = _accounts.Store.Remove(row.Account.Id);
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() => { var ignored = ShowError(ex.Message); });
+                return;
+            }
+
+            if (removed)
+            {
+                string message = string.Format(L.AccountsUi.Removed, row.UserName);
+                RunOnUi(() =>
+                {
+                    StatusText = message;
+                    Notify(message);
+                });
             }
         }
 
@@ -800,12 +866,12 @@ namespace MoonLauncher.ViewModels.Accounts
             RaisePropertyChanged("OfflineNameLabel");
             RaisePropertyChanged("OfflineAddLabel");
             RaisePropertyChanged("MicrosoftSectionLabel");
-            RaisePropertyChanged("MicrosoftGuideText");
             RaisePropertyChanged("MicrosoftStartLabel");
             RaisePropertyChanged("DeviceCodeTitleLabel");
             RaisePropertyChanged("DeviceCodeHintLabel");
             RaisePropertyChanged("UserCodeLabel");
             RaisePropertyChanged("OpenVerificationLabel");
+            RaisePropertyChanged("CopyCodeLabel");
             RaisePropertyChanged("MicrosoftCancelLabel");
             RaisePropertyChanged("YggdrasilSectionLabel");
             RaisePropertyChanged("BaseUrlLabel");
@@ -829,7 +895,13 @@ namespace MoonLauncher.ViewModels.Accounts
 
         private void OnStoreChanged()
         {
-            RefreshAccounts();
+            // Store.Add/Remove 可能发生在后台线程（登录、删除流程），刷新列表必须回 UI
+            RunOnUi(RefreshAccounts);
+        }
+
+        private void OnReloginStateChanged()
+        {
+            RunOnUi(RefreshAccounts);
         }
 
         private void RefreshAccounts()
@@ -838,7 +910,7 @@ namespace MoonLauncher.ViewModels.Accounts
             var rows = new List<AccountRow>(accounts.Count);
             for (int i = 0; i < accounts.Count; i++)
             {
-                rows.Add(new AccountRow(accounts[i]));
+                rows.Add(new AccountRow(accounts[i], _accounts.NeedsRelogin(accounts[i])));
             }
 
             IAccount selected = _accounts.SelectedAccount;
@@ -885,16 +957,10 @@ namespace MoonLauncher.ViewModels.Accounts
         {
             try
             {
-                byte[] source = await _avatarService.GetAvatarAsync(row.Account, CancellationToken.None).ConfigureAwait(false);
-                if (source == null || source.Length == 0)
-                {
-                    return;
-                }
-
-                byte[] png = await _imageDecoder.DecodeAsync(source, 64).ConfigureAwait(false);
+                byte[] png = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, row.Account).ConfigureAwait(false);
                 if (png != null && png.Length > 0)
                 {
-                    row.SetAvatar(png);
+                    RunOnUi(() => row.SetAvatar(png));
                 }
             }
             catch (Exception)
@@ -909,6 +975,27 @@ namespace MoonLauncher.ViewModels.Accounts
             {
                 cts.Cancel();
             }
+        }
+
+        private void CancelYggdrasilLogin()
+        {
+            CancellationTokenSource cts = _yggdrasilCts;
+            if (cts != null)
+            {
+                cts.Cancel();
+            }
+        }
+
+        private void CopyUserCode()
+        {
+            DeviceCode code = _activeDeviceCode;
+            if (code == null || string.IsNullOrEmpty(code.UserCode))
+            {
+                return;
+            }
+
+            _clipboard.SetText(code.UserCode);
+            Notify(L.AccountsUi.CodeCopied);
         }
 
         private void OpenVerificationPage()
@@ -930,7 +1017,7 @@ namespace MoonLauncher.ViewModels.Accounts
             private byte[] _avatar;
             private bool _isCurrent;
 
-            internal AccountRow(IAccount account)
+            internal AccountRow(IAccount account, bool needsRelogin)
             {
                 if (account == null)
                 {
@@ -938,8 +1025,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 }
 
                 Account = account;
-                var microsoft = account as MicrosoftAccount;
-                NeedsRelogin = microsoft != null && microsoft.NeedsRefresh;
+                NeedsRelogin = needsRelogin;
             }
 
             public IAccount Account { get; private set; }

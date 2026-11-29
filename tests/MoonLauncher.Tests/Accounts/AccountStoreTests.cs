@@ -118,7 +118,7 @@ namespace MoonLauncher.Tests.Accounts
         [Fact]
         public void OfflineAndYggdrasilAccountsRoundTrip()
         {
-            var offline = new OfflineAccount("Steve");
+            var offline = new OfflineAccount("Steve") { Skin = SkinService.Alex };
             var yggdrasil = new YggdrasilAccount
             {
                 UserName = "SkinUser",
@@ -134,7 +134,9 @@ namespace MoonLauncher.Tests.Accounts
             store.Add(yggdrasil);
 
             AccountStore reloaded = NewStore(new ReverseCipher());
-            Assert.Equal("Steve", reloaded.Get(offline.Id).UserName);
+            var loadedOffline = Assert.IsType<OfflineAccount>(reloaded.Get(offline.Id));
+            Assert.Equal("Steve", loadedOffline.UserName);
+            Assert.Equal(SkinService.Alex, loadedOffline.Skin);
 
             var loadedYggdrasil = Assert.IsType<YggdrasilAccount>(reloaded.Get(yggdrasil.Id));
             Assert.Equal("SkinUser", loadedYggdrasil.UserName);
@@ -142,6 +144,19 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Equal("LittleSkin", loadedYggdrasil.ServerName);
             Assert.Equal("yg-access", loadedYggdrasil.AccessToken);
             Assert.Equal("yg-client", loadedYggdrasil.ClientToken);
+        }
+
+        [Fact]
+        public void LegacyOfflineRecordWithoutSkinUsesUuidDefault()
+        {
+            File.WriteAllText(StorePath(),
+                "{\"version\":1,\"accounts\":[{\"id\":\"offline-1\",\"kind\":\"offline\",\"userName\":\"Steve\"}]}");
+
+            var loaded = Assert.IsType<OfflineAccount>(NewStore(new ReverseCipher()).Get("offline-1"));
+
+            Assert.Null(loaded.Skin);
+            string expected = SkinService.IsAlexUuid(loaded.ToSession().Uuid) ? SkinService.Alex : SkinService.Steve;
+            Assert.Equal(expected, SkinService.GetDefaultSkin(loaded));
         }
 
         [Fact]

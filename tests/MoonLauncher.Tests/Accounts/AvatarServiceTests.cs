@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Accounts;
@@ -7,36 +9,119 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Accounts
 {
-    public class AvatarServiceTests
+    public class AvatarServiceTests : IDisposable
     {
+        private const string Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+        private const string FlatUuid = "069a79f444e94726a5befca90e38aaf5";
+        private const string SkinUrl = "https://textures.minecraft.net/texture/example";
+
+        private readonly string _dir;
+
+        public AvatarServiceTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-avatar-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
         [Fact]
-        public async Task MicrosoftAvatarUsesFlatUuid()
+        public async Task MicrosoftSkinUsesSessionProfileAndTextureUrl()
         {
             var fake = new FakeHttpClient();
             byte[] png = { 1, 2, 3 };
-            fake.Blobs["https://crafatar.com/avatars/069a79f444e94726a5befca90e38aaf5?size=64&overlay"] = png;
-            var service = new AvatarService(fake);
-            var account = new MicrosoftAccount { Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5" };
+            fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            fake.Blobs[SkinUrl] = png;
+            var service = new AvatarService(fake, _dir);
+            var account = new MicrosoftAccount { Uuid = Uuid };
 
             Assert.Equal(png, await service.GetAvatarAsync(account, CancellationToken.None));
         }
 
         [Fact]
+        public async Task YggdrasilSkinUsesAccountSessionServer()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            var fake = new FakeHttpClient();
+            byte[] png = { 4, 5, 6 };
+            fake.Texts[baseUrl + "/sessionserver/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            fake.Blobs[SkinUrl] = png;
+            var service = new AvatarService(fake, _dir);
+            var account = new YggdrasilAccount { Uuid = Uuid, BaseUrl = baseUrl + "/" };
+
+            Assert.Equal(png, await service.GetAvatarAsync(account, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task NetworkFailureFallsBackToCachedSkin()
+        {
+            var account = new MicrosoftAccount { Uuid = Uuid };
+            byte[] png = { 7, 8, 9 };
+            var online = new FakeHttpClient();
+            online.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            online.Blobs[SkinUrl] = png;
+            await new AvatarService(online, _dir).GetAvatarAsync(account, CancellationToken.None);
+
+            byte[] cached = await new AvatarService(new FakeHttpClient(), _dir).GetAvatarAsync(account, CancellationToken.None);
+
+            Assert.Equal(png, cached);
+        }
+
+        [Fact]
+        public async Task NetworkFailureFallsBackToRenderedAvatarCache()
+        {
+            var account = new MicrosoftAccount { Uuid = Uuid };
+            byte[] avatar = { 10, 11, 12 };
+            new AvatarService(new FakeHttpClient(), _dir).SaveAvatar(account, avatar);
+
+            byte[] cached = await new AvatarService(new FakeHttpClient(), _dir).GetAvatarAsync(account, CancellationToken.None);
+
+            Assert.Equal(avatar, cached);
+        }
+
+        [Fact]
         public async Task UnsupportedAccountAndDownloadFailureReturnNull()
         {
-            var service = new AvatarService(new FakeHttpClient());
+            var service = new AvatarService(new FakeHttpClient(), _dir);
 
             Assert.Null(await service.GetAvatarAsync(new OfflineAccount("Steve"), CancellationToken.None));
             Assert.Null(await service.GetAvatarAsync(new MicrosoftAccount { Uuid = "abc" }, CancellationToken.None));
         }
 
         [Fact]
+        public async Task InvalidTexturesPropertyReturnsNull()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] =
+                "{\"properties\":[{\"name\":\"textures\",\"value\":\"not-base64\"}]}";
+            var service = new AvatarService(fake, _dir);
+
+            Assert.Null(await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid }, CancellationToken.None));
+        }
+
+        [Fact]
         public async Task CancellationIsNotSwallowed()
         {
-            var service = new AvatarService(new FakeHttpClient());
+            var service = new AvatarService(new FakeHttpClient(), _dir);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetAvatarAsync(
                 new MicrosoftAccount { Uuid = "abc" }, new CancellationToken(true)));
+        }
+
+        private static string ProfileJson(string skinUrl)
+        {
+            string textures = "{\"textures\":{\"SKIN\":{\"url\":\"" + skinUrl + "\"}}}";
+            string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(textures));
+            return "{\"properties\":[{\"name\":\"textures\",\"value\":\"" + encoded + "\"}]}";
         }
     }
 }

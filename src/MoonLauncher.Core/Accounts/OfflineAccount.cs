@@ -26,6 +26,9 @@ namespace MoonLauncher.Core.Accounts
 
         public string UserName { get; set; }
 
+        // null 或空值沿用 UUID 奇偶默认皮肤；有效值为 SkinService.Steve / Alex
+        public string Skin { get; set; }
+
         public IGameSession ToSession()
         {
             return new OfflineGameSession(UserName);

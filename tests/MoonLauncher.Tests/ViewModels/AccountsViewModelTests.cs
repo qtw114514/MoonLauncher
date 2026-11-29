@@ -29,7 +29,7 @@ namespace MoonLauncher.Tests.ViewModels
             Directory.CreateDirectory(_dir);
             _settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
             _store = new AccountStore(_settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
-            _accountService = new AccountService(_store, _settings);
+            _accountService = new AccountService(_store);
         }
 
         public void Dispose()
@@ -76,33 +76,65 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public async Task MicrosoftWithoutClientIdShowsGuide()
-        {
-            var http = new FakeAccountHttp();
-            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
-
-            await viewModel.AddMicrosoftAsync();
-
-            Assert.True(viewModel.ShowMicrosoftGuide);
-            Assert.False(viewModel.IsWaitingDeviceCode);
-            Assert.Empty(http.RequestedUrls);
-            Assert.Empty(_store.List());
-        }
-
-        [Fact]
         public async Task MicrosoftDeviceCodeFlowAddsAccount()
         {
             var http = HttpWithChain();
-            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
             AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
 
             await viewModel.AddMicrosoftAsync();
 
             var account = Assert.IsType<MicrosoftAccount>(Assert.Single(_store.List()));
             Assert.Equal("Notch", account.UserName);
-            Assert.False(viewModel.ShowMicrosoftGuide);
             Assert.False(viewModel.IsWaitingDeviceCode);
             Assert.Null(viewModel.ActiveDeviceCode);
+        }
+
+        [Fact]
+        public async Task MicrosoftLoginRaisesPropertyChangedOnUiThread()
+        {
+            var dispatcher = new AffinityDispatcher();
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), HttpWithChain(), dispatcher);
+            bool offThreadEvent = false;
+            viewModel.PropertyChanged += (sender, args) =>
+            {
+                if (!dispatcher.IsUiThread)
+                {
+                    offThreadEvent = true;
+                }
+            };
+
+            await viewModel.AddMicrosoftAsync();
+            dispatcher.Drain();
+
+            Assert.False(offThreadEvent);
+        }
+
+        [Fact]
+        public async Task YggdrasilLoginRaisesPropertyChangedOnUiThread()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            var http = new FakeAccountHttp();
+            http.Enqueue(baseUrl, "{\"meta\":{\"serverName\":\"LittleSkin\"}}");
+            http.Enqueue(baseUrl + "/authserver/authenticate",
+                "{\"accessToken\":\"tok\",\"clientToken\":\"ct\","
+                + "\"selectedProfile\":{\"id\":\"" + ProfileId + "\",\"name\":\"SkinUser\"}}");
+            var dispatcher = new AffinityDispatcher();
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http, dispatcher);
+            viewModel.YggdrasilUserName = "me@example.com";
+            viewModel.YggdrasilPassword = "secret";
+            bool offThreadEvent = false;
+            viewModel.PropertyChanged += (sender, args) =>
+            {
+                if (!dispatcher.IsUiThread)
+                {
+                    offThreadEvent = true;
+                }
+            };
+
+            await viewModel.AddYggdrasilAsync();
+            dispatcher.Drain();
+
+            Assert.False(offThreadEvent);
         }
 
         [Fact]
@@ -113,7 +145,6 @@ namespace MoonLauncher.Tests.ViewModels
                 + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":0,\"expires_in\":900}");
             http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
                 "{\"error\":\"authorization_declined\"}"));
-            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
             AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
 
             await viewModel.AddMicrosoftAsync();
@@ -131,7 +162,6 @@ namespace MoonLauncher.Tests.ViewModels
                 + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":30,\"expires_in\":900}");
             http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
                 "{\"error\":\"authorization_pending\"}"));
-            _settings.Set(AccountService.MicrosoftClientIdKey, "client-id-1");
             AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
 
             Task running = viewModel.AddMicrosoftAsync();
@@ -294,15 +324,60 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void ExpiredMicrosoftAccountMarksRelogin()
+        public void ExpiredMicrosoftAccountHasNoBadgeBeforeRefreshFails()
         {
             _store.Add(new MicrosoftAccount { UserName = "Notch", ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-10) });
             AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
 
             var row = Assert.IsType<AccountsViewModel.AccountRow>(Assert.Single(viewModel.Accounts));
 
-            Assert.True(row.NeedsRelogin);
+            // 临期/过期但还能自动刷新的账户不亮徽标；只有刷新真正失败才亮
+            Assert.False(row.NeedsRelogin);
             Assert.Equal(L.AccountsUi.KindMicrosoft, row.TypeLabel);
+        }
+
+        [Fact]
+        public async Task FailedRefreshMarksReloginBadge()
+        {
+            _store.Add(new MicrosoftAccount
+            {
+                UserName = "Notch",
+                RefreshToken = "ms-refresh-1",
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-10),
+            });
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeAccountHttp());
+
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"invalid_grant\"}"));
+            AccountAuthException error = await Assert.ThrowsAsync<AccountAuthException>(
+                () => _accountService.OpenSessionAsync(_store.List()[0], new MicrosoftAuth(http), CancellationToken.None));
+
+            Assert.True(error.NeedsRelogin);
+            var row = Assert.Single(viewModel.Accounts);
+            Assert.True(row.NeedsRelogin);
+        }
+
+        [Fact]
+        public async Task CopyUserCodePutsCodeOnClipboard()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":30,\"expires_in\":900}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new HttpStatusException(400, MicrosoftAuth.TokenUrl,
+                "{\"error\":\"authorization_pending\"}"));
+            var clipboard = new FakeClipboardService();
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http, new InlineDispatcher(), clipboard);
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+
+            Task running = viewModel.AddMicrosoftAsync();
+            viewModel.CopyUserCodeCommand.Execute(null);
+            viewModel.CancelMicrosoftCommand.Execute(null);
+            await running;
+
+            Assert.Equal("ABCD-EFGH", clipboard.LastText);
+            Assert.Equal(L.AccountsUi.CodeCopied, toast);
         }
 
         [Fact]
@@ -319,14 +394,25 @@ namespace MoonLauncher.Tests.ViewModels
 
         private AccountsViewModel CreateViewModel(FakeDialogService dialogs, FakeAccountHttp http)
         {
+            return CreateViewModel(dialogs, http, new InlineDispatcher());
+        }
+
+        private AccountsViewModel CreateViewModel(FakeDialogService dialogs, FakeAccountHttp http, IUiDispatcher dispatcher)
+        {
+            return CreateViewModel(dialogs, http, dispatcher, new FakeClipboardService());
+        }
+
+        private AccountsViewModel CreateViewModel(FakeDialogService dialogs, FakeAccountHttp http, IUiDispatcher dispatcher, IClipboardService clipboard)
+        {
             return new AccountsViewModel(
-                new InlineDispatcher(),
+                dispatcher,
                 _accountService,
                 new MicrosoftAuth(http),
                 new YggdrasilAuth(http),
                 new FakeAvatarService(),
                 new FakeImageDecoder(),
                 new FakeShellService(),
+                clipboard,
                 dialogs);
         }
 
@@ -348,6 +434,57 @@ namespace MoonLauncher.Tests.ViewModels
             http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
             http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Notch\"}");
             return http;
+        }
+
+        // 构造线程视为 UI 线程；Post 入队由 Drain 在构造线程执行。
+        // Avalonia 对非 UI 线程的 PropertyChanged 直接抛异常，这里模拟该约束。
+        private sealed class AffinityDispatcher : IUiDispatcher
+        {
+            private readonly int _uiThreadId = Thread.CurrentThread.ManagedThreadId;
+            private readonly List<Action> _posted = new List<Action>();
+
+            public bool IsUiThread
+            {
+                get { return Thread.CurrentThread.ManagedThreadId == _uiThreadId; }
+            }
+
+            public void Post(Action action)
+            {
+                if (action == null)
+                {
+                    return;
+                }
+
+                lock (_posted)
+                {
+                    _posted.Add(action);
+                }
+            }
+
+            public void Send(Action action)
+            {
+                action();
+            }
+
+            public void Drain()
+            {
+                while (true)
+                {
+                    Action action;
+                    lock (_posted)
+                    {
+                        if (_posted.Count == 0)
+                        {
+                            return;
+                        }
+
+                        action = _posted[0];
+                        _posted.RemoveAt(0);
+                    }
+
+                    action();
+                }
+            }
         }
 
         private sealed class InlineDispatcher : IUiDispatcher
@@ -389,6 +526,20 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 return Task.FromResult<byte[]>(null);
             }
+
+            public void SaveAvatar(IAccount account, byte[] avatar)
+            {
+            }
+        }
+
+        private sealed class FakeClipboardService : IClipboardService
+        {
+            public string LastText;
+
+            public void SetText(string text)
+            {
+                LastText = text;
+            }
         }
 
         private sealed class FakeImageDecoder : IImageDecoder
@@ -396,6 +547,11 @@ namespace MoonLauncher.Tests.ViewModels
             public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
             {
                 return Task.FromResult(source);
+            }
+
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return Task.FromResult(source ?? new byte[] { 1 });
             }
         }
 
@@ -433,6 +589,11 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 Messages.Add(Tuple.Create(title, message));
                 return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+            {
+                return Task.FromResult(false);
             }
 
             public Task<bool> ShowConfirmAsync(string title, string message)
