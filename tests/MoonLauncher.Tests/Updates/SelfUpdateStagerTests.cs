@@ -84,7 +84,16 @@ namespace MoonLauncher.Tests.Updates
         [Fact]
         public void ArchivesCannotBeMistakenForExecutable()
         {
-            Assert.Throws<System.IO.InvalidDataException>(() => new SelfUpdateStager().Prepare("a.zip", "b.exe", "zip", 1, null));
+            Directory.CreateDirectory(_directory);
+            string current = Path.Combine(_directory, "b.exe");
+            string package = Path.Combine(_directory, "a.zip");
+            File.WriteAllText(current, "old");
+            using (var archive = System.IO.Compression.ZipFile.Open(package, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                archive.CreateEntry("readme.txt");
+            }
+
+            Assert.Throws<System.IO.InvalidDataException>(() => new SelfUpdateStager().Prepare(package, current, "zip", 1, null));
         }
 
         public void Dispose()

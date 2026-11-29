@@ -93,6 +93,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             TestSourcesCommand = new AsyncRelayCommand(TestSourcesAsync, null);
             OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, null);
+            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => UpdateResult != null && UpdateResult.HasUpdate);
             OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
             CloseLogDialogCommand = new RelayCommand(CloseLogDialog, null);
             CopyLogCommand = new RelayCommand(CopyLog, null);
@@ -172,6 +173,8 @@ namespace MoonLauncher.ViewModels.Ui.More
         public RelayCommand OpenProjectCommand { get; private set; }
 
         public AsyncRelayCommand CheckUpdateCommand { get; private set; }
+
+        public AsyncRelayCommand ApplyUpdateCommand { get; private set; }
 
         public RelayCommand OpenDataDirectoryCommand { get; private set; }
 
@@ -257,6 +260,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         public string AboutDescription { get { return L.More.AboutDescription; } }
         public string ProjectHomeButtonText { get { return L.More.ProjectHomeButton; } }
         public string CheckUpdateButtonText { get { return L.More.CheckUpdateButton; } }
+        public string ApplyUpdateButtonText { get { return L.SettingsUi.ApplyUpdate; } }
         public string OpenDataDirectoryButtonText { get { return L.More.OpenDataDirectoryButton; } }
         public string FaqTitle { get { return L.More.FaqTitle; } }
         public string FaqContent { get { return L.More.FaqContent; } }
@@ -350,6 +354,10 @@ namespace MoonLauncher.ViewModels.Ui.More
             {
                 _updateResult = value;
                 RaisePropertyChanged("UpdateResult");
+                if (ApplyUpdateCommand != null)
+                {
+                    ApplyUpdateCommand.RaiseCanExecuteChanged();
+                }
             }
         }
 
@@ -363,8 +371,16 @@ namespace MoonLauncher.ViewModels.Ui.More
                         return string.Format(L.More.CacheCleaned, _statusArgument);
                     case StatusKind.SourcesTested:
                         return string.Format(L.More.SourcesTested, _statusArgument, _secondStatusArgument);
+                    case StatusKind.UpdateChecking:
+                        return L.SettingsUi.CheckingUpdates;
                     case StatusKind.UpdateAvailable:
                         return string.Format(L.More.UpdateAvailable, _statusArgument);
+                    case StatusKind.UpdateDownloading:
+                        return L.SettingsUi.UpdateDownloading;
+                    case StatusKind.UpdateReady:
+                        return L.SettingsUi.UpdateReady;
+                    case StatusKind.UpdateApplyFailed:
+                        return _statusArgument as string ?? L.Updates.DownloadValidationFailed;
                     case StatusKind.NoUpdate:
                         return L.More.NoUpdate;
                     case StatusKind.OperationFailed:
@@ -381,8 +397,16 @@ namespace MoonLauncher.ViewModels.Ui.More
             {
                 switch (_statusKind)
                 {
+                    case StatusKind.UpdateChecking:
+                        return L.SettingsUi.CheckingUpdates;
                     case StatusKind.UpdateAvailable:
                         return string.Format(L.More.UpdateAvailable, _statusArgument);
+                    case StatusKind.UpdateDownloading:
+                        return L.SettingsUi.UpdateDownloading;
+                    case StatusKind.UpdateReady:
+                        return L.SettingsUi.UpdateReady;
+                    case StatusKind.UpdateApplyFailed:
+                        return _statusArgument as string ?? L.Updates.DownloadValidationFailed;
                     case StatusKind.NoUpdate:
                         return L.More.NoUpdate;
                     default:
@@ -437,7 +461,7 @@ namespace MoonLauncher.ViewModels.Ui.More
                 return;
             }
 
-            IsCrashDialogOpen = false;
+            RunOnUi(() => IsCrashDialogOpen = false);
             await AnalyzeCrashFileAsync(path).ConfigureAwait(false);
         }
 
@@ -475,17 +499,18 @@ namespace MoonLauncher.ViewModels.Ui.More
             IsSourcesDialogOpen = false;
         }
 
+        // Core 层 ConfigureAwait(false)，await 之后已不在 UI 线程；状态变更统一经 RunOnUi 回 UI，
+        // 否则 PropertyChanged 在非 UI 线程触发会让 Avalonia 直接抛未处理异常（进程闪退）
         public async Task ViewLauncherLogAsync()
         {
             try
             {
-                LauncherLogText = await _maintenance.ReadLauncherLogAsync().ConfigureAwait(false);
-                if (LauncherLogText.Length == 0)
+                string text = await _maintenance.ReadLauncherLogAsync().ConfigureAwait(false);
+                RunOnUi(() =>
                 {
-                    LauncherLogText = L.More.LogEmpty;
-                }
-
-                IsLogDialogOpen = true;
+                    LauncherLogText = text.Length == 0 ? L.More.LogEmpty : text;
+                    IsLogDialogOpen = true;
+                });
             }
             catch (Exception)
             {
@@ -497,9 +522,13 @@ namespace MoonLauncher.ViewModels.Ui.More
         {
             try
             {
-                CleanupResult = await _maintenance.CleanCacheAsync().ConfigureAwait(false);
-                SetStatus(StatusKind.CacheCleaned, CleanupResult.DeletedFileCount);
-                _notifications.Show(L.More.MaintenanceTitle, StatusText);
+                CacheCleanupResult result = await _maintenance.CleanCacheAsync().ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    CleanupResult = result;
+                    SetStatus(StatusKind.CacheCleaned, result.DeletedFileCount);
+                    _notifications.Show(L.More.MaintenanceTitle, StatusText);
+                });
             }
             catch (Exception)
             {
@@ -511,18 +540,22 @@ namespace MoonLauncher.ViewModels.Ui.More
         {
             try
             {
-                SourceResults = await _maintenance.TestSourcesAsync().ConfigureAwait(false);
-                int reachable = 0;
-                foreach (SourceConnectivityResult result in SourceResults)
+                IList<SourceConnectivityResult> results = await _maintenance.TestSourcesAsync().ConfigureAwait(false);
+                RunOnUi(() =>
                 {
-                    if (result.IsReachable)
+                    SourceResults = results;
+                    int reachable = 0;
+                    foreach (SourceConnectivityResult result in SourceResults)
                     {
-                        reachable++;
+                        if (result.IsReachable)
+                        {
+                            reachable++;
+                        }
                     }
-                }
 
-                SetStatus(StatusKind.SourcesTested, reachable, SourceResults.Count);
-                IsSourcesDialogOpen = true;
+                    SetStatus(StatusKind.SourcesTested, reachable, SourceResults.Count);
+                    IsSourcesDialogOpen = true;
+                });
             }
             catch (Exception)
             {
@@ -532,29 +565,55 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public async Task CheckUpdateAsync()
         {
+            RunOnUi(() => SetStatus(StatusKind.UpdateChecking));
             try
             {
-                UpdateResult = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
-                if (UpdateResult == null)
+                UpdateCheckResult result = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
+                if (result == null)
                 {
                     await ShowOperationFailed().ConfigureAwait(false);
                     return;
                 }
 
-                if (UpdateResult.HasUpdate)
+                RunOnUi(() =>
                 {
-                    SetStatus(StatusKind.UpdateAvailable, UpdateResult.Artifact.Version);
-                }
-                else
-                {
-                    SetStatus(StatusKind.NoUpdate);
-                }
+                    UpdateResult = result;
+                    if (result.HasUpdate)
+                    {
+                        SetStatus(StatusKind.UpdateAvailable, result.Artifact.Version);
+                    }
+                    else
+                    {
+                        SetStatus(StatusKind.NoUpdate);
+                    }
 
-                _notifications.Show(L.More.CheckUpdateButton, StatusText);
+                    _notifications.Show(L.More.CheckUpdateButton, StatusText);
+                });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await ShowOperationFailed().ConfigureAwait(false);
+                await ShowOperationFailed(UpdateErrorMessage.Describe(ex)).ConfigureAwait(false);
+            }
+        }
+
+        public async Task ApplyUpdateAsync()
+        {
+            UpdateCheckResult result = UpdateResult;
+            if (result == null || !result.HasUpdate)
+            {
+                return;
+            }
+
+            RunOnUi(() => SetStatus(StatusKind.UpdateDownloading));
+            try
+            {
+                bool applying = await _updates.DownloadAndApplyAsync(result, null, System.Threading.CancellationToken.None).ConfigureAwait(false);
+                RunOnUi(() => SetStatus(applying ? StatusKind.UpdateReady : StatusKind.UpdateApplyFailed));
+            }
+            catch (Exception ex)
+            {
+                string detail = UpdateErrorMessage.Describe(ex);
+                RunOnUi(() => SetStatus(StatusKind.UpdateApplyFailed, detail));
             }
         }
 
@@ -580,6 +639,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("VersionDescription");
             RaisePropertyChanged("ProjectHomeButtonText");
             RaisePropertyChanged("CheckUpdateButtonText");
+            RaisePropertyChanged("ApplyUpdateButtonText");
             RaisePropertyChanged("OpenDataDirectoryButtonText");
             RaisePropertyChanged("FaqTitle");
             RaisePropertyChanged("FaqContent");
@@ -601,10 +661,10 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("UpdateStatusText");
         }
 
-        private Task ShowOperationFailed()
+        private Task ShowOperationFailed(string message = null)
         {
-            SetStatus(StatusKind.OperationFailed);
-            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, L.More.OperationFailed);
+            RunOnUi(() => SetStatus(StatusKind.OperationFailed));
+            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, message ?? L.More.OperationFailed);
         }
 
         private enum StatusKind
@@ -612,7 +672,11 @@ namespace MoonLauncher.ViewModels.Ui.More
             None,
             CacheCleaned,
             SourcesTested,
+            UpdateChecking,
             UpdateAvailable,
+            UpdateDownloading,
+            UpdateReady,
+            UpdateApplyFailed,
             NoUpdate,
             OperationFailed,
         }

@@ -34,48 +34,15 @@ jobs:
           dotnet build src/MoonLauncher.PluginHost/MoonLauncher.PluginHost.csproj -c Release -warnaserror
           dotnet build tools/MoonLauncher.Release/MoonLauncher.Release.csproj -c Release -warnaserror
 
+      # WPF 已下线产物但保留代码，编译检查防烂
+      - name: WPF 编译
+        run: dotnet build src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -warnaserror
+
       - name: 单元测试
         run: dotnet test tests/MoonLauncher.Tests/MoonLauncher.Tests.csproj -c Release
 
       - name: XAML 资源键检查
         run: python3 tools/check-ui.py
-
-  wpf:
-    name: Windows WPF
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-
-      - name: 编译
-        run: dotnet build src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -warnaserror
-
-      - name: 打包
-        shell: pwsh
-        run: ./build.ps1 -Target wpf
-
-      - name: 启动自检
-        shell: pwsh
-        run: |
-          $exe = "dist/windows-x64-wpf/MoonLauncher.Wpf.exe"
-          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
-
-          $process = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 6
-          if ($process.HasExited) {
-              throw "启动自检失败：进程提前退出，退出码 $($process.ExitCode)"
-          }
-          Stop-Process -Id $process.Id
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-x64-wpf
-          path: dist/MoonLauncher-windows-x64-wpf.exe
-          if-no-files-found: error
-          retention-days: 30
 
   avalonia-windows:
     name: Windows Avalonia
@@ -110,7 +77,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-avalonia
-          path: dist/MoonLauncher-windows-x64-avalonia.zip
+          path: dist/MoonLauncher-windows-x64-avalonia.exe
           if-no-files-found: error
           retention-days: 30
 

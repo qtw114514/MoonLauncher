@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Updates;
@@ -11,6 +12,7 @@ namespace MoonLauncher.ViewModels.Settings
         private UpdateCheckResult _updateResult;
         private UpdateStatusKind _updateStatusKind;
         private string _updateVersion;
+        private string _updateError;
 
         public bool AutoCheckUpdates
         {
@@ -42,6 +44,10 @@ namespace MoonLauncher.ViewModels.Settings
             {
                 _updateResult = value;
                 RaisePropertyChanged("UpdateResult");
+                if (ApplyUpdateCommand != null)
+                {
+                    ApplyUpdateCommand.RaiseCanExecuteChanged();
+                }
             }
         }
 
@@ -55,10 +61,18 @@ namespace MoonLauncher.ViewModels.Settings
                         return L.SettingsUi.CheckingUpdates;
                     case UpdateStatusKind.Available:
                         return string.Format(L.SettingsUi.UpdateAvailableFormat, _updateVersion);
+                    case UpdateStatusKind.Forced:
+                        return string.Format(L.SettingsUi.UpdateForcedFormat, _updateVersion);
+                    case UpdateStatusKind.Downloading:
+                        return L.SettingsUi.UpdateDownloading;
+                    case UpdateStatusKind.Ready:
+                        return L.SettingsUi.UpdateReady;
                     case UpdateStatusKind.NoUpdate:
                         return L.SettingsUi.NoUpdateAvailable + " · v" + AppVersion;
+                    case UpdateStatusKind.ApplyFailed:
+                        return _updateError ?? L.Updates.DownloadValidationFailed;
                     case UpdateStatusKind.Failed:
-                        return L.SettingsUi.UpdateCheckFailed;
+                        return _updateError ?? L.SettingsUi.UpdateCheckFailed;
                     default:
                         return string.Format(L.SettingsUi.CurrentVersionFormat, "v" + AppVersion)
                             + " · " + L.SettingsUi.UpdateNotChecked;
@@ -68,8 +82,11 @@ namespace MoonLauncher.ViewModels.Settings
 
         public AsyncRelayCommand CheckUpdateCommand { get; private set; }
 
+        public AsyncRelayCommand ApplyUpdateCommand { get; private set; }
+
         public string AutoCheckUpdatesLabel { get { return L.SettingsUi.AutoCheckUpdates; } }
         public string CheckUpdateText { get { return L.SettingsUi.CheckUpdate; } }
+        public string ApplyUpdateText { get { return L.SettingsUi.ApplyUpdate; } }
 
         public async Task CheckUpdateAsync()
         {
@@ -78,47 +95,80 @@ namespace MoonLauncher.ViewModels.Settings
                 return;
             }
 
-            _updateStatusKind = UpdateStatusKind.Checking;
-            RaisePropertyChanged("UpdateStatusText");
+            SetUpdateStatus(UpdateStatusKind.Checking, null);
             try
             {
                 UpdateCheckResult result = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
                 if (result == null)
                 {
-                    _updateStatusKind = UpdateStatusKind.Failed;
+                    SetUpdateStatus(UpdateStatusKind.Failed, null);
+                    return;
+                }
+
+                RunOnUi(() => UpdateResult = result);
+                if (result.HasUpdate)
+                {
+                    SetUpdateStatus(result.IsForced ? UpdateStatusKind.Forced : UpdateStatusKind.Available, null, result.Artifact.Version);
                 }
                 else
                 {
-                    UpdateResult = result;
-                    if (result.HasUpdate)
-                    {
-                        _updateVersion = result.Artifact.Version;
-                        _updateStatusKind = UpdateStatusKind.Available;
-                    }
-                    else
-                    {
-                        _updateStatusKind = UpdateStatusKind.NoUpdate;
-                    }
+                    SetUpdateStatus(UpdateStatusKind.NoUpdate, null);
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                _updateStatusKind = UpdateStatusKind.Failed;
+                SetUpdateStatus(UpdateStatusKind.Failed, UpdateErrorMessage.Describe(ex));
+            }
+        }
+
+        public async Task ApplyUpdateAsync()
+        {
+            UpdateCheckResult result = UpdateResult;
+            if (_updates == null || result == null || !result.HasUpdate)
+            {
+                return;
             }
 
-            RaisePropertyChanged("UpdateStatusText");
+            SetUpdateStatus(UpdateStatusKind.Downloading, null);
+            try
+            {
+                bool applying = await _updates.DownloadAndApplyAsync(result, null, CancellationToken.None).ConfigureAwait(false);
+                SetUpdateStatus(applying ? UpdateStatusKind.Ready : UpdateStatusKind.ApplyFailed, null);
+            }
+            catch (Exception ex)
+            {
+                SetUpdateStatus(UpdateStatusKind.ApplyFailed, UpdateErrorMessage.Describe(ex));
+            }
+        }
+
+        // Core 层 ConfigureAwait(false)，await 之后不在 UI 线程，状态变更经 RunOnUi 回去
+        private void SetUpdateStatus(UpdateStatusKind kind, string error, string version = null)
+        {
+            RunOnUi(() =>
+            {
+                _updateStatusKind = kind;
+                _updateError = error;
+                if (version != null)
+                {
+                    _updateVersion = version;
+                }
+
+                RaisePropertyChanged("UpdateStatusText");
+            });
         }
 
         private void InitializeUpdateSettings()
         {
             _autoCheckUpdates = _settings.GetBool("updates.autoCheck", true);
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updates != null);
+            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => _updates != null && UpdateResult != null && UpdateResult.HasUpdate);
         }
 
         private void RefreshUpdateLabels()
         {
             RaisePropertyChanged("AutoCheckUpdatesLabel");
             RaisePropertyChanged("CheckUpdateText");
+            RaisePropertyChanged("ApplyUpdateText");
             RaisePropertyChanged("UpdateStatusText");
         }
 
@@ -127,8 +177,12 @@ namespace MoonLauncher.ViewModels.Settings
             None,
             Checking,
             Available,
+            Forced,
+            Downloading,
+            Ready,
             NoUpdate,
             Failed,
+            ApplyFailed,
         }
     }
 }

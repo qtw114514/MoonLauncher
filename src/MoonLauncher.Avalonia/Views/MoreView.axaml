@@ -97,6 +97,7 @@
                 <WrapPanel Classes="mr-actions">
                   <Button Classes="dl-btn" Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
                   <Button Classes="dl-btn dl-btn-primary" Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" />
+                  <Button Classes="dl-btn" Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}" />
                   <Button Classes="dl-btn" Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
                   <TextBlock Classes="mr-update-status" Text="{Binding UpdateStatusText}" />
                 </WrapPanel>

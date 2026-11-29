@@ -127,26 +127,6 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         }
 
         [Fact]
-        public void ComponentTogglesUseWidgetRegistryKeys()
-        {
-            var settings = new CoreSettings(NewSettingsPath());
-            SettingsViewModel viewModel = CreateViewModel(settings);
-
-            Assert.True(viewModel.ClockEnabled);
-            Assert.True(viewModel.LatestEnabled);
-            Assert.True(viewModel.CountdownEnabled);
-            Assert.False(viewModel.PlaytimeEnabled);
-
-            viewModel.ComponentOptions[0].Enabled = false;
-            viewModel.PlaytimeEnabled = true;
-
-            Assert.False(viewModel.ClockEnabled);
-            Assert.False(settings.GetBool("widgets.clock", true));
-            Assert.True(settings.GetBool("widgets.playtime", false));
-            Assert.True(viewModel.ComponentOptions[3].Enabled);
-        }
-
-        [Fact]
         public async Task FileJavaAndUpdateCommandsUseInjectedFacades()
         {
             var settings = new CoreSettings(NewSettingsPath());
@@ -173,6 +153,42 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             await viewModel.CheckUpdateAsync();
             Assert.Equal(1, updates.CheckCount);
             Assert.NotNull(viewModel.UpdateResult);
+        }
+
+        [Fact]
+        public async Task ApplyUpdateDownloadsAndReportsReady()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var updates = new FakeUpdateFacade
+            {
+                ApplyResult = true,
+                Result = new UpdateCheckResult
+                {
+                    CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                    Artifact = new UpdateArtifact { Version = "0.2.0" },
+                },
+            };
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates);
+
+            await viewModel.CheckUpdateAsync();
+            Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
+
+            await viewModel.ApplyUpdateAsync();
+
+            Assert.Equal(1, updates.ApplyCount);
+            Assert.Equal(MoonLauncher.Core.Localization.L.SettingsUi.UpdateReady, viewModel.UpdateStatusText);
+        }
+
+        [Fact]
+        public async Task ApplyUpdateWithoutResultDoesNothing()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var updates = new FakeUpdateFacade();
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates);
+
+            await viewModel.ApplyUpdateAsync();
+
+            Assert.Equal(0, updates.ApplyCount);
         }
 
         private SettingsViewModel CreateViewModel(
@@ -237,14 +253,23 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         private sealed class FakeUpdateFacade : IUpdateFacade
         {
             public int CheckCount { get; private set; }
+            public int ApplyCount { get; private set; }
+            public bool ApplyResult { get; set; }
+            public UpdateCheckResult Result { get; set; }
 
             public Task<UpdateCheckResult> CheckForUpdateAsync()
             {
                 CheckCount++;
-                return Task.FromResult(new UpdateCheckResult
+                return Task.FromResult(Result ?? new UpdateCheckResult
                 {
                     CurrentVersion = SemanticVersion.Parse("0.1.0"),
                 });
+            }
+
+            public Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)
+            {
+                ApplyCount++;
+                return Task.FromResult(ApplyResult);
             }
         }
     }

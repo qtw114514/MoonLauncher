@@ -43,6 +43,8 @@ namespace MoonLauncher.ViewModels.Ui.More
             _currentVersion = currentVersion;
             _identity = identity;
             _requestShutdown = requestShutdown;
+            // 兜底清扫上次更新残留的暂存目录与安装包；放后台线程，清理大目录不拖慢启动
+            var ignored = Task.Run(() => UpdateCleanup.Sweep(CurrentExecutablePath(), _dataDirectory));
         }
 
         // 与 MoreViewModel.VersionText 同源：程序集版本取前三段

@@ -14,11 +14,19 @@ namespace MoonLauncher.Core.Updates
     public sealed class TrustedKeyStore : ITrustedKeyStore
     {
         private readonly string _path;
+        private readonly IList<UpdatePublicKey> _builtin;
         private readonly List<UpdatePublicKey> _keys = new List<UpdatePublicKey>();
 
         public TrustedKeyStore(string path)
+            : this(path, null)
+        {
+        }
+
+        // builtin 钥匙始终可信，不参与文件存取，因此 Revoke 碰不到它们
+        public TrustedKeyStore(string path, IList<UpdatePublicKey> builtinKeys)
         {
             _path = Path.GetFullPath(path);
+            _builtin = builtinKeys ?? new List<UpdatePublicKey>();
             Load();
         }
 
@@ -26,7 +34,16 @@ namespace MoonLauncher.Core.Updates
         {
             lock (_keys)
             {
-                return new List<UpdatePublicKey>(_keys);
+                var merged = new List<UpdatePublicKey>(_builtin);
+                for (int i = 0; i < _keys.Count; i++)
+                {
+                    if (!ContainsFingerprint(merged, _keys[i].Fingerprint))
+                    {
+                        merged.Add(_keys[i]);
+                    }
+                }
+
+                return merged;
             }
         }
 
@@ -72,6 +89,19 @@ namespace MoonLauncher.Core.Updates
             }
 
             return removed;
+        }
+
+        private static bool ContainsFingerprint(IList<UpdatePublicKey> keys, string fingerprint)
+        {
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (string.Equals(keys[i].Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Load()

@@ -103,7 +103,8 @@ build_wpf() {
 
   echo "== MoonLauncher-windows-x64-wpf"
   rm -rf "$dir"
-  dotnet publish src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -o "$dir"
+  # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
+  dotnet publish src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -p:NuGetAudit=false -o "$dir"
 
   if [ ! -f "$exe" ]; then
     echo "未能生成 $exe" >&2
@@ -122,8 +123,11 @@ build_avalonia() {
 
   echo "== $name ($rid)"
   rm -rf "$dir"
+  # 自包含单文件：原生库打进二进制，首次运行自解压
+  # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
   dotnet publish src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj \
-    -c Release -r "$rid" --self-contained false -o "$dir"
+    -c Release -r "$rid" --self-contained true \
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:NuGetAudit=false -o "$dir"
 
   find "$dir" -name '*.pdb' -delete
 
@@ -140,6 +144,9 @@ build_avalonia() {
     else
       (cd "$dir" && zip -qry "$package" MoonLauncher.app)
     fi
+  elif [ "$format" = exe ]; then
+    package="$output/$name.exe"
+    cp "$dir/MoonLauncher.Avalonia.exe" "$package"
   elif [ "$format" = zip ]; then
     package="$output/$name.zip"
     rm -f "$package"
@@ -154,7 +161,7 @@ build_avalonia() {
 }
 
 build_all_avalonia() {
-  build_avalonia win-x64 windows x64 zip
+  build_avalonia win-x64 windows x64 exe
   build_avalonia osx-arm64 macos arm64 zip
   build_avalonia osx-x64 macos x64 zip
   build_avalonia linux-x64 linux x64 targz
@@ -163,14 +170,11 @@ build_all_avalonia() {
 case "$target" in
   wpf) build_wpf ;;
   avalonia) build_all_avalonia ;;
-  windows-x64-avalonia) build_avalonia win-x64 windows x64 zip ;;
+  windows-x64-avalonia) build_avalonia win-x64 windows x64 exe ;;
   macos-arm64-avalonia) build_avalonia osx-arm64 macos arm64 zip ;;
   macos-x64-avalonia) build_avalonia osx-x64 macos x64 zip ;;
   linux-x64-avalonia) build_avalonia linux-x64 linux x64 targz ;;
   *)
-    if [ "$host" = windows ]; then
-      build_wpf
-    fi
     build_all_avalonia
     ;;
 esac

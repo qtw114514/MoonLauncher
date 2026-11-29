@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Target = "",
     [string]$Output = "dist"
 )
@@ -38,11 +38,14 @@ function Get-Sha256([string]$Path) {
 }
 
 function Invoke-Publish([string]$Project, [string]$OutputDir, [string]$Rid) {
-    $dotnetArgs = @("publish", $Project, "-c", "Release", "-o", $OutputDir)
+    # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
     if ($Rid) {
-        $dotnetArgs += @("-r", $Rid, "--self-contained", "false")
+        # 自包含单文件：原生库打进 exe，首次运行自解压
+        & dotnet publish $Project -c Release -o $OutputDir -p:NuGetAudit=false -r $Rid --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
     }
-    & dotnet @dotnetArgs
+    else {
+        & dotnet publish $Project -c Release -o $OutputDir -p:NuGetAudit=false
+    }
     if ($LASTEXITCODE -ne 0) { throw "发布失败: $Project" }
 }
 
@@ -138,6 +141,10 @@ function Build-Avalonia([string]$Rid, [string]$Os, [string]$Arch, [string]$Forma
         $package = Join-Path $Output "$name.zip"
         New-Zip $dir $package ""
     }
+    elseif ($Format -eq "exe") {
+        $package = Join-Path $Output "$name.exe"
+        Copy-Item (Join-Path $dir "MoonLauncher.Avalonia.exe") $package -Force
+    }
     elseif ($Format -eq "zip") {
         $package = Join-Path $Output "$name.zip"
         New-Zip $dir $package ""
@@ -145,15 +152,27 @@ function Build-Avalonia([string]$Rid, [string]$Os, [string]$Arch, [string]$Forma
     else {
         $package = Join-Path $Output "$name.tar.gz"
         if (Test-Path $package) { Remove-Item $package -Force }
-        tar -czf $package -C $dir .
-        if ($LASTEXITCODE -ne 0) { throw "打包失败: $name" }
+        # Git Bash 的 GNU tar 会把带盘符的绝对路径当远程主机，压缩包参数改传相对路径
+        $tarPackage = $package
+        $here = (Get-Location).Path
+        if ($tarPackage.StartsWith($here, [StringComparison]::OrdinalIgnoreCase)) {
+            $tarPackage = $tarPackage.Substring($here.Length).TrimStart('\', '/')
+        }
+        # publish 刚结束时有文件锁残留，tar 偶发失败，重试三次
+        $tarOk = $false
+        foreach ($attempt in 1..3) {
+            tar -czf $tarPackage -C $dir .
+            if ($LASTEXITCODE -eq 0) { $tarOk = $true; break }
+            Start-Sleep -Seconds 2
+        }
+        if (-not $tarOk) { throw "打包失败: $name" }
     }
 
     $script:packages += $package
 }
 
 function Build-AllAvalonia {
-    Build-Avalonia "win-x64" "windows" "x64" "zip"
+    Build-Avalonia "win-x64" "windows" "x64" "exe"
     Build-Avalonia "osx-arm64" "macos" "arm64" "zip"
     Build-Avalonia "osx-x64" "macos" "x64" "zip"
     Build-Avalonia "linux-x64" "linux" "x64" "targz"
@@ -162,12 +181,11 @@ function Build-AllAvalonia {
 switch ($Target) {
     "wpf" { Build-Wpf }
     "avalonia" { Build-AllAvalonia }
-    "windows-x64-avalonia" { Build-Avalonia "win-x64" "windows" "x64" "zip" }
+    "windows-x64-avalonia" { Build-Avalonia "win-x64" "windows" "x64" "exe" }
     "macos-arm64-avalonia" { Build-Avalonia "osx-arm64" "macos" "arm64" "zip" }
     "macos-x64-avalonia" { Build-Avalonia "osx-x64" "macos" "x64" "zip" }
     "linux-x64-avalonia" { Build-Avalonia "linux-x64" "linux" "x64" "targz" }
     default {
-        if ($env:OS -eq "Windows_NT") { Build-Wpf }
         Build-AllAvalonia
     }
 }

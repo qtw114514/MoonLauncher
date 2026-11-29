@@ -30,7 +30,7 @@ namespace MoonLauncher.Core.Updates
 
             string staging = Path.Combine(
                 Path.GetDirectoryName(Path.GetFullPath(currentExecutable)),
-                ".moonlauncher-update-" + Guid.NewGuid().ToString("N"));
+                UpdateCleanup.StagingPrefix + Guid.NewGuid().ToString("N"));
             return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, staging);
         }
 
@@ -66,7 +66,10 @@ namespace MoonLauncher.Core.Updates
                 return new SelfUpdatePlan
                 {
                     FileName = "powershell.exe",
-                    Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File " + QuoteWindows(powershell) + " " + QuoteWindows(update) + " " + QuoteWindows(target) + " " + QuoteWindows(backup) + " " + parentProcessId + JoinArguments(applicationArguments, true),
+                    Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File " + QuoteWindows(powershell)
+                        + " " + QuoteWindows(update) + " " + QuoteWindows(target) + " " + QuoteWindows(backup)
+                        + " " + QuoteWindows(Path.GetFullPath(downloadedPackage)) + " " + QuoteWindows(staging)
+                        + " " + parentProcessId + JoinArguments(applicationArguments, true),
                     StagingDirectory = staging,
                 };
             }
@@ -76,7 +79,9 @@ namespace MoonLauncher.Core.Updates
             return new SelfUpdatePlan
             {
                 FileName = "/bin/sh",
-                Arguments = QuoteShell(shellScript) + " " + QuoteShell(update) + " " + QuoteShell(target) + " " + QuoteShell(backup) + " " + parentProcessId + JoinArguments(applicationArguments, false),
+                Arguments = QuoteShell(shellScript) + " " + QuoteShell(update) + " " + QuoteShell(target) + " " + QuoteShell(backup)
+                    + " " + QuoteShell(Path.GetFullPath(downloadedPackage)) + " " + QuoteShell(staging)
+                    + " " + parentProcessId + JoinArguments(applicationArguments, false),
                 StagingDirectory = staging,
             };
         }
@@ -158,19 +163,28 @@ namespace MoonLauncher.Core.Updates
             return builder.ToString();
         }
 
+        // 只有成功分支清理暂存目录：失败分支留下备份供排查，残留由下次启动的 UpdateCleanup.Sweep 兜底
         private static string WindowsPowerShellScript()
         {
             return string.Join("\r\n", new[]
             {
-                "param([string]$NewFile, [string]$Target, [string]$Backup, [int]$ParentPid, [string[]]$AppArguments)",
+                "param([string]$NewFile, [string]$Target, [string]$Backup, [string]$Package, [string]$Staging, [int]$ParentPid, [string[]]$AppArguments)",
                 "function Start-Launcher {",
                 "    if ($null -eq $AppArguments -or $AppArguments.Count -eq 0) { Start-Process -FilePath $Target -ErrorAction Stop }",
                 "    else { Start-Process -FilePath $Target -ArgumentList $AppArguments -ErrorAction Stop }",
+                "}",
+                "function Remove-Staging {",
+                "    try {",
+                "        Set-Location $env:TEMP",
+                "        Remove-Item -LiteralPath $Package -Force -ErrorAction SilentlyContinue",
+                "        Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue",
+                "    } catch {}",
                 "}",
                 "while (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 250 }",
                 "try {",
                 "    Copy-Item -LiteralPath $NewFile -Destination $Target -Force -ErrorAction Stop",
                 "    Start-Launcher",
+                "    Remove-Staging",
                 "    exit 0",
                 "} catch {",
                 "    Copy-Item -LiteralPath $Backup -Destination $Target -Force -ErrorAction Stop",
@@ -189,12 +203,17 @@ namespace MoonLauncher.Core.Updates
                 "NEW=$1",
                 "TARGET=$2",
                 "BACKUP=$3",
-                "PARENT_PID=$4",
-                "shift 4",
+                "PACKAGE=$4",
+                "STAGING=$5",
+                "PARENT_PID=$6",
+                "shift 6",
                 "while kill -0 \"$PARENT_PID\" 2>/dev/null; do sleep 1; done",
                 "if cp \"$NEW\" \"$TARGET\"; then",
                 "    chmod +x \"$TARGET\" || exit 1",
                 "    nohup \"$TARGET\" \"$@\" >/dev/null 2>&1 &",
+                "    cd /",
+                "    rm -f \"$PACKAGE\"",
+                "    rm -rf \"$STAGING\"",
                 "    exit 0",
                 "fi",
                 "cp \"$BACKUP\" \"$TARGET\" || exit 1",
