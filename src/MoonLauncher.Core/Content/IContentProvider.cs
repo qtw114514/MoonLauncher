@@ -5,6 +5,15 @@ using MoonLauncher.Core.Game;
 
 namespace MoonLauncher.Core.Content
 {
+    // 搜索排序键；与 ViewModels 的 ContentSort 取值一致，provider 各自映射成源站参数
+    public static class ContentSortOrder
+    {
+        public const string Relevance = "relevance";
+        public const string Downloads = "downloads";
+        public const string Updated = "updated";
+        public const string Newest = "newest";
+    }
+
     public interface IContentProvider
     {
         ContentSource Source { get; }
@@ -12,6 +21,9 @@ namespace MoonLauncher.Core.Content
         Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken);
 
         Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken);
+
+        // sort 取 ContentSortOrder 的值；null 或未知值按相关度处理
+        Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken);
 
         Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken);
 

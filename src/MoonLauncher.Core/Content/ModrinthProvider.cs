@@ -46,7 +46,12 @@ namespace MoonLauncher.Core.Content
             return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, offset, cancellationToken);
         }
 
-        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
+        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
+        {
+            return SearchAsync(query, mcVersion, type, loader, null, offset, cancellationToken);
+        }
+
+        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -66,6 +71,7 @@ namespace MoonLauncher.Core.Content
             string facets = "[" + string.Join(",", facetGroups) + "]";
             string path = "/search?limit=" + SearchLimit
                 + "&offset=" + Math.Max(0, offset)
+                + "&index=" + SortIndex(sort)
                 + "&query=" + Uri.EscapeDataString(query ?? string.Empty)
                 + "&facets=" + Uri.EscapeDataString(facets);
             JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
@@ -271,6 +277,22 @@ namespace MoonLauncher.Core.Content
                     return "shader";
                 default:
                     return "mod";
+            }
+        }
+
+        // Modrinth 搜索的 index 参数；未知排序回退相关度
+        internal static string SortIndex(string sort)
+        {
+            switch (sort)
+            {
+                case ContentSortOrder.Downloads:
+                    return "downloads";
+                case ContentSortOrder.Updated:
+                    return "updated";
+                case ContentSortOrder.Newest:
+                    return "newest";
+                default:
+                    return "relevance";
             }
         }
 

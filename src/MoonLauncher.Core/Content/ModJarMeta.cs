@@ -29,6 +29,58 @@ namespace MoonLauncher.Core.Content
             TryMcmodInfo(zip, item);
         }
 
+        // 同 mod 判定用的身份键：fabric id、mods.toml modId、mcmod.info modid；读不出返回 null
+        internal static string ReadModId(ZipArchive zip)
+        {
+            JNode fabric = ParseEntry(zip, "fabric.mod.json");
+            string id = fabric == null ? null : JsonFields.String(fabric, "id");
+            if (!string.IsNullOrEmpty(id))
+            {
+                return id;
+            }
+
+            id = ReadTomlModId(zip, "META-INF/neoforge.mods.toml") ?? ReadTomlModId(zip, "META-INF/mods.toml");
+            if (id != null)
+            {
+                return id;
+            }
+
+            JNode info = ParseEntry(zip, "mcmod.info");
+            if (info != null)
+            {
+                JNode first = info.Type == JNodeType.Array && info.Count > 0 ? info.Get(0) : info["modList"];
+                if (first != null && first.Type == JNodeType.Array && first.Count > 0)
+                {
+                    first = first.Get(0);
+                }
+
+                if (first != null && first.Type == JNodeType.Object)
+                {
+                    id = JsonFields.String(first, "modid");
+                }
+            }
+
+            return string.IsNullOrEmpty(id) ? null : id;
+        }
+
+        private static string ReadTomlModId(ZipArchive zip, string entryName)
+        {
+            ZipArchiveEntry entry = zip.GetEntry(entryName);
+            if (entry == null)
+            {
+                return null;
+            }
+
+            string text;
+            using (var reader = new StreamReader(entry.Open()))
+            {
+                text = reader.ReadToEnd();
+            }
+
+            Dictionary<string, string> values = ModsTomlReader.ReadModTable(text);
+            return values == null ? null : Get(values, "modId");
+        }
+
         private static bool TryFabric(ZipArchive zip, LocalModItem item)
         {
             JNode json = ParseEntry(zip, "fabric.mod.json");

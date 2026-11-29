@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
@@ -133,9 +134,8 @@ namespace MoonLauncher.ViewModels.Content
             return file.DisplayName ?? file.FileName;
         }
 
-        private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request, string displayName)
+        private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request, string displayName, string targetKey)
         {
-            IsInstalling = true;
             InstallPercent = 0;
             OperationProgress = string.Empty;
             TaskWorkContext taskContext = null;
@@ -149,46 +149,138 @@ namespace MoonLauncher.ViewModels.Content
                 }
             });
             string title = string.Format(L.Tasks.InstallContentFormat, displayName);
-            _tasks.Start(title, async context =>
+            try
             {
-                taskContext = context;
-                try
+                string taskId = _tasks.Start(title, async context =>
                 {
-                    await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
-                    RunOnUi(() =>
+                    taskContext = context;
+                    try
                     {
-                        InstallPercent = 100;
-                        SetStatus(StatusKind.InstallSucceeded, displayName);
-                        IsInstalling = false;
-                        try
+                        await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
+                        RunOnUi(() =>
                         {
-                            RefreshLocalContent();
-                        }
-                        catch (Exception)
+                            InstallPercent = 100;
+                            SetStatus(StatusKind.InstallSucceeded, displayName);
+                            try
+                            {
+                                RefreshLocalContent();
+                            }
+                            catch (Exception)
+                            {
+                            }
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        RunOnUi(() => SetStatus(StatusKind.Cancelled));
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        RunOnUi(() =>
                         {
-                        }
-                    });
-                }
-                catch (OperationCanceledException)
+                            SetStatus(StatusKind.InstallFailed);
+                            var ignored = ShowInstallErrorAsync(ex, file, request, displayName);
+                        });
+                        throw;
+                    }
+                }, L.ContentUi.Installing);
+                TrackInstallTask(taskId, targetKey);
+            }
+            catch
+            {
+                EndInstall(targetKey);
+                throw;
+            }
+        }
+
+        private static string InstallTargetKey(ContentInstallRequest request, ContentTarget target)
+        {
+            return InstallTargetKey(request.File, target);
+        }
+
+        private static string InstallTargetKey(ProjectFileEntry file, ContentTarget target)
+        {
+            return target == null
+                ? "modpack\n" + file.FileName
+                : target.McVersion + "\n" + target.Loader;
+        }
+
+        private bool CanInstallTarget(ProjectFileEntry file)
+        {
+            if (file == null)
+            {
+                return false;
+            }
+
+            ContentTarget target = ProjectType == ContentProjectType.Modpack ? null : SelectedTarget;
+            if (target == null && ProjectType != ContentProjectType.Modpack)
+            {
+                return false;
+            }
+
+            string targetKey = InstallTargetKey(file, target);
+            lock (_installGate)
+            {
+                return !_installTargets.Contains(targetKey);
+            }
+        }
+
+        private bool TryBeginInstall(string targetKey)
+        {
+            lock (_installGate)
+            {
+                if (!_installTargets.Add(targetKey))
                 {
-                    RunOnUi(() =>
-                    {
-                        SetStatus(StatusKind.Cancelled);
-                        IsInstalling = false;
-                    });
-                    throw;
+                    return false;
                 }
-                catch (Exception ex)
+            }
+
+            IsInstalling = true;
+            return true;
+        }
+
+        private void EndInstall(string targetKey)
+        {
+            bool removed;
+            bool active;
+            lock (_installGate)
+            {
+                removed = _installTargets.Remove(targetKey);
+                active = _installTargets.Count > 0;
+            }
+
+            if (removed)
+            {
+                IsInstalling = active;
+            }
+        }
+
+        private void TrackInstallTask(string taskId, string targetKey)
+        {
+            EventHandler handler = null;
+            handler = (sender, args) =>
+            {
+                bool ended = true;
+                foreach (TaskSnapshot task in _tasks.GetTasks())
                 {
-                    RunOnUi(() =>
+                    if (task.Id == taskId)
                     {
-                        SetStatus(StatusKind.InstallFailed);
-                        IsInstalling = false;
-                        var ignored = ShowInstallErrorAsync(ex, file, request, displayName);
-                    });
-                    throw;
+                        ended = !task.IsActive;
+                        break;
+                    }
                 }
-            }, L.ContentUi.Installing);
+
+                if (!ended)
+                {
+                    return;
+                }
+
+                _tasks.Changed -= handler;
+                RunOnUi(() => EndInstall(targetKey));
+            };
+            _tasks.Changed += handler;
+            handler(this, EventArgs.Empty);
         }
 
         // 安装失败：附最内层原因并给重试入口；重试走同一文件、同一请求（.mltmp 断点续传）
@@ -200,15 +292,26 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            if (_tasks != null)
+            // await 之后在线程池；重试入口会写绑定属性，封送回 UI 线程
+            RunOnUi(() =>
             {
-                StartInstallTask(file, request, displayName);
-                return;
-            }
+                ContentTarget target = ProjectType == ContentProjectType.Modpack ? null : SelectedTarget;
+                string targetKey = InstallTargetKey(request, target);
+                EndInstall(targetKey);
+                if (_tasks != null)
+                {
+                    if (!TryBeginInstall(targetKey))
+                    {
+                        var ignored = ShowError(L.Tasks.DuplicateTarget);
+                        return;
+                    }
 
-            // 直连路径此刻还在 catch 里，finally 未跑，先复位再重试，否则被 IsInstalling 守卫吞掉
-            IsInstalling = false;
-            await InstallAsync(file).ConfigureAwait(false);
+                    StartInstallTask(file, request, displayName, targetKey);
+                    return;
+                }
+
+                Task pending = InstallAsync(file);
+            });
         }
 
         private static string DescribeError(Exception error)
@@ -228,11 +331,6 @@ namespace MoonLauncher.ViewModels.Content
 
         public async Task InstallAsync(ProjectFileEntry file)
         {
-            if (IsInstalling)
-            {
-                return;
-            }
-
             bool isModpack = ProjectType == ContentProjectType.Modpack;
             // 整合包分区忽略 SelectedTarget（该分区目标选择器隐藏，自动选中的实例用户不可见）；
             // 装入哪个实例由 Core 按清单决定：同名兼容直接导入，否则新建
@@ -267,53 +365,64 @@ namespace MoonLauncher.ViewModels.Content
                 CreateInstanceIfMissing = isModpack,
             };
             string displayName = ResolveInstallDisplayName(file);
-            if (_tasks != null)
+            string targetKey = InstallTargetKey(request, target);
+            if (!TryBeginInstall(targetKey))
             {
-                StartInstallTask(file, request, displayName);
+                await ShowError(L.Tasks.DuplicateTarget).ConfigureAwait(false);
                 return;
             }
 
-            IsInstalling = true;
+            if (_tasks != null)
+            {
+                StartInstallTask(file, request, displayName, targetKey);
+                return;
+            }
+
             InstallPercent = 0;
             OperationProgress = string.Empty;
             var cts = new CancellationTokenSource();
             _installCts = cts;
             var progress = new Progress<double>(delegate(double ratio)
             {
-                InstallPercent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
+                int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
+                RunOnUi(() => InstallPercent = percent);
             });
 
             try
             {
                 await _installer.InstallAsync(request, progress, cts.Token).ConfigureAwait(false);
-                InstallPercent = 100;
-                SetStatus(StatusKind.InstallSucceeded, displayName);
-                try
+                RunOnUi(() =>
                 {
-                    RefreshLocalContent();
-                }
-                catch (Exception)
-                {
-                }
+                    InstallPercent = 100;
+                    SetStatus(StatusKind.InstallSucceeded, displayName);
+                    try
+                    {
+                        RefreshLocalContent();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                });
             }
             catch (OperationCanceledException)
             {
-                SetStatus(StatusKind.Cancelled);
+                RunOnUi(() => SetStatus(StatusKind.Cancelled));
             }
             catch (Exception ex)
             {
-                SetStatus(StatusKind.InstallFailed);
+                RunOnUi(() => SetStatus(StatusKind.InstallFailed));
                 await ShowInstallErrorAsync(ex, file, request, displayName).ConfigureAwait(false);
             }
             finally
             {
+                // 重试已换新 cts 并接管目标；只有本次安装没被重试接替时才复位
                 if (ReferenceEquals(_installCts, cts))
                 {
                     _installCts = null;
+                    RunOnUi(() => EndInstall(targetKey));
                 }
 
                 cts.Dispose();
-                IsInstalling = false;
             }
         }
 
@@ -338,6 +447,17 @@ namespace MoonLauncher.ViewModels.Content
             ImportPackPath = string.Empty;
             HasImportPathError = false;
             IsImportDialogOpen = true;
+        }
+
+        public async Task BrowseImportPathAsync()
+        {
+            string packPath = await _filePicker.PickFileAsync(L.ContentUi.ModpackFileFilter).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(packPath))
+            {
+                return;
+            }
+
+            RunOnUi(() => ImportPackPath = packPath);
         }
 
         public void CloseImportDialog()
@@ -382,29 +502,42 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            IsImporting = true;
-            OperationProgress = string.Empty;
-            var progress = new Progress<string>(value => OperationProgress = value);
+            // 调用方在文件选择器之后 await 进来时已不在 UI 线程；绑定属性的写入封送回 UI
+            RunOnUi(() =>
+            {
+                IsImporting = true;
+                OperationProgress = string.Empty;
+            });
+            var progress = new Progress<string>(value => RunOnUi(() => OperationProgress = value));
             try
             {
                 ImportedPack result = await _modpacks.ImportAsync(packPath, target.Id, progress, CancellationToken.None).ConfigureAwait(false);
                 string name = result == null || string.IsNullOrEmpty(result.Name) ? target.Id : result.Name;
-                SetStatus(StatusKind.ImportSucceeded, name);
-                RefreshLocalContent();
+                RunOnUi(() =>
+                {
+                    SetStatus(StatusKind.ImportSucceeded, name);
+                    RefreshLocalContent();
+                });
             }
             catch (OperationCanceledException)
             {
-                SetStatus(StatusKind.Cancelled);
+                RunOnUi(() => SetStatus(StatusKind.Cancelled));
             }
             catch (Exception ex)
             {
-                SetStatus(StatusKind.ImportFailed);
-                await ShowError(ex.Message).ConfigureAwait(false);
+                RunOnUi(() => SetStatus(StatusKind.ImportFailed));
+                await ShowError(DescribeImportError(ex)).ConfigureAwait(false);
             }
             finally
             {
-                IsImporting = false;
+                RunOnUi(() => IsImporting = false);
             }
+        }
+
+        // 损坏的包在 zip/JSON 解析层抛英文原文，换成本地化说明
+        private static string DescribeImportError(Exception ex)
+        {
+            return ex is InvalidDataException || ex is FormatException ? L.Content.Pack.Invalid : ex.Message;
         }
 
         public async Task ExportModpackAsync()
@@ -428,9 +561,12 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            IsExporting = true;
-            OperationProgress = string.Empty;
-            var progress = new Progress<string>(value => OperationProgress = value);
+            RunOnUi(() =>
+            {
+                IsExporting = true;
+                OperationProgress = string.Empty;
+            });
+            var progress = new Progress<string>(value => RunOnUi(() => OperationProgress = value));
             var info = new ModpackInfo
             {
                 Name = ExportName,
@@ -442,20 +578,20 @@ namespace MoonLauncher.ViewModels.Content
             try
             {
                 MrpackExportResult result = await _modpacks.ExportAsync(target.Id, info, outputPath, progress, CancellationToken.None).ConfigureAwait(false);
-                SetStatus(StatusKind.ExportSucceeded, result == null ? outputPath : result.OutputPath);
+                RunOnUi(() => SetStatus(StatusKind.ExportSucceeded, result == null ? outputPath : result.OutputPath));
             }
             catch (OperationCanceledException)
             {
-                SetStatus(StatusKind.Cancelled);
+                RunOnUi(() => SetStatus(StatusKind.Cancelled));
             }
             catch (Exception ex)
             {
-                SetStatus(StatusKind.ExportFailed);
+                RunOnUi(() => SetStatus(StatusKind.ExportFailed));
                 await ShowError(ex.Message).ConfigureAwait(false);
             }
             finally
             {
-                IsExporting = false;
+                RunOnUi(() => IsExporting = false);
             }
         }
 
@@ -525,12 +661,15 @@ namespace MoonLauncher.ViewModels.Content
             try
             {
                 _localService.Delete(item);
-                RefreshLocalContent();
-                SetStatus(StatusKind.Ready);
+                RunOnUi(() =>
+                {
+                    RefreshLocalContent();
+                    SetStatus(StatusKind.Ready);
+                });
             }
             catch (Exception ex)
             {
-                SetStatus(StatusKind.LocalOperationFailed);
+                RunOnUi(() => SetStatus(StatusKind.LocalOperationFailed));
                 await ShowError(ex.Message).ConfigureAwait(false);
             }
         }
@@ -538,7 +677,7 @@ namespace MoonLauncher.ViewModels.Content
         public async Task OpenLocalDialogAsync()
         {
             await RefreshLocalContentAsync().ConfigureAwait(false);
-            IsLocalDialogOpen = true;
+            RunOnUi(() => IsLocalDialogOpen = true);
         }
 
         public void CloseLocalDialog()

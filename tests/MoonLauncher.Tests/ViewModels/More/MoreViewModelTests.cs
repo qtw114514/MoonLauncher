@@ -263,11 +263,18 @@ namespace MoonLauncher.Tests.ViewModels.More
         {
             public UpdateCheckResult Result { get; set; }
             public int CallCount { get; private set; }
+            public int ApplyCount { get; private set; }
 
             public Task<UpdateCheckResult> CheckForUpdateAsync()
             {
                 CallCount++;
                 return Task.FromResult(Result ?? new UpdateCheckResult());
+            }
+
+            public Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)
+            {
+                ApplyCount++;
+                return Task.FromResult(false);
             }
         }
 
@@ -300,6 +307,11 @@ namespace MoonLauncher.Tests.ViewModels.More
             {
                 Messages.Add(Tuple.Create(title, message));
                 return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+            {
+                return Task.FromResult(false);
             }
 
             public Task<bool> ShowConfirmAsync(string title, string message)

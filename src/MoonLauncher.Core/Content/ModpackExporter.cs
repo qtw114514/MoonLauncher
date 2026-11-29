@@ -194,7 +194,7 @@ namespace MoonLauncher.Core.Content
 
         private string Isolation()
         {
-            return _settings == null ? "none" : _settings.GetString("launch.isolation", "none");
+            return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
         }
 
         // mods 走隔离目录；resourcepacks / config 是全局目录，直接挂游戏目录下

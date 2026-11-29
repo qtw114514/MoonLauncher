@@ -62,13 +62,18 @@ namespace MoonLauncher.Core.Content
             return SearchAsync(query, mcVersion, type, VersionLoader.Vanilla, offset, cancellationToken);
         }
 
-        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
+        public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
+        {
+            return SearchAsync(query, mcVersion, type, loader, null, offset, cancellationToken);
+        }
+
+        public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             string path = "/mods/search?gameId=" + GameId
                 + "&classId=" + ClassId(type)
-                + "&sortField=1&sortOrder=desc&index=" + Math.Max(0, offset) + "&pageSize=" + SearchPageSize;
+                + "&sortField=" + SortField(sort) + "&sortOrder=desc&index=" + Math.Max(0, offset) + "&pageSize=" + SearchPageSize;
             if (!string.IsNullOrWhiteSpace(query))
             {
                 path += "&searchFilter=" + Uri.EscapeDataString(query.Trim());
@@ -219,6 +224,22 @@ namespace MoonLauncher.Core.Content
             return value.Type == JNodeType.Number
                 ? ((long)value.AsNumber()).ToString(CultureInfo.InvariantCulture)
                 : null;
+        }
+
+        // CF sortField：1 Featured、2 Popularity、3 LastUpdated、6 TotalDownloads、7 CreationDate
+        internal static int SortField(string sort)
+        {
+            switch (sort)
+            {
+                case ContentSortOrder.Downloads:
+                    return 6;
+                case ContentSortOrder.Updated:
+                    return 3;
+                case ContentSortOrder.Newest:
+                    return 7;
+                default:
+                    return 1;
+            }
         }
 
         internal static int ClassId(ContentProjectType type)

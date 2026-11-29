@@ -24,6 +24,17 @@ namespace MoonLauncher.Wpf.Services
             return Task.FromResult(result == MessageBoxResult.Yes);
         }
 
+        public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+        {
+            // WPF 的 MessageBox 按钮文案固定，Yes 视为重试；content 页未在 WPF 组装，此路径不可达
+            MessageBoxResult result = MessageBox.Show(
+                message ?? string.Empty,
+                title ?? string.Empty,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            return Task.FromResult(result == MessageBoxResult.Yes);
+        }
+
         // 崩溃报告拼成纯文本；原因与建议各成一段
         public Task ShowCrashAsync(CrashReport report)
         {

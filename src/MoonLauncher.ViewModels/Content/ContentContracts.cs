@@ -148,7 +148,7 @@ namespace MoonLauncher.ViewModels.Content
                 targets.Add(new ContentTarget
                 {
                     Id = version.Id,
-                    McVersion = version.Id,
+                    McVersion = string.IsNullOrEmpty(version.McVersion) ? version.Id : version.McVersion,
                     Loader = version.Loader,
                 });
             }
@@ -158,18 +158,35 @@ namespace MoonLauncher.ViewModels.Content
 
         public List<ContentWorld> ListWorlds(string versionId)
         {
-            List<string> names = Datapacks.ListWorlds(_repo.GameDir);
+            // 版本隔离开启时游戏读写 versions/<id>/saves，存档列表要与启动目录一致
+            string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
+            string gameDir = ContentDirs.GetGameDir(_repo, versionId, LoaderOf(versionId), isolation);
+            List<string> names = Datapacks.ListWorlds(gameDir);
             var worlds = new List<ContentWorld>(names.Count);
             for (int i = 0; i < names.Count; i++)
             {
                 worlds.Add(new ContentWorld
                 {
                     Name = names[i],
-                    DirectoryPath = Path.Combine(_repo.GameDir, "saves", names[i]),
+                    DirectoryPath = Path.Combine(gameDir, "saves", names[i]),
                 });
             }
 
             return worlds;
+        }
+
+        private VersionLoader LoaderOf(string versionId)
+        {
+            List<InstalledVersion> installed = _repo.ListInstalled();
+            for (int i = 0; i < installed.Count; i++)
+            {
+                if (string.Equals(installed[i].Id, versionId, StringComparison.Ordinal))
+                {
+                    return installed[i].Loader;
+                }
+            }
+
+            return VersionLoader.Vanilla;
         }
 
         public string GetLocalDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDirectory)
@@ -177,7 +194,7 @@ namespace MoonLauncher.ViewModels.Content
             switch (type)
             {
                 case ContentProjectType.Mod:
-                    string isolation = _settings == null ? "none" : _settings.GetString("launch.isolation", "none");
+                    string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
                     return ContentDirs.GetModsDir(_repo, versionId, loader, isolation);
                 case ContentProjectType.ResourcePack:
                     return Path.Combine(_repo.GameDir, "resourcepacks");

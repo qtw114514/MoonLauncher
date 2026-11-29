@@ -139,6 +139,52 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task InstallingNewModVersionReplacesOldJarWithSameModId()
+        {
+            string mods = Path.Combine(_repo.GameDir, "mods");
+            Directory.CreateDirectory(mods);
+            string oldPath = Path.Combine(mods, "sodium-0.5.7.jar");
+            ContentTestFiles.WriteZip(oldPath, new KeyValuePair<string, string>("fabric.mod.json", "{\"id\":\"sodium\",\"version\":\"0.5.7\"}"));
+            string otherPath = Path.Combine(mods, "lithium-0.11.jar");
+            ContentTestFiles.WriteZip(otherPath, new KeyValuePair<string, string>("fabric.mod.json", "{\"id\":\"lithium\",\"version\":\"0.11\"}"));
+
+            string newZip = Path.Combine(_dir, "sodium-0.5.8.jar");
+            ContentTestFiles.WriteZip(newZip, new KeyValuePair<string, string>("fabric.mod.json", "{\"id\":\"sodium\",\"version\":\"0.5.8\"}"));
+            byte[] bytes = File.ReadAllBytes(newZip);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/sodium-0.5.8.jar"] = bytes;
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+
+            string installed = await service.InstallAsync(
+                Entry("sodium-0.5.8.jar", bytes, ContentTestFiles.Sha1Hex(bytes)),
+                ContentProjectType.Mod, "v", VersionLoader.Fabric, null, null, CancellationToken.None);
+
+            Assert.True(File.Exists(installed));
+            Assert.False(File.Exists(oldPath));
+            Assert.True(File.Exists(otherPath));
+        }
+
+        [Fact]
+        public async Task InstallingNewModVersionReplacesOldJarByFileNameStem()
+        {
+            string mods = Path.Combine(_repo.GameDir, "mods");
+            Directory.CreateDirectory(mods);
+            string oldPath = Path.Combine(mods, "jei-1.20.1-forge-15.2.0.27.jar");
+            File.WriteAllText(oldPath, "old");
+            byte[] bytes = Encoding.UTF8.GetBytes("new");
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/jei-1.20.1-forge-15.3.0.4.jar"] = bytes;
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+
+            string installed = await service.InstallAsync(
+                Entry("jei-1.20.1-forge-15.3.0.4.jar", bytes, null),
+                ContentProjectType.Mod, "v", VersionLoader.Forge, null, null, CancellationToken.None);
+
+            Assert.True(File.Exists(installed));
+            Assert.False(File.Exists(oldPath));
+        }
+
+        [Fact]
         public async Task HashMismatchDeletesTemporaryDownload()
         {
             byte[] bytes = Encoding.UTF8.GetBytes("mod");
@@ -406,6 +452,11 @@ namespace MoonLauncher.Tests.Content
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
             {
                 return Task.FromResult(new List<string>());
+            }
+
+            public Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
             }
 
             public Task DeleteVersionAsync(string versionId)

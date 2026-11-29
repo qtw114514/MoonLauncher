@@ -36,7 +36,7 @@ namespace MoonLauncher.Core.Content
             }
 
             _repo = repo;
-            _downloader = downloader;
+            _downloader = downloader.CreateIsolated();
             _options = GameDownloadOptions.Create(settings, "download.modSource");
             _curseForge = curseForge;
             _settings = settings;
@@ -91,17 +91,13 @@ namespace MoonLauncher.Core.Content
 
             if (info.Loader != VersionLoader.Vanilla && !string.IsNullOrEmpty(info.LoaderVersion))
             {
-                string installedLoaderVersion = GetInstalledLoaderVersion(target, info.Loader);
-                installedLoaderVersion = StripMcPrefix(installedLoaderVersion, info.McVersion);
-                if (!string.Equals(installedLoaderVersion, info.LoaderVersion, StringComparison.Ordinal))
+                // 包声明可能是裸号（47.1.106）或带 MC 前缀（1.20.1-47.1.106），两边都归一化再比
+                string installedLoaderVersion = StripMcPrefix(GetInstalledLoaderVersion(target, info.Loader), info.McVersion);
+                string declaredLoaderVersion = StripMcPrefix(info.LoaderVersion, info.McVersion);
+                if (!string.Equals(installedLoaderVersion, declaredLoaderVersion, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.LoaderMissing, info.Loader));
                 }
-            }
-
-            if (progress != null)
-            {
-                progress.Report(L.Content.Pack.StageExtract);
             }
 
             string transactionDir = Path.Combine(_repo.GameDir, ".ml-pack-" + Guid.NewGuid().ToString("N"));
@@ -109,8 +105,6 @@ namespace MoonLauncher.Core.Content
             try
             {
                 Directory.CreateDirectory(stagingDir);
-                int overridden = ExtractOverrides(packPath, parsed, stagingDir, cancellationToken);
-
                 int downloaded;
                 if (info.Format == ModpackFormat.Modrinth)
                 {
@@ -121,6 +115,12 @@ namespace MoonLauncher.Core.Content
                     downloaded = await DownloadCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
                 }
 
+                if (progress != null)
+                {
+                    progress.Report(L.Content.Pack.StageExtract);
+                }
+
+                int overridden = ExtractOverrides(packPath, parsed, stagingDir, cancellationToken);
                 CommitStagedFiles(stagingDir);
                 WriteRecord(targetVersionId, info);
 
@@ -189,9 +189,8 @@ namespace MoonLauncher.Core.Content
 
             try
             {
-                string installed = GetInstalledLoaderVersion(target, info.Loader);
-                installed = StripMcPrefix(installed, info.McVersion);
-                return string.Equals(installed, info.LoaderVersion, StringComparison.Ordinal);
+                string installed = StripMcPrefix(GetInstalledLoaderVersion(target, info.Loader), info.McVersion);
+                return string.Equals(installed, StripMcPrefix(info.LoaderVersion, info.McVersion), StringComparison.Ordinal);
             }
             catch (Exception ex)
             {
@@ -203,6 +202,25 @@ namespace MoonLauncher.Core.Content
         private string GetInstalledLoaderVersion(InstalledVersion target, VersionLoader loader)
         {
             JNode json = JNode.Parse(File.ReadAllText(target.VersionJsonPath));
+
+            // 安装时落盘的产品版本字段最可靠；NeoForge 的 FML 库版本与产品版本是两套编号
+            string declared = JsonFields.String(json, Game.Loaders.LoaderInstallContext.LoaderVersionField);
+            if (!string.IsNullOrEmpty(declared))
+            {
+                return declared;
+            }
+
+            // 旧实例没有字段：NeoForge 产品版本只存在于实例 id（<mc>-neoforge-<version>）；被改名才走到库推断
+            if (loader == VersionLoader.NeoForge)
+            {
+                const string marker = "-neoforge-";
+                int at = target.Id == null ? -1 : target.Id.IndexOf(marker, StringComparison.Ordinal);
+                if (at >= 0 && at + marker.Length < target.Id.Length)
+                {
+                    return target.Id.Substring(at + marker.Length);
+                }
+            }
+
             for (int depth = 0; json != null && depth < 8; depth++)
             {
                 JNode libraries = json["libraries"];
@@ -240,8 +258,11 @@ namespace MoonLauncher.Core.Content
                     return maven.Group == "net.minecraftforge"
                         && (maven.Artifact == "forge" || maven.Artifact == "fmlloader" || maven.Artifact == "minecraftforge");
                 case VersionLoader.NeoForge:
-                    return maven.Group == "net.neoforged"
-                        && (maven.Artifact == "neoforge" || maven.Artifact == "forge" || maven.Artifact == "fmlloader");
+                    // fancymodloader 是新旧 NeoForge 共同的特征库
+                    return (maven.Group == "net.neoforged"
+                            && (maven.Artifact == "neoforge" || maven.Artifact == "forge" || maven.Artifact == "fmlloader"))
+                        || (maven.Group == "net.neoforged.fancymodloader"
+                            && (maven.Artifact == "loader" || maven.Artifact == "earlydisplay"));
                 case VersionLoader.Fabric:
                     return maven.Group == "net.fabricmc" && maven.Artifact == "fabric-loader";
                 case VersionLoader.Quilt:
@@ -253,7 +274,7 @@ namespace MoonLauncher.Core.Content
 
         private string Isolation()
         {
-            return _settings == null ? "none" : _settings.GetString("launch.isolation", "none");
+            return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
         }
 
         private string GetModsDir(InstalledVersion target)
@@ -301,29 +322,25 @@ namespace MoonLauncher.Core.Content
             return count;
         }
 
-        private async Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
+        private Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
         {
             string modsDir = GetModsDir(target);
-            int done = 0;
+            var downloads = new List<PackDownload>(files.Count);
             foreach (PackFileRef file in files)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                done++;
-                if (progress != null)
-                {
-                    progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, files.Count));
-                }
-
-                if (fileProgress != null)
-                {
-                    fileProgress.Report(done / (double)files.Count);
-                }
-
                 string path = ToStagingPath(ResolvePackPath(file.Path, modsDir), stagingDir);
-                await DownloadWithFallbackAsync(file.Downloads, path, file.Sha1, file.Size, Path.GetFileName(path), checkpoint, cancellationToken).ConfigureAwait(false);
+                var download = new PackDownload
+                {
+                    Path = path,
+                    Sha1 = file.Sha1,
+                    Size = file.Size,
+                    DisplayName = Path.GetFileName(path),
+                };
+                download.Urls.AddRange(file.Downloads);
+                downloads.Add(download);
             }
 
-            return done;
+            return DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken);
         }
 
         private async Task<int> DownloadCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
@@ -362,21 +379,9 @@ namespace MoonLauncher.Core.Content
                 await _curseForge.GetFilesByIdsAsync(fileIds, cancellationToken).ConfigureAwait(false);
 
             string modsDir = GetModsDir(target);
-            int done = 0;
+            var downloads = new List<PackDownload>(required.Count);
             foreach (PackFileRef file in required)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                done++;
-                if (progress != null)
-                {
-                    progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, required.Count));
-                }
-
-                if (fileProgress != null)
-                {
-                    fileProgress.Report(done / (double)required.Count);
-                }
-
                 ProjectFileEntry entry;
                 if (!resolved.TryGetValue(file.FileId, out entry) || string.IsNullOrEmpty(entry.Url))
                 {
@@ -387,14 +392,121 @@ namespace MoonLauncher.Core.Content
                 string folder = entry.FileName != null && entry.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     ? Path.Combine(_repo.GameDir, "resourcepacks")
                     : modsDir;
-                string path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir);
-                var urls = new List<string> { entry.Url };
-                urls.AddRange(entry.AltUrls);
-                await DownloadWithFallbackAsync(
-                    urls, path, entry.Sha1, entry.Size, entry.FileName, checkpoint, cancellationToken).ConfigureAwait(false);
+                var download = new PackDownload
+                {
+                    Path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir),
+                    Sha1 = entry.Sha1,
+                    Size = entry.Size,
+                    DisplayName = entry.FileName,
+                };
+                download.Urls.Add(entry.Url);
+                download.Urls.AddRange(entry.AltUrls);
+                downloads.Add(download);
+            }
+
+            return await DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<int> DownloadFilesAsync(List<PackDownload> files, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
+        {
+            if (files.Count == 0)
+            {
+                return 0;
+            }
+
+            int threads = _settings == null ? 32 : _settings.GetInt("download.threads", 32);
+            threads = Math.Max(1, Math.Min(128, threads));
+            int done = 0;
+            var progressGate = new object();
+            var errors = new List<Exception>();
+            var errorGate = new object();
+            using (var semaphore = new SemaphoreSlim(threads))
+            {
+                var tasks = new List<Task>(files.Count);
+                foreach (PackDownload file in files)
+                {
+                    try
+                    {
+                        await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+
+                    tasks.Add(DownloadPlannedFileAsync(
+                        file, files.Count, progress, checkpoint, fileProgress, semaphore,
+                        progressGate, errorGate, errors, () => ++done, cancellationToken));
+                }
+
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (errors.Count == 1)
+            {
+                throw errors[0];
+            }
+
+            if (errors.Count > 1)
+            {
+                var messages = new List<string>(errors.Count);
+                foreach (Exception error in errors)
+                {
+                    messages.Add(error.Message);
+                }
+
+                throw new InvalidOperationException(string.Join(" | ", messages.ToArray()), new AggregateException(errors));
             }
 
             return done;
+        }
+
+        private async Task DownloadPlannedFileAsync(
+            PackDownload file,
+            int total,
+            IProgress<string> progress,
+            Action checkpoint,
+            IProgress<double> fileProgress,
+            SemaphoreSlim semaphore,
+            object progressGate,
+            object errorGate,
+            List<Exception> errors,
+            Func<int> completed,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                await DownloadWithFallbackAsync(
+                    file.Urls, file.Path, file.Sha1, file.Size, file.DisplayName, checkpoint, cancellationToken).ConfigureAwait(false);
+                lock (progressGate)
+                {
+                    int done = completed();
+                    if (progress != null)
+                    {
+                        progress.Report(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.StageDownload, done, total));
+                    }
+
+                    if (fileProgress != null)
+                    {
+                        fileProgress.Report(done / (double)total);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                lock (errorGate)
+                {
+                    errors.Add(ex);
+                }
+            }
+            finally
+            {
+                semaphore.Release();
+            }
         }
 
         // mods/ 前缀的文件落到隔离后的 mods 目录，其余相对游戏目录
@@ -885,6 +997,15 @@ namespace MoonLauncher.Core.Content
             internal string BackupPath;
             internal bool HadOriginal;
             internal bool Installed;
+        }
+
+        private sealed class PackDownload
+        {
+            internal string Path;
+            internal readonly List<string> Urls = new List<string>();
+            internal string Sha1;
+            internal long Size;
+            internal string DisplayName;
         }
 
         private sealed class PackFileRef

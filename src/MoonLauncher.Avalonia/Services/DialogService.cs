@@ -31,6 +31,11 @@ namespace MoonLauncher.Avalonia.Services
             return ShowAsync(title, message, true);
         }
 
+        public Task<bool> ShowRetryAsync(string title, string message, string retryText)
+        {
+            return ShowAsync(title, message, false, retryText);
+        }
+
         public async Task ShowCrashAsync(CrashReport report)
         {
             var text = new StringBuilder();
@@ -59,7 +64,7 @@ namespace MoonLauncher.Avalonia.Services
             await ShowAsync(report == null ? L.Crash.Title : report.Title, text.ToString(), false);
         }
 
-        private static async Task<bool> ShowAsync(string title, string message, bool confirm)
+        private static async Task<bool> ShowAsync(string title, string message, bool confirm, string retryText = null)
         {
             Window owner = App.MainWindow;
             if (owner == null)
@@ -74,7 +79,7 @@ namespace MoonLauncher.Avalonia.Services
                 {
                     try
                     {
-                        marshaled.TrySetResult(await ShowAsync(title, message, confirm));
+                        marshaled.TrySetResult(await ShowAsync(title, message, confirm, retryText));
                     }
                     catch (Exception ex)
                     {
@@ -175,8 +180,15 @@ namespace MoonLauncher.Avalonia.Services
                 cancel.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
                 buttons.Children.Add(cancel);
             }
+            else if (retryText != null)
+            {
+                Button closeButton = FooterButton(L.Ui.CommonClose, false);
+                closeButton.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
+                buttons.Children.Add(closeButton);
+            }
 
-            Button ok = FooterButton(confirm ? L.Ui.CommonOk : L.Ui.CommonClose, true);
+            // 重试模式：关闭返回 false，重试按钮返回 true
+            Button ok = FooterButton(retryText != null ? retryText : (confirm ? L.Ui.CommonOk : L.Ui.CommonClose), true);
             ok.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, true);
             buttons.Children.Add(ok);
 

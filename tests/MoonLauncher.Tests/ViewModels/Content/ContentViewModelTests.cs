@@ -373,7 +373,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         [Fact]
         public async Task TwoSequentialModpackInstallsBothReachInstaller()
         {
-            var tasks = new TaskService();
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
             {
@@ -428,6 +428,24 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
             Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
             Assert.Single(harness.Installer.Requests);
+        }
+
+        [Fact]
+        public async Task DetailFileRowCanInstallFromDetailsPage()
+        {
+            // 详情页绑的是 DetailFileGroups（DetailFileRow），不是 VersionPickerItem
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "pack.mrpack", DisplayName = "Pack", Url = "https://example.com/p.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
+
+            DetailFileRow row = harness.ViewModel.DetailFileGroups[0].Items[0];
+
+            Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(row));
         }
 
         [Fact]
@@ -555,7 +573,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         [Fact]
         public async Task InstallThroughTasksRegistersCompletedTask()
         {
-            var tasks = new TaskService();
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
             {
@@ -588,6 +606,60 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal(TaskState.Completed, snapshot.State);
             Assert.Contains("Sodium", snapshot.Title);
             Assert.Single(harness.Installer.Requests);
+        }
+
+        [Fact]
+        public async Task DuplicateContentTargetIsRejectedWhileTaskIsActive()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Gate = gate;
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+            try
+            {
+                await harness.ViewModel.InstallAsync(file);
+                await WaitUntilAsync(() => harness.Installer.Requests.Count == 1);
+                await harness.ViewModel.InstallAsync(file);
+
+                Assert.Single(harness.Installer.Requests);
+                Assert.Equal(L.Tasks.DuplicateTarget, harness.Dialogs.LastMessage);
+                Assert.Single(tasks.GetActiveTasks());
+            }
+            finally
+            {
+                gate.TrySetResult(true);
+            }
+
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            Assert.False(harness.ViewModel.IsInstalling);
+        }
+
+        [Fact]
+        public async Task DifferentContentTargetsRunInParallel()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            var firstGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Handler = request => request.VersionId == "target-1" ? firstGate.Task : secondGate.Task;
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            await harness.ViewModel.InstallAsync(file);
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[1];
+            await harness.ViewModel.InstallAsync(file);
+
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 2);
+            Assert.Equal(2, tasks.GetActiveTasks().Count);
+            Assert.True(harness.ViewModel.IsInstalling);
+
+            firstGate.SetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            Assert.True(harness.ViewModel.IsInstalling);
+            secondGate.SetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 2);
+            Assert.False(harness.ViewModel.IsInstalling);
         }
 
         [Fact]
@@ -1136,11 +1208,17 @@ namespace MoonLauncher.Tests.ViewModels.Content
         {
             public readonly List<ContentInstallRequest> Requests = new List<ContentInstallRequest>();
             public TaskCompletionSource<bool> Gate;
+            public Func<ContentInstallRequest, Task> Handler;
             public Exception FirstError;
 
             public async Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 Requests.Add(request);
+                if (Handler != null)
+                {
+                    await Handler(request);
+                }
+
                 if (FirstError != null)
                 {
                     Exception error = FirstError;
@@ -1315,6 +1393,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Decoded = new byte[] { (byte)(source == null || source.Length == 0 ? 0 : source[0]) };
                 return Task.FromResult(Decoded);
             }
+
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return Task.FromResult(source);
+            }
         }
 
         private sealed class FakeIconHttp : MoonLauncher.Core.Http.IHttpClient
@@ -1370,6 +1453,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public string McVersion;
             public ContentProjectType Type;
             public VersionLoader Loader;
+            public string Sort;
             public int Offset;
         }
 
@@ -1400,7 +1484,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
             public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, int offset, CancellationToken cancellationToken)
             {
-                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Offset = offset });
+                return SearchAsync(query, mcVersion, type, loader, null, offset, cancellationToken);
+            }
+
+            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+            {
+                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Sort = sort, Offset = offset });
                 if (SearchHandler != null)
                 {
                     return SearchHandler(query, mcVersion, type, loader, offset, cancellationToken);

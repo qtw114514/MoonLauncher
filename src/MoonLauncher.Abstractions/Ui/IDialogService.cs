@@ -10,6 +10,9 @@ namespace MoonLauncher.Abstractions.Ui
 
         Task<bool> ShowConfirmAsync(string title, string message);
 
+        // 重试型错误弹窗：返回 true 表示用户点了「重试」，关闭为 false
+        Task<bool> ShowRetryAsync(string title, string message, string retryText);
+
         Task ShowCrashAsync(CrashReport report);
     }
 }

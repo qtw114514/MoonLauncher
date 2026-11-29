@@ -192,6 +192,126 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task ImportAcceptsNeoForgeInstanceWithFancymodloaderLibrary()
+        {
+            // NeoForge 实例的特征库是 net.neoforged.fancymodloader:loader，loader 校验必须认它
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "1.20.1-neoforge-47.1.106",
+                ",\"inheritsFrom\":\"1.20.1\",\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:47.1.106\"}]");
+            string packPath = Path.Combine(_dir, "pack-neoforge.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"47.1.106\"},\"files\":[]}");
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1-neoforge-47.1.106", null, CancellationToken.None);
+
+            Assert.Equal(VersionLoader.NeoForge, result.Loader);
+        }
+
+        [Fact]
+        public async Task ImportAcceptsNeoForgeWhenProductVersionFieldPresent()
+        {
+            // 产品版本字段优先于一切推断；FML 库版本（4.0.45）与产品版本（47.1.106）是两套编号。
+            // 实例被整合包流程改名，id 解析不可用
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "renamed-neoforge-pack",
+                ",\"inheritsFrom\":\"1.20.1\",\"moonlauncher:loaderVersion\":\"47.1.106\",\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "pack-neoforge-field.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"47.1.106\"},\"files\":[]}");
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "renamed-neoforge-pack", null, CancellationToken.None);
+
+            Assert.Equal(VersionLoader.NeoForge, result.Loader);
+        }
+
+        [Fact]
+        public async Task ImportFallsBackToIdForLegacyNeoForgeInstance()
+        {
+            // 无字段的旧实例：从实例 id（<mc>-neoforge-<version>）解析产品版本
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "1.20.1-neoforge-47.1.106",
+                ",\"inheritsFrom\":\"1.20.1\",\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "pack-neoforge-legacy.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"47.1.106\"},\"files\":[]}");
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1-neoforge-47.1.106", null, CancellationToken.None);
+
+            Assert.Equal(VersionLoader.NeoForge, result.Loader);
+        }
+
+        [Fact]
+        public async Task NeoForgeFmlVersionIsNotMistakenForProductVersion()
+        {
+            // 改名旧实例只剩 FML 库版本可比：4.0.45 ≠ 47.1.106，必须拒绝而不是误收
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "custom-instance",
+                ",\"inheritsFrom\":\"1.20.1\",\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "pack-neoforge-fml.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"47.1.106\"},\"files\":[]}");
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "custom-instance", null, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ImportAcceptsPrefixedNeoForgeVersionDeclaration()
+        {
+            // 包声明带 MC 前缀（1.20.1-47.1.106）与裸号字段（47.1.106）归一化后相等
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "renamed-neoforge-pack",
+                ",\"inheritsFrom\":\"1.20.1\",\"moonlauncher:loaderVersion\":\"47.1.106\",\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "pack-neoforge-prefixed.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"1.20.1-47.1.106\"},\"files\":[]}");
+            var http = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(http, null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "renamed-neoforge-pack", null, CancellationToken.None);
+
+            Assert.Equal("47.1.106", result.LoaderVersion);
+        }
+
+        [Fact]
         public async Task LoaderVersionMismatchDoesNotExtractOverrides()
         {
             string gameDir = NewGameDir();
@@ -331,6 +451,65 @@ namespace MoonLauncher.Tests.Content
             Assert.True(File.Exists(Path.Combine(gameDir, "mods", "mod.jar")));
             Assert.Equal(1, result.DownloadedFiles);
             Assert.Contains("https://edge.forgecdn.net/files/0/22/mod.jar", fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task ModrinthDownloadsHonorConfiguredParallelLimit()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            var index = new StringBuilder("{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":[");
+            var fake = new FakeHttpClient { OpenRangeDelayMilliseconds = 75 };
+            for (int i = 0; i < 6; i++)
+            {
+                if (i > 0)
+                {
+                    index.Append(',');
+                }
+
+                byte[] bytes = Encoding.UTF8.GetBytes("mod-" + i);
+                string url = "https://cdn.test/mod-" + i + ".jar";
+                fake.Blobs[url] = bytes;
+                index.Append("{\"path\":\"mods/mod-").Append(i).Append(".jar\",\"hashes\":{\"sha1\":\"")
+                    .Append(ContentTestFiles.Sha1Hex(bytes)).Append("\"},\"fileSize\":").Append(bytes.Length)
+                    .Append(",\"downloads\":[\"").Append(url).Append("\"]}");
+            }
+
+            index.Append("]}");
+            string packPath = Path.Combine(_dir, "parallel.mrpack");
+            WritePack(packPath, "modrinth.index.json", index.ToString());
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "parallel-settings.json"));
+            settings.Set("download.threads", 2);
+            var importer = new ModpackImporter(repo, new Downloader(fake, settings), null, settings);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.Equal(6, result.DownloadedFiles);
+            Assert.Equal(2, fake.MaxActiveRanges);
+        }
+
+        [Fact]
+        public async Task ParallelDownloadFailuresNameEveryFailedFile()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string index = "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":["
+                + "{\"path\":\"mods/bad-a.jar\",\"hashes\":{\"sha1\":\"abc\"},\"fileSize\":3,\"downloads\":[\"https://cdn.test/bad-a.jar\"]},"
+                + "{\"path\":\"mods/bad-b.jar\",\"hashes\":{\"sha1\":\"abc\"},\"fileSize\":3,\"downloads\":[\"https://cdn.test/bad-b.jar\"]}]}";
+            string packPath = Path.Combine(_dir, "aggregate.mrpack");
+            WritePack(packPath, "modrinth.index.json", index);
+            var fake = new FakeHttpClient();
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), null, null);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.Contains("bad-a.jar", ex.Message);
+            Assert.Contains("bad-b.jar", ex.Message);
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "bad-a.jar")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "bad-b.jar")));
         }
 
         private static string MinimalIndex(string mcVersion)

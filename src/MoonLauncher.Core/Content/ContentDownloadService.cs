@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
@@ -38,7 +40,7 @@ namespace MoonLauncher.Core.Content
 
             _repo = repo;
             _http = http;
-            _downloader = downloader;
+            _downloader = downloader.CreateIsolated();
             _options = GameDownloadOptions.Create(settings, "download.modSource");
             _settings = settings;
             _installService = installService;
@@ -103,6 +105,11 @@ namespace MoonLauncher.Core.Content
                 if (File.Exists(target))
                 {
                     throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, fileName));
+                }
+
+                if (type == ContentProjectType.Mod)
+                {
+                    RemoveSupersededMods(targetDir, temp, fileName);
                 }
 
                 File.Move(temp, target);
@@ -412,20 +419,21 @@ namespace MoonLauncher.Core.Content
             Action<DownloadProgress> forward = progress == null || file.Size <= 0
                 ? (Action<DownloadProgress>)null
                 : p => progress.Report(from + (to - from) * Math.Min(1.0, p.ReceivedBytes / (double)file.Size));
+            Downloader downloader = _downloader.CreateIsolated();
             if (forward != null)
             {
-                _downloader.ProgressChanged += forward;
+                downloader.ProgressChanged += forward;
             }
 
             try
             {
-                await _downloader.DownloadFileAsync(item, OptionsFor(checkpoint), cancellationToken).ConfigureAwait(false);
+                await downloader.DownloadFileAsync(item, OptionsFor(checkpoint), cancellationToken).ConfigureAwait(false);
             }
             finally
             {
                 if (forward != null)
                 {
-                    _downloader.ProgressChanged -= forward;
+                    downloader.ProgressChanged -= forward;
                 }
             }
         }
@@ -473,7 +481,7 @@ namespace MoonLauncher.Core.Content
                         throw new ArgumentNullException("versionId");
                     }
 
-                    string isolation = _settings == null ? "none" : _settings.GetString("launch.isolation", "none");
+                    string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
                     return ContentDirs.GetModsDir(_repo, versionId, loader, isolation);
                 case ContentProjectType.ResourcePack:
                     return Path.Combine(_repo.GameDir, "resourcepacks");
@@ -486,9 +494,7 @@ namespace MoonLauncher.Core.Content
                     }
 
                     string fullWorldDir = Path.GetFullPath(worldDir);
-                    string savesDir = Path.GetFullPath(Path.Combine(_repo.GameDir, "saves"));
-                    if (!fullWorldDir.StartsWith(savesDir + Path.DirectorySeparatorChar, Platform.PlatformInfo.PathComparison)
-                        && !fullWorldDir.StartsWith(savesDir + Path.AltDirectorySeparatorChar, Platform.PlatformInfo.PathComparison))
+                    if (!IsInsideSaves(fullWorldDir))
                     {
                         throw new InvalidOperationException(L.Content.Pack.PathUnsafe);
                     }
@@ -496,6 +502,131 @@ namespace MoonLauncher.Core.Content
                     return Path.Combine(fullWorldDir, "datapacks");
                 default:
                     throw new ArgumentOutOfRangeException("type");
+            }
+        }
+
+        // 合法存档目录：游戏根 saves 下，或版本隔离时 versions/<id>/saves 下
+        private bool IsInsideSaves(string fullWorldDir)
+        {
+            string trimmed = fullWorldDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string parent = Path.GetDirectoryName(trimmed);
+            if (parent == null || !string.Equals(Path.GetFileName(parent), "saves", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string root = Path.GetDirectoryName(parent);
+            if (root == null)
+            {
+                return false;
+            }
+
+            if (string.Equals(root, Path.GetFullPath(_repo.GameDir), Platform.PlatformInfo.PathComparison))
+            {
+                return true;
+            }
+
+            string versionsDir = Path.GetFullPath(_repo.VersionsDir);
+            return root.StartsWith(versionsDir + Path.DirectorySeparatorChar, Platform.PlatformInfo.PathComparison)
+                || root.StartsWith(versionsDir + Path.AltDirectorySeparatorChar, Platform.PlatformInfo.PathComparison);
+        }
+
+        // 同 mod 旧版本（含 .disabled）留在目录里会 duplicate mod 崩溃；优先按 jar 元数据的
+        // mod id 匹配，元数据读不出时退化为文件名主干（去版本号尾巴）比较
+        private static void RemoveSupersededMods(string targetDir, string newFilePath, string newFileName)
+        {
+            string newId = TryReadModId(newFilePath);
+            string newStem = StemOf(newFileName);
+            string[] existing;
+            try
+            {
+                existing = Directory.GetFiles(targetDir);
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            foreach (string path in existing)
+            {
+                string name = Path.GetFileName(path);
+                string logical = name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                    ? name.Substring(0, name.Length - ".disabled".Length)
+                    : name;
+                if (!logical.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string existingId = TryReadModId(path);
+                bool same = newId != null && existingId != null
+                    ? string.Equals(newId, existingId, StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(StemOf(logical), newStem, StringComparison.OrdinalIgnoreCase);
+                if (same)
+                {
+                    TryDelete(path);
+                }
+            }
+        }
+
+        private static string TryReadModId(string path)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                {
+                    return ModJarMeta.ReadModId(zip);
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // 文件名主干启发式：反复去掉尾部的版本号段（数字或 v+数字开头）与加载器名段
+        internal static string StemOf(string fileName)
+        {
+            string stem = Path.GetFileNameWithoutExtension(fileName);
+            var parts = new List<string>(stem.Split('-', '_', '+'));
+            while (parts.Count > 1 && IsVersionish(parts[parts.Count - 1]))
+            {
+                parts.RemoveAt(parts.Count - 1);
+            }
+
+            return string.Join("-", parts.ToArray());
+        }
+
+        private static bool IsVersionish(string token)
+        {
+            if (token.Length == 0)
+            {
+                return true;
+            }
+
+            char first = token[0];
+            if (char.IsDigit(first))
+            {
+                return true;
+            }
+
+            if ((first == 'v' || first == 'V') && token.Length > 1 && char.IsDigit(token[1]))
+            {
+                return true;
+            }
+
+            switch (token.ToLowerInvariant())
+            {
+                case "forge":
+                case "fabric":
+                case "neoforge":
+                case "quilt":
+                case "optifine":
+                case "mc":
+                    return true;
+                default:
+                    return false;
             }
         }
 
