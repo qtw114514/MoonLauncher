@@ -31,6 +31,11 @@ namespace MoonLauncher.Core.Localization
             public static string PayloadExecutableMismatch { get { return Localizer.Get(_culture, "updates.payloadExecutableMismatch"); } }
             public static string MacAppRequired { get { return Localizer.Get(_culture, "updates.macAppRequired"); } }
             public static string StagingVolumeMismatch { get { return Localizer.Get(_culture, "updates.stagingVolumeMismatch"); } }
+            public static string NetworkFailed { get { return Localizer.Get(_culture, "updates.networkFailed"); } }
+            public static string AccessDenied { get { return Localizer.Get(_culture, "updates.accessDenied"); } }
+            public static string StagingFailed { get { return Localizer.Get(_culture, "updates.stagingFailed"); } }
+            public static string ApplyFailed { get { return Localizer.Get(_culture, "updates.applyFailed"); } }
+            public static string FailedWithDetail { get { return Localizer.Get(_culture, "updates.failedWithDetail"); } }
         }
     }
 }

@@ -64,6 +64,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.install.noDownloadSource"); }
             }
 
+            public static string NativesFailed
+            {
+                get { return Localizer.Get(_culture, "game.install.nativesFailed"); }
+            }
+
             public static string VersionManifestInvalid
             {
                 get { return Localizer.Get(_culture, "game.versionManifestInvalid"); }
@@ -82,6 +87,11 @@ namespace MoonLauncher.Core.Localization
             public static string JavaNotFound
             {
                 get { return Localizer.Get(_culture, "game.java.notFound"); }
+            }
+
+            public static string JavaPathInvalid
+            {
+                get { return Localizer.Get(_culture, "game.java.pathInvalid"); }
             }
 
             public static string ProcessorFailed

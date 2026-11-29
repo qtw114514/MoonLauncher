@@ -219,11 +219,15 @@
       "versionJsonMissing": "Version description file is missing",
       "parentVersionMissing": "The vanilla version required by this version is not installed",
       "checksumMismatch": "File checksum mismatch. Installation aborted",
-      "noDownloadSource": "No download URL is available for this file"
+      "noDownloadSource": "No download URL is available for this file",
+      "nativesFailed": "Failed to extract native libraries"
     },
     "versionManifestInvalid": "The version manifest format is invalid",
     "launch": {
       "startFailed": "Failed to start the game process",
+      "startFailedDetail": "Failed to start the game process: {0}",
+      "alreadyRunning": "The game is already running",
+      "instanceRunning": "This instance is running. Stop the game before deleting it",
       "abnormalExit": "The game exited abnormally",
       "scriptTokenWarning": "This launch script contains a game access token. Do not share it with anyone"
     },
@@ -234,13 +238,18 @@
       "versionNotFound": "The specified loader version was not found",
       "profileMissing": "The installer file is incomplete (install_profile.json is missing)",
       "installerChecksumUnavailable": "Could not verify the installer checksum. Installation aborted",
+      "installerChecksumMismatch": "Mirrors returned different installer files. Installation aborted",
       "downloadsPageChanged": "Failed to parse the OptiFine download page. Its format may have changed",
-      "notSupported": "Installing this loader is not supported"
+      "notSupported": "Installing this loader is not supported",
+      "stageFabricApi": "Installing Fabric API",
+      "fabricApiNoMatch": "No Fabric API build matches Minecraft {0}",
+      "fabricApiFailed": "Failed to install Fabric API: {0}"
     },
     "java": {
       "stageIndex": "Fetching Java runtime info",
       "stageDownload": "Downloading Java runtime",
-      "notFound": "No Java runtime able to run this version was found, and automatic download failed"
+      "notFound": "No Java runtime able to run this version was found, and automatic download failed",
+      "pathInvalid": "The Java path configured in settings is invalid: {0}"
     },
     "loader": {
       "processorFailed": "The loader processor failed. Installation aborted",
@@ -270,7 +279,8 @@
       "noProfile": "This account has no character yet. Create one on the skin station website first",
       "loginFailed": "Third-party sign-in failed: {0}",
       "loginFailedUnexpected": "The authentication server returned no token. Sign-in failed",
-      "relogin": "The third-party sign-in is no longer valid. Please sign in with your password again"
+      "relogin": "The third-party sign-in is no longer valid. Please sign in with your password again",
+      "authlibFailed": "Failed to download the third-party sign-in component (authlib-injector): {0}"
     },
     "offline": {
       "invalidName": "The name must not be empty, must not contain whitespace, and must be at most 16 characters"
@@ -292,7 +302,7 @@
     "openFolder": "Open folder",
     "delete": "Delete",
     "deleteTitle": "Delete version",
-    "deleteConfirm": "Delete version \"{0}\"? Its game files will be removed.",
+    "deleteConfirm": "Delete version \"{0}\"? Its game files will be removed; if the recycle bin is unavailable they will be permanently deleted.",
     "deleted": "Deleted version: {0}",
     "typeRelease": "Release",
     "typeSnapshot": "Snapshot",
@@ -370,6 +380,8 @@
     "deviceCodeHint": "Open the verification page below and enter the device code to authorize",
     "userCode": "Device code",
     "openVerification": "Open verification page",
+    "copyCode": "Copy code",
+    "codeCopied": "Device code copied to clipboard",
     "microsoftCancel": "Cancel",
     "yggdrasilSection": "Add a third-party account",
     "baseUrl": "Authentication server URL",
@@ -388,7 +400,11 @@
     "addConfirmMicrosoft": "Sign in",
     "addConfirmYggdrasil": "Sign in",
     "switched": "Switched account: {0}",
-    "current": "Current"
+    "current": "Current",
+    "changeSkin": "Change skin",
+    "skinSteve": "Steve (classic)",
+    "skinAlex": "Alex (slim)",
+    "skinUpdated": "Skin changed"
   },
   "content": {
     "search": {
@@ -525,6 +541,8 @@
       "importPathHint": "Supports Modrinth .mrpack, MultiMC / CurseForge ZIP, and archives with launch configs.",
       "importPathPlaceholder": "e.g. D:\\Downloads\\example.mrpack",
       "importPathRequired": "Enter a modpack file path first",
+      "importBrowse": "Browse…",
+      "noWorldsHint": "The selected instance has no worlds yet. Create one in game before installing data packs",
       "importCancel": "Cancel",
       "importConfirm": "Import",
       "detailTitle": "Resource details",
@@ -572,6 +590,7 @@
       "title": "Download tasks"
     },
     "errorTitle": "Something went wrong",
+    "unhandledErrorFormat": "The launcher encountered an unhandled error. Details were written to the log. Please report the following information together with the log:\n{0}: {1}",
     "home": {
       "title": "Home",
       "version": "Version list",
@@ -586,9 +605,11 @@
       "noAccount": "No account available yet. Add one in account management first",
       "exportDone": "Launch script exported to: {0}",
       "killGame": "Stop game",
-      "newAccount": "New account",
+      "newAccount": "New profile",
       "versionSettings": "Version settings",
-      "switchAccount": "Switch account"
+      "switchAccount": "Switch account",
+      "currentVersion": "Current version",
+      "current": "Current"
     },
     "scriptExport": {
       "title": "Export launch script",
@@ -687,7 +708,12 @@
     "permissionApplyFailed": "Failed to apply file permissions",
     "payloadExecutableMismatch": "The executable in the update package does not match the current program",
     "macAppRequired": "The macOS update package must contain a .app bundle",
-    "stagingVolumeMismatch": "The update staging directory and the target are on different volumes"
+    "stagingVolumeMismatch": "The update staging directory and the target are on different volumes",
+    "networkFailed": "A network error prevented the update",
+    "accessDenied": "No permission to write the update files",
+    "stagingFailed": "Failed to prepare the update files",
+    "applyFailed": "The update failed",
+    "failedWithDetail": "{0}: {1}"
   },
   "more": {
     "about": {
@@ -752,6 +778,9 @@
     "noUpdate": "Up to date",
     "forcedUpdateTitle": "Update required",
     "forcedUpdateFormat": "This version is no longer supported. Update to {0} to continue: choose \"Update now\" to download and restart, or close the launcher.",
+    "updateDownloadingFormat": "Downloading update… {0}%",
+    "updateFailedFormat": "Update failed: {0}",
+    "updateRetry": "Retry",
     "operationFailed": "Operation failed",
     "sources": {
       "button": "Test download source connectivity",
@@ -788,6 +817,7 @@
     },
     "clearEnded": "Clear ended",
     "description": "Download and install tasks",
+    "duplicateTarget": "An install task for the same target already exists",
     "detail": {
       "cancelled": "Cancelled",
       "failed": "Failed",
@@ -811,13 +841,14 @@
       "gigabytesPerSecond": "{0} GB/s",
       "kilobytesPerSecond": "{0} KB/s",
       "megabytesPerSecond": "{0} MB/s",
-      "progress": "{0}%"
+      "progress": "{0:0.00}%"
     },
     "status": {
       "cancelled": "Cancelled",
       "completed": "Completed",
       "failed": "Failed",
       "paused": "Paused",
+      "queued": "Queued",
       "running": "Running"
     },
     "title": "Tasks",

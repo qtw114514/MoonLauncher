@@ -101,6 +101,10 @@ namespace MoonLauncher.Core.Localization
 
             public static string ImportPathRequired { get { return Localizer.Get(_culture, "content.ui.importPathRequired"); } }
 
+            public static string ImportBrowse { get { return Localizer.Get(_culture, "content.ui.importBrowse"); } }
+
+            public static string NoWorldsHint { get { return Localizer.Get(_culture, "content.ui.noWorldsHint"); } }
+
             public static string ImportCancel { get { return Localizer.Get(_culture, "content.ui.importCancel"); } }
 
             public static string ImportConfirm { get { return Localizer.Get(_culture, "content.ui.importConfirm"); } }

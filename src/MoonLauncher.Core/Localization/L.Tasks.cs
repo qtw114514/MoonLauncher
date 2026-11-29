@@ -71,6 +71,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "tasks.status.running"); }
             }
 
+            public static string StatusQueued
+            {
+                get { return Localizer.Get(_culture, "tasks.status.queued"); }
+            }
+
             public static string StatusPaused
             {
                 get { return Localizer.Get(_culture, "tasks.status.paused"); }
@@ -124,6 +129,11 @@ namespace MoonLauncher.Core.Localization
             public static string FailedDetail
             {
                 get { return Localizer.Get(_culture, "tasks.detail.failed"); }
+            }
+
+            public static string DuplicateTarget
+            {
+                get { return Localizer.Get(_culture, "tasks.duplicateTarget"); }
             }
 
             public static string ProgressFormat

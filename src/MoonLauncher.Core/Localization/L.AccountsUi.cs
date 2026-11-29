@@ -89,11 +89,6 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "accountsUi.microsoftSection"); }
             }
 
-            public static string MicrosoftGuide
-            {
-                get { return Localizer.Get(_culture, "accountsUi.microsoftGuide"); }
-            }
-
             public static string MicrosoftStart
             {
                 get { return Localizer.Get(_culture, "accountsUi.microsoftStart"); }
@@ -117,6 +112,16 @@ namespace MoonLauncher.Core.Localization
             public static string OpenVerification
             {
                 get { return Localizer.Get(_culture, "accountsUi.openVerification"); }
+            }
+
+            public static string CopyCode
+            {
+                get { return Localizer.Get(_culture, "accountsUi.copyCode"); }
+            }
+
+            public static string CodeCopied
+            {
+                get { return Localizer.Get(_culture, "accountsUi.codeCopied"); }
             }
 
             public static string MicrosoftCancel
@@ -213,6 +218,11 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "accountsUi.current"); }
             }
+
+            public static string ChangeSkin { get { return Localizer.Get(_culture, "accountsUi.changeSkin"); } }
+            public static string SkinSteve { get { return Localizer.Get(_culture, "accountsUi.skinSteve"); } }
+            public static string SkinAlex { get { return Localizer.Get(_culture, "accountsUi.skinAlex"); } }
+            public static string SkinUpdated { get { return Localizer.Get(_culture, "accountsUi.skinUpdated"); } }
         }
     }
 }

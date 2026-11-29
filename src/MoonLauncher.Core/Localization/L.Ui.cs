@@ -89,6 +89,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.errorTitle"); }
             }
 
+            public static string UnhandledErrorFormat
+            {
+                get { return Localizer.Get(_culture, "ui.unhandledErrorFormat"); }
+            }
+
             public static string HomeTitle
             {
                 get { return Localizer.Get(_culture, "ui.home.title"); }
@@ -169,25 +174,8 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.home.versionSettings"); }
             }
 
-            public static string NewsTitle
-            {
-                get { return Localizer.Get(_culture, "ui.news.title"); }
-            }
-
-            public static string NewsHeadline
-            {
-                get { return Localizer.Get(_culture, "ui.news.headline"); }
-            }
-
-            public static string NewsAction
-            {
-                get { return Localizer.Get(_culture, "ui.news.action"); }
-            }
-
-            public static string NewsDescription
-            {
-                get { return Localizer.Get(_culture, "ui.news.description"); }
-            }
+            public static string HomeCurrentVersion { get { return Localizer.Get(_culture, "ui.home.currentVersion"); } }
+            public static string HomeCurrent { get { return Localizer.Get(_culture, "ui.home.current"); } }
 
             public static string ScriptExportTitle
             {
@@ -222,11 +210,6 @@ namespace MoonLauncher.Core.Localization
             public static string SettingsAccounts
             {
                 get { return Localizer.Get(_culture, "ui.settings.accounts"); }
-            }
-
-            public static string SettingsClientId
-            {
-                get { return Localizer.Get(_culture, "ui.settings.clientId"); }
             }
 
             public static string SettingsCurseforgeKey

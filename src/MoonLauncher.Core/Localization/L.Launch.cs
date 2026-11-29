@@ -9,6 +9,21 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.launch.startFailed"); }
             }
 
+            public static string StartFailedDetail
+            {
+                get { return Localizer.Get(_culture, "game.launch.startFailedDetail"); }
+            }
+
+            public static string AlreadyRunning
+            {
+                get { return Localizer.Get(_culture, "game.launch.alreadyRunning"); }
+            }
+
+            public static string InstanceRunning
+            {
+                get { return Localizer.Get(_culture, "game.launch.instanceRunning"); }
+            }
+
             public static string AbnormalExit
             {
                 get { return Localizer.Get(_culture, "game.launch.abnormalExit"); }
@@ -52,6 +67,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.loaders.installerChecksumUnavailable"); }
             }
 
+            public static string InstallerChecksumMismatch
+            {
+                get { return Localizer.Get(_culture, "game.loaders.installerChecksumMismatch"); }
+            }
+
             public static string DownloadsPageChanged
             {
                 get { return Localizer.Get(_culture, "game.loaders.downloadsPageChanged"); }
@@ -60,6 +80,21 @@ namespace MoonLauncher.Core.Localization
             public static string NotSupported
             {
                 get { return Localizer.Get(_culture, "game.loaders.notSupported"); }
+            }
+
+            public static string StageFabricApi
+            {
+                get { return Localizer.Get(_culture, "game.loaders.stageFabricApi"); }
+            }
+
+            public static string FabricApiNoMatch
+            {
+                get { return Localizer.Get(_culture, "game.loaders.fabricApiNoMatch"); }
+            }
+
+            public static string FabricApiFailed
+            {
+                get { return Localizer.Get(_culture, "game.loaders.fabricApiFailed"); }
             }
         }
     }

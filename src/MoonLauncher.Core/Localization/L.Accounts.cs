@@ -108,6 +108,11 @@ namespace MoonLauncher.Core.Localization
                 {
                     get { return Localizer.Get(_culture, "accounts.yggdrasil.relogin"); }
                 }
+
+                public static string AuthlibFailed
+                {
+                    get { return Localizer.Get(_culture, "accounts.yggdrasil.authlibFailed"); }
+                }
             }
 
             public static class Offline

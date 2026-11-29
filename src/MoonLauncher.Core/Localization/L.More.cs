@@ -62,6 +62,11 @@ namespace MoonLauncher.Core.Localization
             public static string LogCopied { get { return Localizer.Get(_culture, "more.logCopied"); } }
             public static string UpdateAvailable { get { return Localizer.Get(_culture, "more.updateAvailable"); } }
             public static string NoUpdate { get { return Localizer.Get(_culture, "more.noUpdate"); } }
+            public static string ForcedUpdateTitle { get { return Localizer.Get(_culture, "more.forcedUpdateTitle"); } }
+            public static string ForcedUpdateFormat { get { return Localizer.Get(_culture, "more.forcedUpdateFormat"); } }
+            public static string UpdateDownloadingFormat { get { return Localizer.Get(_culture, "more.updateDownloadingFormat"); } }
+            public static string UpdateFailedFormat { get { return Localizer.Get(_culture, "more.updateFailedFormat"); } }
+            public static string UpdateRetry { get { return Localizer.Get(_culture, "more.updateRetry"); } }
             public static string TasksDescription { get { return Localizer.Get(_culture, "more.tasks.description"); } }
             public static string BackToMore { get { return Localizer.Get(_culture, "more.tasks.back"); } }
         }
