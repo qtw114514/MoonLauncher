@@ -9,7 +9,9 @@
         </Grid.ColumnDefinitions>
         <Grid Grid.Column="0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="60" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="11" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="11" />
                 <RowDefinition Height="44" />
                 <RowDefinition Height="11" />
@@ -26,12 +28,18 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Brush.AvatarBackground}">
-                        <Path Style="{DynamicResource Icon.User}" Width="20" Height="20" Stroke="{DynamicResource Brush.Accent}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Brush.AvatarBackground}" ClipToBounds="True">
+                        <Grid>
+                            <Path Style="{DynamicResource Icon.User}" Width="20" Height="20" Stroke="{DynamicResource Brush.Accent}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Visibility="{Binding HasSelectedAccountAvatar, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <Image Source="{Binding SelectedAccountAvatar, Converter={StaticResource BytesToImageConverter}}"
+                                   Visibility="{Binding HasSelectedAccountAvatar, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Stretch="Fill" />
+                        </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedAccount.UserName}" FontSize="13.5" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding SelectedAccountName}" FontSize="13.5" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextPrimary}" />
                         <TextBlock Text="{Binding SelectedAccountTypeLabel}" FontSize="11" Foreground="{DynamicResource Brush.TextDisabled}" />
                     </StackPanel>
@@ -44,21 +52,56 @@
                         </Path>
                     </Button>
                     <Popup Grid.Column="2" IsOpen="{Binding IsAccountMenuOpen}" Placement="Bottom" StaysOpen="False">
-                        <Border Width="178" Padding="5" CornerRadius="12" BorderBrush="{DynamicResource Brush.ControlBorder}"
+                        <Border Width="316" Padding="5" CornerRadius="12" BorderBrush="{DynamicResource Brush.ControlBorder}"
                                 BorderThickness="1" Background="{DynamicResource Brush.Dialog}">
                             <StackPanel>
-                                <Button Style="{DynamicResource GhostButton}" Command="{Binding ManageAccountsCommand}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Style="{DynamicResource Icon.Switch}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                                        <TextBlock Text="{Binding DataContext.AccountLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                   Margin="8,0,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{DynamicResource GhostButton}" Command="{Binding NewAccountCommand}">
+                                <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Accounts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{DynamicResource GhostButton}" HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding SelectCommand}">
+                                                    <Grid MinHeight="50">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="{Binding ChangeSkinLabel}"
+                                                                          Visibility="{Binding IsOffline, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <MenuItem Header="{Binding SteveSkinLabel}" Command="{Binding SelectSteveCommand}" />
+                                                                    <MenuItem Header="{Binding AlexSkinLabel}" Command="{Binding SelectAlexCommand}" />
+                                                                </MenuItem>
+                                                                <MenuItem Header="{Binding ChangeSkinLabel}" Command="{Binding OpenSkinSiteCommand}"
+                                                                          Visibility="{Binding IsYggdrasil, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                            </ContextMenu>
+                                                        </Grid.ContextMenu>
+                                                        <Border Width="32" Height="32" CornerRadius="7" ClipToBounds="True"
+                                                                Background="{DynamicResource Brush.AvatarBackground}">
+                                                            <Image Source="{Binding Avatar, Converter={StaticResource BytesToImageConverter}}" Stretch="Fill" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding UserName}" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                            <TextBlock Text="{Binding TypeLabel}" FontSize="10.5"
+                                                                       Foreground="{DynamicResource Brush.TextDisabled}" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="2" Text="{Binding CurrentLabel}" FontSize="10.5"
+                                                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
+                                                                   Visibility="{Binding IsCurrent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <Button Style="{DynamicResource GhostButton}" Command="{Binding OpenNewAccountDialogCommand}">
                                     <StackPanel Orientation="Horizontal">
                                         <Path Style="{DynamicResource Icon.Plus}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                                        <TextBlock Text="{Binding DataContext.NewAccountLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                   Margin="8,0,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <TextBlock Text="{Binding NewAccountLabel}" Margin="8,0,0,0"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
@@ -66,9 +109,76 @@
                     </Popup>
                 </Grid>
             </Border>
-            <Button Grid.Row="2" Style="{DynamicResource PlayButton}" Content="{Binding LaunchButtonText}"
+
+            <Button Grid.Row="2" Style="{DynamicResource GhostButton}" Padding="10" Margin="0"
+                    Background="{DynamicResource Brush.Card}" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1"
+                    HorizontalContentAlignment="Stretch" Command="{Binding ToggleVersionMenuCommand}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}" ClipToBounds="True">
+                        <Grid>
+                            <Path Style="{Binding SelectedVersionLoader, Converter={StaticResource IconKeyConverter}}" Width="22" Height="22"
+                                  Stroke="{DynamicResource Brush.VersionBadgeTextBright}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Visibility="{Binding HasSelectedVersionIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <Image Source="{Binding SelectedVersionIcon, Converter={StaticResource BytesToImageConverter}}"
+                                   Visibility="{Binding HasSelectedVersionIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="10.5" Foreground="{DynamicResource Brush.TextDisabled}" />
+                        <TextBlock Text="{Binding SelectedVersionName}" FontSize="14" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextPrimary}" />
+                    </StackPanel>
+                    <Border Grid.Column="2" Padding="7,3" CornerRadius="10" VerticalAlignment="Center"
+                            Background="{DynamicResource Brush.AccentSoft}">
+                        <TextBlock Text="{Binding SelectedVersionLoaderLabel}" FontSize="10.5" Foreground="{DynamicResource Brush.Accent}" />
+                    </Border>
+                    <Popup Grid.Column="2" IsOpen="{Binding IsVersionMenuOpen}" Placement="Bottom" StaysOpen="False">
+                        <Border Width="316" Padding="5" CornerRadius="12" BorderBrush="{DynamicResource Brush.ControlBorder}"
+                                BorderThickness="1" Background="{DynamicResource Brush.Dialog}">
+                            <ListBox MaxHeight="300" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersionItem, Mode=TwoWay}"
+                                     ItemContainerStyle="{DynamicResource NavItemContainer}" Background="{DynamicResource Brush.Transparent}" BorderThickness="0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid MinHeight="46">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
+                                                <Grid>
+                                                    <Path Style="{Binding Loader, Converter={StaticResource IconKeyConverter}}" Width="18" Height="18"
+                                                          Stroke="{DynamicResource Brush.VersionBadgeTextBright}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          Visibility="{Binding HasIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                                    <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                                           Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}" Stretch="UniformToFill" />
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Id}" FontSize="12.5" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                <TextBlock Text="{Binding Loader}" FontSize="10.5" Foreground="{DynamicResource Brush.TextDisabled}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Parent.CurrentVersionMarkLabel}" FontSize="10.5"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
+                                                       Visibility="{Binding IsCurrent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </Button>
+
+            <Button Grid.Row="4" Style="{DynamicResource PlayButton}" Content="{Binding LaunchButtonText}"
                     Command="{Binding LaunchCommand}" />
-            <Grid Grid.Row="4">
+            <Grid Grid.Row="6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -90,7 +200,7 @@
                     </Grid>
                 </Border>
             </Grid>
-            <Border Grid.Row="6" Style="{DynamicResource Style.Card}" Padding="6" Margin="0" Background="{DynamicResource Brush.VersionBox}">
+            <Border Grid.Row="8" Style="{DynamicResource Style.Card}" Padding="6" Margin="0" Background="{DynamicResource Brush.VersionBox}">
                 <Grid>
                     <ListBox ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersionItem, Mode=TwoWay}"
                              ItemContainerStyle="{DynamicResource NavItemContainer}" Background="{DynamicResource Brush.Transparent}"
@@ -102,15 +212,16 @@
                                         <ContextMenu>
                                             <MenuItem Header="{Binding PlacementTarget.Tag.ChangeVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       Command="{Binding PlacementTarget.Tag.ChangeVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                      CommandParameter="{Binding}" />
+                                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                             <MenuItem Header="{Binding PlacementTarget.Tag.ResetVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       Command="{Binding PlacementTarget.Tag.ResetVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                      CommandParameter="{Binding}" />
+                                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                         </ContextMenu>
                                     </Grid.ContextMenu>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}"
@@ -130,7 +241,10 @@
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Text="{Binding Loader}" FontSize="10.5" Foreground="{DynamicResource Brush.TextDisabled}" />
                                     </StackPanel>
-                                    <Path Grid.Column="2" Style="{DynamicResource Icon.Gear}" Width="14" Height="14"
+                                    <TextBlock Grid.Column="2" Text="{Binding Parent.CurrentVersionMarkLabel}" FontSize="10.5"
+                                               Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
+                                               Visibility="{Binding IsCurrent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Path Grid.Column="3" Style="{DynamicResource Icon.Gear}" Width="14" Height="14"
                                           Stroke="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
                                 </Grid>
                             </DataTemplate>
@@ -141,7 +255,7 @@
                                Foreground="{DynamicResource Brush.TextTertiary}" />
                 </Grid>
             </Border>
-            <Button Grid.Row="8" Command="{Binding OpenVersionSettingsCommand}">
+            <Button Grid.Row="10" Command="{Binding OpenVersionSettingsCommand}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Path Style="{DynamicResource Icon.Gear}" Stroke="{DynamicResource Brush.TextPrimary}" />
                     <TextBlock Text="{Binding VersionSettingsLabel}" Margin="7,0,0,0" />

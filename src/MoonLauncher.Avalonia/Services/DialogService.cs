@@ -38,6 +38,23 @@ namespace MoonLauncher.Avalonia.Services
 
         public async Task ShowCrashAsync(CrashReport report)
         {
+            // 启动游戏后启动器常被最小化，弹崩溃报告前必须还原激活，否则玩家看不到
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                Window owner = App.MainWindow;
+                if (owner == null)
+                {
+                    return;
+                }
+
+                if (owner.WindowState == WindowState.Minimized)
+                {
+                    owner.WindowState = WindowState.Normal;
+                }
+
+                owner.Activate();
+            });
+
             var text = new StringBuilder();
             if (report != null)
             {

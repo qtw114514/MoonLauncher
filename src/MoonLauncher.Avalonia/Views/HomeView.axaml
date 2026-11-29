@@ -2,14 +2,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
   <Grid ColumnDefinitions="336,18,*">
-    <Grid Grid.Column="0" RowDefinitions="Auto,11,44,11,27,11,*,11,36">
+    <Grid Grid.Column="0" RowDefinitions="Auto,11,Auto,11,44,11,27,11,*,11,36">
       <Border Grid.Row="0" Classes="acct">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Classes="acct-skin">
-            <Path Data="{DynamicResource Icon.User}" Width="20" Height="20" Stretch="Uniform"
-                  Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.Accent}"
-                  StrokeThickness="1.8" StrokeLineCap="Round"
-                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border Classes="acct-skin" ClipToBounds="True">
+            <Panel>
+              <Path Data="{DynamicResource Icon.User}" Width="20" Height="20" Stretch="Uniform"
+                    Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.Accent}"
+                    StrokeThickness="1.8" StrokeLineCap="Round"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsVisible="{Binding HasSelectedAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
+              <Image Source="{Binding SelectedAccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
+                     IsVisible="{Binding HasSelectedAccountAvatar}" Stretch="Fill" />
+            </Panel>
           </Border>
           <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
             <TextBlock Classes="acct-name" Text="{Binding SelectedAccountName}" />
@@ -26,9 +31,33 @@
         </Grid>
       </Border>
 
-      <Button Grid.Row="2" Classes="play-primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
+      <Button Grid.Row="2" Classes="current-version" Command="{Binding ToggleVersionMenuCommand}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="current-version-icon" Background="{Binding SelectedVersionLoader, Converter={StaticResource LoaderBrushConverter}}"
+                  ClipToBounds="True">
+            <Panel>
+              <Path Classes="ver-icon-path" Data="{Binding SelectedVersionLoader, Converter={StaticResource IconKeyConverter}}"
+                    IsVisible="{Binding HasSelectedVersionIcon, Converter={StaticResource BoolNotConverter}}" />
+              <Image Source="{Binding SelectedVersionIcon, Converter={StaticResource BytesToBitmapConverter}}"
+                     IsVisible="{Binding HasSelectedVersionIcon}" Stretch="UniformToFill" />
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Classes="current-version-label" Text="{Binding CurrentVersionLabel}" />
+            <TextBlock Classes="current-version-name" Text="{Binding SelectedVersionName}" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+            <Border Classes="current-version-loader" IsVisible="{Binding HasSelectedVersion}">
+              <TextBlock Classes="current-version-loader-text" Text="{Binding SelectedVersionLoaderLabel}" />
+            </Border>
+            <Path Classes="acct-caret" Data="{DynamicResource Icon.CaretDown}" />
+          </StackPanel>
+        </Grid>
+      </Button>
 
-      <Grid Grid.Row="4" ColumnDefinitions="Auto,*">
+      <Button Grid.Row="4" Classes="play-primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
+
+      <Grid Grid.Row="6" ColumnDefinitions="Auto,*">
         <TextBlock Classes="listhead-title" Text="{Binding VersionLabel}" />
         <Border Grid.Column="1" Classes="listhead-search" Margin="10,0,0,0">
           <Grid ColumnDefinitions="Auto,*">
@@ -41,21 +70,20 @@
         </Border>
       </Grid>
 
-      <Border Grid.Row="6" Classes="verbox">
+      <Border Grid.Row="8" Classes="verbox">
         <Grid>
           <ListBox Classes="versions" ItemContainerTheme="{StaticResource VersionItemTheme}" ItemsSource="{Binding FilteredVersions}"
                    SelectedItem="{Binding SelectedVersionItem, Mode=TwoWay}">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                   <Grid.ContextMenu>
                     <ContextMenu>
-                      <MenuItem Header="{Binding PlacementTarget.Tag.ChangeVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                Command="{Binding PlacementTarget.Tag.ChangeVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      <MenuItem Header="{Binding Parent.ChangeVersionIconLabel}"
+                                Command="{Binding Parent.ChangeVersionIconCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="{Binding PlacementTarget.Tag.ResetVersionIconLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                Command="{Binding PlacementTarget.Tag.ResetVersionIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      <MenuItem Header="{Binding Parent.ResetVersionIconLabel}"
+                                Command="{Binding Parent.ResetVersionIconCommand}"
                                 CommandParameter="{Binding}" />
                     </ContextMenu>
                   </Grid.ContextMenu>
@@ -78,7 +106,10 @@
                     </TextBlock>
                     <TextBlock Classes="ver-sub" Text="{Binding Loader, Converter={StaticResource LoaderLabelConverter}}" />
                   </StackPanel>
-                  <Button Grid.Column="2" Classes="ver-gear" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}"
+                  <Border Grid.Column="2" Classes="ver-current" IsVisible="{Binding IsCurrent}">
+                    <TextBlock Classes="ver-current-text" Text="{Binding Parent.CurrentVersionMarkLabel}" />
+                  </Border>
+                  <Button Grid.Column="3" Classes="ver-gear" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}"
                           Command="{Binding $parent[UserControl].DataContext.OpenInstanceDialogCommand}"
                           CommandParameter="{Binding}">
                     <Path Classes="gear-icon" Data="{DynamicResource Icon.Gear}" />
@@ -93,7 +124,7 @@
         </Grid>
       </Border>
 
-      <Button Grid.Row="8" Classes="btn-ghost" HorizontalAlignment="Stretch"
+      <Button Grid.Row="10" Classes="btn-ghost" HorizontalAlignment="Stretch"
               Command="{Binding OpenVersionSettingsCommand}">
         <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
           <Path Classes="btn-ghost-icon" Data="{DynamicResource Icon.Gear}" />
@@ -131,7 +162,7 @@
                         Height="28" Padding="12,0" Foreground="{DynamicResource Brush.Danger}" />
               </StackPanel>
             </Grid>
-            <TextBox Text="{Binding GameLog, Mode=OneWay}" Height="150" Margin="0,13,0,0" IsReadOnly="True"
+            <TextBox x:Name="GameLogBox" Text="{Binding GameLog, Mode=OneWay}" Height="150" Margin="0,13,0,0" IsReadOnly="True"
                      FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5" TextWrapping="Wrap"
                      Background="{DynamicResource Brush.LogBackground}" />
           </StackPanel>
@@ -147,22 +178,80 @@
             IsVisible="{Binding IsAccountMenuOpen}" Focusable="False"
             Command="{Binding ToggleAccountMenuCommand}" />
     <Border Grid.Column="0" Classes="acct-menu" Classes.open="{Binding IsAccountMenuOpen}"
-            Width="178" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,9,0"
+            Width="316" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,9,0"
             IsHitTestVisible="{Binding IsAccountMenuOpen}" ZIndex="20">
       <StackPanel>
-        <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <Path Classes="menu-icon" Data="{DynamicResource Icon.Switch}" />
-            <TextBlock Text="{Binding AccountLabel}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Classes="acct-menu-item" Command="{Binding $parent[Window].DataContext.Accounts.OpenAddDialogCommand}">
+        <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Accounts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="acct-menu-item acct-menu-account" Command="{Binding SelectCommand}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Grid.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{Binding ChangeSkinLabel}" IsVisible="{Binding IsOffline}">
+                          <MenuItem Header="{Binding SteveSkinLabel}" Command="{Binding SelectSteveCommand}" />
+                          <MenuItem Header="{Binding AlexSkinLabel}" Command="{Binding SelectAlexCommand}" />
+                        </MenuItem>
+                        <MenuItem Header="{Binding ChangeSkinLabel}" IsVisible="{Binding IsYggdrasil}"
+                                  Command="{Binding OpenSkinSiteCommand}" />
+                      </ContextMenu>
+                    </Grid.ContextMenu>
+                    <Border Classes="acct-menu-avatar" ClipToBounds="True">
+                      <Image Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}" Stretch="Fill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="acct-opt-name" Text="{Binding UserName}" />
+                      <TextBlock Classes="acct-opt-type" Text="{Binding TypeLabel}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="acct-opt-current"
+                               Text="{Binding CurrentLabel}"
+                               IsVisible="{Binding IsCurrent}" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <Button Classes="acct-menu-item acct-menu-new" Command="{Binding OpenNewAccountDialogCommand}">
           <StackPanel Orientation="Horizontal" Spacing="9">
             <Path Classes="menu-icon" Data="{DynamicResource Icon.Plus}" />
             <TextBlock Text="{Binding NewAccountLabel}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </StackPanel>
+    </Border>
+
+    <Button Grid.Column="0" Grid.ColumnSpan="3" Classes="acct-dismiss"
+            IsVisible="{Binding IsVersionMenuOpen}" Focusable="False"
+            Command="{Binding ToggleVersionMenuCommand}" />
+    <Border Grid.Column="0" Classes="acct-menu" Classes.open="{Binding IsVersionMenuOpen}"
+            Width="316" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,137,9,0"
+            IsHitTestVisible="{Binding IsVersionMenuOpen}" ZIndex="20">
+      <ListBox Classes="versions" MaxHeight="300" ItemContainerTheme="{StaticResource VersionItemTheme}"
+               ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding SelectedVersionItem, Mode=TwoWay}">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
+                <Panel>
+                  <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
+                        IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
+                  <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                         IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
+                </Panel>
+              </Border>
+              <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Classes="ver-name" Text="{Binding Id}" />
+                <TextBlock Classes="ver-sub" Text="{Binding Loader, Converter={StaticResource LoaderLabelConverter}}" />
+              </StackPanel>
+              <Border Grid.Column="2" Classes="ver-current" IsVisible="{Binding IsCurrent}">
+                <TextBlock Classes="ver-current-text" Text="{Binding Parent.CurrentVersionMarkLabel}" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
     </Border>
   </Grid>
 </UserControl>

@@ -156,7 +156,7 @@
           <Button Classes="dock-btn" Command="{Binding NavigateCommand}" CommandParameter="settings">
             <Path Classes="dock-icon" Data="{DynamicResource Icon.Gear}" />
           </Button>
-          <Button Classes="dock-btn">
+          <Button Classes="dock-btn" Command="{Binding ToggleThemeCommand}">
             <Viewbox Width="16" Height="16">
               <Canvas Width="24" Height="24">
                 <Path Classes="dock-icon" Width="24" Height="24" Stretch="None"
@@ -361,11 +361,16 @@
           <Border Grid.Row="1" Classes="dl-dialog-body">
             <StackPanel Classes="dl-section">
               <TextBlock Classes="dl-section-title" Text="{Binding Content.ImportPathLabel}" />
-              <Border Classes="input-wrap">
-                <TextBox Classes="dl-input" Height="36"
-                         Text="{Binding Content.ImportPackPath, Mode=TwoWay}"
-                         Watermark="{Binding Content.ImportPathPlaceholder}" />
-              </Border>
+              <Grid ColumnDefinitions="*,Auto">
+                <Border Classes="input-wrap">
+                  <TextBox Classes="dl-input" Height="36"
+                           Text="{Binding Content.ImportPackPath, Mode=TwoWay}"
+                           Watermark="{Binding Content.ImportPathPlaceholder}" />
+                </Border>
+                <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Content="{Binding Content.ImportBrowseLabel}"
+                        Command="{Binding Content.BrowseImportPathCommand}" />
+              </Grid>
               <TextBlock Classes="dl-field-error" IsVisible="{Binding Content.HasImportPathError}"
                          Text="{Binding Content.ImportPathRequired}" />
               <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportPathHint}" />
@@ -479,6 +484,9 @@
                             <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
                               <TextBlock Classes="acct-opt-name" Text="{Binding UserName}" />
                               <TextBlock Classes="acct-opt-type" Text="{Binding TypeLabel}" />
+                              <TextBlock Classes="acct-opt-badge"
+                                         Text="{Binding $parent[Window].DataContext.Accounts.ExpiredBadgeLabel}"
+                                         IsVisible="{Binding NeedsRelogin}" />
                             </StackPanel>
                             <TextBlock Grid.Column="2" Classes="acct-opt-current" Margin="0,0,8,0"
                                        Text="{Binding $parent[Window].DataContext.Accounts.CurrentLabel}"
@@ -551,12 +559,15 @@
                   <StackPanel Spacing="6" IsVisible="{Binding Accounts.IsWaitingDeviceCode}">
                     <TextBlock Classes="dl-field-label" Text="{Binding Accounts.DeviceCodeTitleLabel}" />
                     <Border Classes="dl-targetbox">
-                      <Grid ColumnDefinitions="*,Auto">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
                         <TextBlock Classes="dl-code" Text="{Binding Accounts.ActiveDeviceCode.UserCode}" />
-                        <Button Grid.Column="1" Classes="dl-mini" Content="{Binding Accounts.OpenVerificationLabel}"
+                        <Button Grid.Column="1" Classes="dl-mini" Content="{Binding Accounts.CopyCodeLabel}"
+                                Command="{Binding Accounts.CopyUserCodeCommand}" />
+                        <Button Grid.Column="2" Classes="dl-mini" Margin="6,0,0,0" Content="{Binding Accounts.OpenVerificationLabel}"
                                 Command="{Binding Accounts.OpenVerificationCommand}" />
                       </Grid>
                     </Border>
+                    <TextBlock Classes="dl-field-hint" Text="{Binding Accounts.ActiveDeviceCode.VerificationUri}" />
                     <TextBlock Classes="dl-field-hint" Text="{Binding Accounts.DeviceCodeHintLabel}" />
                     <TextBlock Classes="dl-field-hint" Text="{Binding Accounts.MicrosoftStatusText}" />
                     <Button Classes="dl-btn" Content="{Binding Accounts.MicrosoftCancelLabel}" HorizontalAlignment="Left"

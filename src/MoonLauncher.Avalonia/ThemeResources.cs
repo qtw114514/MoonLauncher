@@ -177,6 +177,19 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "ComboBoxItemForeground", ThemeTokens.ColorTextSecondary);
             AddBrush(r, "ComboBoxItemForegroundPointerOver", ThemeTokens.ColorTextPrimary);
             AddBrush(r, "ComboBoxItemForegroundSelected", ThemeTokens.ColorTextPrimary);
+            // App.axaml 写死 RequestedThemeVariant=Dark，Fluent 菜单默认取 Dark 变体色；
+            // 覆盖 MenuFlyout* 资源键让右键菜单跟随 ThemeTokens 切换
+            AddBrush(r, "MenuFlyoutPresenterBackground", ThemeTokens.ColorDialog);
+            AddBrush(r, "MenuFlyoutPresenterBorderBrush", ThemeTokens.ColorLineStrong);
+            AddBrush(r, "MenuFlyoutItemBackground", ThemeTokens.ColorTransparent);
+            AddBrush(r, "MenuFlyoutItemForeground", ThemeTokens.ColorMenuText);
+            AddBrush(r, "MenuFlyoutItemBackgroundPointerOver", ThemeTokens.ColorMenuItemHover);
+            AddBrush(r, "MenuFlyoutItemForegroundPointerOver", ThemeTokens.ColorTextPrimary);
+            AddBrush(r, "MenuFlyoutItemBackgroundPressed", ThemeTokens.ColorMenuItemHover);
+            AddBrush(r, "MenuFlyoutItemForegroundPressed", ThemeTokens.ColorTextPrimary);
+            AddBrush(r, "MenuFlyoutItemBackgroundDisabled", ThemeTokens.ColorTransparent);
+            AddBrush(r, "MenuFlyoutItemForegroundDisabled", ThemeTokens.ColorTextDisabled);
+            AddBrush(r, "MenuFlyoutSubItemChevron", ThemeTokens.ColorMenuText);
             AddBrush(r, "Brush.RangeValue", ThemeTokens.ColorRangeValue);
             AddBrush(r, "Brush.SaveIdleDot", ThemeTokens.ColorSaveIdleDot);
             AddBrush(r, "Brush.SaveDone", ThemeTokens.ColorSaveDone);

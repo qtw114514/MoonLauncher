@@ -144,6 +144,71 @@
     <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
 
+  <Style Selector="Button.acct-menu-account">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="MinHeight" Value="50" />
+  </Style>
+  <Style Selector="Border.acct-menu-avatar">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AvatarBackground}" />
+  </Style>
+  <Style Selector="Button.acct-menu-new">
+    <Setter Property="Margin" Value="0,5,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="Button.current-version">
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Account}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccountCard}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.current-version:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
+  </Style>
+  <Style Selector="Border.current-version-icon">
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="42" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionIcon}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionIcon}" />
+  </Style>
+  <Style Selector="TextBlock.current-version-label">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+  </Style>
+  <Style Selector="TextBlock.current-version-name">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.current-version-loader">
+    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+  </Style>
+  <Style Selector="TextBlock.current-version-loader-text">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+  </Style>
+  <Style Selector="Border.ver-current">
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,5,0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+  </Style>
+  <Style Selector="TextBlock.ver-current-text">
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+  </Style>
+
   <!-- 启动游戏 -->
   <Style Selector="Button.play-primary">
     <Setter Property="Height" Value="44" />

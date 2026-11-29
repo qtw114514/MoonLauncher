@@ -89,7 +89,7 @@ namespace MoonLauncher.Avalonia.Themes
             {
                 await Task.WhenAll(
                     fade.RunAsync(to, cancellationToken),
-                    slide.RunAsync(translate, cancellationToken));
+                    slide.RunAsync(to, cancellationToken));
             }
             finally
             {

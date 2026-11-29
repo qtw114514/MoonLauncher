@@ -1,7 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.ViewModels
 {
@@ -55,6 +57,11 @@ namespace MoonLauncher.ViewModels
             {
                 // CanExecuteChanged 的订阅者是 UI 控件，续体必须回到调用线程
                 await _execute(parameter);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("async command failed: " + ex);
+                Debug.WriteLine("AsyncRelayCommand.Execute failed: " + ex);
             }
             finally
             {

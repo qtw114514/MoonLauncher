@@ -358,6 +358,15 @@
                     <Border Classes="st-row">
                       <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
+                        <TextBlock Classes="st-row-label" Text="{Binding LanguageLabel}" />
+                      </StackPanel>
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                                ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+                      </Grid>
+                    </Border>
+                    <Border Classes="st-row">
+                      <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
                         <TextBlock Classes="st-row-label" Text="{Binding MotionLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding MotionHint}" />
                       </StackPanel>
@@ -452,6 +461,9 @@
                       <Button Classes="dl-btn" Content="{Binding AddJavaText}" Command="{Binding AddJavaCommand}" />
                       <Button Classes="dl-btn dl-btn-primary" Content="{Binding DownloadJavaText}" Command="{Binding DownloadJavaCommand}" />
                     </StackPanel>
+                    <TextBlock Text="{Binding OperationStatusText}" TextWrapping="Wrap" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Brush.Danger}"
+                               IsVisible="{Binding OperationStatusText, Converter={StaticResource StringNotEmptyConverter}}" />
                     <Border Classes="st-row">
                       <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
@@ -572,8 +584,15 @@
                                 </StackPanel>
                                 <TextBlock Classes="st-mirror-sub" Text="{Binding Host}" />
                               </StackPanel>
-                              <ToggleButton Grid.Column="1" Classes="dl-switch"
-                                            IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ToggleButton Classes="dl-switch"
+                                              IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                                <Button Classes="acct-opt-del"
+                                        Command="{Binding $parent[UserControl].DataContext.DeleteMirrorCommand}"
+                                        CommandParameter="{Binding}">
+                                  <Path Data="{DynamicResource Icon.Trash}" />
+                                </Button>
+                              </StackPanel>
                             </Grid>
                           </Border>
                         </DataTemplate>

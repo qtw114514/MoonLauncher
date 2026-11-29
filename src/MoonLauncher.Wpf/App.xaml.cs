@@ -48,8 +48,10 @@ namespace MoonLauncher.Wpf
             var accountService = new AccountService(accountStore);
             var microsoftAuth = new MicrosoftAuth(http);
             var yggdrasilAuth = new YggdrasilAuth(http);
+            accountService.YggdrasilAuth = yggdrasilAuth;
             var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
+            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir);
             var crashAnalyzer = new CrashAnalyzer();
 
             // 镜像表经 settings 注入各服务（MirrorSet 读 mirrors.* 键）；下载器与安装器共用
@@ -58,7 +60,7 @@ namespace MoonLauncher.Wpf
 
             // 版本页 / 账户页的组合根适配；VM 只依赖 ViewModels 里的接口
             var versionList = new VersionList(http, settings, downloader);
-            IAvatarService avatarService = new AvatarService(http);
+            IAvatarService avatarService = new AvatarService(http, Path.Combine(AppPaths.ConfigDir, "avatars"));
 
             INavigationService navigation = new NavigationService();
             var dialogs = new DialogService();
@@ -79,7 +81,18 @@ namespace MoonLauncher.Wpf
                 requestShutdown);
 
             var mainViewModel = new MainViewModel(dispatcher, navigation);
-            mainViewModel.RegisterPage(PageKeys.Home, () => new HomeViewModel(
+            var accounts = new AccountsViewModel(
+                dispatcher,
+                accountService,
+                microsoftAuth,
+                yggdrasilAuth,
+                avatarService,
+                imageDecoder,
+                shell,
+                clipboard,
+                dialogs);
+            mainViewModel.AttachAccounts(accounts);
+            var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
                 accountService,
@@ -89,7 +102,16 @@ namespace MoonLauncher.Wpf
                 crashAnalyzer,
                 settings,
                 dialogs,
-                filePicker));
+                filePicker,
+                shell,
+                navigation,
+                installService,
+                avatarService,
+                imageDecoder);
+            home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
+            home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
+            mainViewModel.AttachHome(home);
+            mainViewModel.RegisterPage(PageKeys.Home, () => home);
             mainViewModel.RegisterPage(PageKeys.Versions, () => new VersionsViewModel(
                 dispatcher,
                 gameRepo,
@@ -97,15 +119,7 @@ namespace MoonLauncher.Wpf
                 installService,
                 shell,
                 dialogs));
-            mainViewModel.RegisterPage(PageKeys.Accounts, () => new AccountsViewModel(
-                dispatcher,
-                accountService,
-                microsoftAuth,
-                yggdrasilAuth,
-                avatarService,
-                imageDecoder,
-                shell,
-                dialogs));
+            mainViewModel.RegisterPage(PageKeys.Accounts, () => accounts);
             mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(dispatcher, settings, shell, null, updateFacade, null));
             navigation.NavigateTo(PageKeys.Home);
 

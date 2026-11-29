@@ -160,16 +160,6 @@
       </Transitions>
     </Setter>
   </Style>
-  <Style Selector="Button.news-btn">
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
-      </Transitions>
-    </Setter>
-  </Style>
   <Style Selector="Button.mr-faq-q">
     <Setter Property="Transitions">
       <Transitions>
@@ -422,9 +412,6 @@
     <Setter Property="RenderTransform" Value="translateY(0.5px)" />
   </Style>
   <Style Selector="Button.btn-ghost:pressed /template/ Border">
-    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
-  </Style>
-  <Style Selector="Button.news-btn:pressed /template/ Border">
     <Setter Property="RenderTransform" Value="translateY(0.5px)" />
   </Style>
   <Style Selector="Button.dl-import:pressed /template/ Border">

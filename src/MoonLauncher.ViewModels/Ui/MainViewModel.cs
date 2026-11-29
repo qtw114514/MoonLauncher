@@ -67,6 +67,7 @@ namespace MoonLauncher.ViewModels.Ui
             CloseTasksCommand = new RelayCommand(() => IsTaskDrawerOpen = false, null);
             CloseOverlaysCommand = new RelayCommand(CloseOverlays, null);
             OpenAccountDialogCommand = new RelayCommand(OpenAccountDialog, null);
+            ToggleThemeCommand = new RelayCommand(() => { if (Settings != null) { Settings.ToggleTheme(); } }, null);
 
             NavItems = new List<NavigationEntry>
             {
@@ -102,6 +103,8 @@ namespace MoonLauncher.ViewModels.Ui
         public RelayCommand CloseOverlaysCommand { get; private set; }
 
         public RelayCommand OpenAccountDialogCommand { get; private set; }
+
+        public RelayCommand ToggleThemeCommand { get; private set; }
 
         public string Title
         {

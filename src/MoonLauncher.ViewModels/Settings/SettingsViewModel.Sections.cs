@@ -72,7 +72,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string MirrorsSectionLabel { get { return L.SettingsUi.MirrorsSection; } }
         public string ApiSectionLabel { get { return L.SettingsUi.ApiSection; } }
         public string UpdateAdvancedSectionLabel { get { return L.SettingsUi.UpdateAdvancedSection; } }
-        public string ComponentsLabel { get { return L.SettingsUi.Components; } }
 
         public void SelectMode(string mode)
         {
@@ -181,7 +180,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("MirrorsSectionLabel");
             RaisePropertyChanged("ApiSectionLabel");
             RaisePropertyChanged("UpdateAdvancedSectionLabel");
-            RaisePropertyChanged("ComponentsLabel");
         }
     }
 }

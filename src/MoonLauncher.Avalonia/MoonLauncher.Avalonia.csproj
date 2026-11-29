@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets/Skins/*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
     <ProjectReference Include="../MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
   </ItemGroup>

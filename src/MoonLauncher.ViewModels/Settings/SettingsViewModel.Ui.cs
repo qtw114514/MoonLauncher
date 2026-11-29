@@ -318,6 +318,28 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
+        public void DeleteMirror(object parameter)
+        {
+            MirrorRow row = parameter as MirrorRow;
+            if (row == null)
+            {
+                return;
+            }
+
+            IList<CustomMirror> mirrors = CustomMirrorStore.Read(_settings);
+            for (int i = mirrors.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(mirrors[i].Url, row.Url, StringComparison.Ordinal)
+                    && string.Equals(mirrors[i].Name, row.Name, StringComparison.Ordinal))
+                {
+                    mirrors.RemoveAt(i);
+                }
+            }
+
+            CustomMirrorStore.Save(_settings, mirrors);
+            RefreshCustomMirrors();
+        }
+
         private void RefreshCustomMirrors()
         {
             var rows = new List<MirrorRow>();
@@ -497,6 +519,11 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("IsLightTheme");
             RaisePropertyChanged("IsDarkTheme");
             _settings.Set("ui.theme", mode);
+        }
+
+        public void ToggleTheme()
+        {
+            SetTheme(IsLightTheme ? ThemeTokens.ThemeDarkValue : ThemeTokens.ThemeLightValue);
         }
 
         private void ResetAppearance()

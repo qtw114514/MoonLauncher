@@ -44,13 +44,19 @@
           </Grid>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" RowDefinitions="Auto,Auto" Margin="0,10,0,0">
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" Margin="0,10,0,0">
           <Border Height="1" Background="{DynamicResource Brush.Line}" Margin="0,0,0,10"
                   VerticalAlignment="Top" />
           <Button Grid.Row="1" Classes="dl-import" Command="{Binding Content.OpenImportDialogCommand}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <Path Classes="dl-import-icon" Data="{DynamicResource Icon.Import}" />
               <TextBlock Text="{Binding Content.ImportModpackFileLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="2" Classes="dl-import" Margin="0,6,0,0" Command="{Binding Content.ExportModpackCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Path Classes="dl-import-icon" Data="{DynamicResource Icon.Export}" />
+              <TextBlock Text="{Binding Content.ExportModpackLabel}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </Grid>
@@ -149,6 +155,15 @@
                   <TextBlock Classes="dl-empty-title" Text="{Binding NoSearchResultsText}" />
                   <TextBlock Classes="dl-empty-desc" Text="{Binding NoSearchResultsHint}" />
                 </StackPanel>
+                <StackPanel Classes="dl-empty" IsVisible="{Binding IsManifestFailed}">
+                  <Border Classes="dl-empty-icon">
+                    <Path Data="{DynamicResource Icon.Search}" />
+                  </Border>
+                  <TextBlock Classes="dl-empty-desc" Text="{Binding StatusText}" TextWrapping="Wrap"
+                             MaxWidth="420" HorizontalAlignment="Center" TextAlignment="Center" />
+                  <Button Classes="dl-mini" Content="{Binding RefreshManifestLabel}"
+                          Command="{Binding RefreshManifestCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
               </Grid>
             </Border>
 
@@ -228,6 +243,22 @@
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                              IsVisible="{Binding Content.IsDataPackSection}">
+                    <TextBlock Classes="dl-select-label" Text="{Binding Content.SelectWorldLabel}" />
+                    <ComboBox Classes="dl-select" Width="140" Height="30" MinHeight="30"
+                              ItemsSource="{Binding Content.Worlds}"
+                              SelectedItem="{Binding Content.SelectedWorld, Mode=TwoWay}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="dl-field-error" VerticalAlignment="Center"
+                               IsVisible="{Binding Content.ShowNoWorldsHint}"
+                               Text="{Binding Content.NoWorldsHint}" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Classes="dl-select-label" Text="{Binding Content.SortLabel}" />

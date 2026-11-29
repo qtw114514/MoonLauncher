@@ -62,17 +62,6 @@
     <ml:HexBrushExtension x:Key="Brush.VersionBadgeTextBright" Token="ColorVersionBadgeTextBright" />
     <ml:HexBrushExtension x:Key="Brush.AvatarBackground" Token="ColorAvatarBackground" />
     <ml:HexBrushExtension x:Key="Brush.AccountStatus" Token="ColorAccountStatus" />
-    <ml:HexBrushExtension x:Key="Brush.NewsRuleStart" Token="ColorNewsRuleStart" />
-    <ml:HexBrushExtension x:Key="Brush.NewsRuleMiddle" Token="ColorNewsRuleMiddle" />
-    <ml:HexBrushExtension x:Key="Brush.NewsRuleEnd" Token="ColorNewsRuleEnd" />
-    <ml:HexBrushExtension x:Key="Brush.NewsHeroStart" Token="ColorNewsHeroStart" />
-    <ml:HexBrushExtension x:Key="Brush.NewsHeroMiddle" Token="ColorNewsHeroMiddle" />
-    <ml:HexBrushExtension x:Key="Brush.NewsHeroEnd" Token="ColorNewsHeroEnd" />
-    <ml:HexBrushExtension x:Key="Brush.NewsShadeMiddle" Token="ColorNewsShadeMiddle" />
-    <ml:HexBrushExtension x:Key="Brush.NewsShadeEnd" Token="ColorNewsShadeEnd" />
-    <ml:HexBrushExtension x:Key="Brush.NewsDescription" Token="ColorNewsDescription" />
-    <ml:HexBrushExtension x:Key="Brush.NewsButton" Token="ColorNewsButton" />
-    <ml:HexBrushExtension x:Key="Brush.NewsButtonBorder" Token="ColorNewsButtonBorder" />
     <ml:HexBrushExtension x:Key="Brush.RoomPickHover" Token="ColorRoomPickHover" />
     <ml:HexBrushExtension x:Key="Brush.RoomState" Token="ColorRoomState" />
     <ml:HexBrushExtension x:Key="Brush.RoomText" Token="ColorRoomText" />
@@ -93,10 +82,6 @@
                                     StartToken="ColorTabPillStart"
                                     MiddleToken="ColorTabPillStart"
                                     EndToken="ColorTabPillEnd" />
-    <ml:ThemeGradientBrushExtension x:Key="Brush.NewsSky"
-                                    StartToken="ColorNewsSkyStart"
-                                    MiddleToken="ColorNewsSkyStart"
-                                    EndToken="ColorNewsSkyEnd" />
     <ml:ThemeGradientBrushExtension x:Key="Brush.Moon"
                                     StartToken="ColorMoonGradientStart"
                                     MiddleToken="ColorMoonGradientMiddle"

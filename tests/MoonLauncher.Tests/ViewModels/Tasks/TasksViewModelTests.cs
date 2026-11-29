@@ -14,7 +14,7 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
         [Fact]
         public async Task FiltersAndClearEndedUseServiceSnapshots()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             using (var viewModel = new TasksViewModel(new InlineDispatcher(), service))
             {
                 var release = Signal();
@@ -48,7 +48,7 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
         [Fact]
         public async Task RowCommandsPauseResumeCancelAndRetry()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             using (var viewModel = new TasksViewModel(new InlineDispatcher(), service))
             {
                 var entered = Signal();
@@ -96,7 +96,7 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
         [Fact]
         public async Task BackgroundChangesArePostedAndRowsKeepIdentity()
         {
-            var service = new TaskService();
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var dispatcher = new RecordingDispatcher();
             using (var viewModel = new TasksViewModel(dispatcher, service))
             {

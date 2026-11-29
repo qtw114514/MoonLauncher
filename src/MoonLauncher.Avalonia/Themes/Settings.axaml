@@ -726,6 +726,11 @@
     <Setter Property="FontSize" Value="10.5" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
   </Style>
+  <Style Selector="TextBlock.acct-opt-badge">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+  </Style>
 
   <Style Selector="Border.st-mirror-tag">
     <Setter Property="Padding" Value="5,1" />

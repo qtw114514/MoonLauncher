@@ -131,6 +131,65 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void AccountDropDownSwitchesSelectionAndCloses()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: false, addAccount: true, addSecondAccount: true);
+            viewModel.ToggleAccountMenuCommand.Execute(null);
+
+            viewModel.Accounts[1].SelectCommand.Execute(null);
+
+            Assert.Equal("Alex", viewModel.SelectedAccountName);
+            Assert.False(viewModel.IsAccountMenuOpen);
+            Assert.False(viewModel.Accounts[0].IsCurrent);
+            Assert.True(viewModel.Accounts[1].IsCurrent);
+        }
+
+        [Fact]
+        public void NewProfileCommandClosesMenuAndRequestsAddDialog()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            bool requested = false;
+            viewModel.OpenNewAccountRequested = () => requested = true;
+            viewModel.ToggleAccountMenuCommand.Execute(null);
+
+            viewModel.OpenNewAccountDialogCommand.Execute(null);
+
+            Assert.True(requested);
+            Assert.False(viewModel.IsAccountMenuOpen);
+        }
+
+        [Fact]
+        public void OfflineSkinSelectionPersists()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: false, addAccount: true);
+            string id = viewModel.Accounts[0].Account.Id;
+
+            viewModel.Accounts[0].SelectAlexCommand.Execute(null);
+
+            var store = new AccountStore(new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json")),
+                new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            Assert.Equal(SkinService.Alex, Assert.IsType<OfflineAccount>(store.Get(id)).Skin);
+            Assert.Equal(2, viewModel.Accounts[0].Avatar[0]);
+            Assert.False(viewModel.IsAccountMenuOpen);
+        }
+
+        [Fact]
+        public void CurrentVersionCardAndRowExposeSelection()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
+
+            Assert.Equal("1.20", viewModel.SelectedVersionName);
+            Assert.Equal(L.Versions.LoaderVanilla, viewModel.SelectedVersionLoaderLabel);
+            Assert.True(viewModel.FilteredVersions[0].IsCurrent);
+
+            viewModel.ToggleVersionMenuCommand.Execute(null);
+            viewModel.SelectedVersionItem = viewModel.FilteredVersions[0];
+            Assert.False(viewModel.IsVersionMenuOpen);
+        }
+
+        [Fact]
         public void RefreshKeepsSelectedVersion()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
@@ -211,7 +270,7 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.False(viewModel.IsPreparing);
             Assert.False(viewModel.IsLaunching);
             Assert.False(viewModel.IsGameRunning);
-            Assert.Contains(dialogs.Messages, m => m.Item2 == L.Launch.StartFailed);
+            Assert.Contains(dialogs.Messages, m => m.Item2.StartsWith(L.Launch.StartFailed, StringComparison.Ordinal));
             Assert.True(dispatcher.PostCount > 0);
         }
 
@@ -236,7 +295,8 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
-            bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null)
+            bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null,
+            bool addSecondAccount = false)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
@@ -254,6 +314,11 @@ namespace MoonLauncher.Tests.ViewModels
                 store.Add(new OfflineAccount("Steve"));
             }
 
+            if (addSecondAccount)
+            {
+                store.Add(new OfflineAccount("Alex"));
+            }
+
             var accountService = new AccountService(store);
             var http = new FakeHttpClient();
             var viewModel = new HomeViewModel(
@@ -269,8 +334,35 @@ namespace MoonLauncher.Tests.ViewModels
                 picker,
                 shell,
                 null,
-                installService);
+                installService,
+                new FakeAvatarService(),
+                new FakeImageDecoder());
             return viewModel;
+        }
+
+        private sealed class FakeAvatarService : IAvatarService
+        {
+            public Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<byte[]>(null);
+            }
+
+            public void SaveAvatar(IAccount account, byte[] avatar)
+            {
+            }
+        }
+
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                return Task.FromResult(source);
+            }
+
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return Task.FromResult(new byte[] { (byte)(alex ? 2 : 1) });
+            }
         }
 
         private sealed class InlineDispatcher : IUiDispatcher
@@ -342,6 +434,11 @@ namespace MoonLauncher.Tests.ViewModels
                 CancellationToken cancellationToken)
             {
                 return Task.FromResult(new List<string>());
+            }
+
+            public Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
             }
 
             public Task DeleteVersionAsync(string versionId)

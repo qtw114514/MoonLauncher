@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
@@ -79,7 +80,7 @@ namespace MoonLauncher.ViewModels.Settings
             _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
-            _isolation = settings.GetString("launch.isolation", "modded");
+            _isolation = settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
             _fullscreen = settings.GetBool("launch.fullscreen", false);
             _windowWidth = settings.GetInt("launch.windowWidth", 1280);
             _windowHeight = settings.GetInt("launch.windowHeight", 720);
@@ -91,6 +92,7 @@ namespace MoonLauncher.ViewModels.Settings
             OpenMirrorDialogCommand = new RelayCommand(OpenMirrorDialog, null);
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
+            DeleteMirrorCommand = new RelayCommand(DeleteMirror, null);
         }
 
         public RelayCommand OpenWebsiteCommand { get; private set; }
@@ -99,6 +101,7 @@ namespace MoonLauncher.ViewModels.Settings
         public RelayCommand OpenMirrorDialogCommand { get; private set; }
         public RelayCommand CloseMirrorDialogCommand { get; private set; }
         public RelayCommand ConfirmMirrorCommand { get; private set; }
+        public RelayCommand DeleteMirrorCommand { get; private set; }
 
         public IList<string> Languages
         {
@@ -256,6 +259,7 @@ namespace MoonLauncher.ViewModels.Settings
 
                 _memoryMb = value;
                 RaisePropertyChanged("MemoryMb");
+                RaisePropertyChanged("MemoryText");
                 _settings.Set("launch.memoryMb", value);
             }
         }

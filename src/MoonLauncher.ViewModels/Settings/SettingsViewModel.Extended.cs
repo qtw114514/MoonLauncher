@@ -12,7 +12,6 @@ namespace MoonLauncher.ViewModels.Settings
             InitializeAppearanceSettings();
             InitializeUpdateSettings();
             InitializeAdvancedSettings();
-            InitializeComponents();
         }
 
         private void RefreshExtendedLocalized()
@@ -23,7 +22,6 @@ namespace MoonLauncher.ViewModels.Settings
             RefreshAppearanceLabels();
             RefreshUpdateLabels();
             RefreshAdvancedLabels();
-            RefreshComponentOptions();
             RefreshUiLabels();
         }
 

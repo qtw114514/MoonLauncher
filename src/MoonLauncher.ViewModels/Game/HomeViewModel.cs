@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
@@ -34,27 +35,30 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IShellService _shell;
         private readonly INavigationService _navigation;
         private readonly IInstallService _installService;
+        private readonly IAvatarService _avatarService;
+        private readonly IImageDecoder _imageDecoder;
 
         private IList<InstalledVersion> _versions = new List<InstalledVersion>();
         private IList<HomeVersionItem> _filteredVersions = new List<HomeVersionItem>();
         private InstalledVersion _selectedVersion;
-        private IList<IAccount> _accountsList = new List<IAccount>();
+        private IList<HomeAccountItem> _accountsList = new List<HomeAccountItem>();
         private IAccount _selectedAccount;
-        private int _memoryMb;
-        private int _windowWidth;
-        private int _windowHeight;
-        private bool _fullscreen;
         private bool _isLaunching;
         private bool _isPreparing;
         private bool _isGameRunning;
         private bool _isAccountMenuOpen;
+        private bool _isVersionMenuOpen;
         private string _statusText;
         private string _versionSearchText = string.Empty;
         private string _gameLog = string.Empty;
         private RunningGame _runningGame;
+        private string _runningVersionId;
         private CancellationTokenSource _launchCts;
         private bool _isInstanceDialogOpen;
         private InstalledVersion _instanceVersion;
+        private readonly object _logSync = new object();
+        private readonly List<string> _pendingLogLines = new List<string>();
+        private bool _logFlushScheduled;
 
         public HomeViewModel(
             IUiDispatcher dispatcher,
@@ -69,7 +73,9 @@ namespace MoonLauncher.ViewModels.Game
             IFilePickerService filePicker,
             IShellService shell = null,
             INavigationService navigation = null,
-            IInstallService installService = null)
+            IInstallService installService = null,
+            IAvatarService avatarService = null,
+            IImageDecoder imageDecoder = null)
             : base(dispatcher)
         {
             if (repo == null)
@@ -121,11 +127,9 @@ namespace MoonLauncher.ViewModels.Game
             _shell = shell;
             _navigation = navigation;
             _installService = installService;
+            _avatarService = avatarService;
+            _imageDecoder = imageDecoder;
 
-            _memoryMb = settings == null ? DefaultMemoryMb : settings.GetInt("launch.memoryMb", DefaultMemoryMb);
-            _windowWidth = settings == null ? DefaultWindowWidth : settings.GetInt("launch.windowWidth", DefaultWindowWidth);
-            _windowHeight = settings == null ? DefaultWindowHeight : settings.GetInt("launch.windowHeight", DefaultWindowHeight);
-            _fullscreen = settings != null && settings.GetBool("launch.fullscreen", false);
             _statusText = string.Empty;
 
             LaunchCommand = new AsyncRelayCommand(LaunchAsync, null);
@@ -135,10 +139,12 @@ namespace MoonLauncher.ViewModels.Game
             OpenGameFolderCommand = new RelayCommand(() => _shell?.OpenFolder(_launcher.GameDir), () => _shell != null);
             ManageAccountsCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
             NewAccountCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
-            OpenVersionSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Versions), () => _navigation != null);
+            OpenVersionSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Download), () => _navigation != null);
             OpenSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Settings), () => _navigation != null);
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
+            ToggleVersionMenuCommand = new RelayCommand(() => IsVersionMenuOpen = !IsVersionMenuOpen, null);
+            SelectAccountCommand = new RelayCommand(SelectAccount, null);
             OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
             OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
             OpenInstanceDialogCommand = new RelayCommand(parameter => OpenInstanceDialog(ResolveVersion(parameter)), null);
@@ -179,6 +185,10 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand OpenMoreCommand { get; private set; }
 
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
+
+        public RelayCommand ToggleVersionMenuCommand { get; private set; }
+
+        public RelayCommand SelectAccountCommand { get; private set; }
 
         public RelayCommand OpenAccountManagerCommand { get; private set; }
 
@@ -265,6 +275,40 @@ namespace MoonLauncher.ViewModels.Game
         {
             get { return SelectedAccount != null; }
         }
+
+        public byte[] SelectedAccountAvatar
+        {
+            get
+            {
+                for (int i = 0; i < _accountsList.Count; i++)
+                {
+                    if (SelectedAccount != null && string.Equals(_accountsList[i].Account.Id, SelectedAccount.Id, StringComparison.Ordinal))
+                    {
+                        return _accountsList[i].Avatar;
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        public bool HasSelectedAccountAvatar
+        {
+            get
+            {
+                byte[] avatar = SelectedAccountAvatar;
+                return avatar != null && avatar.Length > 0;
+            }
+        }
+
+        public string CurrentVersionLabel { get { return L.Ui.HomeCurrentVersion; } }
+        public string CurrentVersionMarkLabel { get { return L.Ui.HomeCurrent; } }
+        public bool HasSelectedVersion { get { return SelectedVersion != null; } }
+        public string SelectedVersionName { get { return SelectedVersion == null ? HomeNoVersion : SelectedVersion.Id; } }
+        public VersionLoader SelectedVersionLoader { get { return SelectedVersion == null ? VersionLoader.Vanilla : SelectedVersion.Loader; } }
+        public string SelectedVersionLoaderLabel { get { return SelectedVersion == null ? string.Empty : LoaderLabel(SelectedVersion.Loader); } }
+        public byte[] SelectedVersionIcon { get { return SelectedVersion == null ? null : _iconStore.ReadIcon(SelectedVersion.Id); } }
+        public bool HasSelectedVersionIcon { get { return SelectedVersionIcon != null && SelectedVersionIcon.Length > 0; } }
 
         public string VersionSearchHint
         {
@@ -367,6 +411,7 @@ namespace MoonLauncher.ViewModels.Game
                 if (value != null)
                 {
                     SelectedVersion = value.Version;
+                    IsVersionMenuOpen = false;
                 }
             }
         }
@@ -420,6 +465,21 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        public bool IsVersionMenuOpen
+        {
+            get { return _isVersionMenuOpen; }
+            set
+            {
+                if (_isVersionMenuOpen == value)
+                {
+                    return;
+                }
+
+                _isVersionMenuOpen = value;
+                RaisePropertyChanged("IsVersionMenuOpen");
+            }
+        }
+
         public string GameLog
         {
             get { return _gameLog; }
@@ -463,8 +523,8 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _selectedVersion = value;
-                RaisePropertyChanged("SelectedVersion");
-                RaisePropertyChanged("SelectedVersionItem");
+                RaiseSelectedVersionChanged();
+                UpdateVersionCurrentFlags();
                 if (_settings != null)
                 {
                     _settings.Set(SelectedVersionKey, value == null ? string.Empty : value.Id);
@@ -472,7 +532,7 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public IList<IAccount> Accounts
+        public IList<HomeAccountItem> Accounts
         {
             get { return _accountsList; }
             private set
@@ -493,87 +553,9 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _selectedAccount = value;
-                RaisePropertyChanged("SelectedAccount");
-                RaisePropertyChanged("SelectedAccountTypeLabel");
-                RaisePropertyChanged("SelectedAccountName");
-                RaisePropertyChanged("HasAccount");
+                RaiseSelectedAccountChanged();
+                UpdateAccountCurrentFlags();
                 _accounts.SelectedAccount = value;
-            }
-        }
-
-        public int MemoryMb
-        {
-            get { return _memoryMb; }
-            set
-            {
-                if (_memoryMb == value)
-                {
-                    return;
-                }
-
-                _memoryMb = value;
-                RaisePropertyChanged("MemoryMb");
-                if (_settings != null)
-                {
-                    _settings.Set("launch.memoryMb", value);
-                }
-            }
-        }
-
-        public int WindowWidth
-        {
-            get { return _windowWidth; }
-            set
-            {
-                if (_windowWidth == value)
-                {
-                    return;
-                }
-
-                _windowWidth = value;
-                RaisePropertyChanged("WindowWidth");
-                if (_settings != null)
-                {
-                    _settings.Set("launch.windowWidth", value);
-                }
-            }
-        }
-
-        public int WindowHeight
-        {
-            get { return _windowHeight; }
-            set
-            {
-                if (_windowHeight == value)
-                {
-                    return;
-                }
-
-                _windowHeight = value;
-                RaisePropertyChanged("WindowHeight");
-                if (_settings != null)
-                {
-                    _settings.Set("launch.windowHeight", value);
-                }
-            }
-        }
-
-        public bool Fullscreen
-        {
-            get { return _fullscreen; }
-            set
-            {
-                if (_fullscreen == value)
-                {
-                    return;
-                }
-
-                _fullscreen = value;
-                RaisePropertyChanged("Fullscreen");
-                if (_settings != null)
-                {
-                    _settings.Set("launch.fullscreen", value);
-                }
             }
         }
 
@@ -664,6 +646,11 @@ namespace MoonLauncher.ViewModels.Game
         {
             if (IsLaunching)
             {
+                if (IsGameRunning)
+                {
+                    Notify(L.Launch.AlreadyRunning);
+                }
+
                 return;
             }
 
@@ -688,14 +675,18 @@ namespace MoonLauncher.ViewModels.Game
             StatusText = string.Empty;
             IsLaunching = true;
             IsPreparing = true;
-            GameLog = string.Empty;
+            ClearGameLog();
             _launchCts = new CancellationTokenSource();
             try
             {
                 LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(true);
                 _launchCts.Token.ThrowIfCancellationRequested();
+                DateTime launchedUtc = DateTime.UtcNow;
+                MoonLauncher.Core.Logging.Log.Info("launch: starting game process");
                 RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options).ConfigureAwait(true);
+                MoonLauncher.Core.Logging.Log.Info("launch: game process started");
                 _runningGame = game;
+                _runningVersionId = SelectedVersion == null ? null : SelectedVersion.Id;
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
                 IsGameRunning = true;
@@ -707,9 +698,10 @@ namespace MoonLauncher.ViewModels.Game
 
                 int code = await game.ExitCode.ConfigureAwait(true);
                 game.OutputLine -= AppendGameLog;
-                if (code != 0)
+                FlushGameLog();
+                if (code != 0 && !game.UserKilled)
                 {
-                    CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.GameDir);
+                    CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.GameDir, launchedUtc);
                     await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
                 }
             }
@@ -721,11 +713,12 @@ namespace MoonLauncher.ViewModels.Game
             {
                 MoonLauncher.Core.Logging.Log.Error("game launch failed: " + ex);
                 // 不捕获同步上下文，finally 会落在线程池线程；属性与命令通知必须回 UI 线程
-                await ShowError(L.Launch.StartFailed).ConfigureAwait(false);
+                await ShowError(DescribeLaunchError(ex)).ConfigureAwait(false);
             }
             finally
             {
                 _runningGame = null;
+                _runningVersionId = null;
                 if (_launchCts != null)
                 {
                     _launchCts.Dispose();
@@ -785,6 +778,10 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("MemoryLabel");
             RaisePropertyChanged("SelectedAccountTypeLabel");
             RaisePropertyChanged("SelectedAccountName");
+            RaisePropertyChanged("CurrentVersionLabel");
+            RaisePropertyChanged("CurrentVersionMarkLabel");
+            RaisePropertyChanged("SelectedVersionName");
+            RaisePropertyChanged("SelectedVersionLoaderLabel");
             RaisePropertyChanged("VersionSearchHint");
             RaisePropertyChanged("VersionSettingsLabel");
             RaisePropertyChanged("NewAccountLabel");
@@ -803,6 +800,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("InstanceLoaderText");
             RaisePropertyChanged("InstanceStateText");
             RaisePropertyChanged("InstanceName");
+            RefreshAccounts();
         }
 
         public string ChangeVersionIconLabel { get { return L.Versions.ChangeIcon; } }
@@ -916,6 +914,13 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            // 运行中的实例文件被进程占用，删除会抛 IOException
+            if (IsGameRunning && string.Equals(_runningVersionId, version.Id, StringComparison.Ordinal))
+            {
+                await ShowError(L.Launch.InstanceRunning).ConfigureAwait(true);
+                return;
+            }
+
             bool confirmed = await _dialogs.ShowConfirmAsync(
                 L.Versions.DeleteTitle,
                 string.Format(L.Versions.DeleteConfirm, version.Id)).ConfigureAwait(true);
@@ -993,8 +998,29 @@ namespace MoonLauncher.ViewModels.Game
                 _selectedVersion = versions[0];
             }
 
-            RaisePropertyChanged("SelectedVersion");
+            RaiseSelectedVersionChanged();
             ApplyVersionFilter();
+        }
+
+        private void RaiseSelectedVersionChanged()
+        {
+            RaisePropertyChanged("SelectedVersion");
+            RaisePropertyChanged("SelectedVersionItem");
+            RaisePropertyChanged("HasSelectedVersion");
+            RaisePropertyChanged("SelectedVersionName");
+            RaisePropertyChanged("SelectedVersionLoader");
+            RaisePropertyChanged("SelectedVersionLoaderLabel");
+            RaisePropertyChanged("SelectedVersionIcon");
+            RaisePropertyChanged("HasSelectedVersionIcon");
+        }
+
+        private void UpdateVersionCurrentFlags()
+        {
+            for (int i = 0; i < _filteredVersions.Count; i++)
+            {
+                _filteredVersions[i].SetCurrent(SelectedVersion != null
+                    && string.Equals(_filteredVersions[i].Id, SelectedVersion.Id, StringComparison.Ordinal));
+            }
         }
 
         private void ApplyVersionFilter()
@@ -1005,21 +1031,123 @@ namespace MoonLauncher.ViewModels.Game
             {
                 if (term.Length == 0 || Versions[i].Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    rows.Add(new HomeVersionItem(Versions[i], _iconStore.ReadIcon(Versions[i].Id)));
+                    rows.Add(new HomeVersionItem(this, Versions[i], _iconStore.ReadIcon(Versions[i].Id)));
                 }
             }
 
             FilteredVersions = rows;
+            UpdateVersionCurrentFlags();
         }
 
         private void RefreshAccounts()
         {
-            Accounts = _accounts.Store.List();
+            IList<IAccount> stored = _accounts.Store.List();
+            var rows = new List<HomeAccountItem>(stored.Count);
+            for (int i = 0; i < stored.Count; i++)
+            {
+                rows.Add(new HomeAccountItem(this, stored[i]));
+            }
+
+            Accounts = rows;
             _selectedAccount = _accounts.SelectedAccount;
+            RaiseSelectedAccountChanged();
+            UpdateAccountCurrentFlags();
+            if (_avatarService == null || _imageDecoder == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Task load = LoadAvatarAsync(rows[i]);
+            }
+        }
+
+        private void RaiseSelectedAccountChanged()
+        {
             RaisePropertyChanged("SelectedAccount");
             RaisePropertyChanged("SelectedAccountTypeLabel");
             RaisePropertyChanged("SelectedAccountName");
             RaisePropertyChanged("HasAccount");
+            RaisePropertyChanged("SelectedAccountAvatar");
+            RaisePropertyChanged("HasSelectedAccountAvatar");
+        }
+
+        private void UpdateAccountCurrentFlags()
+        {
+            for (int i = 0; i < _accountsList.Count; i++)
+            {
+                _accountsList[i].SetCurrent(SelectedAccount != null
+                    && string.Equals(_accountsList[i].Account.Id, SelectedAccount.Id, StringComparison.Ordinal));
+            }
+        }
+
+        private async Task LoadAvatarAsync(HomeAccountItem row)
+        {
+            try
+            {
+                byte[] avatar = await ViewModels.Accounts.AccountAvatarLoader.LoadAsync(
+                    _avatarService, _imageDecoder, row.Account).ConfigureAwait(false);
+                if (avatar == null || avatar.Length == 0)
+                {
+                    return;
+                }
+
+                _dispatcher.Post(() =>
+                {
+                    row.SetAvatar(avatar);
+                    RaisePropertyChanged("SelectedAccountAvatar");
+                    RaisePropertyChanged("HasSelectedAccountAvatar");
+                });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        internal void SelectAccount(object parameter)
+        {
+            var row = parameter as HomeAccountItem;
+            IAccount account = row == null ? parameter as IAccount : row.Account;
+            if (account == null)
+            {
+                return;
+            }
+
+            IsAccountMenuOpen = false;
+            SelectedAccount = account;
+            Notify(string.Format(L.AccountsUi.Switched, account.UserName));
+        }
+
+        internal void SetOfflineSkin(HomeAccountItem row, string skin)
+        {
+            var offline = row == null ? null : row.Account as OfflineAccount;
+            if (offline == null)
+            {
+                return;
+            }
+
+            try
+            {
+                offline.Skin = skin;
+                _accounts.Store.Update(offline);
+                IsAccountMenuOpen = false;
+                Notify(L.AccountsUi.SkinUpdated);
+            }
+            catch (Exception ex)
+            {
+                var ignored = ShowError(ex.Message);
+            }
+        }
+
+        internal void OpenSkinSite(HomeAccountItem row)
+        {
+            var yggdrasil = row == null ? null : row.Account as YggdrasilAccount;
+            string url = SkinService.GetSkinSiteUrl(yggdrasil);
+            if (_shell != null && !string.IsNullOrEmpty(url))
+            {
+                _shell.OpenUrl(url);
+            }
         }
 
         private void OnAccountsChanged()
@@ -1062,50 +1190,122 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        // 日志爆发时逐行 Post 会刷爆 UI 线程，100ms 合批一次
         private void AppendGameLog(string line)
         {
-            _dispatcher.Post(() =>
+            lock (_logSync)
             {
-                string next = GameLog.Length == 0 ? line : GameLog + Environment.NewLine + line;
-                if (next.Length > 262144)
+                _pendingLogLines.Add(line);
+                if (_logFlushScheduled)
                 {
-                    next = next.Substring(next.Length - 131072);
+                    return;
                 }
 
-                GameLog = next;
-            });
+                _logFlushScheduled = true;
+            }
+
+            Task.Delay(100).ContinueWith(_ => _dispatcher.Post(FlushGameLog));
+        }
+
+        private void FlushGameLog()
+        {
+            string[] lines;
+            lock (_logSync)
+            {
+                _logFlushScheduled = false;
+                if (_pendingLogLines.Count == 0)
+                {
+                    return;
+                }
+
+                lines = _pendingLogLines.ToArray();
+                _pendingLogLines.Clear();
+            }
+
+            var builder = new StringBuilder(GameLog);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (builder.Length > 0)
+                {
+                    builder.Append(Environment.NewLine);
+                }
+
+                builder.Append(lines[i]);
+            }
+
+            string next = builder.ToString();
+            if (next.Length > 262144)
+            {
+                next = next.Substring(next.Length - 131072);
+            }
+
+            GameLog = next;
+        }
+
+        private void ClearGameLog()
+        {
+            lock (_logSync)
+            {
+                _pendingLogLines.Clear();
+            }
+
+            GameLog = string.Empty;
+        }
+
+        // Core 抛出的这些异常文案已本地化；未知异常的 Message 是英文，只进日志不上界面
+        private static string DescribeLaunchError(Exception ex)
+        {
+            if (ex is AccountAuthException || ex is InvalidOperationException
+                || ex is System.IO.IOException || ex is FormatException)
+            {
+                if (string.IsNullOrEmpty(ex.Message) || ex.Message == L.Launch.StartFailed)
+                {
+                    return L.Launch.StartFailed;
+                }
+
+                return string.Format(L.Launch.StartFailedDetail, ex.Message);
+            }
+
+            return L.Launch.StartFailed;
         }
 
         private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken)
         {
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
+            MoonLauncher.Core.Logging.Log.Info("launch: opening account session");
             IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);
-            string java = await _java.ResolveAsync(info, null, cancellationToken).ConfigureAwait(false);
+            MoonLauncher.Core.Logging.Log.Info("launch: account session opened");
+            MoonLauncher.Core.Logging.Log.Info("launch: resolving Java");
+            string java = await _java.ResolveAsync(info, new LaunchStageProgress(this), cancellationToken).ConfigureAwait(false);
+            MoonLauncher.Core.Logging.Log.Info("launch: Java resolved");
+            MoonLauncher.Core.Logging.Log.Info("launch: building launch options");
             var options = new LaunchOptions
             {
                 MemoryMb = ResolveMemoryMb(),
-                WindowWidth = WindowWidth,
-                WindowHeight = WindowHeight,
-                Fullscreen = Fullscreen,
+                WindowWidth = _settings == null ? DefaultWindowWidth : _settings.GetInt("launch.windowWidth", DefaultWindowWidth),
+                WindowHeight = _settings == null ? DefaultWindowHeight : _settings.GetInt("launch.windowHeight", DefaultWindowHeight),
+                Fullscreen = _settings != null && _settings.GetBool("launch.fullscreen", false),
                 WindowTitle = ResolveWindowTitle(),
                 ExtraJvmArgs = _settings == null ? string.Empty : _settings.GetString("launch.jvmArgs", string.Empty),
                 ExtraGameArgs = _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
             };
+            MoonLauncher.Core.Logging.Log.Info("launch: launch options built");
             return new LaunchPlan { Info = info, Session = session, Java = java, Options = options };
         }
 
         private int ResolveMemoryMb()
         {
+            int manual = _settings == null ? DefaultMemoryMb : _settings.GetInt("launch.memoryMb", DefaultMemoryMb);
             bool automatic = _settings == null || _settings.GetBool("launch.memoryAuto", true);
             if (!automatic)
             {
-                return MemoryMb;
+                return manual;
             }
 
             long available = MoonLauncher.Core.Platform.MemoryInfo.AvailablePhysicalBytes;
             if (available <= 0)
             {
-                return MemoryMb;
+                return manual;
             }
 
             long availableMb = available / (1024 * 1024);
@@ -1152,6 +1352,22 @@ namespace MoonLauncher.ViewModels.Game
             public string Java { get; set; }
 
             public LaunchOptions Options { get; set; }
+        }
+
+        // JavaManager 在线程池上报阶段文本，StatusText 必须回 UI 线程赋值
+        private sealed class LaunchStageProgress : IProgress<string>
+        {
+            private readonly HomeViewModel _owner;
+
+            public LaunchStageProgress(HomeViewModel owner)
+            {
+                _owner = owner;
+            }
+
+            public void Report(string value)
+            {
+                _owner._dispatcher.Post(() => _owner.StatusText = value);
+            }
         }
     }
 }

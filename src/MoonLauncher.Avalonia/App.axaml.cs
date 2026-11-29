@@ -66,6 +66,12 @@ namespace MoonLauncher.Avalonia
 
         public override void OnFrameworkInitializationCompleted()
         {
+            Dispatcher.UIThread.UnhandledException += (sender, args) =>
+            {
+                args.Handled = true;
+                HandleUnhandledException("UI thread", args.Exception);
+            };
+
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 MainWindow = BuildMainWindow();
@@ -74,6 +80,72 @@ namespace MoonLauncher.Avalonia
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        internal static void HandleUnhandledException(string source, Exception exception)
+        {
+            if (exception == null)
+            {
+                exception = new Exception("Unknown unhandled exception");
+            }
+
+            Log.Error("unhandled " + source + " exception: " + exception);
+            if (IsFatal(source, exception))
+            {
+                TryShowUnhandledError(exception);
+            }
+        }
+
+        // 后台任务异常（如动画失败）只记日志，弹窗留给进程级故障
+        private static bool IsFatal(string source, Exception exception)
+        {
+            if (source == "TaskScheduler")
+            {
+                return false;
+            }
+
+            return source == "AppDomain"
+                || exception is OutOfMemoryException
+                || exception is AccessViolationException;
+        }
+
+        private static void TryShowUnhandledError(Exception exception)
+        {
+            try
+            {
+                if (!Dispatcher.UIThread.CheckAccess())
+                {
+                    Dispatcher.UIThread.Post(() => TryShowUnhandledError(exception));
+                    return;
+                }
+
+                if (MainWindow == null || !MainWindow.IsVisible)
+                {
+                    return;
+                }
+
+                ShowUnhandledErrorAsync(exception);
+            }
+            catch (Exception dialogException)
+            {
+                System.Diagnostics.Debug.WriteLine("show unhandled error failed: " + dialogException);
+            }
+        }
+
+        private static async void ShowUnhandledErrorAsync(Exception exception)
+        {
+            try
+            {
+                string message = string.Format(
+                    L.Ui.UnhandledErrorFormat,
+                    exception.GetType().FullName,
+                    exception.Message);
+                await new DialogService().ShowMessageAsync(L.Ui.ErrorTitle, message);
+            }
+            catch (Exception dialogException)
+            {
+                System.Diagnostics.Debug.WriteLine("show unhandled error failed: " + dialogException);
+            }
         }
 
         private static MainWindow BuildMainWindow()
@@ -97,13 +169,15 @@ namespace MoonLauncher.Avalonia
             var accountService = new AccountService(accountStore);
             var microsoftAuth = new MicrosoftAuth(http);
             var yggdrasilAuth = new YggdrasilAuth(http);
+            accountService.YggdrasilAuth = yggdrasilAuth;
             var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
+            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir);
             var crashAnalyzer = new CrashAnalyzer();
             var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var versionList = new VersionList(http, settings, downloader);
-            var avatarService = new AvatarService(http);
+            var avatarService = new AvatarService(http, Path.Combine(AppPaths.ConfigDir, "avatars"));
 
             INavigationService navigation = new NavigationService();
             var dialogs = new DialogService();
@@ -142,6 +216,7 @@ namespace MoonLauncher.Avalonia
                 avatarService,
                 imageDecoder,
                 shell,
+                clipboard,
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
@@ -158,7 +233,9 @@ namespace MoonLauncher.Avalonia
                 filePicker,
                 shell,
                 navigation,
-                installService);
+                installService,
+                avatarService,
+                imageDecoder);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
@@ -282,7 +359,7 @@ namespace MoonLauncher.Avalonia
                                 string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
                             if (apply)
                             {
-                                await updateFacade.DownloadAndApplyAsync(result, null, CancellationToken.None).ConfigureAwait(true);
+                                await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
                             }
                             else
                             {
@@ -295,13 +372,51 @@ namespace MoonLauncher.Avalonia
                             var ignored = mainViewModel.ShowToastAsync(message);
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        Log.Error("update check failed: " + ex);
+                        var ignored = mainViewModel.ShowToastAsync(string.Format(L.More.UpdateFailedFormat, ex.Message), true);
                     }
                 }, TimeSpan.FromSeconds(3));
             }
 
             return window;
+        }
+
+        // 下载失败不静默放行：报出原因，用户选重试或退出；成功后 facade 触发关机
+        private static async System.Threading.Tasks.Task ApplyForcedUpdate(
+            CoreUpdateFacade updateFacade,
+            DialogService dialogs,
+            MainViewModel mainViewModel,
+            UpdateCheckResult result,
+            Action requestShutdown)
+        {
+            while (true)
+            {
+                try
+                {
+                    var progress = new Progress<double>(fraction =>
+                    {
+                        var ignored = mainViewModel.ShowToastAsync(
+                            string.Format(L.More.UpdateDownloadingFormat, (int)Math.Round(fraction * 100)));
+                    });
+                    await updateFacade.DownloadAndApplyAsync(result, progress, CancellationToken.None).ConfigureAwait(true);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("forced update failed: " + ex);
+                    bool retry = await dialogs.ShowRetryAsync(
+                        L.More.ForcedUpdateTitle,
+                        string.Format(L.More.UpdateFailedFormat, ex.Message),
+                        L.More.UpdateRetry).ConfigureAwait(true);
+                    if (!retry)
+                    {
+                        requestShutdown();
+                        return;
+                    }
+                }
+            }
         }
 
         private static class SettingsHolder
