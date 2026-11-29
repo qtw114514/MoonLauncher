@@ -107,7 +107,13 @@ namespace MoonLauncher.Core.Game
         // 没有 crash-report 时退回 logs/latest.log 尾部
         public CrashReport AnalyzeLatest(string gameDir)
         {
-            string text = ReadLatestCrashLog(gameDir);
+            return AnalyzeLatest(gameDir, DateTime.MinValue);
+        }
+
+        // notBeforeUtc 之前的 crash 报告是上次启动的残留，忽略
+        public CrashReport AnalyzeLatest(string gameDir, DateTime notBeforeUtc)
+        {
+            string text = ReadLatestCrashLog(gameDir, notBeforeUtc);
             if (text == null)
             {
                 var report = new CrashReport { Title = L.Crash.Title };
@@ -118,7 +124,7 @@ namespace MoonLauncher.Core.Game
             return Analyze(text);
         }
 
-        private static string ReadLatestCrashLog(string gameDir)
+        private static string ReadLatestCrashLog(string gameDir, DateTime notBeforeUtc)
         {
             if (string.IsNullOrEmpty(gameDir))
             {
@@ -133,6 +139,11 @@ namespace MoonLauncher.Core.Game
                 foreach (string file in Directory.GetFiles(crashDir, "crash-*.txt"))
                 {
                     DateTime write = File.GetLastWriteTimeUtc(file);
+                    if (write < notBeforeUtc)
+                    {
+                        continue;
+                    }
+
                     if (write > newestWrite)
                     {
                         newestWrite = write;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 
@@ -11,8 +12,8 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
-            string url = "https://meta.fabricmc.net/v2/versions/loader/" + Uri.EscapeDataString(context.McVersion);
-            JNode array = await context.GetJsonFirstWorkingAsync(new List<string> { url }).ConfigureAwait(false);
+            string path = "v2/versions/loader/" + Uri.EscapeDataString(context.McVersion);
+            JNode array = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
             if (array.Type != JNodeType.Array)
             {
                 throw new FormatException(L.Loaders.ListFailed);
@@ -48,16 +49,30 @@ namespace MoonLauncher.Core.Game.Loaders
             context.NewVersionId = context.McVersion + "-fabric-" + loaderVersion;
 
             // meta 直接给合成好的 version json
-            string profileUrl = "https://meta.fabricmc.net/v2/versions/loader/"
+            string path = "v2/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"
                 + Uri.EscapeDataString(loaderVersion) + "/profile/json";
-            JNode profile = await context.GetJsonFirstWorkingAsync(new List<string> { profileUrl }).ConfigureAwait(false);
+            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
             if (profile.Type != JNodeType.Object)
             {
                 throw new FormatException(L.Loaders.ProfileMissing);
             }
 
             await context.WriteVersionJsonAsync(profile).ConfigureAwait(false);
+        }
+
+        // BMCLAPI 的 fabric-meta 前缀镜像 meta.fabricmc.net；镜像 500 时按序回退官方
+        private static IList<string> MetaUrls(string path, LoaderInstallContext context)
+        {
+            var urls = new List<string>();
+            string mirror = "https://bmclapi2.bangbang93.com/fabric-meta/" + path;
+            if (MirrorSet.IsMirrorEnabled(mirror, context.Settings))
+            {
+                urls.Add(mirror);
+            }
+
+            urls.Add("https://meta.fabricmc.net/" + path);
+            return urls;
         }
     }
 }

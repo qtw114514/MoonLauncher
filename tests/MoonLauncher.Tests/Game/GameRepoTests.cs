@@ -71,6 +71,22 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void McVersionResolvesToBaseOfInheritsChain()
+        {
+            WriteVersion("1.20.1", "{\"id\":\"1.20.1\",\"type\":\"release\"}", withJar: true);
+            WriteVersion(
+                "1.20.1-fabric",
+                "{\"id\":\"1.20.1-fabric\",\"inheritsFrom\":\"1.20.1\","
+                + "\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]}",
+                withJar: false);
+
+            var list = new GameRepo(_gameDir).ListInstalled();
+
+            Assert.Equal("1.20.1", list.Find(v => v.Id == "1.20.1-fabric").McVersion);
+            Assert.Equal("1.20.1", list.Find(v => v.Id == "1.20.1").McVersion);
+        }
+
+        [Fact]
         public void ForgeAndNeoForgeLoadersAreDetected()
         {
             WriteVersion(

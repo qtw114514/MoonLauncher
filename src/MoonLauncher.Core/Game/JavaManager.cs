@@ -85,7 +85,7 @@ namespace MoonLauncher.Core.Game
                     return full;
                 }
 
-                Log.Warn("launch.javaPath not found: " + full);
+                throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
             }
 
             string component = version.JavaComponent;

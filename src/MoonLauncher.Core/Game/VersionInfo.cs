@@ -90,6 +90,13 @@ namespace MoonLauncher.Core.Game
 
         public static VersionInfo FromJson(string id, JNode json)
         {
+            return FromJson(id, json, false);
+        }
+
+        // keepAllVersions 给 installer 的 processor 依赖下载用：
+        // install_profile 合法地给不同 processor 声明同一构件的不同版本，不能按继承链语义去重
+        internal static VersionInfo FromJson(string id, JNode json, bool keepAllVersions)
+        {
             var info = new VersionInfo
             {
                 Id = id,
@@ -97,7 +104,7 @@ namespace MoonLauncher.Core.Game
                 Chain = new List<string> { id },
             };
             info.ReleaseTime = ParseReleaseTime(JsonFields.String(json, "releaseTime"));
-            info.Libraries = CollectLibraries(json);
+            info.Libraries = CollectLibraries(json, keepAllVersions);
             return info;
         }
 
@@ -255,6 +262,11 @@ namespace MoonLauncher.Core.Game
 
         private static IReadOnlyList<Library> CollectLibraries(JNode json)
         {
+            return CollectLibraries(json, false);
+        }
+
+        private static IReadOnlyList<Library> CollectLibraries(JNode json, bool keepAllVersions)
+        {
             var list = new List<Library>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             JNode libs = JsonFields.Nav(json, "libraries");
@@ -271,7 +283,13 @@ namespace MoonLauncher.Core.Game
                     continue;
                 }
 
-                if (!seen.Add(lib.Maven.IdentityKey + "|" + lib.IsLegacyNative))
+                string key = lib.Maven.IdentityKey + "|" + lib.IsLegacyNative;
+                if (keepAllVersions)
+                {
+                    key = lib.Maven.IdentityKey + ":" + lib.Maven.Version + "|" + lib.IsLegacyNative;
+                }
+
+                if (!seen.Add(key))
                 {
                     continue;
                 }

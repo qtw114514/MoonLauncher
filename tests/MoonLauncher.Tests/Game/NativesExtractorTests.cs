@@ -79,6 +79,35 @@ namespace MoonLauncher.Tests.Game
             Assert.True(File.Exists(Path.Combine(_repo.NativesDir("1.20.1"), "legacy" + NativeExtension())));
         }
 
+        [Fact]
+        public void CorruptNativeJarFailsWithoutWritingMarker()
+        {
+            string osToken = PlatformInfo.IsWindows ? "windows" : PlatformInfo.IsMac ? "macos" : "linux";
+            string classifier = "natives-" + osToken + (PlatformInfo.Arch == "arm64" ? "-arm64" : string.Empty);
+            string relativePath = "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-" + classifier + ".jar";
+            string jarPath = Path.Combine(_repo.LibrariesDir, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(jarPath));
+            File.WriteAllBytes(jarPath, Encoding.UTF8.GetBytes("not a zip"));
+
+            string json = "{\"id\":\"1.20.1\",\"minecraftArguments\":\"--username ${auth_player_name}\","
+                + "\"libraries\":[{\"name\":\"org.lwjgl:lwjgl:3.3.1:" + classifier + "\","
+                + "\"downloads\":{\"artifact\":{\"path\":\"" + relativePath + "\",\"url\":\"\",\"sha1\":\"\",\"size\":1}}}]}";
+            string versionDir = Path.Combine(_repo.VersionsDir, "1.20.1");
+            Directory.CreateDirectory(versionDir);
+            File.WriteAllText(Path.Combine(versionDir, "1.20.1.json"), json, Encoding.UTF8);
+
+            VersionInfo info = VersionInfo.Load(_repo.VersionsDir, "1.20.1");
+            string marker = Path.Combine(_repo.NativesDir("1.20.1"), ".moonlauncher-natives");
+
+            Assert.Throws<IOException>(() => NativesExtractor.EnsureCurrentPlatform(_repo, info, true));
+            Assert.False(File.Exists(marker));
+
+            // 修好 jar 后重试成功，标记才落盘
+            File.WriteAllBytes(jarPath, BuildNativeJar("legacy" + NativeExtension()));
+            NativesExtractor.EnsureCurrentPlatform(_repo, info, true);
+            Assert.True(File.Exists(marker));
+        }
+
         private static string NativeExtension()
         {
             return PlatformInfo.IsMac ? ".dylib" : PlatformInfo.IsWindows ? ".dll" : ".so";

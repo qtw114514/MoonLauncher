@@ -63,7 +63,7 @@ namespace MoonLauncher.Core.Game
             }
 
             _http = http;
-            _downloader = downloader;
+            _downloader = downloader.CreateIsolated();
             _options = GameDownloadOptions.Create(settings);
             _settings = settings;
             _gameDir = Path.GetFullPath(gameDir);
@@ -234,14 +234,15 @@ namespace MoonLauncher.Core.Game
                     Report(progress, stage, ratio, 0, files.Count);
                 }
             };
-            _downloader.ProgressChanged += onProgress;
+            Downloader downloader = _downloader.CreateIsolated();
+            downloader.ProgressChanged += onProgress;
             try
             {
-                await _downloader.RunAsync(items, options, cancellationToken).ConfigureAwait(false);
+                await downloader.RunAsync(items, options, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                _downloader.ProgressChanged -= onProgress;
+                downloader.ProgressChanged -= onProgress;
             }
 
             Report(progress, stage, to, files.Count, files.Count);

@@ -6,8 +6,6 @@ namespace MoonLauncher.Core.Game.Loaders
     // 版本来源：https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json
     internal sealed class ForgeInstaller : InstallerJarLoader
     {
-        private const string MetadataRelativePath = "net/minecraftforge/forge/maven-metadata.json";
-
         protected override string IdPrefix
         {
             get { return "forge"; }
@@ -18,16 +16,15 @@ namespace MoonLauncher.Core.Game.Loaders
             get { return "https://maven.minecraftforge.net/"; }
         }
 
-        protected override IList<string> MetadataUrls
+        // 分键 json 只在 files.minecraftforge.net/maven 下；maven.minecraftforge.net（Reposilite）返回 404
+        protected override string OfficialMetadataBase
         {
-            get
-            {
-                return new List<string>
-                {
-                    "https://bmclapi2.bangbang93.com/maven/" + MetadataRelativePath,
-                    "https://files.minecraftforge.net/maven/" + MetadataRelativePath,
-                };
-            }
+            get { return "https://files.minecraftforge.net/maven/"; }
+        }
+
+        protected override string MetadataRelativePath(string mcVersion)
+        {
+            return "net/minecraftforge/forge/maven-metadata.json";
         }
 
         protected override bool MatchesMcVersion(string mcVersion, string mavenVersion)

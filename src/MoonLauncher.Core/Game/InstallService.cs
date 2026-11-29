@@ -12,6 +12,7 @@ namespace MoonLauncher.Core.Game
     {
         private readonly GameInstaller _gameInstaller;
         private readonly LoaderInstaller _loaderInstaller;
+        private readonly FabricApiInstaller _fabricApiInstaller;
         private readonly GameRepo _repo;
         private readonly Func<string, bool> _recycle;
 
@@ -25,6 +26,7 @@ namespace MoonLauncher.Core.Game
         {
             _gameInstaller = new GameInstaller(http, racingDownloader, downloader, gameDir, settings);
             _loaderInstaller = new LoaderInstaller(http, racingDownloader, downloader, gameDir, settings);
+            _fabricApiInstaller = new FabricApiInstaller(http, downloader, gameDir, settings);
             _repo = new GameRepo(gameDir);
             _recycle = recycle;
         }
@@ -50,6 +52,11 @@ namespace MoonLauncher.Core.Game
         public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
         {
             return _loaderInstaller.ListVersionsAsync(loader, mcVersion, cancellationToken);
+        }
+
+        public Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken)
+        {
+            return _fabricApiInstaller.InstallAsync(mcVersion, versionId, cancellationToken);
         }
 
         public Task DeleteVersionAsync(string versionId)

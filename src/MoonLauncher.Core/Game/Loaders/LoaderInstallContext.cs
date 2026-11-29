@@ -12,6 +12,10 @@ namespace MoonLauncher.Core.Game.Loaders
     // 一次加载器安装的共享输入；NewVersionId 允许实现解析出最新版本后再定
     internal sealed class LoaderInstallContext
     {
+        // 写在版本 json 里的 loader 产品版本字段：FML 库版本与 NeoForge 产品版本是两套编号，
+        // 整合包导入的版本比对只认这个产品版本
+        internal const string LoaderVersionField = "moonlauncher:loaderVersion";
+
         public LoaderInstallContext(
             IHttpClient http,
             RacingDownloader racingDownloader,
@@ -57,6 +61,9 @@ namespace MoonLauncher.Core.Game.Loaders
         public string LoaderVersion { get; set; }
 
         public string NewVersionId { get; set; }
+
+        // 安装器解析出的产品版本（裸号），随版本 json 落盘
+        public string ResolvedLoaderVersion { get; set; }
 
         public IProgress<InstallProgress> Progress { get; private set; }
 
@@ -116,6 +123,11 @@ namespace MoonLauncher.Core.Game.Loaders
         {
             json["id"] = JNode.CreateString(NewVersionId);
             json["inheritsFrom"] = JNode.CreateString(McVersion);
+            if (!string.IsNullOrEmpty(ResolvedLoaderVersion))
+            {
+                json[LoaderVersionField] = JNode.CreateString(ResolvedLoaderVersion);
+            }
+
             json.Remove("jar");
             string versionDir = Repo.VersionDir(NewVersionId);
             Directory.CreateDirectory(versionDir);

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Game.Loaders
 {
@@ -16,7 +18,27 @@ namespace MoonLauncher.Core.Game.Loaders
 
         protected abstract string OfficialMavenBase { get; }
 
-        protected abstract IList<string> MetadataUrls { get; }
+        protected abstract string MetadataRelativePath(string mcVersion);
+
+        // 缺省与构件同根
+        // Forge 分键 json 只在 files.minecraftforge.net/maven 提供
+        protected virtual string OfficialMetadataBase
+        {
+            get { return OfficialMavenBase; }
+        }
+
+        // 排在 maven 候选之前的专用列表源
+        protected virtual IList<LoaderMetadataSource> ExtraMetadataSources(LoaderInstallContext context)
+        {
+            return new List<LoaderMetadataSource>();
+        }
+
+        // 额外 maven 根，排在 BMCLAPI 与官方之间
+        // 同时用于 metadata 与构件下载
+        protected virtual IList<string> ExtraMavenRoots
+        {
+            get { return new List<string>(); }
+        }
 
         // maven 版本号是否属于该 MC 版本
         protected abstract bool MatchesMcVersion(string mcVersion, string mavenVersion);
@@ -32,30 +54,329 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
-            JNode metadata = await context.GetJsonFirstWorkingAsync(MetadataUrls).ConfigureAwait(false);
-            JNode versions = JsonFields.Nav(metadata, "versions");
+            var cache = new LoaderMetadataCache(context.Repo.GameDir);
+            List<LoaderMetadataSource> sources = BuildMetadataSources(context);
+            Exception lastError = null;
+            bool validShapeSeen = false;
+
+            for (int i = 0; i < sources.Count; i++)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                List<string> mavenVersions;
+                try
+                {
+                    mavenVersions = await FetchSourceVersionsAsync(context, cache, sources[i]).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    // 单源失败换下一个，全部失败再报错
+                    lastError = ex;
+                    continue;
+                }
+
+                if (mavenVersions == null)
+                {
+                    // 镜像可能用 200 返回错误页
+                    continue;
+                }
+
+                if (mavenVersions.Count == 0)
+                {
+                    // 形状有效但没有该 MC 的键时继续看下一个源
+                    // BMCLAPI 的 Forge metadata 可能滞后
+                    validShapeSeen = true;
+                    continue;
+                }
+
+                return FilterForMc(mavenVersions, context);
+            }
+
+            // 网络源全失败时回退过期缓存
+            for (int i = 0; i < sources.Count; i++)
+            {
+                string stale = cache.ReadStale(sources[i].Url);
+                if (stale == null)
+                {
+                    continue;
+                }
+
+                List<string> mavenVersions = ParseMetadataVersions(stale, context.McVersion, sources[i].BareVersionArray);
+                if (mavenVersions != null && mavenVersions.Count > 0)
+                {
+                    return FilterForMc(mavenVersions, context);
+                }
+            }
+
+            // 空列表报版本不存在，异常报下载源不可用
+            if (validShapeSeen)
+            {
+                return new List<string>();
+            }
+
+            throw new IOException(L.Loaders.ListFailed, lastError);
+        }
+
+        // 形状不符返回 null，网络异常直接抛出
+        private static async Task<List<string>> FetchSourceVersionsAsync(LoaderInstallContext context, LoaderMetadataCache cache, LoaderMetadataSource source)
+        {
+            string text = cache.ReadFresh(source.Url);
+            bool fromNetwork = false;
+            if (text == null)
+            {
+                text = await context.Http.GetStringAsync(source.Url).ConfigureAwait(false);
+                fromNetwork = true;
+            }
+
+            List<string> versions = ParseMetadataVersions(text, context.McVersion, source.BareVersionArray);
+            if (versions != null && fromNetwork)
+            {
+                cache.Write(source.Url, text);
+            }
+
+            return versions;
+        }
+
+        // 指定版本是否存在，要看全部源的并集
+        private async Task<List<string>> ListAllVersionsAsync(LoaderInstallContext context)
+        {
+            var cache = new LoaderMetadataCache(context.Repo.GameDir);
+            List<LoaderMetadataSource> sources = BuildMetadataSources(context);
+            var union = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < sources.Count; i++)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                List<string> mavenVersions = null;
+                try
+                {
+                    mavenVersions = await FetchSourceVersionsAsync(context, cache, sources[i]).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                }
+
+                if (mavenVersions == null)
+                {
+                    string stale = cache.ReadStale(sources[i].Url);
+                    if (stale != null)
+                    {
+                        mavenVersions = ParseMetadataVersions(stale, context.McVersion, sources[i].BareVersionArray);
+                    }
+                }
+
+                if (mavenVersions == null)
+                {
+                    continue;
+                }
+
+                List<string> bare = FilterForMc(mavenVersions, context);
+                for (int j = 0; j < bare.Count; j++)
+                {
+                    if (seen.Add(bare[j]))
+                    {
+                        union.Add(bare[j]);
+                    }
+                }
+            }
+
+            return union;
+        }
+
+        private List<LoaderMetadataSource> BuildMetadataSources(LoaderInstallContext context)
+        {
+            IList<LoaderMetadataSource> extra = ExtraMetadataSources(context);
+            IList<string> mavenUrls = MavenRepoCandidates.Urls(
+                context.Settings, OfficialMetadataBase, MetadataRelativePath(context.McVersion), ExtraMavenRoots);
+            var sources = new List<LoaderMetadataSource>(extra.Count + mavenUrls.Count);
+            for (int i = 0; i < extra.Count; i++)
+            {
+                sources.Add(extra[i]);
+            }
+
+            for (int i = 0; i < mavenUrls.Count; i++)
+            {
+                sources.Add(new LoaderMetadataSource(mavenUrls[i], false));
+            }
+
+            return sources;
+        }
+
+        private List<string> FilterForMc(List<string> mavenVersions, LoaderInstallContext context)
+        {
+            var result = new List<string>();
+            for (int i = 0; i < mavenVersions.Count; i++)
+            {
+                if (MatchesMcVersion(context.McVersion, mavenVersions[i]))
+                {
+                    result.Add(BareVersion(context.McVersion, mavenVersions[i]));
+                }
+            }
+
+            return result;
+        }
+
+        // 支持按 MC 分键的对象、maven-metadata.xml、顶层 versions 数组
+        // 返回 null 表示形状不符
+        // 无该 MC 版本返回空列表
+        internal static List<string> ParseMetadataVersions(string text, string mcVersion)
+        {
+            return ParseMetadataVersions(text, mcVersion, false);
+        }
+
+        // 响应直接是版本号数组
+        internal static List<string> ParseMetadataVersions(string text, string mcVersion, bool bareVersionArray)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            string trimmed = text.TrimStart();
+            if (bareVersionArray)
+            {
+                return ParseBareVersionArray(trimmed);
+            }
+
+            if (trimmed.StartsWith("<", StringComparison.Ordinal))
+            {
+                return ParseXmlVersions(trimmed);
+            }
+
+            JNode root;
+            try
+            {
+                root = JNode.Parse(trimmed);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            if (root == null || root.Type != JNodeType.Object)
+            {
+                return null;
+            }
+
+            JNode versions = JsonFields.Nav(root, "versions");
             if (versions == null || versions.Type != JNodeType.Array)
             {
-                throw new FormatException(L.Loaders.ListFailed);
+                versions = JsonFields.Nav(root, mcVersion);
+            }
+
+            if (versions == null)
+            {
+                return IsKeyedByMcVersion(root) ? new List<string>() : (List<string>)null;
+            }
+
+            if (versions.Type != JNodeType.Array)
+            {
+                return null;
             }
 
             var result = new List<string>();
             for (int i = 0; i < versions.Count; i++)
             {
                 JNode item = versions.Get(i);
-                if (item.Type != JNodeType.String)
+                if (item != null && item.Type == JNodeType.String)
                 {
-                    continue;
-                }
-
-                string mavenVersion = item.AsString();
-                if (MatchesMcVersion(context.McVersion, mavenVersion))
-                {
-                    result.Add(BareVersion(context.McVersion, mavenVersion));
+                    result.Add(item.AsString());
                 }
             }
 
             return result;
+        }
+
+        // 元素为版本号字符串或带 version 字段的对象
+        // 空数组是合法结果
+        private static List<string> ParseBareVersionArray(string json)
+        {
+            JNode root;
+            try
+            {
+                root = JNode.Parse(json);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            if (root == null || root.Type != JNodeType.Array)
+            {
+                return null;
+            }
+
+            var result = new List<string>();
+            for (int i = 0; i < root.Count; i++)
+            {
+                JNode item = root.Get(i);
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (item.Type == JNodeType.String)
+                {
+                    result.Add(item.AsString());
+                    continue;
+                }
+
+                string version = JsonFields.String(item, "version");
+                if (version != null)
+                {
+                    result.Add(version);
+                }
+            }
+
+            return result;
+        }
+
+        // 每个值都是版本号数组
+        private static bool IsKeyedByMcVersion(JNode root)        {
+            bool any = false;
+            foreach (var pair in root.Properties())
+            {
+                if (pair.Value == null || pair.Value.Type != JNodeType.Array)
+                {
+                    return false;
+                }
+
+                any = true;
+            }
+
+            return any;
+        }
+
+        private static List<string> ParseXmlVersions(string xml)
+        {
+            const string open = "<version>";
+            const string close = "</version>";
+            var result = new List<string>();
+            int pos = 0;
+            while (true)
+            {
+                int start = xml.IndexOf(open, pos, StringComparison.Ordinal);
+                if (start < 0)
+                {
+                    break;
+                }
+
+                start += open.Length;
+                int end = xml.IndexOf(close, start, StringComparison.Ordinal);
+                if (end < 0)
+                {
+                    break;
+                }
+
+                string version = xml.Substring(start, end - start).Trim();
+                if (version.Length > 0)
+                {
+                    result.Add(version);
+                }
+
+                pos = end + close.Length;
+            }
+
+            return result.Count == 0 ? null : result;
         }
 
         public async Task InstallAsync(LoaderInstallContext context)
@@ -74,22 +395,19 @@ namespace MoonLauncher.Core.Game.Loaders
             }
             else if (!versions.Contains(bare))
             {
-                throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + bare + ")");
+                List<string> union = await ListAllVersionsAsync(context).ConfigureAwait(false);
+                if (!union.Contains(bare))
+                {
+                    throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + bare + ")");
+                }
             }
 
             string full = FullVersion(context.McVersion, bare);
             context.NewVersionId = context.McVersion + "-" + IdPrefix + "-" + bare;
+            context.ResolvedLoaderVersion = bare;
 
             string relativePath = InstallerJarPath(full);
-            var urls = new List<string>
-            {
-                "https://bmclapi2.bangbang93.com/maven/" + relativePath,
-                OfficialMavenBase + relativePath,
-            };
-
-            // installer 会以用户权限运行
-            // 无可信校验值时拒绝安装
-            string sha1 = await FetchInstallerSha1Async(context, urls).ConfigureAwait(false);
+            List<string> urls = MavenRepoCandidates.Urls(context.Settings, OfficialMavenBase, relativePath, ExtraMavenRoots);
 
             string tempDir = Path.Combine(Path.GetTempPath(), "moonlauncher-installer-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
@@ -97,7 +415,7 @@ namespace MoonLauncher.Core.Game.Loaders
             try
             {
                 context.Report(L.Loaders.StageInstaller, 0.2);
-                await context.DownloadFileAsync(RemoteFile.Create(jarPath, sha1, -1, urls)).ConfigureAwait(false);
+                await FetchInstallerJarAsync(context, urls, jarPath).ConfigureAwait(false);
 
                 JNode versionJson = await ExtractVersionJsonAsync(jarPath, context, tempDir).ConfigureAwait(false);
                 await context.WriteVersionJsonAsync(versionJson).ConfigureAwait(false);
@@ -108,7 +426,24 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        private static async Task<string> FetchInstallerSha1Async(LoaderInstallContext context, IList<string> jarUrls)
+        // installer 会以用户权限运行
+        // 无可信校验值时拒绝安装
+        // 优先使用 .sha1 副车
+        // 副车不可用时要求两个独立 host 内容一致
+        private static async Task FetchInstallerJarAsync(LoaderInstallContext context, IList<string> jarUrls, string jarPath)
+        {
+            string sha1 = await TryFetchSidecarSha1Async(context, jarUrls).ConfigureAwait(false);
+            if (sha1 != null)
+            {
+                await context.DownloadFileAsync(RemoteFile.Create(jarPath, sha1, -1, jarUrls)).ConfigureAwait(false);
+                return;
+            }
+
+            await ConsensusFetchAsync(context, jarUrls, jarPath).ConfigureAwait(false);
+        }
+
+        // 副车不可用返回 null，改用共识校验
+        private static async Task<string> TryFetchSidecarSha1Async(LoaderInstallContext context, IList<string> jarUrls)
         {
             var sidecarUrls = new List<string>(jarUrls.Count);
             foreach (string url in jarUrls)
@@ -121,19 +456,107 @@ namespace MoonLauncher.Core.Game.Loaders
             {
                 text = await context.GetStringFirstWorkingAsync(sidecarUrls).ConfigureAwait(false);
             }
-            catch (IOException ex)
+            catch (Exception ex)
             {
-                throw new IOException(L.Loaders.InstallerChecksumUnavailable, ex);
+                Log.Warn("installer sha1 sidecar unavailable: " + ex.Message);
+                return null;
             }
 
             string hash = FirstToken(text);
             if (hash == null || hash.Length != 40 || !IsHex(hash))
             {
                 // 镜像可能返回 200 错误页，副车必须是 40 位十六进制
-                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+                Log.Warn("installer sha1 sidecar malformed");
+                return null;
             }
 
             return hash.ToLowerInvariant();
+        }
+
+        private static async Task ConsensusFetchAsync(LoaderInstallContext context, IList<string> jarUrls, string jarPath)
+        {
+            // 按 host 去重，避免同一镜像产生假共识
+            var picked = new List<string>();
+            var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < jarUrls.Count; i++)
+            {
+                Uri uri;
+                if (Uri.TryCreate(jarUrls[i], UriKind.Absolute, out uri) && hosts.Add(uri.Host))
+                {
+                    picked.Add(jarUrls[i]);
+                }
+            }
+
+            var options = new DownloadOptions
+            {
+                Checkpoint = context.Options.Checkpoint,
+                OfflineWait = context.Options.OfflineWait,
+                SpeedLimitBytesPerSecond = context.Options.SpeedLimitBytesPerSecond,
+            };
+            var downloaded = new List<string>();
+            Exception lastError = null;
+            // 单 host 失败换下一个
+            // 凑满两个 host 就停止
+            for (int i = 0; i < picked.Count && downloaded.Count < 2; i++)
+            {
+                string path = jarPath + ".consensus-" + i;
+                try
+                {
+                    var item = GameDownloadOptions.ToItem(RemoteFile.Create(path, null, -1, new List<string> { picked[i] }));
+                    await context.Downloader.DownloadFileAsync(item, options, context.CancellationToken).ConfigureAwait(false);
+                    downloaded.Add(path);
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    TryDeleteFile(path);
+                }
+            }
+
+            if (downloaded.Count == 0)
+            {
+                throw new IOException(L.Http.AllSourcesFailed, lastError);
+            }
+
+            if (downloaded.Count < 2)
+            {
+                TryDeleteFiles(downloaded);
+                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+            }
+
+            string first = FileHash.Sha1File(downloaded[0]);
+            string second = FileHash.Sha1File(downloaded[1]);
+            if (!string.Equals(first, second, StringComparison.OrdinalIgnoreCase))
+            {
+                TryDeleteFiles(downloaded);
+                throw new InvalidDataException(L.Loaders.InstallerChecksumMismatch);
+            }
+
+            File.Copy(downloaded[0], jarPath, true);
+            TryDeleteFiles(downloaded);
+            Log.Info("installer checksum accepted by cross-mirror consensus: " + first);
+        }
+
+        private static void TryDeleteFiles(IList<string> paths)
+        {
+            for (int i = 0; i < paths.Count; i++)
+            {
+                TryDeleteFile(paths[i]);
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static string FirstToken(string text)
@@ -214,7 +637,7 @@ namespace MoonLauncher.Core.Game.Loaders
             AppendLibraries(libraries, JsonFields.Nav(profile, "libraries"));
             AppendLibraries(libraries, JsonFields.Nav(versionJson, "libraries"));
             root["libraries"] = libraries;
-            VersionInfo info = VersionInfo.FromJson("processor-dependencies", root);
+            VersionInfo info = VersionInfo.FromJson("processor-dependencies", root, true);
             var installer = new GameInstaller(context.Http, context.RacingDownloader, context.Downloader, context.Repo.GameDir, context.Settings);
             await installer.InstallLoaderLibrariesAsync(info, context.Progress, context.CancellationToken, context.Options).ConfigureAwait(false);
         }
@@ -263,10 +686,11 @@ namespace MoonLauncher.Core.Game.Loaders
                 {
                     for (int j = 0; j < classpathNodes.Count; j++)
                     {
-                        string path = ArtifactPath(context.Repo.LibrariesDir, classpathNodes.Get(j).AsString());
+                        string classpathCoordinates = classpathNodes.Get(j).AsString();
+                        string path = ArtifactPath(context.Repo.LibrariesDir, classpathCoordinates);
                         if (path == null || !File.Exists(path))
                         {
-                            throw new FileNotFoundException(L.Game.ProcessorOutputInvalid, coordinates);
+                            throw new FileNotFoundException(L.Game.ProcessorOutputInvalid, classpathCoordinates ?? coordinates);
                         }
 
                         if (!classpath.Contains(path))
@@ -340,9 +764,17 @@ namespace MoonLauncher.Core.Game.Loaders
             {
                 foreach (var pair in data.Properties())
                 {
-                    if (pair.Value != null && pair.Value.Type == JNodeType.String)
+                    // 1.20.1 起 data 值按 side 分键
+                    // 安装只取 client 侧
+                    JNode node = pair.Value;
+                    if (node != null && node.Type == JNodeType.Object)
                     {
-                        values[pair.Key] = pair.Value.AsString();
+                        node = JsonFields.Nav(node, "client");
+                    }
+
+                    if (node != null && node.Type == JNodeType.String)
+                    {
+                        values[pair.Key] = StripQuotes(node.AsString());
                     }
                 }
             }
@@ -354,6 +786,18 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             return values;
+        }
+
+        // 部分 data 值带成对单引号
+        // 不剥会原样进 processor 参数
+        private static string StripQuotes(string value)
+        {
+            if (value != null && value.Length > 1 && value[0] == '\'' && value[value.Length - 1] == '\'')
+            {
+                return value.Substring(1, value.Length - 2);
+            }
+
+            return value;
         }
 
         private static string Expand(string value, Dictionary<string, string> variables, string librariesDir)
@@ -435,7 +879,11 @@ namespace MoonLauncher.Core.Game.Loaders
             {
                 string expanded = Expand(pair.Key, variables, context.Repo.LibrariesDir);
                 string path = Path.IsPathRooted(expanded) ? expanded : Path.Combine(tempDir, expanded);
-                string expected = pair.Value != null && pair.Value.Type == JNodeType.String ? pair.Value.AsString() : null;
+                // Forge 的 outputs 值也可能是占位符
+                // 与键一样展开
+                string expected = pair.Value != null && pair.Value.Type == JNodeType.String
+                    ? Expand(pair.Value.AsString(), variables, context.Repo.LibrariesDir)
+                    : null;
                 if (!FileHash.Matches(path, expected, -1))
                 {
                     throw new IOException(L.Game.ProcessorOutputInvalid + " (" + path + ")");
@@ -532,5 +980,19 @@ namespace MoonLauncher.Core.Game.Loaders
             {
             }
         }
+    }
+
+    // BareVersionArray 表示响应直接是版本号数组
+    internal sealed class LoaderMetadataSource
+    {
+        public LoaderMetadataSource(string url, bool bareVersionArray)
+        {
+            Url = url;
+            BareVersionArray = bareVersionArray;
+        }
+
+        public string Url { get; private set; }
+
+        public bool BareVersionArray { get; private set; }
     }
 }

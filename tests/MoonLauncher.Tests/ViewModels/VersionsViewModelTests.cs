@@ -43,7 +43,7 @@ namespace MoonLauncher.Tests.ViewModels
         [Fact]
         public async Task InstallThroughTasksRegistersCompletedTask()
         {
-            var tasks = new TaskService();
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var installService = new FakeInstallService
             {
                 InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
@@ -341,7 +341,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void InstallLoaderChoicesFollowDesignOrderWithoutOptifine()
+        public void InstallLoaderChoicesEndWithOptiFine()
         {
             VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
 
@@ -351,7 +351,7 @@ namespace MoonLauncher.Tests.ViewModels
                 loaders.Add(viewModel.InstallLoaderChoices[i].Loader);
             }
 
-            Assert.Equal(new[] { VersionLoader.Vanilla, VersionLoader.Fabric, VersionLoader.Forge, VersionLoader.NeoForge, VersionLoader.Quilt }, loaders);
+            Assert.Equal(new[] { VersionLoader.Vanilla, VersionLoader.Fabric, VersionLoader.Forge, VersionLoader.NeoForge, VersionLoader.Quilt, VersionLoader.OptiFine }, loaders);
         }
 
         [Fact]
@@ -521,6 +521,127 @@ namespace MoonLauncher.Tests.ViewModels
 
         private const string BmclManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
 
+        [Fact]
+        public async Task WithOptiFineOnVanillaInstallsOptiFineLoader()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.WithOptiFine = true;
+
+            await viewModel.InstallAsync();
+
+            var call = Assert.Single(installService.InstallCalls);
+            Assert.Equal(VersionLoader.OptiFine, call.Item1);
+            Assert.Empty(installService.FabricApiCalls);
+        }
+
+        [Fact]
+        public async Task FabricInstallWithFabricApiDownloadsMod()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Fabric);
+            await WaitForLoaderVersions(viewModel);
+
+            await viewModel.InstallAsync();
+
+            Assert.Equal(VersionLoader.Fabric, Assert.Single(installService.InstallCalls).Item1);
+            var apiCall = Assert.Single(installService.FabricApiCalls);
+            Assert.Equal(McVersion, apiCall.Item1);
+            Assert.Equal(McVersion, apiCall.Item2);
+        }
+
+        [Fact]
+        public async Task FabricInstallWithToggleOffSkipsFabricApi()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Fabric);
+            await WaitForLoaderVersions(viewModel);
+            viewModel.WithFabricApi = false;
+
+            await viewModel.InstallAsync();
+
+            Assert.Single(installService.InstallCalls);
+            Assert.Empty(installService.FabricApiCalls);
+        }
+
+        [Fact]
+        public async Task FabricApiFailureKeepsInstalledGame()
+        {
+            var dialogs = new FakeDialogService();
+            var installService = new FakeInstallService
+            {
+                FabricApiHandler = (mc, id, ct) => Task.FromException(new InvalidOperationException("api boom")),
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Fabric);
+            await WaitForLoaderVersions(viewModel);
+
+            await viewModel.InstallAsync();
+
+            var shown = Assert.Single(dialogs.Messages);
+            Assert.Contains("api boom", shown.Item2);
+            Assert.False(viewModel.IsInstalling);
+            Assert.Equal(string.Format(L.Versions.InstallDone, McVersion), viewModel.StatusText);
+        }
+
+        [Fact]
+        public async Task SwitchingLoaderKeepsPageAndSelection()
+        {
+            VersionsViewModel viewModel = CreateViewModel(
+                new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
+            await WaitForAvailableVersions(viewModel);
+            viewModel.NextPageCommand.Execute(null);
+            viewModel.SelectedAvailableVersion = viewModel.AvailableVersions[0];
+            string selectedId = viewModel.SelectedAvailableVersion.Id;
+
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Forge);
+
+            Assert.Equal(1, viewModel.PageIndex);
+            Assert.NotNull(viewModel.SelectedAvailableVersion);
+            Assert.Equal(selectedId, viewModel.SelectedAvailableVersion.Id);
+            Assert.Equal(selectedId, viewModel.AvailableVersions[0].Id);
+        }
+
+        [Fact]
+        public async Task ManifestFailureShowsFailureStateAndRetryRecovers()
+        {
+            var http = new FakeHttpClient();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService(), http: http);
+            for (int i = 0; i < 200 && !viewModel.IsManifestFailed; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(viewModel.IsManifestFailed);
+            Assert.False(viewModel.IsGameEmpty);
+            Assert.False(string.IsNullOrEmpty(viewModel.StatusText));
+
+            http.Texts[BmclManifestUrl] = ManifestJson(3);
+            await viewModel.LoadManifestAsync(true);
+
+            Assert.False(viewModel.IsManifestFailed);
+            Assert.Equal(3, viewModel.AvailableVersions.Count);
+        }
+
+        private static VersionsViewModel.LoaderOption LoaderChoice(VersionsViewModel viewModel, VersionLoader loader)
+        {
+            for (int i = 0; i < viewModel.LoaderChoices.Count; i++)
+            {
+                if (viewModel.LoaderChoices[i].Loader == loader)
+                {
+                    return viewModel.LoaderChoices[i];
+                }
+            }
+
+            return null;
+        }
+
         private static FakeHttpClient FakeHttp(string manifestJson)
         {
             var http = new FakeHttpClient();
@@ -553,6 +674,76 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 await Task.Delay(10);
             }
+        }
+
+        [Fact]
+        public async Task DuplicateInstallTargetIsRejectedWhileTaskIsActive()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var dialogs = new FakeDialogService();
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) => gate.Task,
+            };
+            VersionsViewModel viewModel = CreateViewModel(dialogs, installService, null, tasks);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            try
+            {
+                await viewModel.InstallAsync();
+                await WaitUntilAsync(() => installService.InstallCalls.Count == 1);
+                await viewModel.InstallAsync();
+
+                Assert.Single(installService.InstallCalls);
+                Assert.Equal(L.Tasks.DuplicateTarget, Assert.Single(dialogs.Messages).Item2);
+                Assert.Single(tasks.GetActiveTasks());
+            }
+            finally
+            {
+                gate.TrySetResult(true);
+            }
+
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            Assert.False(viewModel.IsInstalling);
+        }
+
+        [Fact]
+        public async Task DifferentInstallTargetsRunInParallel()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var firstGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) =>
+                    mcVersion == McVersion ? firstGate.Task : secondGate.Task,
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService, null, tasks);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            await viewModel.InstallAsync();
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = "1.20.3", Type = "release" });
+            await viewModel.InstallAsync();
+
+            await WaitUntilAsync(() => installService.InstallCalls.Count == 2);
+            Assert.Equal(2, tasks.GetActiveTasks().Count);
+            Assert.True(viewModel.IsInstalling);
+
+            firstGate.SetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            Assert.True(viewModel.IsInstalling);
+            secondGate.SetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 2);
+            Assert.False(viewModel.IsInstalling);
+        }
+
+        private static async Task WaitUntilAsync(Func<bool> condition)
+        {
+            for (int i = 0; i < 300 && !condition(); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(condition());
         }
 
         private static VersionsViewModel.AvailableVersionRow Row(VersionEntry entry)
@@ -598,9 +789,11 @@ namespace MoonLauncher.Tests.ViewModels
             public readonly List<Tuple<VersionLoader, string, string>> InstallCalls =
                 new List<Tuple<VersionLoader, string, string>>();
             public readonly List<string> DeleteCalls = new List<string>();
+            public readonly List<Tuple<string, string>> FabricApiCalls = new List<Tuple<string, string>>();
 
             public Func<VersionLoader, string, string, IProgress<InstallProgressInfo>, CancellationToken, Task> InstallHandler;
             public Func<VersionLoader, string, CancellationToken, Task<List<string>>> ListHandler;
+            public Func<string, string, CancellationToken, Task> FabricApiHandler;
             public Action<string> DeleteHandler;
 
             public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
@@ -622,6 +815,12 @@ namespace MoonLauncher.Tests.ViewModels
                 }
 
                 return ListHandler(loader, mcVersion, cancellationToken);
+            }
+
+            public Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken)
+            {
+                FabricApiCalls.Add(Tuple.Create(mcVersion, versionId));
+                return FabricApiHandler == null ? Task.CompletedTask : FabricApiHandler(mcVersion, versionId, cancellationToken);
             }
 
             public Task DeleteVersionAsync(string versionId)

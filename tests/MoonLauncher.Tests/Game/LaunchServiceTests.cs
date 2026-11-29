@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Platform;
@@ -58,6 +59,108 @@ namespace MoonLauncher.Tests.Game
             {
                 get { return "xuid-1"; }
             }
+        }
+
+        private sealed class ExternalSession : IGameSession, IAuthServerSession
+        {
+            public string PlayerName
+            {
+                get { return "SkinUser"; }
+            }
+
+            public string Uuid
+            {
+                get { return "12345678-1234-1234-1234-1234567890ab"; }
+            }
+
+            public string AccessToken
+            {
+                get { return "ygg-token"; }
+            }
+
+            public string UserType
+            {
+                get { return "yggdrasil"; }
+            }
+
+            public string Xuid
+            {
+                get { return null; }
+            }
+
+            public string AuthServerUrl
+            {
+                get { return "https://littleskin.cn/api/yggdrasil"; }
+            }
+        }
+
+        private sealed class UnusedHttp : MoonLauncher.Core.Http.IHttpClient
+        {
+            public Task<MoonLauncher.Core.Http.RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> GetJsonAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<string> GetStringAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<byte[]> GetBytesAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+        }
+
+        [Fact]
+        public void ExternalSessionGetsJavaagentArgument()
+        {
+            string json = "{"
+                + "\"id\":\"1.12.2-demo\",\"type\":\"release\","
+                + "\"mainClass\":\"net.minecraft.client.main.Main\",\"assets\":\"1.12\","
+                + "\"minecraftArguments\":\"--username ${auth_player_name}\","
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("1.12.2-demo", JNode.Parse(json));
+
+            string agentDir = Path.Combine(_gameDir, "authlib-injector");
+            Directory.CreateDirectory(agentDir);
+            string jar = Path.Combine(agentDir, "authlib-injector-1.2.8.jar");
+            File.WriteAllText(jar, "jar");
+
+            var service = new LaunchService(_gameDir);
+            service.AuthlibInjector = new AuthlibInjector(new UnusedHttp(), new MoonLauncher.Core.Http.Downloader(new UnusedHttp(), null), _gameDir);
+
+            List<string> args = service.BuildArguments(info, new ExternalSession(), new LaunchOptions());
+            Assert.Contains("-javaagent:" + jar + "=https://littleskin.cn/api/yggdrasil", args);
+
+            // 非外置会话不加 javaagent
+            args = service.BuildArguments(info, new FakeSession(), new LaunchOptions());
+            Assert.DoesNotContain(args, a => a.StartsWith("-javaagent:", StringComparison.Ordinal));
         }
 
         [Fact]

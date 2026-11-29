@@ -77,7 +77,8 @@ namespace MoonLauncher.Tests.Game.Loaders
         {
             string full = "1.20.1-47.2.0";
             string bare = "47.2.0";
-            string metadata = "{\"versions\":[\"1.20.1-47.1.0\",\"" + full + "\"]}";
+            // 上游真实形状：按 MC 版本分键的对象，bmclapi 与 files.minecraftforge.net 一致
+            string metadata = "{\"1.20\":[\"1.20-46.0.14\"],\"1.20.1\":[\"1.20.1-47.1.0\",\"" + full + "\"],\"1.21\":[\"1.21-51.0.0\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
             _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
 
@@ -127,6 +128,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             var newJson = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(newJsonPath));
             Assert.Equal(newId, MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(newJsonPath))["id"].AsString());
             Assert.Equal(McVersion, newJson["inheritsFrom"].AsString());
+            Assert.Equal(bare, newJson["moonlauncher:loaderVersion"].AsString());
 
             // installer jar 内 maven/ 前缀的构件落 libraries；外部构件正常下载
             Assert.Equal("embedded-forge-jar", File.ReadAllText(Path.Combine(_gameDir, "libraries", embeddedRelPath.Replace('/', Path.DirectorySeparatorChar))));
@@ -143,7 +145,7 @@ namespace MoonLauncher.Tests.Game.Loaders
         public async Task ForgeLegacyProfileExtractsUniversalJar()
         {
             string full = "1.12.2-14.23.5.2860";
-            string metadata = "{\"versions\":[\"" + full + "\"]}";
+            string metadata = "{\"1.12.2\":[\"" + full + "\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
             _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
 
@@ -189,24 +191,106 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
-        public async Task ForgeRejectsInstallWhenSha1SidecarUnavailable()
+        public async Task InstallAbortsWhenAllDownloadSourcesUnreachable()
         {
             string full = "1.20.1-47.1.0";
-            string metadata = "{\"versions\":[\"" + full + "\"]}";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
 
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             var error = await Assert.ThrowsAsync<IOException>(
                 () => installer.InstallAsync(VersionLoader.Forge, McVersion, "47.1.0", null, CancellationToken.None));
+            Assert.Contains(L.Http.AllSourcesFailed, error.Message);
+        }
+
+        [Fact]
+        public async Task MissingSidecarFallsBackToCrossMirrorConsensus()
+        {
+            // BMCLAPI 对 net/neoforged/** 不提供 .sha1 副车；两个独立 host 字节一致即接受
+            string full = "1.20.1-47.2.0";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"" + full + "\"]}";
+            byte[] installerJar = MinimalForgeInstallerJar("cpw.mods.modlauncher.Launcher");
+            string rel = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + rel] = installerJar;
+            _http.Blobs["https://maven.minecraftforge.net/" + rel] = installerJar;
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None);
+
+            string newId = McVersion + "-forge-47.2.0";
+            Assert.True(File.Exists(Path.Combine(_gameDir, "versions", newId, newId + ".json")));
+        }
+
+        [Fact]
+        public async Task ConsensusMismatchAbortsInstall()
+        {
+            string full = "1.20.1-47.2.0";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"" + full + "\"]}";
+            string rel = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + rel] = MinimalForgeInstallerJar("cpw.mods.modlauncher.Launcher");
+            _http.Blobs["https://maven.minecraftforge.net/" + rel] = MinimalForgeInstallerJar("tampered.Main");
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            var error = await Assert.ThrowsAsync<InvalidDataException>(
+                () => installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None));
+            Assert.Contains(L.Loaders.InstallerChecksumMismatch, error.Message);
+            Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", McVersion + "-forge-47.2.0")));
+        }
+
+        [Fact]
+        public async Task ConsensusRollsPastFailedHostToNextMirrors()
+        {
+            // bmclapi 挂掉时 lzu/qlu 仍能凑满两份，不能只取前两个 host 就判死
+            string full = "21.1.5";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml"] =
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?><metadata><versioning><versions>"
+                + "<version>" + full + "</version></versions></versioning></metadata>";
+            byte[] installerJar = MinimalForgeInstallerJar("cpw.mods.modlauncher.Launcher");
+            string rel = "net/neoforged/neoforge/" + full + "/neoforge-" + full + "-installer.jar";
+            _http.Blobs["https://mirrors.lzu.edu.cn/bmclapi/" + rel] = installerJar;
+            _http.Blobs["https://mirrors.qlu.edu.cn/bmclapi/" + rel] = installerJar;
+
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir("1.21.1"));
+            File.WriteAllText(repo.VersionJsonPath("1.21.1"), "{\"id\":\"1.21.1\",\"mainClass\":\"M\",\"arguments\":{\"jvm\":[],\"game\":[]},\"libraries\":[]}");
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionLoader.NeoForge, "1.21.1", full, null, CancellationToken.None);
+
+            Assert.True(File.Exists(Path.Combine(_gameDir, "versions", "1.21.1-neoforge-" + full, "1.21.1-neoforge-" + full + ".json")));
+        }
+
+        [Fact]
+        public async Task SingleReachableHostAbortsInstall()
+        {
+            string full = "1.20.1-47.2.0";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"" + full + "\"]}";
+            string rel = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + rel] = MinimalForgeInstallerJar("cpw.mods.modlauncher.Launcher");
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            var error = await Assert.ThrowsAsync<InvalidDataException>(
+                () => installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None));
             Assert.Contains(L.Loaders.InstallerChecksumUnavailable, error.Message);
+        }
+
+        private static byte[] MinimalForgeInstallerJar(string mainClass)
+        {
+            return BuildZip(new Dictionary<string, string>
+            {
+                { "install_profile.json", "{\"json\":\"/version.json\"}" },
+                { "version.json", "{\"id\":\"forge\",\"mainClass\":\"" + mainClass + "\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}" },
+            });
         }
 
         [Fact]
         public async Task ForgeRunsClientProcessorWithLibrariesClientDataAndVerifiedOutput()
         {
             string full = "1.20.1-47.2.0";
-            string metadata = "{\"versions\":[\"" + full + "\"]}";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
             _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
 
             string processorPath = "example/processor/1.0/processor-1.0.jar";
@@ -240,25 +324,191 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task ProcessorLibrariesKeepDistinctVersionsOfSameArtifact()
+        {
+            // Forge 的 install_profile 合法地给不同 processor 声明同一构件的不同版本（srgutils/asm 等）
+            string full = "1.20.1-47.2.0";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+
+            byte[] dep1 = Encoding.UTF8.GetBytes("dep-1.0");
+            byte[] dep2 = Encoding.UTF8.GetBytes("dep-2.0");
+            string dep1Path = "example/dep/1.0/dep-1.0.jar";
+            string dep2Path = "example/dep/2.0/dep-2.0.jar";
+            string processorPath = "example/processor/1.0/processor-1.0.jar";
+            byte[] processorJar = BuildZip(new Dictionary<string, string>
+            {
+                { "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMain-Class: example.Processor\r\n\r\n" },
+            });
+
+            string outputHash = FileHash.Sha1Hex(Encoding.UTF8.GetBytes("patched-content"));
+            string profile = "{\"json\":\"/version.json\",\"libraries\":["
+                + "{\"name\":\"example:processor:1.0\",\"downloads\":{\"artifact\":{\"path\":\"" + processorPath + "\",\"url\":\"\",\"sha1\":\"" + FileHash.Sha1Hex(processorJar) + "\",\"size\":" + processorJar.Length + "}}},"
+                + "{\"name\":\"example:dep:1.0\",\"downloads\":{\"artifact\":{\"path\":\"" + dep1Path + "\",\"url\":\"https://maven.example.com/" + dep1Path + "\",\"sha1\":\"" + FileHash.Sha1Hex(dep1) + "\",\"size\":" + dep1.Length + "}}},"
+                + "{\"name\":\"example:dep:2.0\",\"downloads\":{\"artifact\":{\"path\":\"" + dep2Path + "\",\"url\":\"https://maven.example.com/" + dep2Path + "\",\"sha1\":\"" + FileHash.Sha1Hex(dep2) + "\",\"size\":" + dep2.Length + "}}}"
+                + "],\"processors\":["
+                + "{\"jar\":\"example:processor:1.0\",\"classpath\":[\"example:dep:1.0\"],\"args\":[\"{MINECRAFT_JAR}\",\"{ROOT}/out-1.0.jar\"],\"outputs\":{\"{ROOT}/out-1.0.jar\":\"" + outputHash + "\"}},"
+                + "{\"jar\":\"example:processor:1.0\",\"classpath\":[\"example:dep:2.0\"],\"args\":[\"{MINECRAFT_JAR}\",\"{ROOT}/out-2.0.jar\"],\"outputs\":{\"{ROOT}/out-2.0.jar\":\"" + outputHash + "\"}}"
+                + "]}";
+            byte[] installerJar = BuildZipWithBinary(new Dictionary<string, string>
+            {
+                { "install_profile.json", profile },
+                { "version.json", "{\"id\":\"forge\",\"mainClass\":\"cpw.mods.modlauncher.Launcher\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}" },
+            }, "maven/" + processorPath, processorJar);
+
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            _http.Blobs["https://maven.example.com/" + dep1Path] = dep1;
+            _http.Blobs["https://maven.example.com/" + dep2Path] = dep2;
+
+            var runner = new FakeProcessorRunner();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, runner);
+
+            await installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None);
+
+            // 两个版本都下载，两个 processor 的 classpath 都能解析
+            Assert.Equal("dep-1.0", File.ReadAllText(Path.Combine(_gameDir, "libraries", dep1Path.Replace('/', Path.DirectorySeparatorChar))));
+            Assert.Equal("dep-2.0", File.ReadAllText(Path.Combine(_gameDir, "libraries", dep2Path.Replace('/', Path.DirectorySeparatorChar))));
+            Assert.Equal("patched-content", File.ReadAllText(Path.Combine(_gameDir, "out-1.0.jar")));
+            Assert.Equal("patched-content", File.ReadAllText(Path.Combine(_gameDir, "out-2.0.jar")));
+        }
+
+        [Fact]
+        public async Task ProcessorDataSideKeyedValuesExpandClientSide()
+        {
+            // Forge 1.20.1 的 data 值按 side 分键；安装恒为 client 侧，server 值不得进参数
+            string full = "1.20.1-47.2.0";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+
+            string mappingsRel = "example/mappings/1.0/mappings-1.0-mappings.txt";
+            string mappingsLocal = Path.Combine(_gameDir, "libraries", mappingsRel.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(mappingsLocal));
+            File.WriteAllText(mappingsLocal, "mappings-content");
+
+            string processorPath = "example/processor/1.0/processor-1.0.jar";
+            byte[] processorJar = BuildZip(new Dictionary<string, string>
+            {
+                { "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMain-Class: example.Processor\r\n\r\n" },
+            });
+
+            string outputHash = FileHash.Sha1Hex(Encoding.UTF8.GetBytes("patched-content"));
+            string profile = "{\"json\":\"/version.json\",\"libraries\":["
+                + "{\"name\":\"example:processor:1.0\",\"downloads\":{\"artifact\":{\"path\":\"" + processorPath + "\",\"url\":\"\",\"sha1\":\"" + FileHash.Sha1Hex(processorJar) + "\",\"size\":" + processorJar.Length + "}}}"
+                + "],\"data\":{"
+                + "\"MAPPINGS\":{\"client\":\"[example:mappings:1.0:mappings@txt]\",\"server\":\"[example:mappings:1.0:mappings-server@txt]\"},"
+                + "\"HASH\":{\"client\":\"'de86b035'\",\"server\":\"'ff00ff00'\"}"
+                + "},\"processors\":[{"
+                + "\"jar\":\"example:processor:1.0\",\"classpath\":[\"example:processor:1.0\"],"
+                + "\"args\":[\"{MAPPINGS}\",\"{HASH}\",\"{ROOT}/out.jar\"],"
+                + "\"outputs\":{\"{ROOT}/out.jar\":\"" + outputHash + "\"}}]}";
+            byte[] installerJar = BuildZipWithBinary(new Dictionary<string, string>
+            {
+                { "install_profile.json", profile },
+                { "version.json", "{\"id\":\"forge\",\"mainClass\":\"cpw.mods.modlauncher.Launcher\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}" },
+            }, "maven/" + processorPath, processorJar);
+
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            var runner = new FakeProcessorRunner();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, runner);
+
+            await installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None);
+
+            // {MAPPINGS} 展开成 client 侧 maven 坐标的本地路径；FakeProcessorRunner 读到的即该文件内容
+            Assert.Equal("mappings-content", runner.ClientDataContent);
+            Assert.EndsWith("mappings-1.0-mappings.txt", runner.LastRequest.Arguments[0]);
+            Assert.DoesNotContain("server", runner.LastRequest.Arguments[0]);
+            // 成对单引号剥除
+            Assert.Equal("de86b035", runner.LastRequest.Arguments[1]);
+            Assert.Equal("patched-content", File.ReadAllText(Path.Combine(_gameDir, "out.jar")));
+        }
+
+        [Fact]
+        public async Task ProcessorOutputsWithPlaceholderKeyAndValueValidate()
+        {
+            // Forge 的 outputs 声明 {"{MC_SLIM}": "{MC_SLIM_SHA}"}，键和值都是占位符
+            string full = "1.20.1-47.2.0";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+
+            string processorPath = "example/processor/1.0/processor-1.0.jar";
+            byte[] processorJar = BuildZip(new Dictionary<string, string>
+            {
+                { "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMain-Class: example.Processor\r\n\r\n" },
+            });
+
+            string outputHash = FileHash.Sha1Hex(Encoding.UTF8.GetBytes("patched-content"));
+            string profile = "{\"json\":\"/version.json\",\"libraries\":["
+                + "{\"name\":\"example:processor:1.0\",\"downloads\":{\"artifact\":{\"path\":\"" + processorPath + "\",\"url\":\"\",\"sha1\":\"" + FileHash.Sha1Hex(processorJar) + "\",\"size\":" + processorJar.Length + "}}}"
+                + "],\"data\":{"
+                + "\"OUT\":{\"client\":\"{ROOT}/out.jar\"},"
+                + "\"OUT_SHA\":{\"client\":\"" + outputHash + "\"}"
+                + "},\"processors\":[{"
+                + "\"jar\":\"example:processor:1.0\",\"classpath\":[\"example:processor:1.0\"],"
+                + "\"args\":[\"{MINECRAFT_JAR}\",\"{OUT}\"],"
+                + "\"outputs\":{\"{OUT}\":\"{OUT_SHA}\"}}]}";
+            byte[] installerJar = BuildZipWithBinary(new Dictionary<string, string>
+            {
+                { "install_profile.json", profile },
+                { "version.json", "{\"id\":\"forge\",\"mainClass\":\"cpw.mods.modlauncher.Launcher\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}" },
+            }, "maven/" + processorPath, processorJar);
+
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            var runner = new FakeProcessorRunner();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, runner);
+
+            await installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None);
+
+            Assert.Equal("patched-content", File.ReadAllText(Path.Combine(_gameDir, "out.jar")));
+        }
+
+        [Fact]
         public async Task NeoForgeMapsMcVersionToMavenVersions()
         {
-            string metadata = "{\"versions\":[\"1.20.1-47.1.106\",\"20.6.1\",\"21.0.2\",\"21.1.5\"]}";
-            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.json"] = metadata;
+            // 官方只发标准 maven-metadata.xml；bmclapi 镜像同路径
+            string metadata = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><metadata><groupId>net.neoforged</groupId>"
+                + "<artifactId>neoforge</artifactId><versioning><versions>"
+                + "<version>20.6.1</version><version>21.0.2</version><version>21.1.5</version>"
+                + "</versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml"] = metadata;
 
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
             Assert.Equal(new List<string> { "20.6.1" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.6", CancellationToken.None));
-            Assert.Equal(new List<string> { "47.1.106" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.1", CancellationToken.None));
             Assert.Empty(await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.19.2", CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task NeoForge1201ReadsLegacyForgeArtifactMetadata()
+        {
+            // 1.20.1 的 NeoForge 挂在 net.neoforged:forge 下，版本号带 MC 前缀
+            string metadata = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><metadata><versioning><versions>"
+                + "<version>1.20.1-47.1.105</version><version>1.20.1-47.1.106</version>"
+                + "</versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/forge/maven-metadata.xml"] = metadata;
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(
+                new List<string> { "47.1.105", "47.1.106" },
+                await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.1", CancellationToken.None));
         }
 
         [Fact]
         public async Task NeoForgeInstallUsesNeoforgeArtifactPath()
         {
             string full = "21.1.5";
-            string metadata = "{\"versions\":[\"" + full + "\"]}";
-            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.json"] = metadata;
+            string metadata = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><metadata><versioning><versions>"
+                + "<version>" + full + "</version></versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml"] = metadata;
 
             byte[] installerJar = BuildZip(new Dictionary<string, string>
             {
@@ -280,6 +530,307 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             Assert.True(File.Exists(Path.Combine(_gameDir, "versions", "1.21.1-neoforge-21.1.5", "1.21.1-neoforge-21.1.5.json")));
             Assert.Contains(_http.RequestedUrls, url => url.IndexOf("net/neoforged/neoforge/" + full, StringComparison.Ordinal) >= 0 && url.EndsWith(".sha1", StringComparison.Ordinal));
+
+            // 产品版本随版本 json 落盘，整合包导入的版本比对靠它
+            var written = MoonLauncher.Core.Json.JNode.Parse(
+                File.ReadAllText(Path.Combine(_gameDir, "versions", "1.21.1-neoforge-21.1.5", "1.21.1-neoforge-21.1.5.json")));
+            Assert.Equal("21.1.5", written["moonlauncher:loaderVersion"].AsString());
+        }
+
+        [Fact]
+        public async Task MetadataShapeMismatchFallsBackToNextSource()
+        {
+            // 镜像故障常返回 200 的错误页；形状不符应换下一个源而不是直接抛
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "<html>404 Not Found</html>";
+            _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task MetadataAllSourcesInvalidThrowsListFailed()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "<html>oops</html>";
+            _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"unexpected\":true}";
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            var error = await Assert.ThrowsAsync<IOException>(
+                () => installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+            Assert.Contains(L.Loaders.ListFailed, error.Message);
+        }
+
+        [Fact]
+        public void ParseMetadataVersionsHandlesAllKnownShapes()
+        {
+            Assert.Equal(
+                new List<string> { "1.20.1-47.1.0", "1.20.1-47.2.0" },
+                InstallerJarLoader.ParseMetadataVersions(
+                    "{\"1.20\":[\"1.20-46.0.14\"],\"1.20.1\":[\"1.20.1-47.1.0\",\"1.20.1-47.2.0\"]}", "1.20.1"));
+            Assert.Equal(
+                new List<string> { "21.1.5" },
+                InstallerJarLoader.ParseMetadataVersions(
+                    "<?xml version=\"1.0\"?><metadata><versioning><versions><version>21.1.5</version></versions></versioning></metadata>",
+                    "1.21.1"));
+            Assert.Equal(
+                new List<string> { "47.2.0" },
+                InstallerJarLoader.ParseMetadataVersions("{\"versions\":[\"47.2.0\"]}", "1.20.1"));
+            Assert.Null(InstallerJarLoader.ParseMetadataVersions("<html>Not Found</html>", "1.20.1"));
+            Assert.Null(InstallerJarLoader.ParseMetadataVersions("{\"other\":1}", "1.20.1"));
+            Assert.Null(InstallerJarLoader.ParseMetadataVersions("not json", "1.20.1"));
+            Assert.Null(InstallerJarLoader.ParseMetadataVersions(null, "1.20.1"));
+            // 分键形状有效但缺该 MC 的键（bmclapi 的 forge metadata 滞后）时返回空列表而非形状不符
+            Assert.Empty(InstallerJarLoader.ParseMetadataVersions("{\"1.16.1\":[\"1.16.1-32.0.0\"]}", "1.20.1"));
+        }
+
+        [Fact]
+        public async Task StaleMirrorMissingMcKeyFallsBackToNextSource()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.16.1\":[\"1.16.1-32.0.0\"]}";
+            _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task PrivateMavenMirrorIsTriedFirst()
+        {
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "settings.json"));
+            settings.Set("download.mavenMirror", "https://pull.example.com/maven");
+            _http.Texts["https://pull.example.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings);
+
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+            Assert.StartsWith("https://pull.example.com/", _http.RequestedUrls[0]);
+        }
+
+        [Fact]
+        public async Task ServerErrorOnFirstCandidateFallsThrough()
+        {
+            _http.Texts["https://files.minecraftforge.net/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+            var http = new StatusFailHttpClient(_http, "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json");
+            var installer = new LoaderInstaller(http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task FreshCacheServesListWithoutNetwork()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+
+            // 全新 http（零播种）：TTL 内命中缓存，不发任何请求
+            var offlineHttp = new FakeHttpClient();
+            var offline = new LoaderInstaller(offlineHttp, _downloader, _fileDownloader, _gameDir);
+            Assert.Equal(new List<string> { "47.2.0" }, await offline.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+            Assert.Empty(offlineHttp.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task StaleCacheServesListWhenAllSourcesFail()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+
+            AgeMetadataCache();
+            var offline = new LoaderInstaller(new FakeHttpClient(), _downloader, _fileDownloader, _gameDir);
+            Assert.Equal(new List<string> { "47.2.0" }, await offline.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ExpiredCacheIsRefetchedFromNetwork()
+        {
+            string url = "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json";
+            _http.Texts[url] = "{\"1.20.1\":[\"1.20.1-47.1.0\"]}";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            Assert.Equal(new List<string> { "47.1.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+
+            AgeMetadataCache();
+            _http.Texts[url] = "{\"1.20.1\":[\"1.20.1-47.2.0\"]}";
+            Assert.Equal(new List<string> { "47.2.0" }, await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task NeoForgeListApiPreferredOverMavenXml()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.21.1"] = "[\"21.1.5\",\"21.1.6\"]";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(
+                new List<string> { "21.1.5", "21.1.6" },
+                await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
+            Assert.DoesNotContain(_http.RequestedUrls, url => url.EndsWith("maven-metadata.xml", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task NeoForgeListApiFailureFallsBackToMavenXml()
+        {
+            // API 未播种时请求失败；按序回退 maven-metadata.xml
+            string xml = "<?xml version=\"1.0\"?><metadata><versioning><versions><version>21.1.5</version></versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml"] = xml;
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
+            Assert.Contains(_http.RequestedUrls, url => url.IndexOf("/neoforge/list/", StringComparison.Ordinal) >= 0);
+        }
+
+        [Fact]
+        public async Task NeoForgeListApiAcceptsObjectEntries()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.21.1"] = "[{\"version\":\"21.1.5\"}]";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task NeoForgeMetadataFallsBackToUniversityMirror()
+        {
+            // BMCLAPI 主站与专用 API 全灭时，高校 BMCLAPI 镜像站兜底
+            string xml = "<?xml version=\"1.0\"?><metadata><versioning><versions><version>21.1.5</version></versions></versioning></metadata>";
+            _http.Texts["https://mirrors.lzu.edu.cn/bmclapi/net/neoforged/neoforge/maven-metadata.xml"] = xml;
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
+            Assert.Contains(_http.RequestedUrls, url => url.StartsWith("https://mirrors.lzu.edu.cn/", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task StaleListApiDoesNotHideNewerVersionInMavenXml()
+        {
+            // BMCLAPI list API 滞后（只到 47.1.105），maven xml 有 47.1.106；指定版本的存在性校验看并集
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.20.1"] = "[\"1.20.1-47.1.105\"]";
+            string xml = "<?xml version=\"1.0\"?><metadata><versioning><versions>"
+                + "<version>1.20.1-47.1.105</version><version>1.20.1-47.1.106</version></versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/forge/maven-metadata.xml"] = xml;
+
+            string full = "1.20.1-47.1.106";
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
+            {
+                { "install_profile.json", "{\"json\":\"/version.json\"}" },
+                { "version.json", "{\"id\":\"neoforge\",\"mainClass\":\"cpw.mods.modlauncher.Launcher\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}" },
+            });
+            string rel = "net/neoforged/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + rel + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + rel] = installerJar;
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionLoader.NeoForge, "1.20.1", "47.1.106", null, CancellationToken.None);
+
+            Assert.True(File.Exists(Path.Combine(_gameDir, "versions", "1.20.1-neoforge-47.1.106", "1.20.1-neoforge-47.1.106.json")));
+        }
+
+        [Fact]
+        public async Task VersionMissingFromAllSourcesStillRejected()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.20.1"] = "[\"1.20.1-47.1.105\"]";
+            string xml = "<?xml version=\"1.0\"?><metadata><versioning><versions><version>1.20.1-47.1.105</version></versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/neoforged/forge/maven-metadata.xml"] = xml;
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => installer.InstallAsync(VersionLoader.NeoForge, "1.20.1", "47.1.106", null, CancellationToken.None));
+            Assert.Contains(L.Loaders.VersionNotFound, error.Message);
+        }
+
+        [Fact]
+        public async Task NeoForgeListApiBareEntriesMatch1201()
+        {
+            // list API 的 1.20.1 数据混有裸号与带前缀两种条目，裸号（47.1.x）不得丢弃
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.20.1"] = "[\"47.1.5\",\"1.20.1-47.1.105\"]";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(
+                new List<string> { "47.1.5", "47.1.105" },
+                await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.1", CancellationToken.None));
+        }
+
+        [Fact]
+        public void FancymodloaderLibraryDetectsNeoForgeNotForge()
+        {
+            // NeoForge 1.20.1 的 json 同时含 net.minecraftforge:* 库，fancymodloader 判定必须先于 Forge
+            var repo = new GameRepo(_gameDir);
+            string id = "1.20.1-neoforge-47.1.106";
+            Directory.CreateDirectory(repo.VersionDir(id));
+            string jsonPath = repo.VersionJsonPath(id);
+            File.WriteAllText(
+                jsonPath,
+                "{\"id\":\"" + id + "\",\"libraries\":["
+                + "{\"name\":\"net.minecraftforge:accesstransformers:8.0.4\"},"
+                + "{\"name\":\"net.neoforged.fancymodloader:loader:1.0.0\"}]}");
+
+            Assert.Equal(VersionLoader.NeoForge, DetectLoader(jsonPath));
+        }
+
+        private void AgeMetadataCache()
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(_gameDir, "cache", "loader-meta")))
+            {
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-1));
+            }
+        }
+
+        private sealed class StatusFailHttpClient : IHttpClient
+        {
+            private readonly IHttpClient _inner;
+            private readonly string _failUrl;
+
+            public StatusFailHttpClient(IHttpClient inner, string failUrl)
+            {
+                _inner = inner;
+                _failUrl = failUrl;
+            }
+
+            public Task<string> GetStringAsync(string url)
+            {
+                return string.Equals(url, _failUrl, StringComparison.OrdinalIgnoreCase)
+                    ? Task.FromException<string>(new HttpStatusException(500, url, "boom"))
+                    : _inner.GetStringAsync(url);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url)
+            {
+                return _inner.GetJsonAsync(url);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+            {
+                return _inner.GetJsonAsync(url, headers);
+            }
+
+            public Task<byte[]> GetBytesAsync(string url)
+            {
+                return _inner.GetBytesAsync(url);
+            }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            {
+                return _inner.DownloadFileAsync(url, path, progress, cancellationToken);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers)
+            {
+                return _inner.PostJsonAsync(url, body, headers);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+            {
+                return _inner.PostFormAsync(url, form, headers);
+            }
+
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken);
+            }
         }
 
         [Fact]

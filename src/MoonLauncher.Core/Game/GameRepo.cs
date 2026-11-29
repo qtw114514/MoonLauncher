@@ -22,6 +22,10 @@ namespace MoonLauncher.Core.Game
         public string Id { get; internal set; }
         public string Type { get; internal set; }
         public VersionLoader Loader { get; internal set; }
+
+        // 继承链最底层的原版版本号；加载器实例的 Id（1.20.1-fabric-0.16.9）不是合法 MC 版本
+        public string McVersion { get; internal set; }
+
         public string VersionJsonPath { get; internal set; }
         public bool IsComplete { get; internal set; }
     }
@@ -112,6 +116,7 @@ namespace MoonLauncher.Core.Game
                         Id = id,
                         Type = JsonFields.String(json, "type") ?? "release",
                         Loader = DetectLoader(json, VersionsDir),
+                        McVersion = ResolveBaseId(json, VersionsDir, id),
                         VersionJsonPath = jsonPath,
                         IsComplete = HasInheritedClientJar(VersionsDir, json, id),
                     });
@@ -159,6 +164,42 @@ namespace MoonLauncher.Core.Game
             }
 
             return false;
+        }
+
+        // 沿 inheritsFrom 走到链底；读不到父级时返回已确认的最后一级
+        internal static string ResolveBaseId(JNode json, string versionsDir, string id)
+        {
+            string baseId = id;
+            string current = JsonFields.String(json, "inheritsFrom");
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            seen.Add(id);
+            for (int depth = 0; current != null && depth < 8 && seen.Add(current); depth++)
+            {
+                baseId = current;
+                JNode parent = null;
+                try
+                {
+                    string path = Path.Combine(versionsDir, current, current + ".json");
+                    if (File.Exists(path))
+                    {
+                        parent = JNode.Parse(File.ReadAllText(path));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("read parent version " + current + " failed: " + ex.Message);
+                    break;
+                }
+
+                if (parent == null)
+                {
+                    break;
+                }
+
+                current = JsonFields.String(parent, "inheritsFrom");
+            }
+
+            return baseId;
         }
 
         // 沿 inheritsFrom 链找加载器特征库；链上都没有才是原版
@@ -216,6 +257,13 @@ namespace MoonLauncher.Core.Game
                 }
 
                 if (maven.Group == "net.neoforged" && (maven.Artifact == "neoforge" || maven.Artifact == "forge" || maven.Artifact == "fmlloader"))
+                {
+                    return VersionLoader.NeoForge;
+                }
+
+                // 新旧 NeoForge 的 version.json 特征库都是 fancymodloader；必须先于 Forge 判定，
+                // NeoForge 1.20.1 的 json 同时含 net.minecraftforge:* 库
+                if (maven.Group == "net.neoforged.fancymodloader" && (maven.Artifact == "loader" || maven.Artifact == "earlydisplay"))
                 {
                     return VersionLoader.NeoForge;
                 }

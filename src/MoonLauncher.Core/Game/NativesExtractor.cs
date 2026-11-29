@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Platform;
 
@@ -34,6 +35,7 @@ namespace MoonLauncher.Core.Game
             TryDeleteDir(nativesRoot);
             string nativesDir = librarySubdir.Length == 0 ? nativesRoot : Path.Combine(nativesRoot, librarySubdir);
             Directory.CreateDirectory(nativesDir);
+            string failure = null;
             for (int i = 0; i < info.Libraries.Count; i++)
             {
                 Library lib = info.Libraries[i];
@@ -46,6 +48,7 @@ namespace MoonLauncher.Core.Game
                 if (artifact == null || !File.Exists(artifact.LocalPath))
                 {
                     Log.Warn("native jar missing: " + (lib.Name ?? "?"));
+                    failure = failure ?? (lib.Name ?? "?");
                     continue;
                 }
 
@@ -57,7 +60,14 @@ namespace MoonLauncher.Core.Game
                 catch (Exception ex)
                 {
                     Log.Warn("extract natives failed " + artifact.LocalPath + ": " + ex.Message);
+                    failure = failure ?? (lib.Name ?? artifact.LocalPath);
                 }
+            }
+
+            // 任一库失败就不写标记：写了标记后续启动会跳过解压，缺 natives 的游戏必崩且无法自愈
+            if (failure != null)
+            {
+                throw new IOException(L.Game.NativesFailed + " (" + failure + ")");
             }
 
             try

@@ -49,8 +49,11 @@ namespace MoonLauncher.ViewModels.Game
         private List<LoaderVersionOption> _loaderVersions = new List<LoaderVersionOption>();
         private LoaderVersionOption _selectedLoaderVersion;
         private bool _isInstalling;
+        private readonly object _installGate = new object();
+        private readonly HashSet<string> _installTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _isLoadingManifest;
         private bool _isLoadingLoaderVersions;
+        private bool _manifestFailed;
         private string _installStage = string.Empty;
         private int _installPercent;
         private string _statusText;
@@ -479,7 +482,23 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool IsGameEmpty
         {
-            get { return IsGameDownload && !HasGameVersions && !IsLoadingManifest; }
+            get { return IsGameDownload && !HasGameVersions && !IsLoadingManifest && !IsManifestFailed; }
+        }
+
+        public bool IsManifestFailed
+        {
+            get { return _manifestFailed; }
+            private set
+            {
+                if (_manifestFailed == value)
+                {
+                    return;
+                }
+
+                _manifestFailed = value;
+                RaisePropertyChanged("IsManifestFailed");
+                RaisePropertyChanged("IsGameEmpty");
+            }
         }
 
         public void SelectSection(string section)
@@ -687,15 +706,7 @@ namespace MoonLauncher.ViewModels.Game
         {
             get
             {
-                var list = new List<LoaderOption>();
-                for (int i = 0; i < _loaderChoices.Count; i++)
-                {
-                    if (_loaderChoices[i].Loader != VersionLoader.OptiFine)
-                    {
-                        list.Add(_loaderChoices[i]);
-                    }
-                }
-
+                var list = new List<LoaderOption>(_loaderChoices);
                 list.Sort((left, right) => InstallLoaderOrder(left.Loader).CompareTo(InstallLoaderOrder(right.Loader)));
                 return list;
             }
@@ -751,14 +762,7 @@ namespace MoonLauncher.ViewModels.Game
                     InstallDialogVersionName = BuildInstallDialogName();
                 }
 
-                if (_manifest != null)
-                {
-                    ApplyManifestFilter();
-                }
-                else
-                {
-                    Task load = ReloadLoaderVersions();
-                }
+                RefreshLoaderBadges();
             }
         }
 
@@ -972,6 +976,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             IsLoadingManifest = true;
+            IsManifestFailed = false;
             try
             {
                 List<VersionEntry> entries = await _versionList.FetchAsync(CancellationToken.None).ConfigureAwait(false);
@@ -982,6 +987,7 @@ namespace MoonLauncher.ViewModels.Game
             catch (Exception ex)
             {
                 StatusText = string.Format(L.Versions.ManifestFailed, ex.Message);
+                IsManifestFailed = true;
             }
             finally
             {
@@ -1041,24 +1047,27 @@ namespace MoonLauncher.ViewModels.Game
 
         public async Task InstallAsync()
         {
-            if (_isInstalling)
-            {
-                return;
-            }
-
             if (_selectedAvailableVersion == null || _selectedLoader == null)
             {
                 await ShowError(L.Versions.SelectVersionFirst).ConfigureAwait(false);
                 return;
             }
 
-            if (_tasks != null)
+            VersionLoader loader = EffectiveLoader();
+            string mcVersion = _selectedAvailableVersion.Id;
+            string targetKey = mcVersion + "\n" + loader;
+            if (!TryBeginInstall(targetKey))
             {
-                StartInstallTask();
+                await ShowError(L.Tasks.DuplicateTarget).ConfigureAwait(false);
                 return;
             }
 
-            IsInstalling = true;
+            if (_tasks != null)
+            {
+                StartInstallTask(targetKey);
+                return;
+            }
+
             InstallStage = L.Game.StageManifest;
             InstallPercent = 0;
             _installCts = new CancellationTokenSource();
@@ -1066,9 +1075,10 @@ namespace MoonLauncher.ViewModels.Game
             try
             {
                 string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-                await _installService.InstallAsync(_selectedLoader.Loader, _selectedAvailableVersion.Id, loaderVersion, progress, _installCts.Token).ConfigureAwait(false);
-                StatusText = string.Format(L.Versions.InstallDone, _selectedAvailableVersion.Id);
+                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, progress, _installCts.Token).ConfigureAwait(false);
+                StatusText = string.Format(L.Versions.InstallDone, mcVersion);
                 RefreshInstalled();
+                await InstallFabricApiIfRequested(loader, mcVersion, installedId, _installCts.Token, progress).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -1081,16 +1091,51 @@ namespace MoonLauncher.ViewModels.Game
             finally
             {
                 _installCts = null;
-                IsInstalling = false;
+                EndInstall(targetKey);
             }
         }
 
-        private void StartInstallTask()
+        // 「同时安装 OptiFine」开关只在原版下显示，勾上等价于直接选 OptiFine 加载器
+        private VersionLoader EffectiveLoader()
+        {
+            return _selectedLoader.Loader == VersionLoader.Vanilla && _withOptiFine
+                ? VersionLoader.OptiFine
+                : _selectedLoader.Loader;
+        }
+
+        private async Task InstallFabricApiIfRequested(VersionLoader loader, string mcVersion, string installedId, CancellationToken cancellationToken, IProgress<InstallProgressInfo> progress)
+        {
+            if (loader != VersionLoader.Fabric || !_withFabricApi)
+            {
+                return;
+            }
+
+            try
+            {
+                if (progress != null)
+                {
+                    progress.Report(new InstallProgressInfo { Stage = L.Loaders.StageFabricApi, Ratio = 1 });
+                }
+
+                await _installService.InstallFabricApiAsync(mcVersion, installedId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // 游戏本体已装好，Fabric API 失败不拖垮整个安装
+                await ShowError(string.Format(L.Loaders.FabricApiFailed, ex.Message)).ConfigureAwait(false);
+            }
+        }
+
+        private void StartInstallTask(string targetKey)
         {
             AvailableVersionRow version = _selectedAvailableVersion;
-            VersionLoader loader = _selectedLoader.Loader;
+            VersionLoader loader = EffectiveLoader();
+            bool withFabricApi = _withFabricApi;
             string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-            IsInstalling = true;
             InstallStage = L.Game.StageManifest;
             InstallPercent = 0;
             TaskWorkContext taskContext = null;
@@ -1103,38 +1148,118 @@ namespace MoonLauncher.ViewModels.Game
                 }
             });
             string title = string.Format(L.Tasks.InstallGameFormat, version.Id);
-            _installTaskId = _tasks.Start(title, async context =>
+            try
             {
-                taskContext = context;
-                try
+                _installTaskId = _tasks.Start(title, async context =>
                 {
-                    await _installService.InstallAsync(loader, version.Id, loaderVersion, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
-                    RunOnUi(() =>
+                    taskContext = context;
+                    try
                     {
-                        StatusText = string.Format(L.Versions.InstallDone, version.Id);
-                        RefreshInstalled();
-                        IsInstalling = false;
-                    });
-                }
-                catch (OperationCanceledException)
+                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
+                        RunOnUi(() =>
+                        {
+                            StatusText = string.Format(L.Versions.InstallDone, version.Id);
+                            RefreshInstalled();
+                        });
+                        if (loader == VersionLoader.Fabric && withFabricApi)
+                        {
+                            try
+                            {
+                                ((IProgress<InstallProgressInfo>)progress).Report(new InstallProgressInfo { Stage = L.Loaders.StageFabricApi, Ratio = 1 });
+                                await _installService.InstallFabricApiAsync(version.Id, installedId, context.CancellationToken).ConfigureAwait(false);
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                throw;
+                            }
+                            catch (Exception ex)
+                            {
+                                // 游戏本体已装好，Fabric API 失败不拖垮整个安装
+                                RunOnUi(() =>
+                                {
+                                    var ignored = ShowError(string.Format(L.Loaders.FabricApiFailed, ex.Message));
+                                });
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        RunOnUi(() => StatusText = L.Versions.InstallCancelled);
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        RunOnUi(() =>
+                        {
+                            var ignored = ShowError(ex.Message);
+                        });
+                        throw;
+                    }
+                }, L.Game.StageManifest, false);
+                TrackInstallTask(_installTaskId, targetKey);
+            }
+            catch
+            {
+                EndInstall(targetKey);
+                throw;
+            }
+        }
+
+        private bool TryBeginInstall(string targetKey)
+        {
+            lock (_installGate)
+            {
+                if (!_installTargets.Add(targetKey))
                 {
-                    RunOnUi(() =>
-                    {
-                        StatusText = L.Versions.InstallCancelled;
-                        IsInstalling = false;
-                    });
-                    throw;
+                    return false;
                 }
-                catch (Exception ex)
+            }
+
+            IsInstalling = true;
+            return true;
+        }
+
+        private void EndInstall(string targetKey)
+        {
+            bool removed;
+            bool active;
+            lock (_installGate)
+            {
+                removed = _installTargets.Remove(targetKey);
+                active = _installTargets.Count > 0;
+            }
+
+            if (removed)
+            {
+                IsInstalling = active;
+            }
+        }
+
+        private void TrackInstallTask(string taskId, string targetKey)
+        {
+            EventHandler handler = null;
+            handler = (sender, args) =>
+            {
+                bool ended = true;
+                foreach (TaskSnapshot task in _tasks.GetTasks())
                 {
-                    RunOnUi(() =>
+                    if (task.Id == taskId)
                     {
-                        IsInstalling = false;
-                        var ignored = ShowError(ex.Message);
-                    });
-                    throw;
+                        ended = !task.IsActive;
+                        break;
+                    }
                 }
-            }, L.Game.StageManifest, false);
+
+                if (!ended)
+                {
+                    return;
+                }
+
+                _tasks.Changed -= handler;
+                RunOnUi(() => EndInstall(targetKey));
+            };
+            _tasks.Changed += handler;
+            handler(this, EventArgs.Empty);
         }
 
         public async Task DeleteVersionAsync()
@@ -1264,6 +1389,18 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("GameCountText");
             RaisePropertyChanged("HasGameVersions");
             RaisePropertyChanged("IsGameEmpty");
+            Task load = ReloadLoaderVersions();
+        }
+
+        // 切换加载器不动分页与选中项，只换行内角标
+        private void RefreshLoaderBadges()
+        {
+            string iconKey = LoaderIcons.KeyFor(_selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader);
+            for (int i = 0; i < _availableRows.Count; i++)
+            {
+                _availableRows[i].IconKey = iconKey;
+            }
+
             Task load = ReloadLoaderVersions();
         }
 
@@ -1483,17 +1620,38 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public sealed class AvailableVersionRow
+        public sealed class AvailableVersionRow : INotifyPropertyChanged
         {
+            private string _iconKey;
+
             public AvailableVersionRow(VersionEntry entry, string iconKey)
             {
                 Entry = entry;
-                IconKey = iconKey ?? string.Empty;
+                _iconKey = iconKey ?? string.Empty;
             }
+
+            public event PropertyChangedEventHandler PropertyChanged;
 
             public VersionEntry Entry { get; private set; }
 
-            public string IconKey { get; private set; }
+            public string IconKey
+            {
+                get { return _iconKey; }
+                internal set
+                {
+                    if (string.Equals(_iconKey, value, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    _iconKey = value ?? string.Empty;
+                    PropertyChangedEventHandler handler = PropertyChanged;
+                    if (handler != null)
+                    {
+                        handler(this, new PropertyChangedEventArgs("IconKey"));
+                    }
+                }
+            }
 
             public string Id
             {

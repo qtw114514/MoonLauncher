@@ -15,6 +15,9 @@ namespace MoonLauncher.Tests.Game
         public readonly Dictionary<string, JNode> PostResponses = new Dictionary<string, JNode>(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> RequestedUrls = new List<string>();
         public readonly List<JNode> PostedBodies = new List<JNode>();
+        public int OpenRangeDelayMilliseconds;
+        public int MaxActiveRanges;
+        private int _activeRanges;
 
         public async Task<JNode> GetJsonAsync(string url)
         {
@@ -91,29 +94,47 @@ namespace MoonLauncher.Tests.Game
             return Task.FromException<JNode>(new NotSupportedException());
         }
 
-        public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+        public async Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
             lock (RequestedUrls)
             {
                 RequestedUrls.Add(url);
             }
 
-            byte[] blob;
-            if (!Blobs.TryGetValue(url, out blob))
+            int active = Interlocked.Increment(ref _activeRanges);
+            int observed;
+            do
             {
-                return Task.FromException<RangeStreamResult>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
-            }
-
-            long total = blob.LongLength;
-            if (from >= total)
+                observed = MaxActiveRanges;
+            } while (active > observed && Interlocked.CompareExchange(ref MaxActiveRanges, active, observed) != observed);
+            try
             {
-                return Task.FromResult(new RangeStreamResult(null, 416, total, true, "application/octet-stream"));
-            }
+                if (OpenRangeDelayMilliseconds > 0)
+                {
+                    await Task.Delay(OpenRangeDelayMilliseconds, cancellationToken).ConfigureAwait(false);
+                }
 
-            long end = to < 0 || to >= total ? total - 1 : to;
-            var slice = new byte[end - from + 1];
-            Array.Copy(blob, from, slice, 0, slice.Length);
-            return Task.FromResult(new RangeStreamResult(new MemoryStream(slice), 206, total, true, "application/octet-stream"));
+                byte[] blob;
+                if (!Blobs.TryGetValue(url, out blob))
+                {
+                    throw new System.Net.Http.HttpRequestException("no fake blob for " + url);
+                }
+
+                long total = blob.LongLength;
+                if (from >= total)
+                {
+                    return new RangeStreamResult(null, 416, total, true, "application/octet-stream");
+                }
+
+                long end = to < 0 || to >= total ? total - 1 : to;
+                var slice = new byte[end - from + 1];
+                Array.Copy(blob, from, slice, 0, slice.Length);
+                return new RangeStreamResult(new MemoryStream(slice), 206, total, true, "application/octet-stream");
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _activeRanges);
+            }
         }
     }
 }

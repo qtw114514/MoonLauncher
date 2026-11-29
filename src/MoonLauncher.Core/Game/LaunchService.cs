@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
@@ -59,6 +61,9 @@ namespace MoonLauncher.Core.Game
 
         public Task<int> ExitCode { get; private set; }
 
+        // 用户主动结束的游戏，退出码非 0 也不算崩溃
+        public bool UserKilled { get; private set; }
+
         public event Action<string> OutputLine;
 
         public void Kill()
@@ -67,6 +72,7 @@ namespace MoonLauncher.Core.Game
             {
                 if (!_process.HasExited)
                 {
+                    UserKilled = true;
                     _process.Kill();
                 }
             }
@@ -103,9 +109,13 @@ namespace MoonLauncher.Core.Game
 
         public string GameDir { get; private set; }
 
+        // 外置登录会话需要 authlib-injector；未注入时不加 javaagent
+        public AuthlibInjector AuthlibInjector { get; set; }
+
         // jvm 参数 + mainClass + 游戏参数，按最终顺序排列
         public List<string> BuildArguments(VersionInfo info, IGameSession session, LaunchOptions options)
         {
+            Log.Info("launch: building arguments");
             if (info == null)
             {
                 throw new ArgumentNullException("info");
@@ -138,6 +148,16 @@ namespace MoonLauncher.Core.Game
             arguments.Add("-XX:+UseG1GC");
             arguments.Add("-Dfile.encoding=UTF-8");
             AddSplitArguments(arguments, options.ExtraJvmArgs);
+
+            var authServer = session as IAuthServerSession;
+            if (authServer != null && !string.IsNullOrEmpty(authServer.AuthServerUrl))
+            {
+                string agentJar = AuthlibInjector == null ? null : AuthlibInjector.ExistingJarPath;
+                if (!string.IsNullOrEmpty(agentJar))
+                {
+                    arguments.Add("-javaagent:" + agentJar + "=" + authServer.AuthServerUrl);
+                }
+            }
 
             if (info.UsesLegacyArguments)
             {
@@ -183,6 +203,7 @@ namespace MoonLauncher.Core.Game
 
             arguments.Add(info.MainClass);
             arguments.AddRange(gameArguments);
+            Log.Info("launch: arguments built");
             return arguments;
         }
 
@@ -220,7 +241,9 @@ namespace MoonLauncher.Core.Game
 
         public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
+            Log.Info("launch: extracting natives");
             NativesExtractor.EnsureCurrentPlatform(new GameRepo(GameDir), info, false);
+            Log.Info("launch: natives ready");
             ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options);
             List<string> arguments = BuildArguments(info, session, options);
             string logPath = Path.Combine(GameDir, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
@@ -287,9 +310,15 @@ namespace MoonLauncher.Core.Game
             return running;
         }
 
-        public Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
+        public async Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
-            return Task.Run(() => Launch(info, session, javaPath, options));
+            var authServer = session as IAuthServerSession;
+            if (AuthlibInjector != null && authServer != null && !string.IsNullOrEmpty(authServer.AuthServerUrl))
+            {
+                await AuthlibInjector.EnsureJarAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
+            return await Task.Run(() => Launch(info, session, javaPath, options)).ConfigureAwait(false);
         }
 
         public string BuildScriptText(ProcessStartInfo startInfo, bool windowsStyle)
@@ -405,6 +434,16 @@ namespace MoonLauncher.Core.Game
             return string.Join(Path.PathSeparator.ToString(), entries);
         }
 
+        // 版本隔离开启时游戏目录指向实例目录，与 ContentDirs 的 mods 位置一致
+        // 每次启动重新读设置文件，设置页修改才能在下次启动生效
+        private static string ResolveGameDirectory(GameRepo repo, VersionInfo info)
+        {
+            string isolation = new MoonLauncher.Core.Settings.Settings()
+                .GetString("launch.isolation", ContentDirs.DefaultIsolation);
+            VersionLoader loader = GameRepo.DetectLoader(info.Json, repo.VersionsDir);
+            return ContentDirs.GetGameDir(repo, info.Id, loader, isolation);
+        }
+
         private static Dictionary<string, string> BuildVariables(GameRepo repo, VersionInfo info, IGameSession session, LaunchOptions options, string nativesDir, string classpath)
         {
             string launcherVersion = options.LauncherVersion;
@@ -418,7 +457,7 @@ namespace MoonLauncher.Core.Game
             {
                 { "auth_player_name", session.PlayerName },
                 { "version_name", info.Id },
-                { "game_directory", repo.GameDir },
+                { "game_directory", ResolveGameDirectory(repo, info) },
                 { "assets_root", repo.AssetsDir },
                 { "assets_index_name", info.AssetsId },
                 { "auth_uuid", session.Uuid },

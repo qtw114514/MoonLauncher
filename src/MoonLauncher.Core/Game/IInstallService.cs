@@ -20,6 +20,9 @@ namespace MoonLauncher.Core.Game
 
         Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken);
 
+        // 把对应 MC 版本的 Fabric API mod 下载进 versionId 实例的 mods 目录；versionId 是 InstallAsync 的返回值
+        Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken);
+
         Task DeleteVersionAsync(string versionId);
     }
 }

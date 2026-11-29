@@ -54,6 +54,16 @@ namespace MoonLauncher.Core.Http
             _slowWindowMinBytes = slowWindowMinBytes;
         }
 
+        // HTTP、镜像设置与测试窗口共享，进度事件按实例隔离
+        public Downloader CreateIsolated()
+        {
+            return new Downloader(
+                _http,
+                _settings,
+                TimeSpan.FromMilliseconds(_slowWindowMilliseconds),
+                _slowWindowMinBytes);
+        }
+
         // 计时器线程触发，订阅方自行切回 UI 线程
         public event Action<DownloadProgress> ProgressChanged;
 
