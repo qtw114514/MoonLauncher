@@ -522,12 +522,36 @@ namespace MoonLauncher.Tests.ViewModels
 
         private sealed class FakeAvatarService : IAvatarService
         {
+            public event Action<IAccount> Changed
+            {
+                add { }
+                remove { }
+            }
+
             public Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
             {
                 return Task.FromResult<byte[]>(null);
             }
 
+            public byte[] GetCustomAvatar(IAccount account)
+            {
+                return null;
+            }
+
+            public byte[] ReadCustomAvatar(string sourcePath)
+            {
+                return File.ReadAllBytes(sourcePath);
+            }
+
             public void SaveAvatar(IAccount account, byte[] avatar)
+            {
+            }
+
+            public void SaveCustomAvatar(IAccount account, byte[] avatar)
+            {
+            }
+
+            public void ResetCustomAvatar(IAccount account)
             {
             }
         }

@@ -27,6 +27,8 @@ namespace MoonLauncher.Core.Accounts
             _cacheDirectory = cacheDirectory;
         }
 
+        public event Action<IAccount> Changed;
+
         public async Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
         {
             string profileUrl = GetProfileUrl(account);
@@ -59,11 +61,58 @@ namespace MoonLauncher.Core.Accounts
             return TryRead(CachePath(account, ".skin.png")) ?? TryRead(CachePath(account, ".avatar.png"));
         }
 
+        public byte[] GetCustomAvatar(IAccount account)
+        {
+            return TryRead(CachePath(account, ".custom.png"));
+        }
+
+        public byte[] ReadCustomAvatar(string sourcePath)
+        {
+            return File.ReadAllBytes(sourcePath);
+        }
+
         public void SaveAvatar(IAccount account, byte[] avatar)
         {
             if (avatar != null && avatar.Length > 0)
             {
                 TryWrite(CachePath(account, ".avatar.png"), avatar);
+            }
+        }
+
+        public void SaveCustomAvatar(IAccount account, byte[] avatar)
+        {
+            if (account == null)
+            {
+                throw new ArgumentNullException("account");
+            }
+
+            if (avatar == null || avatar.Length == 0)
+            {
+                throw new ArgumentException("Avatar cannot be empty", "avatar");
+            }
+
+            string path = CachePath(account, ".custom.png");
+            if (path == null)
+            {
+                throw new InvalidOperationException("Avatar cache directory is unavailable");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, avatar);
+            RaiseChanged(account);
+        }
+
+        public void ResetCustomAvatar(IAccount account)
+        {
+            string path = CachePath(account, ".custom.png");
+            if (path != null && File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            if (account != null)
+            {
+                RaiseChanged(account);
             }
         }
 
@@ -136,6 +185,15 @@ namespace MoonLauncher.Core.Accounts
             }
 
             return Path.Combine(_cacheDirectory, name + suffix);
+        }
+
+        private void RaiseChanged(IAccount account)
+        {
+            var handler = Changed;
+            if (handler != null)
+            {
+                handler(account);
+            }
         }
 
         private static byte[] TryRead(string path)

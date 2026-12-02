@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/Skins/*.png" />
+    <AvaloniaResource Include="Assets/Versions/*.png" />
   </ItemGroup>
 
   <ItemGroup>

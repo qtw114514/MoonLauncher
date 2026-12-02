@@ -13,6 +13,7 @@
     <conv:VersionLoaderBrushConverter x:Key="LoaderBrushConverter" />
     <conv:VersionLoaderLabelConverter x:Key="LoaderLabelConverter" />
     <conv:IconKeyConverter x:Key="IconKeyConverter" />
+    <conv:VersionIconAssetConverter x:Key="VersionIconAssetConverter" />
     <conv:VersionNameConverter x:Key="VersionNameConverter" />
     <conv:VersionTypeLabelConverter x:Key="VersionTypeLabelConverter" />
     <conv:VersionSubtitleConverter x:Key="VersionSubtitleConverter" />

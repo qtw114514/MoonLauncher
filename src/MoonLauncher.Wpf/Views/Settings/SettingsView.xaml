@@ -107,7 +107,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding ThreadsLabel}" Style="{DynamicResource SettingLabel}" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <Slider Width="200" Minimum="1" Maximum="128" Value="{Binding DownloadThreads, Mode=TwoWay}" />
+                                    <Slider Width="200" Minimum="1" Maximum="16" Value="{Binding DownloadThreads, Mode=TwoWay}" />
                                     <TextBlock Text="{Binding DownloadThreads}" Width="40" TextAlignment="Right" Style="{DynamicResource SettingLabel}" />
                                 </StackPanel>
                             </Grid>
@@ -131,7 +131,40 @@
                     <Border x:Name="SecAccount" Style="{DynamicResource SettingCard}">
                         <StackPanel>
                             <TextBlock Text="{Binding AccountSectionLabel}" Style="{DynamicResource SettingTitle}" />
-                            <Button Content="{Binding AccountsLabel}" Command="{Binding ManageAccountsCommand}" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Left" />
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="44" Height="44" CornerRadius="10" ClipToBounds="True"
+                                        Background="{DynamicResource Brush.AvatarBackground}">
+                                    <Grid>
+                                        <Path Style="{DynamicResource Icon.User}" Width="20" Height="20"
+                                              Stroke="{DynamicResource Brush.TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Visibility="{Binding HasAccountAvatar, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                        <Image Source="{Binding AccountAvatar, Converter={StaticResource BytesToImageConverter}}"
+                                               Stretch="UniformToFill"
+                                               Visibility="{Binding HasAccountAvatar, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding AccountName}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    <TextBlock Text="{Binding AccountTypeLabel}" FontSize="12"
+                                               Foreground="{DynamicResource Brush.TextSecondary}"
+                                               Visibility="{Binding HasAccount, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="{Binding ChangeAvatarLabel}" Command="{Binding ChangeAccountAvatarCommand}" Margin="0,0,8,0" />
+                                    <Button Content="{Binding ResetAvatarLabel}" Command="{Binding ResetAccountAvatarCommand}"
+                                            IsEnabled="{Binding HasCustomAvatar}" Margin="0,0,8,0" />
+                                    <Button Content="{Binding AccountManage}" Command="{Binding ManageAccountsCommand}"
+                                            Style="{DynamicResource PrimaryButton}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding AccountLead}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Brush.TextSecondary}" />
                         </StackPanel>
                     </Border>
                     <Border x:Name="SecUi" Style="{DynamicResource SettingCard}">

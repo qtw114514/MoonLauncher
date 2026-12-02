@@ -149,6 +149,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.home.noVersion"); }
             }
 
+            public static string HomeDownloadVersion
+            {
+                get { return Localizer.Get(_culture, "ui.home.downloadVersion"); }
+            }
+
             public static string HomeNoAccount
             {
                 get { return Localizer.Get(_culture, "ui.home.noAccount"); }

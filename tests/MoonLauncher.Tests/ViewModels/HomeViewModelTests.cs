@@ -9,6 +9,7 @@ using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels.Game;
 using Xunit;
@@ -184,8 +185,25 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(L.Versions.LoaderVanilla, viewModel.SelectedVersionLoaderLabel);
             Assert.True(viewModel.FilteredVersions[0].IsCurrent);
 
-            viewModel.ToggleVersionMenuCommand.Execute(null);
+            viewModel.OpenCurrentVersionCommand.Execute(null);
+            Assert.True(viewModel.IsVersionMenuOpen);
             viewModel.SelectedVersionItem = viewModel.FilteredVersions[0];
+            Assert.False(viewModel.IsVersionMenuOpen);
+        }
+
+        [Fact]
+        public void EmptyCurrentVersionCardNavigatesToDownload()
+        {
+            var navigation = new FakeNavigationService();
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: false, navigation: navigation);
+
+            Assert.Equal(L.Ui.HomeDownloadVersion, viewModel.SelectedVersionName);
+            Assert.NotEqual(L.Ui.HomeNoVersion, viewModel.SelectedVersionName);
+
+            viewModel.OpenCurrentVersionCommand.Execute(null);
+
+            Assert.Equal(MoonLauncher.ViewModels.Ui.PageKeys.Download, navigation.CurrentPageKey);
             Assert.False(viewModel.IsVersionMenuOpen);
         }
 
@@ -257,6 +275,49 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task AutomaticJavaDownloadUsesSharedTaskAndLaunchWaitsForCancellation()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var http = new FakeHttpClient { OpenRangeDelayMilliseconds = 10000 };
+            string manifestUrl = "https://piston-meta.mojang.com/v1/packages/rt/manifest.json";
+            string rawUrl = "https://piston-data.mojang.com/v1/objects/java";
+            string exeName = MoonLauncher.Core.Platform.PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "runtime/bin/" + exeName;
+            byte[] content = System.Text.Encoding.UTF8.GetBytes("java-binary");
+            http.Texts["https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] =
+                "{\"" + JavaRuntime.PlatformKey() + "\":{\"java-runtime-gamma\":[{\"version\":{\"name\":\"21.0.1\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}}";
+            http.Texts[manifestUrl] = "{\"files\":{\"" + relative + "\":{\"type\":\"file\",\"executable\":true,\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(content) + "\",\"size\":" + content.Length + "}}}}}";
+            http.Blobs[rawUrl] = content;
+            http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = content;
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "java-task-settings.json"));
+            var java = new JavaManager(http, new Downloader(http, settings), Path.Combine(_dir, "task-java"), settings, () => Task.FromResult<string>(null));
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true,
+                addAccount: true, java: java, tasks: tasks);
+            File.WriteAllText(Path.Combine(_dir, "game", "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"javaVersion\":{\"component\":\"java-runtime-gamma\",\"majorVersion\":21}}");
+
+            Task launch = viewModel.LaunchAsync();
+            for (int i = 0; i < 200 && (tasks.GetActiveTasks().Count != 1 || http.MaxActiveRanges != 1); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Single(tasks.GetActiveTasks());
+            Assert.Equal(1, http.MaxActiveRanges);
+            viewModel.CancelLaunchCommand.Execute(null);
+            await launch;
+            for (int i = 0; i < 200 && tasks.GetHistory().Count != 1; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(TaskState.Cancelled, Assert.Single(tasks.GetHistory()).State);
+            Assert.False(viewModel.IsPreparing);
+            Assert.False(viewModel.IsGameRunning);
+            Assert.False(viewModel.IsLaunching);
+        }
+
+        [Fact]
         public async Task LaunchFailureResetsStateThroughDispatcher()
         {
             var dialogs = new FakeDialogService();
@@ -294,9 +355,113 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.False(viewModel.FilteredVersions[0].HasIcon);
         }
 
+        [Fact]
+        public async Task ChangeVersionIconDecodesAndCachesSelectedIcon()
+        {
+            var picker = new FakeFilePickerService();
+            var decoder = new RecordingImageDecoder { DecodeResult = new byte[] { 0x89, 0x50, 0x4E, 0x47, 9 } };
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), picker, installVersion: true, imageDecoder: decoder);
+            string source = Path.Combine(_dir, "large.jpg");
+            byte[] sourceBytes = { 0xFF, 0xD8, 0xFF, 0xE0, 8, 8 };
+            File.WriteAllBytes(source, sourceBytes);
+            picker.FileResult = source;
+
+            await viewModel.ChangeVersionIconAsync(viewModel.FilteredVersions[0]);
+
+            Assert.Equal(1, decoder.DecodeCalls);
+            Assert.Equal(128, decoder.MaxWidth);
+            Assert.Equal(sourceBytes, decoder.Source);
+            Assert.Equal(decoder.DecodeResult, viewModel.SelectedVersionIcon);
+            Assert.Same(viewModel.SelectedVersionIcon, viewModel.FilteredVersions[0].Icon);
+            byte[] cached = viewModel.SelectedVersionIcon;
+            string stored = Path.Combine(_dir, "game", "versions", "1.20", "icon.png");
+            File.WriteAllBytes(stored, new byte[] { 0x89, 0x50, 0x4E, 0x47, 10 });
+            Assert.Same(cached, viewModel.SelectedVersionIcon);
+            Assert.Equal(decoder.DecodeResult, viewModel.SelectedVersionIcon);
+        }
+
+        [Fact]
+        public async Task ChangeVersionIconDecodeFailureKeepsExistingIcon()
+        {
+            var picker = new FakeFilePickerService();
+            var dialogs = new FakeDialogService();
+            var decoder = new RecordingImageDecoder { DecodeResult = null };
+            HomeViewModel viewModel = CreateViewModel(dialogs, picker, installVersion: true, imageDecoder: decoder);
+            string source = Path.Combine(_dir, "broken.png");
+            File.WriteAllBytes(source, new byte[] { 0x89, 0x50, 0x4E, 0x47, 1 });
+            picker.FileResult = source;
+
+            await viewModel.ChangeVersionIconAsync(viewModel.FilteredVersions[0]);
+
+            Assert.Equal(L.Versions.IconInvalid, Assert.Single(dialogs.Messages).Item2);
+            Assert.False(viewModel.FilteredVersions[0].HasIcon);
+            Assert.Null(viewModel.SelectedVersionIcon);
+        }
+
+        [Fact]
+        public void LargeGameLogBatchIsBoundedAndKeepsNewestLines()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            System.Reflection.MethodInfo append = GetGameLogMethod("AppendGameLog");
+            System.Reflection.MethodInfo flush = GetGameLogMethod("FlushGameLog");
+            string last = null;
+            for (int i = 0; i < 12000; i++)
+            {
+                last = "line-" + i.ToString("D6") + "-" + new string('x', 24);
+                append.Invoke(viewModel, new object[] { last });
+            }
+
+            flush.Invoke(viewModel, null);
+
+            Assert.InRange(viewModel.GameLog.Length, 131000, 131072);
+            Assert.EndsWith(last, viewModel.GameLog);
+        }
+
+        [Fact]
+        public void OversizedGameLogLineKeepsOnlyTail()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            string line = new string('a', 140000) + "tail";
+
+            GetGameLogMethod("AppendGameLog").Invoke(viewModel, new object[] { line });
+            GetGameLogMethod("FlushGameLog").Invoke(viewModel, null);
+
+            Assert.Equal(131072, viewModel.GameLog.Length);
+            Assert.EndsWith("tail", viewModel.GameLog);
+            Assert.DoesNotContain("tail", viewModel.GameLog.Substring(0, viewModel.GameLog.Length - 4));
+        }
+
+        [Fact]
+        public void ClearGameLogDropsBufferedAndPendingText()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            System.Reflection.MethodInfo append = GetGameLogMethod("AppendGameLog");
+            System.Reflection.MethodInfo flush = GetGameLogMethod("FlushGameLog");
+            System.Reflection.MethodInfo clear = GetGameLogMethod("ClearGameLog");
+            append.Invoke(viewModel, new object[] { "old" });
+            flush.Invoke(viewModel, null);
+            append.Invoke(viewModel, new object[] { "pending" });
+
+            clear.Invoke(viewModel, null);
+            flush.Invoke(viewModel, null);
+
+            Assert.Equal(string.Empty, viewModel.GameLog);
+            Assert.False(viewModel.HasGameLog);
+            append.Invoke(viewModel, new object[] { "fresh" });
+            flush.Invoke(viewModel, null);
+            Assert.Equal("fresh", viewModel.GameLog);
+        }
+
+        private static System.Reflection.MethodInfo GetGameLogMethod(string name)
+        {
+            return typeof(HomeViewModel).GetMethod(name,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        }
+
         private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
             bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null,
-            bool addSecondAccount = false)
+            bool addSecondAccount = false, INavigationService navigation = null, IImageDecoder imageDecoder = null,
+            JavaManager java = null, ITaskService tasks = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
@@ -327,27 +492,52 @@ namespace MoonLauncher.Tests.ViewModels
                 accountService,
                 new MicrosoftAuth(http),
                 new LaunchService(gameDir),
-                new JavaManager(http, new Downloader(http, settings), Path.Combine(_dir, "java"), settings, null),
+                java ?? new JavaManager(http, new Downloader(http, settings), Path.Combine(_dir, "java"), settings, null),
                 new CrashAnalyzer(),
                 settings,
                 dialogs,
                 picker,
                 shell,
-                null,
+                navigation,
                 installService,
                 new FakeAvatarService(),
-                new FakeImageDecoder());
+                imageDecoder ?? new FakeImageDecoder(),
+                tasks);
             return viewModel;
         }
 
         private sealed class FakeAvatarService : IAvatarService
         {
+            public event Action<IAccount> Changed
+            {
+                add { }
+                remove { }
+            }
+
             public Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
             {
                 return Task.FromResult<byte[]>(null);
             }
 
+            public byte[] GetCustomAvatar(IAccount account)
+            {
+                return null;
+            }
+
+            public byte[] ReadCustomAvatar(string sourcePath)
+            {
+                return File.ReadAllBytes(sourcePath);
+            }
+
             public void SaveAvatar(IAccount account, byte[] avatar)
+            {
+            }
+
+            public void SaveCustomAvatar(IAccount account, byte[] avatar)
+            {
+            }
+
+            public void ResetCustomAvatar(IAccount account)
             {
             }
         }
@@ -362,6 +552,49 @@ namespace MoonLauncher.Tests.ViewModels
             public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
             {
                 return Task.FromResult(new byte[] { (byte)(alex ? 2 : 1) });
+            }
+        }
+
+        private sealed class RecordingImageDecoder : IImageDecoder
+        {
+            public byte[] DecodeResult;
+            public byte[] Source;
+            public int MaxWidth;
+            public int DecodeCalls;
+
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                DecodeCalls++;
+                Source = source;
+                MaxWidth = maxWidth;
+                return Task.FromResult(DecodeResult);
+            }
+
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return Task.FromResult(new byte[] { (byte)(alex ? 2 : 1) });
+            }
+        }
+
+        private sealed class FakeNavigationService : INavigationService
+        {
+            public event Action CurrentPageChanged
+            {
+                add { }
+                remove { }
+            }
+
+            public string CurrentPageKey { get; private set; }
+
+            public bool CanGoBack { get { return false; } }
+
+            public void NavigateTo(string pageKey)
+            {
+                CurrentPageKey = pageKey;
+            }
+
+            public void Back()
+            {
             }
         }
 

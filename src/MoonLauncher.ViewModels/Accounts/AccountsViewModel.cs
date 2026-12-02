@@ -124,6 +124,7 @@ namespace MoonLauncher.ViewModels.Accounts
             _statusText = L.App.StatusReady;
             _accounts.Store.Changed += OnStoreChanged;
             _accounts.ReloginStateChanged += OnReloginStateChanged;
+            _avatarService.Changed += OnAvatarChanged;
             RefreshAccounts();
         }
 
@@ -902,6 +903,20 @@ namespace MoonLauncher.ViewModels.Accounts
         private void OnReloginStateChanged()
         {
             RunOnUi(RefreshAccounts);
+        }
+
+        private void OnAvatarChanged(IAccount account)
+        {
+            RunOnUi(() =>
+            {
+                for (int i = 0; i < _accountsList.Count; i++)
+                {
+                    if (account != null && string.Equals(_accountsList[i].Account.Id, account.Id, StringComparison.Ordinal))
+                    {
+                        Task load = LoadAvatarAsync(_accountsList[i]);
+                    }
+                }
+            });
         }
 
         private void RefreshAccounts()

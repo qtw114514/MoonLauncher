@@ -112,7 +112,7 @@
 
             <Button Grid.Row="2" Style="{DynamicResource GhostButton}" Padding="10" Margin="0"
                     Background="{DynamicResource Brush.Card}" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1"
-                    HorizontalContentAlignment="Stretch" Command="{Binding ToggleVersionMenuCommand}">
+                    HorizontalContentAlignment="Stretch" Command="{Binding OpenCurrentVersionCommand}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -123,7 +123,10 @@
                         <Grid>
                             <Path Style="{Binding SelectedVersionLoader, Converter={StaticResource IconKeyConverter}}" Width="22" Height="22"
                                   Stroke="{DynamicResource Brush.VersionBadgeTextBright}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  Visibility="{Binding HasSelectedVersionIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                  Visibility="{Binding HasSelectedVectorVersionIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Image Source="{Binding SelectedVersionIconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                   Visibility="{Binding HasSelectedDefaultVersionIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Stretch="Uniform" />
                             <Image Source="{Binding SelectedVersionIcon, Converter={StaticResource BytesToImageConverter}}"
                                    Visibility="{Binding HasSelectedVersionIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
                                    Stretch="UniformToFill" />
@@ -155,7 +158,10 @@
                                                 <Grid>
                                                     <Path Style="{Binding Loader, Converter={StaticResource IconKeyConverter}}" Width="18" Height="18"
                                                           Stroke="{DynamicResource Brush.VersionBadgeTextBright}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                          Visibility="{Binding HasIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                                          Visibility="{Binding HasVectorIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                                           Visibility="{Binding HasDefaultIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                           Stretch="Uniform" />
                                                     <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
                                                            Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}" Stretch="UniformToFill" />
                                                 </Grid>
@@ -230,8 +236,11 @@
                                             <Path Style="{Binding Loader, Converter={StaticResource IconKeyConverter}}" Width="18" Height="18"
                                                   Stroke="{DynamicResource Brush.VersionBadgeTextBright}"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  Visibility="{Binding HasIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                                            <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                                  Visibility="{Binding HasVectorIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                                           Visibility="{Binding HasDefaultIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                           Stretch="Uniform" />
+                                                    <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
                                                    Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                    Stretch="UniformToFill" />
                                         </Grid>

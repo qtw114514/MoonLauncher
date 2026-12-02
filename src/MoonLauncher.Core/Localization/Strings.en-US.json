@@ -404,7 +404,13 @@
     "changeSkin": "Change skin",
     "skinSteve": "Steve (classic)",
     "skinAlex": "Alex (slim)",
-    "skinUpdated": "Skin changed"
+    "skinUpdated": "Skin changed",
+    "changeAvatar": "Custom avatar",
+    "resetAvatar": "Reset avatar",
+    "avatarUpdated": "Avatar updated",
+    "avatarReset": "Default avatar restored",
+    "avatarInvalid": "Not a valid PNG or JPEG image",
+    "avatarUpdateFailed": "Could not save the avatar. Check the file and folder permissions"
   },
   "content": {
     "search": {
@@ -602,6 +608,7 @@
       "launchCancelled": "Launch cancelled",
       "exportScript": "Export launch script",
       "noVersion": "No game version installed yet. Install one on the Download page first",
+      "downloadVersion": "Download a version",
       "noAccount": "No account available yet. Add one in account management first",
       "exportDone": "Launch script exported to: {0}",
       "killGame": "Stop game",
@@ -837,11 +844,17 @@
       "history": "History"
     },
     "format": {
+      "bytes": "{0:0} B",
+      "byteTransfer": "{0} / {1}",
       "bytesPerSecond": "{0} B/s",
+      "gigabytes": "{0:0.0} GB",
       "gigabytesPerSecond": "{0} GB/s",
+      "kilobytes": "{0:0.0} KB",
       "kilobytesPerSecond": "{0} KB/s",
+      "megabytes": "{0:0.0} MB",
       "megabytesPerSecond": "{0} MB/s",
-      "progress": "{0:0.00}%"
+      "progress": "{0:0.00}%",
+      "source": "Source: {0}"
     },
     "status": {
       "cancelled": "Cancelled",
@@ -853,7 +866,9 @@
     },
     "title": "Tasks",
     "installGameFormat": "Install Minecraft {0}",
-    "installContentFormat": "Install {0}"
+    "installContentFormat": "Install {0}",
+    "installJavaFormat": "Install Java {0}",
+    "updateLauncherFormat": "Update launcher to {0}"
   },
   "multiplayer": {
     "authenticationRequired": "Sign in to an account to use multiplayer",

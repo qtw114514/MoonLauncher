@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels.Settings;
 using Xunit;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
@@ -83,6 +85,36 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task CustomAvatarChangeAndResetUpdateAccountCard()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            var accounts = new AccountService(store);
+            store.Add(new OfflineAccount("Steve"));
+            var avatarService = new AvatarService(new FakeHttpClient(), Path.Combine(_dir, "avatars"));
+            string source = Path.Combine(_dir, "avatar.png");
+            byte[] custom = { 40, 41, 42 };
+            File.WriteAllBytes(source, custom);
+            var picker = new FakeFilePickerService { FileResult = source };
+            var viewModel = CreateViewModel(settings, accounts, picker, avatarService, new FakeImageDecoder());
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+
+            await viewModel.ChangeAccountAvatarAsync();
+
+            Assert.Equal(custom, viewModel.AccountAvatar);
+            Assert.Equal(custom, avatarService.GetCustomAvatar(accounts.SelectedAccount));
+            Assert.True(viewModel.HasCustomAvatar);
+            Assert.Equal(L.AccountsUi.AvatarUpdated, toast);
+
+            viewModel.ResetAccountAvatarCommand.Execute(null);
+
+            Assert.False(viewModel.HasCustomAvatar);
+            Assert.Equal(new byte[] { 1 }, viewModel.AccountAvatar);
+            Assert.Equal(L.AccountsUi.AvatarReset, toast);
+        }
+
+        [Fact]
         public void MirrorDialogRejectsInvalidUrl()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
@@ -145,9 +177,72 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
 
-        private SettingsViewModel CreateViewModel(CoreSettings settings, AccountService accounts = null)
+        [Fact]
+        public void DownloadThreadsDefaultToEightAndClampToCoreRange()
         {
-            return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService(), null, null, null, null, accounts);
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            var viewModel = CreateViewModel(settings);
+            Assert.Equal(8, viewModel.DownloadThreads);
+
+            viewModel.DownloadThreads = 128;
+            Assert.Equal(16, viewModel.DownloadThreads);
+            Assert.Equal(16, settings.GetInt("download.threads", 0));
+            viewModel.DownloadThreads = 0;
+            Assert.Equal(1, viewModel.DownloadThreads);
+            Assert.Equal(1, settings.GetInt("download.threads", 0));
+        }
+
+        private SettingsViewModel CreateViewModel(
+            CoreSettings settings,
+            AccountService accounts = null,
+            IFilePickerService filePicker = null,
+            IAvatarService avatarService = null,
+            IImageDecoder imageDecoder = null)
+        {
+            return new SettingsViewModel(
+                new InlineDispatcher(),
+                settings,
+                new FakeShellService(),
+                filePicker,
+                null,
+                null,
+                null,
+                accounts,
+                avatarService,
+                imageDecoder);
+        }
+
+        private sealed class FakeFilePickerService : IFilePickerService
+        {
+            public string FileResult { get; set; }
+
+            public Task<string> PickFileAsync(string filters)
+            {
+                return Task.FromResult(FileResult);
+            }
+
+            public Task<string> PickFolderAsync()
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task<string> SaveFileAsync(string defaultName)
+            {
+                return Task.FromResult<string>(null);
+            }
+        }
+
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                return Task.FromResult(source);
+            }
+
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return Task.FromResult(source ?? new byte[] { 1 });
+            }
         }
 
         private sealed class InlineDispatcher : IUiDispatcher

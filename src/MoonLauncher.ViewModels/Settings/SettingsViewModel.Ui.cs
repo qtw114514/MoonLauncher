@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.ViewModels.Settings
@@ -13,6 +16,10 @@ namespace MoonLauncher.ViewModels.Settings
         private const string MotionReducedValue = "reduced";
 
         private AccountService _accountService;
+        private IAvatarService _avatarService;
+        private IImageDecoder _imageDecoder;
+        private byte[] _accountAvatar;
+        private int _avatarLoadSequence;
         private IList<MirrorRow> _customMirrors = new List<MirrorRow>();
         private bool _isMirrorDialogOpen;
         private string _mirrorName = string.Empty;
@@ -185,6 +192,35 @@ namespace MoonLauncher.ViewModels.Settings
                 }
             }
         }
+
+        public byte[] AccountAvatar
+        {
+            get { return _accountAvatar; }
+            private set
+            {
+                _accountAvatar = value;
+                RaisePropertyChanged("AccountAvatar");
+                RaisePropertyChanged("HasAccountAvatar");
+            }
+        }
+
+        public bool HasAccountAvatar
+        {
+            get { return _accountAvatar != null && _accountAvatar.Length > 0; }
+        }
+
+        public bool HasCustomAvatar
+        {
+            get
+            {
+                IAccount account = _accountService == null ? null : _accountService.SelectedAccount;
+                byte[] avatar = account == null || _avatarService == null ? null : _avatarService.GetCustomAvatar(account);
+                return avatar != null && avatar.Length > 0;
+            }
+        }
+
+        public string ChangeAvatarLabel { get { return L.AccountsUi.ChangeAvatar; } }
+        public string ResetAvatarLabel { get { return L.AccountsUi.ResetAvatar; } }
 
         public bool IsMirrorDialogOpen
         {
@@ -459,12 +495,19 @@ namespace MoonLauncher.ViewModels.Settings
         public bool IsMirrorsSection { get { return SelectedSection == "sec-mirrors"; } }
         public bool IsApiSection { get { return SelectedSection == "sec-api"; } }
 
-        private void InitializeUiSettings(AccountService accounts)
+        private void InitializeUiSettings(AccountService accounts, IAvatarService avatarService, IImageDecoder imageDecoder)
         {
             _accountService = accounts;
+            _avatarService = avatarService;
+            _imageDecoder = imageDecoder;
             if (_accountService != null)
             {
                 _accountService.Store.Changed += OnAccountsChanged;
+            }
+
+            if (_avatarService != null)
+            {
+                _avatarService.Changed += OnAvatarChanged;
             }
 
             RefreshCustomMirrors();
@@ -484,13 +527,140 @@ namespace MoonLauncher.ViewModels.Settings
             SelectLightThemeCommand = new RelayCommand(() => SetTheme(ThemeTokens.ThemeLightValue), null);
             SelectDarkThemeCommand = new RelayCommand(() => SetTheme(ThemeTokens.ThemeDarkValue), null);
             ResetAppearanceCommand = new RelayCommand(ResetAppearance, null);
+            if (_avatarService != null && _imageDecoder != null)
+            {
+                Task load = LoadAccountAvatarAsync();
+            }
         }
 
         private void OnAccountsChanged()
         {
+            RunOnUi(RefreshAccountCard);
+        }
+
+        private void RefreshAccountCard()
+        {
             RaisePropertyChanged("AccountName");
             RaisePropertyChanged("AccountTypeLabel");
             RaisePropertyChanged("HasAccount");
+            RaisePropertyChanged("HasCustomAvatar");
+            if (ChangeAccountAvatarCommand != null)
+            {
+                ChangeAccountAvatarCommand.RaiseCanExecuteChanged();
+                ResetAccountAvatarCommand.RaiseCanExecuteChanged();
+            }
+
+            if (_avatarService != null && _imageDecoder != null)
+            {
+                Task load = LoadAccountAvatarAsync();
+            }
+            else
+            {
+                AccountAvatar = null;
+            }
+        }
+
+        private void OnAvatarChanged(IAccount account)
+        {
+            RunOnUi(() =>
+            {
+                IAccount selected = _accountService == null ? null : _accountService.SelectedAccount;
+                if (account == null || selected == null || !string.Equals(account.Id, selected.Id, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                RaisePropertyChanged("HasCustomAvatar");
+                ResetAccountAvatarCommand.RaiseCanExecuteChanged();
+                Task load = LoadAccountAvatarAsync();
+            });
+        }
+
+        public async Task ChangeAccountAvatarAsync()
+        {
+            IAccount account = _accountService == null ? null : _accountService.SelectedAccount;
+            if (account == null || _filePicker == null || _avatarService == null || _imageDecoder == null)
+            {
+                return;
+            }
+
+            string path = await _filePicker.PickFileAsync(L.Versions.IconFileFilter).ConfigureAwait(true);
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try
+            {
+                byte[] source = _avatarService.ReadCustomAvatar(path);
+                byte[] avatar = await _imageDecoder.DecodeAsync(source, 256).ConfigureAwait(true);
+                if (avatar == null || avatar.Length == 0)
+                {
+                    NotifyAvatar(L.AccountsUi.AvatarInvalid);
+                    return;
+                }
+
+                _avatarService.SaveCustomAvatar(account, avatar);
+                NotifyAvatar(L.AccountsUi.AvatarUpdated);
+            }
+            catch (Exception)
+            {
+                NotifyAvatar(L.AccountsUi.AvatarUpdateFailed);
+            }
+        }
+
+        private void ResetAccountAvatar()
+        {
+            IAccount account = _accountService == null ? null : _accountService.SelectedAccount;
+            if (account == null || _avatarService == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _avatarService.ResetCustomAvatar(account);
+                NotifyAvatar(L.AccountsUi.AvatarReset);
+            }
+            catch (Exception)
+            {
+                NotifyAvatar(L.AccountsUi.AvatarUpdateFailed);
+            }
+        }
+
+        private async Task LoadAccountAvatarAsync()
+        {
+            int sequence = ++_avatarLoadSequence;
+            IAccount account = _accountService == null ? null : _accountService.SelectedAccount;
+            if (account == null)
+            {
+                AccountAvatar = null;
+                return;
+            }
+
+            try
+            {
+                byte[] avatar = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, account).ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    if (sequence == _avatarLoadSequence)
+                    {
+                        AccountAvatar = avatar;
+                    }
+                });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void NotifyAvatar(string message)
+        {
+            var handler = ToastRequested;
+            if (handler != null)
+            {
+                handler(message);
+            }
         }
 
         private void SetMotion(string mode)
@@ -550,7 +720,7 @@ namespace MoonLauncher.ViewModels.Settings
                 "HeadTitle", "HeadSubtitle", "AccountNone", "MemoryText", "JavaRuntimeItems", "SaveHint", "SaveDone", "CommonTitle", "CommonSubtitle", "AdvancedTitle", "AdvancedSubtitle",
                 "BackToMore", "BasicLaunchTitle", "IsolationHint", "AfterLaunchHint", "AutoMemoryHint",
                 "WindowSizeLabel", "WindowSizeHint", "WindowTitleHint", "WindowTitleNote", "GameSourceHint",
-                "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead",
+                "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead", "ChangeAvatarLabel", "ResetAvatarLabel", "AccountTypeLabel",
                 "AppearanceLead", "ThemeLabel", "ThemeLight", "ThemeDark", "MotionLabel", "MotionHint", "MotionFull", "MotionReduced", "GlowLabel",
                 "GlowHint", "BlurLabel", "BlurHint", "AppearanceReset", "UpdateStatusLabel",
                 "UpdateAutoCheckHint", "JavaLead", "JavaGlobalHint", "JavaBits64", "JavaSourceScan",

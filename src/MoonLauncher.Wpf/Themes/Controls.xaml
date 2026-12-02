@@ -13,6 +13,7 @@
     <conv:BytesToImageConverter x:Key="BytesToImageConverter" />
     <conv:EqualityConverter x:Key="EqualityConverter" />
     <conv:IconKeyConverter x:Key="IconKeyConverter" />
+    <conv:VersionIconAssetConverter x:Key="VersionIconAssetConverter" />
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
     <Thickness x:Key="Thickness.Page"

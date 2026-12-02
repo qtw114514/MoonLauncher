@@ -109,6 +109,32 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public async Task CustomAvatarPersistsAndNetworkRefreshDoesNotOverwriteIt()
+        {
+            var account = new MicrosoftAccount { Id = "account-1", UserName = "Notch", Uuid = Uuid };
+            var other = new MicrosoftAccount { Id = "account-2", UserName = "Alex", Uuid = Uuid };
+            var fake = new FakeHttpClient();
+            byte[] custom = { 20, 21, 22 };
+            byte[] network = { 30, 31, 32 };
+            fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            fake.Blobs[SkinUrl] = network;
+            var service = new AvatarService(fake, _dir);
+            IAccount changedAccount = null;
+            service.Changed += changed => changedAccount = changed;
+
+            service.SaveCustomAvatar(account, custom);
+            await service.GetAvatarAsync(account, CancellationToken.None);
+
+            Assert.Same(account, changedAccount);
+            Assert.Equal(custom, new AvatarService(new FakeHttpClient(), _dir).GetCustomAvatar(account));
+            Assert.Null(service.GetCustomAvatar(other));
+
+            service.ResetCustomAvatar(account);
+
+            Assert.Null(service.GetCustomAvatar(account));
+        }
+
+        [Fact]
         public async Task CancellationIsNotSwallowed()
         {
             var service = new AvatarService(new FakeHttpClient(), _dir);

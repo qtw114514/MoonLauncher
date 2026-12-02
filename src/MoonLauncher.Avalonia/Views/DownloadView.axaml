@@ -122,7 +122,14 @@
                       <Border Classes="dl-game">
                         <Grid ColumnDefinitions="38,*,Auto">
                           <Border Classes="dl-game-badge">
-                            <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" />
+                            <Panel>
+                              <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                                    IsVisible="{Binding HasVectorIcon}" />
+                              <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                     IsVisible="{Binding HasDefaultIcon}" Width="30" Height="30" Stretch="Uniform" />
+                              <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                                     IsVisible="{Binding HasIcon}" Width="30" Height="30" Stretch="UniformToFill" />
+                            </Panel>
                           </Border>
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="11,0,0,0">
                             <TextBlock Classes="dl-game-name" Text="{Binding Id}" />

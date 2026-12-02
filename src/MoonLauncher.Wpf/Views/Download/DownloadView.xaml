@@ -63,9 +63,18 @@
                                         <ColumnDefinition Width="40" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
-                                        <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Width="22" Height="22"
-                                              Stroke="{DynamicResource Brush.Accent}"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Grid>
+                                            <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Width="22" Height="22"
+                                                  Stroke="{DynamicResource Brush.Accent}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Visibility="{Binding HasVectorIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                                   Visibility="{Binding HasDefaultIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                   Width="30" Height="30" Stretch="Uniform" />
+                                            <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                                   Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                   Width="30" Height="30" Stretch="UniformToFill" />
+                                        </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Id}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
@@ -114,8 +123,31 @@
             </Border>
             <Border Grid.Row="4" Style="{DynamicResource Style.Card}" Padding="12" Margin="0,10,0,0">
                 <Grid>
-                    <ComboBox ItemsSource="{Binding Installed}" DisplayMemberPath="Id" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" Width="280"
-                              HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding Installed}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}" Width="280"
+                              HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="26" Height="26" Margin="0,0,8,0">
+                                        <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Width="20" Height="20"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Visibility="{Binding HasVectorIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                               Visibility="{Binding HasDefaultIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                               Stretch="Uniform" />
+                                        <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                               Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                               Stretch="UniformToFill" />
+                                    </Grid>
+                                    <TextBlock Grid.Column="1" Text="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="{Binding OpenFolderLabel}" Command="{Binding OpenFolderCommand}" />
                         <Button Content="{Binding DeleteLabel}" Command="{Binding DeleteVersionCommand}" Style="{DynamicResource DangerButton}" />

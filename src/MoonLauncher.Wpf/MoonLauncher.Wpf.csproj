@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Resource Include="Assets/Skins/*.png" />
+    <Resource Include="Assets/Versions/*.png" />
   </ItemGroup>
 
   <ItemGroup>

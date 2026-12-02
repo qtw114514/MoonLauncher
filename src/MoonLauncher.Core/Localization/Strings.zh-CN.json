@@ -404,7 +404,13 @@
     "changeSkin": "更换皮肤",
     "skinSteve": "Steve（经典）",
     "skinAlex": "Alex（纤细）",
-    "skinUpdated": "皮肤已更换"
+    "skinUpdated": "皮肤已更换",
+    "changeAvatar": "自定义头像",
+    "resetAvatar": "恢复默认头像",
+    "avatarUpdated": "头像已更新",
+    "avatarReset": "已恢复默认头像",
+    "avatarInvalid": "不是有效的 PNG 或 JPEG 图片",
+    "avatarUpdateFailed": "头像保存失败，请检查文件和目录权限"
   },
   "content": {
     "search": {
@@ -602,6 +608,7 @@
       "launchCancelled": "已取消启动",
       "exportScript": "导出启动脚本",
       "noVersion": "还没有安装任何游戏版本，请先到「下载」页安装",
+      "downloadVersion": "下载一个版本",
       "noAccount": "还没有可用的账户，请先在账户管理里添加",
       "exportDone": "启动脚本已导出到：{0}",
       "killGame": "结束游戏",
@@ -837,11 +844,17 @@
       "history": "历史"
     },
     "format": {
+      "bytes": "{0:0} B",
+      "byteTransfer": "{0} / {1}",
       "bytesPerSecond": "{0} B/s",
+      "gigabytes": "{0:0.0} GB",
       "gigabytesPerSecond": "{0} GB/s",
+      "kilobytes": "{0:0.0} KB",
       "kilobytesPerSecond": "{0} KB/s",
+      "megabytes": "{0:0.0} MB",
       "megabytesPerSecond": "{0} MB/s",
-      "progress": "{0:0.00}%"
+      "progress": "{0:0.00}%",
+      "source": "来源：{0}"
     },
     "status": {
       "cancelled": "已取消",
@@ -853,7 +866,9 @@
     },
     "title": "任务",
     "installGameFormat": "安装 Minecraft {0}",
-    "installContentFormat": "安装 {0}"
+    "installContentFormat": "安装 {0}",
+    "installJavaFormat": "安装 Java {0}",
+    "updateLauncherFormat": "更新启动器到 {0}"
   },
   "multiplayer": {
     "authenticationRequired": "需要先登录账户才能使用联机",

@@ -20,6 +20,10 @@ namespace MoonLauncher.ViewModels.Game
         public byte[] Icon { get; private set; }
 
         public bool HasIcon { get { return Icon != null && Icon.Length > 0; } }
+        public string IconKey { get { return LoaderIcons.KeyFor(Loader); } }
+        public string IconAsset { get { return LoaderIcons.AssetFor(Loader); } }
+        public bool HasDefaultIcon { get { return !HasIcon && IconAsset != null; } }
+        public bool HasVectorIcon { get { return !HasIcon && IconAsset == null; } }
         public bool IsCurrent { get { return _isCurrent; } }
 
         public string Id { get { return Version.Id; } }

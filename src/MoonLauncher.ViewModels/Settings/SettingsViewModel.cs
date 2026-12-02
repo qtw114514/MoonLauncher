@@ -4,6 +4,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
@@ -19,6 +20,7 @@ namespace MoonLauncher.ViewModels.Settings
         private readonly IShellService _shell;
         private readonly IFilePickerService _filePicker;
         private readonly IUpdateFacade _updates;
+        private readonly ITaskService _tasks;
         private readonly IJavaSettingsFacade _java;
         private readonly INavigationService _navigation;
         private readonly IList<string> _languages;
@@ -47,7 +49,10 @@ namespace MoonLauncher.ViewModels.Settings
             IUpdateFacade updates,
             IJavaSettingsFacade java,
             INavigationService navigation = null,
-            AccountService accounts = null)
+            AccountService accounts = null,
+            IAvatarService avatarService = null,
+            IImageDecoder imageDecoder = null,
+            ITaskService tasks = null)
             : base(dispatcher)
         {
             if (settings == null)
@@ -64,6 +69,7 @@ namespace MoonLauncher.ViewModels.Settings
             _shell = shell;
             _filePicker = filePicker;
             _updates = updates;
+            _tasks = tasks;
             _java = java;
             _navigation = navigation;
 
@@ -76,7 +82,7 @@ namespace MoonLauncher.ViewModels.Settings
             };
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
-            _downloadThreads = settings.GetInt("download.threads", 32);
+            _downloadThreads = Math.Max(1, Math.Min(16, settings.GetInt("download.threads", 8)));
             _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
@@ -85,10 +91,16 @@ namespace MoonLauncher.ViewModels.Settings
             _windowWidth = settings.GetInt("launch.windowWidth", 1280);
             _windowHeight = settings.GetInt("launch.windowHeight", 720);
 
-            InitializeUiSettings(accounts);
+            InitializeUiSettings(accounts, avatarService, imageDecoder);
             InitializeExtendedSettings();
             OpenWebsiteCommand = new RelayCommand(() => _shell.OpenUrl(WebsiteUrl), null);
             ManageAccountsCommand = new RelayCommand(() => _navigation?.NavigateTo(PageKeys.Accounts), () => _navigation != null);
+            ChangeAccountAvatarCommand = new AsyncRelayCommand(
+                ChangeAccountAvatarAsync,
+                () => HasAccount && _filePicker != null && _avatarService != null && _imageDecoder != null);
+            ResetAccountAvatarCommand = new RelayCommand(
+                ResetAccountAvatar,
+                () => HasAccount && HasCustomAvatar);
             OpenMirrorDialogCommand = new RelayCommand(OpenMirrorDialog, null);
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
@@ -98,6 +110,8 @@ namespace MoonLauncher.ViewModels.Settings
         public RelayCommand OpenWebsiteCommand { get; private set; }
 
         public RelayCommand ManageAccountsCommand { get; private set; }
+        public AsyncRelayCommand ChangeAccountAvatarCommand { get; private set; }
+        public RelayCommand ResetAccountAvatarCommand { get; private set; }
         public RelayCommand OpenMirrorDialogCommand { get; private set; }
         public RelayCommand CloseMirrorDialogCommand { get; private set; }
         public RelayCommand ConfirmMirrorCommand { get; private set; }
@@ -220,14 +234,15 @@ namespace MoonLauncher.ViewModels.Settings
             get { return _downloadThreads; }
             set
             {
-                if (_downloadThreads == value)
+                int clamped = Math.Max(1, Math.Min(16, value));
+                if (_downloadThreads == clamped)
                 {
                     return;
                 }
 
-                _downloadThreads = value;
+                _downloadThreads = clamped;
                 RaisePropertyChanged("DownloadThreads");
-                _settings.Set("download.threads", value);
+                _settings.Set("download.threads", clamped);
             }
         }
 

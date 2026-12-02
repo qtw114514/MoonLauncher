@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.ViewModels.Ui;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
@@ -20,6 +21,9 @@ namespace MoonLauncher.ViewModels.Game
         private const int DefaultMemoryMb = 4096;
         private const int DefaultWindowWidth = 1280;
         private const int DefaultWindowHeight = 720;
+        private const int GameLogCharacterLimit = 131072;
+        private const int PendingGameLogCharacterBudget = 131072;
+        private const int InstanceIconMaxWidth = 128;
 
         private readonly GameRepo _repo;
         private readonly InstanceIconStore _iconStore;
@@ -27,6 +31,7 @@ namespace MoonLauncher.ViewModels.Game
         private readonly MicrosoftAuth _microsoftAuth;
         private readonly LaunchService _launcher;
         private readonly JavaManager _java;
+        private readonly ITaskService _tasks;
         private readonly CrashAnalyzer _crashAnalyzer;
         private readonly CoreSettings _settings;
         private readonly IDialogService _dialogs;
@@ -41,6 +46,7 @@ namespace MoonLauncher.ViewModels.Game
         private IList<InstalledVersion> _versions = new List<InstalledVersion>();
         private IList<HomeVersionItem> _filteredVersions = new List<HomeVersionItem>();
         private InstalledVersion _selectedVersion;
+        private byte[] _selectedVersionIcon;
         private IList<HomeAccountItem> _accountsList = new List<HomeAccountItem>();
         private IAccount _selectedAccount;
         private bool _isLaunching;
@@ -58,6 +64,8 @@ namespace MoonLauncher.ViewModels.Game
         private InstalledVersion _instanceVersion;
         private readonly object _logSync = new object();
         private readonly List<string> _pendingLogLines = new List<string>();
+        private readonly TailTextBuffer _gameLogBuffer = new TailTextBuffer(GameLogCharacterLimit);
+        private int _pendingLogCharacters;
         private bool _logFlushScheduled;
 
         public HomeViewModel(
@@ -75,7 +83,8 @@ namespace MoonLauncher.ViewModels.Game
             INavigationService navigation = null,
             IInstallService installService = null,
             IAvatarService avatarService = null,
-            IImageDecoder imageDecoder = null)
+            IImageDecoder imageDecoder = null,
+            ITaskService tasks = null)
             : base(dispatcher)
         {
             if (repo == null)
@@ -119,6 +128,7 @@ namespace MoonLauncher.ViewModels.Game
             _microsoftAuth = microsoftAuth;
             _launcher = launcher;
             _java = java;
+            _tasks = tasks;
             _crashAnalyzer = crashAnalyzer ?? new CrashAnalyzer();
             _settings = settings;
             _dialogs = dialogs;
@@ -144,6 +154,7 @@ namespace MoonLauncher.ViewModels.Game
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
             ToggleVersionMenuCommand = new RelayCommand(() => IsVersionMenuOpen = !IsVersionMenuOpen, null);
+            OpenCurrentVersionCommand = new RelayCommand(OpenCurrentVersion, null);
             SelectAccountCommand = new RelayCommand(SelectAccount, null);
             OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
             OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
@@ -158,6 +169,10 @@ namespace MoonLauncher.ViewModels.Game
             RefreshInstalledVersions();
             RefreshAccounts();
             _accounts.Store.Changed += OnAccountsChanged;
+            if (_avatarService != null)
+            {
+                _avatarService.Changed += OnAvatarChanged;
+            }
         }
 
         public AsyncRelayCommand LaunchCommand { get; private set; }
@@ -187,6 +202,8 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand ToggleAccountMenuCommand { get; private set; }
 
         public RelayCommand ToggleVersionMenuCommand { get; private set; }
+
+        public RelayCommand OpenCurrentVersionCommand { get; private set; }
 
         public RelayCommand SelectAccountCommand { get; private set; }
 
@@ -304,11 +321,14 @@ namespace MoonLauncher.ViewModels.Game
         public string CurrentVersionLabel { get { return L.Ui.HomeCurrentVersion; } }
         public string CurrentVersionMarkLabel { get { return L.Ui.HomeCurrent; } }
         public bool HasSelectedVersion { get { return SelectedVersion != null; } }
-        public string SelectedVersionName { get { return SelectedVersion == null ? HomeNoVersion : SelectedVersion.Id; } }
+        public string SelectedVersionName { get { return SelectedVersion == null ? L.Ui.HomeDownloadVersion : SelectedVersion.Id; } }
         public VersionLoader SelectedVersionLoader { get { return SelectedVersion == null ? VersionLoader.Vanilla : SelectedVersion.Loader; } }
         public string SelectedVersionLoaderLabel { get { return SelectedVersion == null ? string.Empty : LoaderLabel(SelectedVersion.Loader); } }
-        public byte[] SelectedVersionIcon { get { return SelectedVersion == null ? null : _iconStore.ReadIcon(SelectedVersion.Id); } }
-        public bool HasSelectedVersionIcon { get { return SelectedVersionIcon != null && SelectedVersionIcon.Length > 0; } }
+        public byte[] SelectedVersionIcon { get { return _selectedVersionIcon; } }
+        public bool HasSelectedVersionIcon { get { return _selectedVersionIcon != null && _selectedVersionIcon.Length > 0; } }
+        public string SelectedVersionIconAsset { get { return LoaderIcons.AssetFor(SelectedVersionLoader); } }
+        public bool HasSelectedDefaultVersionIcon { get { return !HasSelectedVersionIcon && SelectedVersionIconAsset != null; } }
+        public bool HasSelectedVectorVersionIcon { get { return !HasSelectedVersionIcon && SelectedVersionIconAsset == null; } }
 
         public string VersionSearchHint
         {
@@ -523,6 +543,7 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _selectedVersion = value;
+                _selectedVersionIcon = value == null ? null : _iconStore.ReadIcon(value.Id);
                 RaiseSelectedVersionChanged();
                 UpdateVersionCurrentFlags();
                 if (_settings != null)
@@ -776,6 +797,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("VersionLabel");
             RaisePropertyChanged("AccountLabel");
             RaisePropertyChanged("MemoryLabel");
+            RaisePropertyChanged("HomeNoVersion");
             RaisePropertyChanged("SelectedAccountTypeLabel");
             RaisePropertyChanged("SelectedAccountName");
             RaisePropertyChanged("CurrentVersionLabel");
@@ -828,7 +850,31 @@ namespace MoonLauncher.ViewModels.Game
 
             try
             {
-                _iconStore.SetIcon(version.Id, path);
+                if (_imageDecoder == null)
+                {
+                    _iconStore.SetIcon(version.Id, path);
+                }
+                else
+                {
+                    byte[] source = _iconStore.ReadSource(path);
+                    byte[] png;
+                    try
+                    {
+                        png = await _imageDecoder.DecodeAsync(source, InstanceIconMaxWidth).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new System.IO.InvalidDataException("icon decode failed", ex);
+                    }
+
+                    if (png == null || png.Length == 0)
+                    {
+                        throw new System.IO.InvalidDataException("icon decode failed");
+                    }
+
+                    _iconStore.SetIcon(version.Id, png);
+                }
+
                 RefreshInstalledVersions();
                 Notify(L.Versions.IconUpdated);
             }
@@ -998,6 +1044,7 @@ namespace MoonLauncher.ViewModels.Game
                 _selectedVersion = versions[0];
             }
 
+            _selectedVersionIcon = _selectedVersion == null ? null : _iconStore.ReadIcon(_selectedVersion.Id);
             RaiseSelectedVersionChanged();
             ApplyVersionFilter();
         }
@@ -1012,6 +1059,9 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("SelectedVersionLoaderLabel");
             RaisePropertyChanged("SelectedVersionIcon");
             RaisePropertyChanged("HasSelectedVersionIcon");
+            RaisePropertyChanged("SelectedVersionIconAsset");
+            RaisePropertyChanged("HasSelectedDefaultVersionIcon");
+            RaisePropertyChanged("HasSelectedVectorVersionIcon");
         }
 
         private void UpdateVersionCurrentFlags()
@@ -1031,7 +1081,10 @@ namespace MoonLauncher.ViewModels.Game
             {
                 if (term.Length == 0 || Versions[i].Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    rows.Add(new HomeVersionItem(this, Versions[i], _iconStore.ReadIcon(Versions[i].Id)));
+                    bool selected = SelectedVersion != null
+                        && string.Equals(Versions[i].Id, SelectedVersion.Id, StringComparison.Ordinal);
+                    byte[] icon = selected ? _selectedVersionIcon : _iconStore.ReadIcon(Versions[i].Id);
+                    rows.Add(new HomeVersionItem(this, Versions[i], icon));
                 }
             }
 
@@ -1155,6 +1208,32 @@ namespace MoonLauncher.ViewModels.Game
             _dispatcher.Post(RefreshAccounts);
         }
 
+        private void OnAvatarChanged(IAccount account)
+        {
+            _dispatcher.Post(() =>
+            {
+                for (int i = 0; i < _accountsList.Count; i++)
+                {
+                    if (account != null && string.Equals(_accountsList[i].Account.Id, account.Id, StringComparison.Ordinal))
+                    {
+                        Task load = LoadAvatarAsync(_accountsList[i]);
+                    }
+                }
+            });
+        }
+
+        private void OpenCurrentVersion()
+        {
+            if (SelectedVersion == null)
+            {
+                IsVersionMenuOpen = false;
+                NavigateTo(PageKeys.Download);
+                return;
+            }
+
+            IsVersionMenuOpen = !IsVersionMenuOpen;
+        }
+
         private void NavigateTo(string pageKey)
         {
             IsAccountMenuOpen = false;
@@ -1195,7 +1274,7 @@ namespace MoonLauncher.ViewModels.Game
         {
             lock (_logSync)
             {
-                _pendingLogLines.Add(line);
+                EnqueuePendingLogLine(line ?? string.Empty);
                 if (_logFlushScheduled)
                 {
                     return;
@@ -1205,6 +1284,29 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             Task.Delay(100).ContinueWith(_ => _dispatcher.Post(FlushGameLog));
+        }
+
+        private void EnqueuePendingLogLine(string line)
+        {
+            if (_pendingLogLines.Count > 0)
+            {
+                _pendingLogCharacters += Environment.NewLine.Length;
+            }
+
+            _pendingLogLines.Add(line);
+            _pendingLogCharacters += line.Length;
+            while (_pendingLogCharacters > PendingGameLogCharacterBudget && _pendingLogLines.Count > 1)
+            {
+                _pendingLogCharacters -= _pendingLogLines[0].Length + Environment.NewLine.Length;
+                _pendingLogLines.RemoveAt(0);
+            }
+
+            if (_pendingLogCharacters > PendingGameLogCharacterBudget)
+            {
+                int excess = _pendingLogCharacters - PendingGameLogCharacterBudget;
+                _pendingLogLines[0] = _pendingLogLines[0].Substring(excess);
+                _pendingLogCharacters = PendingGameLogCharacterBudget;
+            }
         }
 
         private void FlushGameLog()
@@ -1220,26 +1322,15 @@ namespace MoonLauncher.ViewModels.Game
 
                 lines = _pendingLogLines.ToArray();
                 _pendingLogLines.Clear();
+                _pendingLogCharacters = 0;
             }
 
-            var builder = new StringBuilder(GameLog);
             for (int i = 0; i < lines.Length; i++)
             {
-                if (builder.Length > 0)
-                {
-                    builder.Append(Environment.NewLine);
-                }
-
-                builder.Append(lines[i]);
+                _gameLogBuffer.AppendLine(lines[i]);
             }
 
-            string next = builder.ToString();
-            if (next.Length > 262144)
-            {
-                next = next.Substring(next.Length - 131072);
-            }
-
-            GameLog = next;
+            GameLog = _gameLogBuffer.Snapshot();
         }
 
         private void ClearGameLog()
@@ -1247,6 +1338,8 @@ namespace MoonLauncher.ViewModels.Game
             lock (_logSync)
             {
                 _pendingLogLines.Clear();
+                _pendingLogCharacters = 0;
+                _gameLogBuffer.Clear();
             }
 
             GameLog = string.Empty;
@@ -1269,6 +1362,93 @@ namespace MoonLauncher.ViewModels.Game
             return L.Launch.StartFailed;
         }
 
+        private async Task<string> ResolveJavaAsync(VersionInfo info, CancellationToken cancellationToken)
+        {
+            if (_tasks == null)
+            {
+                return await _java.ResolveAsync(info, new LaunchStageProgress(this), cancellationToken).ConfigureAwait(false);
+            }
+
+            var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskWorkContext taskContext = null;
+            var stageProgress = new Progress<string>(stage =>
+            {
+                if (taskContext != null)
+                {
+                    taskContext.ReportDetail(stage);
+                }
+
+                _dispatcher.Post(() => StatusText = stage);
+            });
+            var downloadProgress = new Progress<DownloadProgress>(p =>
+            {
+                if (taskContext != null)
+                {
+                    double percent = p.TotalBytes > 0 ? p.ReceivedBytes * 100.0 / p.TotalBytes : 0;
+                    taskContext.ReportProgress(
+                        percent,
+                        p.SpeedBytesPerSecond,
+                        L.Game.JavaStageDownload,
+                        p.ReceivedBytes,
+                        p.TotalBytes,
+                        p.SourceName);
+                }
+            });
+            string taskId = _tasks.Start(string.Format(L.Tasks.InstallJavaFormat, info.JavaMajor), async context =>
+            {
+                taskContext = context;
+                try
+                {
+                    using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.CancellationToken))
+                    {
+                        string java = await _java.ResolveAsync(info, stageProgress, linked.Token, downloadProgress, context.Checkpoint).ConfigureAwait(false);
+                        completion.TrySetResult(java);
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || context.CancellationToken.IsCancellationRequested)
+                {
+                    completion.TrySetCanceled();
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                    throw;
+                }
+            }, L.Game.JavaStageIndex, false);
+            EventHandler taskEnded = null;
+            taskEnded = (sender, args) =>
+            {
+                TaskSnapshot snapshot = null;
+                foreach (TaskSnapshot item in _tasks.GetTasks())
+                {
+                    if (item.Id == taskId)
+                    {
+                        snapshot = item;
+                        break;
+                    }
+                }
+
+                if (snapshot == null || !snapshot.IsActive)
+                {
+                    completion.TrySetCanceled();
+                }
+            };
+            _tasks.Changed += taskEnded;
+            try
+            {
+                using (cancellationToken.Register(() => _tasks.Cancel(taskId)))
+                {
+                    taskEnded(this, EventArgs.Empty);
+                    return await completion.Task.ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _tasks.Changed -= taskEnded;
+            }
+        }
+
         private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken)
         {
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
@@ -1276,7 +1456,7 @@ namespace MoonLauncher.ViewModels.Game
             IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: account session opened");
             MoonLauncher.Core.Logging.Log.Info("launch: resolving Java");
-            string java = await _java.ResolveAsync(info, new LaunchStageProgress(this), cancellationToken).ConfigureAwait(false);
+            string java = await ResolveJavaAsync(info, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: Java resolved");
             MoonLauncher.Core.Logging.Log.Info("launch: building launch options");
             var options = new LaunchOptions

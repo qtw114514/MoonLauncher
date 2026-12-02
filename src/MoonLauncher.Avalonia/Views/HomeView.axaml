@@ -31,13 +31,15 @@
         </Grid>
       </Border>
 
-      <Button Grid.Row="2" Classes="current-version" Command="{Binding ToggleVersionMenuCommand}">
+      <Button Grid.Row="2" Classes="current-version" Command="{Binding OpenCurrentVersionCommand}">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Border Classes="current-version-icon" Background="{Binding SelectedVersionLoader, Converter={StaticResource LoaderBrushConverter}}"
                   ClipToBounds="True">
             <Panel>
               <Path Classes="ver-icon-path" Data="{Binding SelectedVersionLoader, Converter={StaticResource IconKeyConverter}}"
-                    IsVisible="{Binding HasSelectedVersionIcon, Converter={StaticResource BoolNotConverter}}" />
+                    IsVisible="{Binding HasSelectedVectorVersionIcon}" />
+              <Image Source="{Binding SelectedVersionIconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                     IsVisible="{Binding HasSelectedDefaultVersionIcon}" Stretch="Uniform" />
               <Image Source="{Binding SelectedVersionIcon, Converter={StaticResource BytesToBitmapConverter}}"
                      IsVisible="{Binding HasSelectedVersionIcon}" Stretch="UniformToFill" />
             </Panel>
@@ -90,7 +92,9 @@
                   <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
                     <Panel>
                       <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
-                            IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
+                            IsVisible="{Binding HasVectorIcon}" />
+                      <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                             IsVisible="{Binding HasDefaultIcon}" Stretch="Uniform" />
                       <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
                              IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
                     </Panel>
@@ -236,8 +240,10 @@
               <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
                 <Panel>
                   <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
-                        IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
-                  <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                        IsVisible="{Binding HasVectorIcon}" />
+                  <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                             IsVisible="{Binding HasDefaultIcon}" Stretch="Uniform" />
+                      <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
                          IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
                 </Panel>
               </Border>

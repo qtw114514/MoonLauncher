@@ -223,6 +223,12 @@ namespace MoonLauncher.Core.Localization
             public static string SkinSteve { get { return Localizer.Get(_culture, "accountsUi.skinSteve"); } }
             public static string SkinAlex { get { return Localizer.Get(_culture, "accountsUi.skinAlex"); } }
             public static string SkinUpdated { get { return Localizer.Get(_culture, "accountsUi.skinUpdated"); } }
+            public static string ChangeAvatar { get { return Localizer.Get(_culture, "accountsUi.changeAvatar"); } }
+            public static string ResetAvatar { get { return Localizer.Get(_culture, "accountsUi.resetAvatar"); } }
+            public static string AvatarUpdated { get { return Localizer.Get(_culture, "accountsUi.avatarUpdated"); } }
+            public static string AvatarReset { get { return Localizer.Get(_culture, "accountsUi.avatarReset"); } }
+            public static string AvatarInvalid { get { return Localizer.Get(_culture, "accountsUi.avatarInvalid"); } }
+            public static string AvatarUpdateFailed { get { return Localizer.Get(_culture, "accountsUi.avatarUpdateFailed"); } }
         }
     }
 }
