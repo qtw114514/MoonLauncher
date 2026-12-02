@@ -57,6 +57,32 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task ParallelServicesSerializeSameTargetAndPreserveCommittedFile()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("mod");
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/mod.jar"] = bytes;
+            fake.FirstRangeStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            fake.FirstRangeRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstService = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+            var secondService = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+            ProjectFileEntry entry = Entry("mod.jar", bytes, ContentTestFiles.Sha1Hex(bytes));
+
+            Task<string> first = firstService.InstallAsync(entry, ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, CancellationToken.None);
+            await fake.FirstRangeStarted.Task;
+            Task<string> second = secondService.InstallAsync(entry, ContentProjectType.Mod, "v2", VersionLoader.Vanilla, null, null, CancellationToken.None);
+            await Task.Delay(100);
+
+            Assert.False(second.IsCompleted);
+            Assert.Equal(1, fake.MaxActiveRanges);
+            fake.FirstRangeRelease.SetResult(true);
+            await first;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => second);
+
+            Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(_repo.GameDir, "mods", "mod.jar")));
+        }
+
+        [Fact]
         public async Task InstallsResourcePackInSharedDirectory()
         {
             byte[] bytes = Encoding.UTF8.GetBytes("resource");
@@ -213,6 +239,29 @@ namespace MoonLauncher.Tests.Content
             string mods = Path.Combine(_repo.GameDir, "mods");
             Assert.False(File.Exists(Path.Combine(mods, "mod.jar")));
             Assert.Empty(Directory.GetFiles(mods));
+        }
+
+        [Fact]
+        public async Task CancelledContentDownloadResumesSameTemporaryFileOnRetry()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("resume-content");
+            var http = new ResumeOnceHttpClient(bytes);
+            var service = new ContentDownloadService(_repo, http, new Downloader(http, null), null);
+            ProjectFileEntry entry = Entry("mod.jar", bytes, ContentTestFiles.Sha1Hex(bytes));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.InstallAsync(
+                entry, ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, http.Token));
+
+            string mods = Path.Combine(_repo.GameDir, "mods");
+            Assert.Single(Directory.GetFiles(mods, "*.mltmp"));
+
+            string installed = await service.InstallAsync(
+                entry, ContentProjectType.Mod, "v", VersionLoader.Vanilla, null, null, CancellationToken.None);
+
+            Assert.Equal(bytes, File.ReadAllBytes(installed));
+            Assert.Equal(new long[] { 0, 5 }, http.RangeFroms);
+            Assert.Empty(Directory.GetFiles(mods, "*.mltmp"));
+            Assert.Empty(Directory.GetFiles(mods, "*.download"));
         }
 
         [Fact]
@@ -476,6 +525,89 @@ namespace MoonLauncher.Tests.Content
             };
         }
 
+        private sealed class ResumeOnceHttpClient : IHttpClient
+        {
+            private readonly byte[] _bytes;
+            private readonly CancellationTokenSource _source = new CancellationTokenSource();
+            private bool _cancelled;
+
+            internal ResumeOnceHttpClient(byte[] bytes)
+            {
+                _bytes = bytes;
+            }
+
+            internal CancellationToken Token { get { return _source.Token; } }
+            internal readonly List<long> RangeFroms = new List<long>();
+
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                RangeFroms.Add(from);
+                if (!_cancelled)
+                {
+                    _cancelled = true;
+                    return Task.FromResult(new RangeStreamResult(
+                        new CancelAfterFirstReadStream(_bytes, 5, _source), 206, _bytes.LongLength, true, "application/octet-stream"));
+                }
+
+                var remaining = new byte[_bytes.LongLength - from];
+                Array.Copy(_bytes, from, remaining, 0, remaining.Length);
+                return Task.FromResult(new RangeStreamResult(
+                    new MemoryStream(remaining), 206, _bytes.LongLength, true, "application/octet-stream"));
+            }
+
+            public Task<JNode> GetJsonAsync(string url) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<string> GetStringAsync(string url) { throw new NotSupportedException(); }
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<byte[]> GetBytesAsync(string url) { throw new NotSupportedException(); }
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+        }
+
+        private sealed class CancelAfterFirstReadStream : Stream
+        {
+            private readonly byte[] _bytes;
+            private readonly int _count;
+            private readonly CancellationTokenSource _source;
+            private bool _read;
+
+            internal CancelAfterFirstReadStream(byte[] bytes, int count, CancellationTokenSource source)
+            {
+                _bytes = bytes;
+                _count = count;
+                _source = source;
+            }
+
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { return _bytes.LongLength; } }
+            public override long Position { get { return 0; } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+            public override int Read(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                if (_read)
+                {
+                    _source.Cancel();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                _read = true;
+                Array.Copy(_bytes, 0, buffer, offset, _count);
+                return Task.FromResult(_count);
+            }
+        }
+
         private sealed class CancelAfterDownloadHttpClient : IHttpClient
         {
             private readonly CancellationTokenSource _source = new CancellationTokenSource();
@@ -505,10 +637,15 @@ namespace MoonLauncher.Tests.Content
             }
 
             public Task<JNode> GetJsonAsync(string url) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<string> GetStringAsync(string url) { throw new NotSupportedException(); }
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<byte[]> GetBytesAsync(string url) { throw new NotSupportedException(); }
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { throw new NotSupportedException(); }
         }
     }

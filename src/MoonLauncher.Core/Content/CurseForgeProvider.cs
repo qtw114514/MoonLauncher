@@ -29,10 +29,23 @@ namespace MoonLauncher.Core.Content
         private readonly IHttpClient _http;
         private readonly Func<string> _apiKey;
         private readonly Func<bool> _mirrorEnabled;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
 
         public CurseForgeProvider(IHttpClient http, string apiKey, Func<bool> mirrorEnabled = null)
             : this(http, () => apiKey, mirrorEnabled)
         {
+        }
+
+        public CurseForgeProvider(IHttpClient http, string apiKey, MoonLauncher.Core.Settings.Settings settings)
+            : this(http, apiKey, () => settings != null && settings.GetBool("mirrors.mcim", true))
+        {
+            _settings = settings;
+        }
+
+        public CurseForgeProvider(IHttpClient http, Func<string> apiKey, MoonLauncher.Core.Settings.Settings settings)
+            : this(http, apiKey, () => settings != null && settings.GetBool("mirrors.mcim", true))
+        {
+            _settings = settings;
         }
 
         public CurseForgeProvider(IHttpClient http, Func<string> apiKey, Func<bool> mirrorEnabled = null)
@@ -50,6 +63,8 @@ namespace MoonLauncher.Core.Content
             _http = http;
             _apiKey = apiKey;
             _mirrorEnabled = mirrorEnabled;
+            var netHttp = http as NetHttpClient;
+            _settings = netHttp == null ? null : netHttp.Settings;
         }
 
         public ContentSource Source
@@ -279,59 +294,88 @@ namespace MoonLauncher.Core.Content
         private async Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
         {
             Dictionary<string, string> headers = TryKeyHeaders();
-            if (headers != null)
-            {
-                try
-                {
-                    return await _http.GetJsonAsync(ApiBase + path, headers).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception)
-                {
-                    if (!MirrorEnabled())
-                    {
-                        throw;
-                    }
-                }
-            }
-            else if (!MirrorEnabled())
+            if (headers == null && !MirrorEnabled())
             {
                 throw new InvalidOperationException(L.Content.CurseForge.KeyMissing);
             }
 
-            return await _http.GetJsonAsync(MirrorBase + path, null).ConfigureAwait(false);
+            Exception lastError = null;
+            foreach (string url in CandidateUrls(path, headers != null))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    Dictionary<string, string> requestHeaders = url.StartsWith(ApiBase, StringComparison.OrdinalIgnoreCase) ? headers : null;
+                    return await _http.GetJsonAsync(url, requestHeaders, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
+            }
+
+            throw lastError;
         }
 
         private async Task<JNode> PostJsonWithFallbackAsync(string path, JNode body, CancellationToken cancellationToken)
         {
             Dictionary<string, string> headers = TryKeyHeaders();
-            if (headers != null)
-            {
-                try
-                {
-                    return await _http.PostJsonAsync(ApiBase + path, body, headers).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception)
-                {
-                    if (!MirrorEnabled())
-                    {
-                        throw;
-                    }
-                }
-            }
-            else if (!MirrorEnabled())
+            if (headers == null && !MirrorEnabled())
             {
                 throw new InvalidOperationException(L.Content.CurseForge.KeyMissing);
             }
 
-            return await _http.PostJsonAsync(MirrorBase + path, body, null).ConfigureAwait(false);
+            Exception lastError = null;
+            foreach (string url in CandidateUrls(path, headers != null))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    Dictionary<string, string> requestHeaders = url.StartsWith(ApiBase, StringComparison.OrdinalIgnoreCase) ? headers : null;
+                    return await _http.PostJsonAsync(url, body, requestHeaders, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
+            }
+
+            throw lastError;
+        }
+
+        private IList<string> CandidateUrls(string path, bool officialAvailable)
+        {
+            var urls = new List<string>();
+            if (!MirrorEnabled())
+            {
+                urls.Add(ApiBase + path);
+                return urls;
+            }
+
+            bool officialFirst = _settings != null && string.Equals(
+                _settings.GetString("download.modSource", MirrorRules.ModeMirrorFirst),
+                MirrorRules.ModeOfficialFirst,
+                StringComparison.OrdinalIgnoreCase);
+            if (officialFirst && officialAvailable)
+            {
+                urls.Add(ApiBase + path);
+            }
+
+            urls.Add(MirrorBase + path);
+            if (!officialFirst && officialAvailable)
+            {
+                urls.Add(ApiBase + path);
+            }
+
+            return urls;
         }
 
         private Dictionary<string, string> TryKeyHeaders()
@@ -350,7 +394,11 @@ namespace MoonLauncher.Core.Content
 
         private bool MirrorEnabled()
         {
-            return _mirrorEnabled != null && _mirrorEnabled();
+            bool officialOnly = _settings != null && string.Equals(
+                _settings.GetString("download.modSource", MirrorRules.ModeMirrorFirst),
+                MirrorRules.ModeOfficialOnly,
+                StringComparison.OrdinalIgnoreCase);
+            return !officialOnly && _mirrorEnabled != null && _mirrorEnabled();
         }
 
         private static void FillDetails(ProjectDetails details, JNode mod)

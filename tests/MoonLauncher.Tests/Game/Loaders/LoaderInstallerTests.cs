@@ -802,14 +802,36 @@ namespace MoonLauncher.Tests.Game.Loaders
                 return _inner.GetJsonAsync(url);
             }
 
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
+            {
+                return _inner.GetJsonAsync(url, cancellationToken);
+            }
+
             public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
             {
                 return _inner.GetJsonAsync(url, headers);
             }
 
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                return _inner.GetJsonAsync(url, headers, cancellationToken);
+            }
+
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+            {
+                return string.Equals(url, _failUrl, StringComparison.OrdinalIgnoreCase)
+                    ? Task.FromException<string>(new HttpStatusException(500, url, "boom"))
+                    : _inner.GetStringAsync(url, cancellationToken);
+            }
+
             public Task<byte[]> GetBytesAsync(string url)
             {
                 return _inner.GetBytesAsync(url);
+            }
+
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+            {
+                return _inner.GetBytesAsync(url, cancellationToken);
             }
 
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
@@ -820,6 +842,11 @@ namespace MoonLauncher.Tests.Game.Loaders
             public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers)
             {
                 return _inner.PostJsonAsync(url, body, headers);
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                return _inner.PostJsonAsync(url, body, headers, cancellationToken);
             }
 
             public Task<MoonLauncher.Core.Json.JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
@@ -882,6 +909,71 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task NeoForgeOfficialOnlySkipsDedicatedMirrorApi()
+        {
+            string officialUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
+            _http.Texts[officialUrl] = "<?xml version=\"1.0\"?><metadata><versioning><versions><version>21.1.5</version></versions></versioning></metadata>";
+            _http.Texts["https://bmclapi2.bangbang93.com/neoforge/list/1.21.1"] = "[\"21.1.6\"]";
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "neoforge-official-only.json"));
+            settings.Set("download.gameSource", "officialOnly");
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings);
+
+            Assert.Equal(new List<string> { "21.1.5" }, await installer.ListVersionsAsync(
+                VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
+            Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf("/neoforge/list/", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        [Fact]
+        public async Task FabricOfficialOnlyUsesOfficialMetadata()
+        {
+            string officialUrl = "https://meta.fabricmc.net/v2/versions/loader/" + McVersion;
+            string mirrorUrl = "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/" + McVersion;
+            _http.Texts[officialUrl] = "[{\"loader\":{\"version\":\"0.16.0\"}}]";
+            _http.Texts[mirrorUrl] = "[{\"loader\":{\"version\":\"0.15.0\"}}]";
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "official-only.json"));
+            settings.Set("download.gameSource", "officialOnly");
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings);
+
+            Assert.Equal(new List<string> { "0.16.0" }, await installer.ListVersionsAsync(
+                VersionLoader.Fabric, McVersion, CancellationToken.None));
+            Assert.DoesNotContain(mirrorUrl, _http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task FabricBadMirrorJsonFallsBackToOfficial()
+        {
+            string officialUrl = "https://meta.fabricmc.net/v2/versions/loader/" + McVersion;
+            string mirrorUrl = "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/" + McVersion;
+            _http.Texts[officialUrl] = "[{\"loader\":{\"version\":\"0.16.0\"}}]";
+            _http.Texts[mirrorUrl] = "not json";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Assert.Equal(new List<string> { "0.16.0" }, await installer.ListVersionsAsync(
+                VersionLoader.Fabric, McVersion, CancellationToken.None));
+            Assert.Equal(new[] { mirrorUrl, officialUrl }, _http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task FabricMetadataRequestHonorsInFlightCancellation()
+        {
+            string officialUrl = "https://meta.fabricmc.net/v2/versions/loader/" + McVersion;
+            _http.Texts[officialUrl] = "[{\"loader\":{\"version\":\"0.16.0\"}}]";
+            _http.MetadataDelayMilliseconds = 10000;
+            _http.MetadataStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "metadata-cancel.json"));
+            settings.Set("download.gameSource", "officialOnly");
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings);
+            using (var source = new CancellationTokenSource())
+            {
+                Task<List<string>> task = installer.ListVersionsAsync(VersionLoader.Fabric, McVersion, source.Token);
+                await Task.WhenAny(task, _http.MetadataStarted.Task);
+                source.Cancel();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+            }
+        }
+
+        [Fact]
         public async Task OptiFineInstallBuildsLaunchWrapperVersionJson()
         {
             string legacyMc = "1.12.2";
@@ -910,10 +1002,13 @@ namespace MoonLauncher.Tests.Game.Loaders
             _http.Blobs[directUrl] = optiFineJar;
 
             var patcher = new FakeProcessorRunner();
-            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, patcher);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-official-only.json"));
+            settings.Set("download.gameSource", "officialOnly");
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
             Assert.Equal(new List<string> { "HD_U_I5" }, await installer.ListVersionsAsync(VersionLoader.OptiFine, legacyMc, CancellationToken.None));
 
             await installer.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None);
+            Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf("bmclapi2.bangbang93.com/optifine/", StringComparison.OrdinalIgnoreCase) >= 0);
 
             string newId = legacyMc + "-optifine-HD_U_I5";
             var newJson = MoonLauncher.Core.Json.JNode.Parse(

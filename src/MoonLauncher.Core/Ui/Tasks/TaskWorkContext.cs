@@ -75,6 +75,18 @@ namespace MoonLauncher.Core.Ui.Tasks
                 detail);
         }
 
+        public void ReportProgress(
+            double progress,
+            double speedBytesPerSecond,
+            string detail,
+            long receivedBytes,
+            long totalBytes,
+            string source)
+        {
+            ReportProgress(progress, speedBytesPerSecond, detail);
+            _service.ReportDownloadProgress(TaskId, Attempt, receivedBytes, totalBytes, source);
+        }
+
         public void ReportDetail(string detail)
         {
             _service.ReportDetail(TaskId, Attempt, detail ?? string.Empty);

@@ -31,7 +31,11 @@ namespace MoonLauncher.Core.Game.Loaders
         {
             var sources = new List<LoaderMetadataSource>();
             string url = "https://bmclapi2.bangbang93.com/neoforge/list/" + Uri.EscapeDataString(context.McVersion);
-            if (MirrorSet.IsMirrorEnabled(url, context.Settings))
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            if (!string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase)
+                && MirrorSet.IsMirrorEnabled(url, context.Settings))
             {
                 sources.Add(new LoaderMetadataSource(url, true));
             }

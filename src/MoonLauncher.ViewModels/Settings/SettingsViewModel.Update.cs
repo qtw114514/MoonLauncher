@@ -13,6 +13,7 @@ namespace MoonLauncher.ViewModels.Settings
         private UpdateStatusKind _updateStatusKind;
         private string _updateVersion;
         private string _updateError;
+        private bool _isApplyingUpdate;
 
         public bool AutoCheckUpdates
         {
@@ -124,8 +125,14 @@ namespace MoonLauncher.ViewModels.Settings
         public async Task ApplyUpdateAsync()
         {
             UpdateCheckResult result = UpdateResult;
-            if (_updates == null || result == null || !result.HasUpdate)
+            if (_updates == null || result == null || !result.HasUpdate || _isApplyingUpdate)
             {
+                return;
+            }
+
+            if (_tasks != null)
+            {
+                await ApplyUpdateTaskAsync(result).ConfigureAwait(false);
                 return;
             }
 
@@ -138,6 +145,103 @@ namespace MoonLauncher.ViewModels.Settings
             catch (Exception ex)
             {
                 SetUpdateStatus(UpdateStatusKind.ApplyFailed, UpdateErrorMessage.Describe(ex));
+            }
+        }
+
+        private async Task ApplyUpdateTaskAsync(UpdateCheckResult result)
+        {
+            RunOnUi(() =>
+            {
+                _isApplyingUpdate = true;
+                ApplyUpdateCommand.RaiseCanExecuteChanged();
+            });
+            SetUpdateStatus(UpdateStatusKind.Downloading, null);
+            var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            MoonLauncher.Core.Ui.Tasks.TaskWorkContext taskContext = null;
+            var progress = new Progress<double>(ratio =>
+            {
+                if (taskContext != null)
+                {
+                    taskContext.ReportProgress(ratio * 100, 0, L.SettingsUi.UpdateDownloading);
+                }
+            });
+            try
+            {
+                string version = result.Artifact == null ? string.Empty : result.Artifact.Version;
+                string taskId = _tasks.Start(string.Format(L.Tasks.UpdateLauncherFormat, version), async context =>
+                {
+                    taskContext = context;
+                    try
+                    {
+                        bool applying = await _updates.DownloadAndApplyAsync(result, progress, context.CancellationToken).ConfigureAwait(false);
+                        SetUpdateStatus(applying ? UpdateStatusKind.Ready : UpdateStatusKind.ApplyFailed, null);
+                    }
+                    catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                    {
+                        SetUpdateStatus(UpdateStatusKind.Available, null, version);
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        SetUpdateStatus(UpdateStatusKind.ApplyFailed, UpdateErrorMessage.Describe(ex));
+                        throw;
+                    }
+                    finally
+                    {
+                        finished.TrySetResult(true);
+                    }
+                }, L.SettingsUi.UpdateDownloading, false);
+                EventHandler taskEnded = null;
+                taskEnded = (sender, args) =>
+                {
+                    MoonLauncher.Core.Ui.Tasks.TaskSnapshot snapshot = null;
+                    foreach (MoonLauncher.Core.Ui.Tasks.TaskSnapshot item in _tasks.GetTasks())
+                    {
+                        if (item.Id == taskId)
+                        {
+                            snapshot = item;
+                            break;
+                        }
+                    }
+
+                    if (snapshot != null && snapshot.IsActive)
+                    {
+                        RunOnUi(() =>
+                        {
+                            _isApplyingUpdate = true;
+                            ApplyUpdateCommand.RaiseCanExecuteChanged();
+                        });
+                        return;
+                    }
+
+                    RunOnUi(() =>
+                    {
+                        _isApplyingUpdate = false;
+                        ApplyUpdateCommand.RaiseCanExecuteChanged();
+                    });
+                    if (snapshot != null && snapshot.State == MoonLauncher.Core.Ui.Tasks.TaskState.Cancelled)
+                    {
+                        SetUpdateStatus(UpdateStatusKind.Available, null, version);
+                    }
+
+                    if (snapshot == null || snapshot.State == MoonLauncher.Core.Ui.Tasks.TaskState.Completed)
+                    {
+                        _tasks.Changed -= taskEnded;
+                    }
+
+                    finished.TrySetResult(true);
+                };
+                _tasks.Changed += taskEnded;
+                taskEnded(this, EventArgs.Empty);
+                await finished.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                RunOnUi(() =>
+                {
+                    _isApplyingUpdate = false;
+                    ApplyUpdateCommand.RaiseCanExecuteChanged();
+                });
             }
         }
 
@@ -161,7 +265,7 @@ namespace MoonLauncher.ViewModels.Settings
         {
             _autoCheckUpdates = _settings.GetBool("updates.autoCheck", true);
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updates != null);
-            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => _updates != null && UpdateResult != null && UpdateResult.HasUpdate);
+            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => !_isApplyingUpdate && _updates != null && UpdateResult != null && UpdateResult.HasUpdate);
         }
 
         private void RefreshUpdateLabels()

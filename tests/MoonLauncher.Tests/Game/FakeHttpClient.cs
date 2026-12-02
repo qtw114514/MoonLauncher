@@ -16,13 +16,24 @@ namespace MoonLauncher.Tests.Game
         public readonly List<string> RequestedUrls = new List<string>();
         public readonly List<JNode> PostedBodies = new List<JNode>();
         public int OpenRangeDelayMilliseconds;
+        public int MetadataDelayMilliseconds;
+        public TaskCompletionSource<bool> MetadataStarted;
+        public TaskCompletionSource<bool> FirstRangeStarted = null;
+        public TaskCompletionSource<bool> FirstRangeRelease = null;
         public int MaxActiveRanges;
         private int _activeRanges;
+        private int _rangeRequests;
 
         public async Task<JNode> GetJsonAsync(string url)
         {
             string text = await GetStringAsync(url).ConfigureAwait(false);
             return JNode.Parse(text);
+        }
+
+        public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return GetJsonAsync(url);
         }
 
         public Task<string> GetStringAsync(string url)
@@ -51,6 +62,12 @@ namespace MoonLauncher.Tests.Game
                 : Task.FromException<byte[]>(new System.Net.Http.HttpRequestException("no fake blob for " + url));
         }
 
+        public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return GetBytesAsync(url);
+        }
+
         public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
         {
             byte[] blob;
@@ -75,6 +92,40 @@ namespace MoonLauncher.Tests.Game
             return GetJsonAsync(url);
         }
 
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return GetJsonAsync(url);
+        }
+
+        public async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+        {
+            if (MetadataDelayMilliseconds <= 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return await GetStringAsync(url).ConfigureAwait(false);
+            }
+
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(url);
+            }
+
+            if (MetadataStarted != null)
+            {
+                MetadataStarted.TrySetResult(true);
+            }
+
+            await Task.Delay(MetadataDelayMilliseconds, cancellationToken).ConfigureAwait(false);
+            string text;
+            if (Texts.TryGetValue(url, out text))
+            {
+                return text;
+            }
+
+            throw new System.Net.Http.HttpRequestException("no fake text for " + url);
+        }
+
         public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
         {
             lock (RequestedUrls)
@@ -87,6 +138,12 @@ namespace MoonLauncher.Tests.Game
             return PostResponses.TryGetValue(url, out response)
                 ? Task.FromResult(response)
                 : Task.FromException<JNode>(new System.Net.Http.HttpRequestException("no fake post for " + url));
+        }
+
+        public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return PostJsonAsync(url, body, headers);
         }
 
         public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
@@ -109,6 +166,13 @@ namespace MoonLauncher.Tests.Game
             } while (active > observed && Interlocked.CompareExchange(ref MaxActiveRanges, active, observed) != observed);
             try
             {
+                if (FirstRangeStarted != null && Interlocked.Increment(ref _rangeRequests) == 1)
+                {
+                    FirstRangeStarted.TrySetResult(true);
+                    await FirstRangeRelease.Task;
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (OpenRangeDelayMilliseconds > 0)
                 {
                     await Task.Delay(OpenRangeDelayMilliseconds, cancellationToken).ConfigureAwait(false);

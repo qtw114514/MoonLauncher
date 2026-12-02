@@ -19,40 +19,57 @@ namespace MoonLauncher.Core.Game.Loaders
         // extraRoots 插在 BMCLAPI 之后、官方之前（如高校 BMCLAPI 镜像站）
         public static IList<string> Roots(MoonLauncher.Core.Settings.Settings settings, string officialBase, IList<string> extraRoots)
         {
+            string mode = settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            string official = string.IsNullOrEmpty(officialBase)
+                ? null
+                : officialBase.EndsWith("/", StringComparison.Ordinal) ? officialBase : officialBase + "/";
             var roots = new List<string>();
-            if (settings != null)
+            if (officialFirst && official != null)
             {
-                string[] parts = settings.GetString(MavenMirrorKey, string.Empty).Split(';');
-                for (int i = 0; i < parts.Length; i++)
+                roots.Add(official);
+            }
+
+            if (!officialOnly)
+            {
+                if (settings != null)
                 {
-                    string root = parts[i].Trim().TrimEnd('/');
-                    if (root.Length > 0)
+                    string[] parts = settings.GetString(MavenMirrorKey, string.Empty).Split(';');
+                    for (int i = 0; i < parts.Length; i++)
                     {
-                        roots.Add(root + "/");
+                        string root = parts[i].Trim().TrimEnd('/');
+                        if (root.Length > 0)
+                        {
+                            roots.Add(root + "/");
+                        }
+                    }
+                }
+
+                if (MirrorSet.IsMirrorEnabled(BmclapiMavenBase, settings))
+                {
+                    roots.Add(BmclapiMavenBase);
+                }
+
+                bool extraEnabled = settings == null || settings.GetBool("mirrors.bmclapi", true);
+                if (extraEnabled && extraRoots != null)
+                {
+                    for (int i = 0; i < extraRoots.Count; i++)
+                    {
+                        string root = extraRoots[i];
+                        if (!string.IsNullOrEmpty(root) && MirrorSet.IsMirrorEnabled(root, settings))
+                        {
+                            roots.Add(root.EndsWith("/", StringComparison.Ordinal) ? root : root + "/");
+                        }
                     }
                 }
             }
 
-            if (MirrorSet.IsMirrorEnabled(BmclapiMavenBase, settings))
+            if (!officialFirst && official != null)
             {
-                roots.Add(BmclapiMavenBase);
-            }
-
-            if (extraRoots != null)
-            {
-                for (int i = 0; i < extraRoots.Count; i++)
-                {
-                    string root = extraRoots[i];
-                    if (!string.IsNullOrEmpty(root) && MirrorSet.IsMirrorEnabled(root, settings))
-                    {
-                        roots.Add(root.EndsWith("/", StringComparison.Ordinal) ? root : root + "/");
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(officialBase))
-            {
-                roots.Add(officialBase.EndsWith("/", StringComparison.Ordinal) ? officialBase : officialBase + "/");
+                roots.Add(official);
             }
 
             return roots;

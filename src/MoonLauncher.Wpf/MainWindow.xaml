@@ -205,8 +205,14 @@
                                                 </Grid>
                                                 <TextBlock Text="{Binding Detail}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource Brush.TextSecondary}" />
-                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Margin="0,8,0,4" />
+                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,8,0,4" />
                                                 <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                <TextBlock Text="{Binding SpeedText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}"
+                                                           Visibility="{Binding HasSpeed, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <TextBlock Text="{Binding BytesText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}"
+                                                           Visibility="{Binding HasBytes, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <TextBlock Text="{Binding SourceText}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}"
+                                                           Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                     <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Style="{DynamicResource SmallButton}" />
                                                     <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Style="{DynamicResource SmallButton}" />

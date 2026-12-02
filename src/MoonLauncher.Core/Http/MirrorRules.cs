@@ -90,8 +90,15 @@ namespace MoonLauncher.Core.Http
                 return result;
             }
 
+            bool officialOnly = string.Equals(sourceMode, ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool mirrorInput = IsMirrorInput(url);
+            if (mirrorInput && (officialOnly || !MirrorSet.IsMirrorEnabled(url, _settings)))
+            {
+                return result;
+            }
+
             var mirrors = new List<string>();
-            if (!string.Equals(sourceMode, ModeOfficialOnly, StringComparison.OrdinalIgnoreCase))
+            if (!officialOnly)
             {
                 foreach (MirrorRule rule in EnabledRules())
                 {
@@ -159,6 +166,27 @@ namespace MoonLauncher.Core.Http
             {
                 FailureCounts.Clear();
             }
+        }
+
+        private bool IsMirrorInput(string url)
+        {
+            foreach (MirrorRule rule in Builtin)
+            {
+                if (url.StartsWith(rule.Replacement, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            foreach (MirrorRule rule in ReadCustomRules())
+            {
+                if (url.StartsWith(rule.Replacement, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private List<MirrorRule> EnabledRules()

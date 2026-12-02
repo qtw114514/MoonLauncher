@@ -145,6 +145,29 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task ParallelInstallersSerializeSameVersionAndReuseCompletion()
+        {
+            _http.FirstRangeStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _http.FirstRangeRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstInstaller = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            var secondInstaller = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Task first = firstInstaller.InstallAsync(VersionId, null, CancellationToken.None);
+            await _http.FirstRangeStarted.Task;
+            Task second = secondInstaller.InstallAsync(VersionId, null, CancellationToken.None);
+            await Task.Delay(100);
+
+            Assert.False(second.IsCompleted);
+            Assert.Equal(1, _http.MaxActiveRanges);
+            _http.FirstRangeRelease.SetResult(true);
+            await Task.WhenAll(first, second);
+
+            string versionDir = Path.Combine(_gameDir, "versions", VersionId);
+            Assert.True(File.Exists(Path.Combine(versionDir, ".moonlauncher-complete")));
+            Assert.Equal("client-jar", File.ReadAllText(Path.Combine(versionDir, VersionId + ".jar")));
+        }
+
+        [Fact]
         public async Task SkipsFilesThatAlreadyMatch()
         {
             string libPath = Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar");
@@ -188,6 +211,30 @@ namespace MoonLauncher.Tests.Game
             await Assert.ThrowsAnyAsync<IOException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
 
             Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
+        }
+
+        [Fact]
+        public async Task BadMirrorVersionJsonFallsBackToOfficial()
+        {
+            string manifestJson = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\"" + VersionJsonOfficial + "\"}]}";
+            _http.Blobs["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"] = Encoding.UTF8.GetBytes(manifestJson);
+            _http.Texts["https://bmclapi2.bangbang93.com/v1/packages/aaaa/1.20.1.json"] = "not json";
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal(_versionJson, File.ReadAllText(Path.Combine(_gameDir, "versions", VersionId, VersionId + ".json")));
+        }
+
+        [Fact]
+        public async Task MirrorVersionJsonHashMismatchFallsBackToOfficial()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/v1/packages/aaaa/1.20.1.json"] = "{\"id\":\"tampered\"}";
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal(_versionJson, File.ReadAllText(Path.Combine(_gameDir, "versions", VersionId, VersionId + ".json")));
         }
 
         [Fact]

@@ -92,8 +92,12 @@ namespace MoonLauncher.Tests.Updates
         }
 
         public async Task<JNode> GetJsonAsync(string url) => JNode.Parse(await GetStringAsync(url));
+        public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) => GetJsonAsync(url);
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers) => GetJsonAsync(url);
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken) => GetJsonAsync(url);
+        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) => GetStringAsync(url);
         public Task<byte[]> GetBytesAsync(string url) => Task.FromResult(Blobs[url]);
+        public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) => GetBytesAsync(url);
 
         public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
         {
@@ -105,6 +109,7 @@ namespace MoonLauncher.Tests.Updates
         }
 
         public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) => throw new NotSupportedException();
+        public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) => throw new NotSupportedException();
 
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)

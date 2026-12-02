@@ -15,16 +15,16 @@ namespace MoonLauncher.Core.Game
     // 两处的 artifact/latest.json 内容一致（BMCLAPI 是全站镜像），download_url 各指各的域
     public sealed class AuthlibInjector
     {
-        private const string BmclapiBase = "https://bmclapi2.bangbang93.com/mirrors/authlib-injector/artifact/";
         private const string OfficialBase = "https://authlib-injector.yushi.moe/artifact/";
 
         private readonly IHttpClient _http;
         private readonly Downloader _downloader;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly string _directory;
         private readonly object _gate = new object();
         private string _jarPath;
 
-        public AuthlibInjector(IHttpClient http, Downloader downloader, string gameDir)
+        public AuthlibInjector(IHttpClient http, Downloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings = null)
         {
             if (http == null)
             {
@@ -43,6 +43,7 @@ namespace MoonLauncher.Core.Game
 
             _http = http;
             _downloader = downloader;
+            _settings = settings;
             _directory = Path.Combine(gameDir, "authlib-injector");
         }
 
@@ -103,11 +104,15 @@ namespace MoonLauncher.Core.Game
             {
                 string fileName = "authlib-injector-" + version + ".jar";
                 var item = new DownloadItem { LocalPath = path };
-                item.Urls.Add(BmclapiBase + buildNumber + "/" + fileName);
-                item.Urls.Add(OfficialBase + buildNumber + "/" + fileName);
+                var mirrors = new MirrorRules(_settings);
+                foreach (string url in mirrors.Expand(OfficialBase + buildNumber + "/" + fileName))
+                {
+                    item.Urls.Add(url);
+                }
+
                 try
                 {
-                    await _downloader.RunAsync(new[] { item }, null, cancellationToken).ConfigureAwait(false);
+                    await _downloader.RunAsync(new[] { item }, GameDownloadOptions.Create(_settings), cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -137,15 +142,26 @@ namespace MoonLauncher.Core.Game
 
         private async Task<JNode> FetchLatestAsync(CancellationToken cancellationToken)
         {
-            try
+            Exception lastError = null;
+            var mirrors = new MirrorRules(_settings);
+            foreach (string url in mirrors.Expand(OfficialBase + "latest.json"))
             {
-                return await _http.GetJsonAsync(BmclapiBase + "latest.json").ConfigureAwait(false);
+                try
+                {
+                    return await _http.GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    Log.Warn("authlib-injector latest.json failed: " + url + " " + ex.Message);
+                }
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
-            {
-                Log.Warn("bmclapi authlib-injector latest.json failed, trying official: " + ex.Message);
-                return await _http.GetJsonAsync(OfficialBase + "latest.json").ConfigureAwait(false);
-            }
+
+            throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
         private string FindCachedJar()

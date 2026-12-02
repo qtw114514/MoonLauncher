@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
@@ -157,6 +158,24 @@ namespace MoonLauncher.Core.Game.Loaders
         private static async Task<List<string>> ResolveDownloadUrlsAsync(LoaderInstallContext context, OptiFineVersion entry)
         {
             var urls = new List<string>();
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            string mirror = null;
+            string[] parts = entry.Name.Split('_');
+            if (parts.Length >= 2)
+            {
+                string type = string.Join("_", parts, 0, parts.Length - 1);
+                mirror = "https://bmclapi2.bangbang93.com/optifine/" + context.McVersion + "/" + type + "/" + parts[parts.Length - 1];
+            }
+
+            bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+            if (!officialFirst && mirrorEnabled)
+            {
+                urls.Add(mirror);
+            }
 
             // 官网直链藏在一跳 adloadx 页面里（带防直链参数），拿不到就退回 BMCLAPI 的镜像路径
             try
@@ -169,16 +188,18 @@ namespace MoonLauncher.Core.Game.Loaders
                     urls.Add("https://optifine.net/" + link);
                 }
             }
+            catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Log.Warn("optifine download page failed: " + ex.Message);
             }
 
-            string[] parts = entry.Name.Split('_');
-            if (parts.Length >= 2)
+            if (officialFirst && mirrorEnabled)
             {
-                string type = string.Join("_", parts, 0, parts.Length - 1);
-                urls.Add("https://bmclapi2.bangbang93.com/optifine/" + context.McVersion + "/" + type + "/" + parts[parts.Length - 1]);
+                urls.Add(mirror);
             }
 
             if (urls.Count == 0)

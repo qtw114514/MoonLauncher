@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
@@ -135,7 +136,7 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task SearchFallsBackToMirrorWhenOfficialFails()
+        public async Task MirrorEnabledUsesMirrorBeforeOfficial()
         {
             string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/search?gameId=432&classId=6"
                 + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
@@ -146,9 +147,40 @@ namespace MoonLauncher.Tests.Content
             var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
 
             Assert.Equal("Mirrored", Assert.Single(hits).Name);
-            Assert.Equal(2, fake.RequestedUrls.Count);
-            Assert.StartsWith("https://api.curseforge.com/", fake.RequestedUrls[0]);
-            Assert.Equal(mirrorUrl, fake.RequestedUrls[1]);
+            Assert.Equal(mirrorUrl, Assert.Single(fake.RequestedUrls));
+        }
+
+        [Fact]
+        public async Task BadMirrorJsonFallsBackToOfficial()
+        {
+            string officialUrl = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "not json";
+            fake.Texts[officialUrl] = "{\"data\":[{\"id\":8,\"name\":\"Official\"}]}";
+            var provider = new CurseForgeProvider(fake, "key-1", () => true);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Equal("Official", Assert.Single(hits).Name);
+            Assert.Equal(new[] { mirrorUrl, officialUrl }, fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task OfficialOnlyNeverRequestsContentMirror()
+        {
+            string officialUrl = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.modSource", "officialOnly");
+            var fake = new FakeHttpClient();
+            var provider = new CurseForgeProvider(fake, "key-1", settings);
+
+            await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(
+                () => provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+            Assert.Equal(officialUrl, Assert.Single(fake.RequestedUrls));
         }
 
         [Fact]
@@ -226,10 +258,19 @@ namespace MoonLauncher.Tests.Content
             }
 
             public Task<JNode> GetJsonAsync(string url) { return _inner.GetJsonAsync(url); }
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) { return _inner.GetJsonAsync(url, cancellationToken); }
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                Keys.Add(headers["x-api-key"]);
+                return _inner.GetJsonAsync(url, headers, cancellationToken);
+            }
             public Task<string> GetStringAsync(string url) { return _inner.GetStringAsync(url); }
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) { return _inner.GetStringAsync(url, cancellationToken); }
             public Task<byte[]> GetBytesAsync(string url) { return _inner.GetBytesAsync(url); }
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) { return _inner.GetBytesAsync(url, cancellationToken); }
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken) { return _inner.DownloadFileAsync(url, path, progress, cancellationToken); }
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { return _inner.PostJsonAsync(url, body, headers); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.PostJsonAsync(url, body, headers, cancellationToken); }
             public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { return _inner.PostFormAsync(url, form, headers); }
             public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken) { return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken); }
         }

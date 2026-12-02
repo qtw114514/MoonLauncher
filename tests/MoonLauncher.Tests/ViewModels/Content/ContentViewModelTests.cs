@@ -663,6 +663,104 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task ContentTaskReportsRealTransferMetrics()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Gate = gate;
+            harness.Installer.DetailedHandler = request => new ContentDownloadProgress
+            {
+                Ratio = 0.5,
+                SpeedBytesPerSecond = 4096,
+                ReceivedBytes = 1024,
+                TotalBytes = 2048,
+                SourceName = "cdn.example",
+            };
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+
+            await harness.ViewModel.InstallAsync(file);
+            await WaitUntilAsync(() => tasks.GetActiveTasks().Count == 1 && tasks.GetActiveTasks()[0].SpeedBytesPerSecond == 4096);
+            TaskSnapshot snapshot = tasks.GetActiveTasks()[0];
+            Assert.Equal(50, snapshot.Progress);
+            Assert.Equal(1024, snapshot.ReceivedBytes);
+            Assert.Equal(2048, snapshot.TotalBytes);
+            Assert.Equal("cdn.example", snapshot.Source);
+
+            gate.TrySetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+        }
+
+        [Fact]
+        public async Task FailedTaskRetryRestoresTrackingAndReleasesTargetAgain()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            harness.Installer.FirstError = new InvalidOperationException("first attempt failed");
+            harness.Dialogs.RetryResult = false;
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+
+            await harness.ViewModel.InstallAsync(file);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1 && !harness.ViewModel.IsInstalling);
+            TaskSnapshot failed = tasks.GetHistory()[0];
+            Assert.Equal(TaskState.Failed, failed.State);
+
+            tasks.Retry(failed.Id);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 2 && tasks.GetHistory()[0].State == TaskState.Completed);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+
+            await harness.ViewModel.InstallAsync(file);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 3);
+        }
+
+        [Fact]
+        public async Task PageCancelCancelsTheRealBackgroundTask()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Gate = gate;
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+
+            await harness.ViewModel.InstallAsync(file);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 1);
+            harness.ViewModel.CancelInstallCommand.Execute(null);
+
+            Assert.True(harness.Installer.LastCancellationToken.IsCancellationRequested);
+            gate.TrySetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            Assert.Equal(TaskState.Cancelled, tasks.GetHistory()[0].State);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+        }
+
+        [Fact]
+        public async Task ParallelContentTasksKeepIndependentProgressAndAggregatePageProgress()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
+            var firstGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            harness.Installer.Handler = request => request.VersionId == "target-1" ? firstGate.Task : secondGate.Task;
+            harness.Installer.ProgressHandler = (request, progress) => progress.Report(request.VersionId == "target-1" ? 0.2 : 0.8);
+            var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            await harness.ViewModel.InstallAsync(file);
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[1];
+            await harness.ViewModel.InstallAsync(file);
+
+            await WaitUntilAsync(() => harness.ViewModel.InstallPercent == 50 && tasks.GetActiveTasks().Count == 2);
+            Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 20);
+            Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 80);
+
+            firstGate.TrySetResult(true);
+            secondGate.TrySetResult(true);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 2);
+        }
+
+        [Fact]
         public async Task LocalContentCanBeDisabledAndDeletedThroughFacade()
         {
             var harness = new Harness(new FakeProvider(ContentSource.Modrinth));
@@ -894,6 +992,38 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Contains("Icon", changed);
             Assert.Contains("HasIcon", changed);
             Assert.Equal(128, decoder.LastMaxWidth);
+        }
+
+        [Fact]
+        public async Task NewSearchCancelsPreviousRowIconLoad()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit>
+            {
+                new SearchHit { Source = ContentSource.Modrinth, ProjectId = "old", Name = "Old", IconUrl = "https://example.test/old.png" }
+            };
+            var gate = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var http = new FakeIconHttp { BytesHandler = url => gate.Task };
+            var harness = new Harness(null, new ContentIconService(http), new FakeImageDecoder(), provider);
+            try
+            {
+                await harness.ViewModel.SearchAsync();
+                await WaitUntilAsync(() => http.Calls == 1);
+                CancellationToken oldIconToken = http.LastCancellationToken;
+
+                provider.Results = new List<SearchHit>
+                {
+                    new SearchHit { Source = ContentSource.Modrinth, ProjectId = "new", Name = "New" }
+                };
+                await harness.ViewModel.SearchAsync();
+
+                await WaitUntilAsync(() => oldIconToken.IsCancellationRequested);
+                Assert.False(harness.ViewModel.Results[0].HasIcon);
+            }
+            finally
+            {
+                gate.TrySetResult(new byte[] { 1 });
+            }
         }
 
         [Fact]
@@ -1200,7 +1330,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
             public string GetLocalDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDirectory)
             {
-                return type == ContentProjectType.DataPack ? worldDirectory : "mods";
+                return type == ContentProjectType.DataPack ? worldDirectory : Path.Combine("mods", versionId);
             }
         }
 
@@ -1209,11 +1339,29 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public readonly List<ContentInstallRequest> Requests = new List<ContentInstallRequest>();
             public TaskCompletionSource<bool> Gate;
             public Func<ContentInstallRequest, Task> Handler;
+            public Action<ContentInstallRequest, IProgress<double>> ProgressHandler;
+            public Func<ContentInstallRequest, ContentDownloadProgress> DetailedHandler { get; set; }
             public Exception FirstError;
+            public CancellationToken LastCancellationToken;
 
-            public async Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            public async Task<string> InstallAsync(
+                ContentInstallRequest request,
+                IProgress<double> progress,
+                CancellationToken cancellationToken,
+                Action checkpoint = null,
+                IProgress<ContentDownloadProgress> detailedProgress = null)
             {
                 Requests.Add(request);
+                LastCancellationToken = cancellationToken;
+                IProgress<double> relay = new ProgressRelay(progress, detailedProgress);
+                if (ProgressHandler != null)
+                {
+                    ProgressHandler(request, relay);
+                }
+                if (DetailedHandler != null && detailedProgress != null)
+                {
+                    detailedProgress.Report(DetailedHandler(request));
+                }
                 if (Handler != null)
                 {
                     await Handler(request);
@@ -1231,8 +1379,29 @@ namespace MoonLauncher.Tests.ViewModels.Content
                     await Gate.Task;
                 }
 
-                progress.Report(1.0);
+                relay.Report(1.0);
                 return "installed";
+            }
+
+            private sealed class ProgressRelay : IProgress<double>
+            {
+                private readonly IProgress<double> _progress;
+                private readonly IProgress<ContentDownloadProgress> _detailed;
+
+                public ProgressRelay(IProgress<double> progress, IProgress<ContentDownloadProgress> detailed)
+                {
+                    _progress = progress;
+                    _detailed = detailed;
+                }
+
+                public void Report(double value)
+                {
+                    _progress.Report(value);
+                    if (_detailed != null)
+                    {
+                        _detailed.Report(new ContentDownloadProgress { Ratio = value });
+                    }
+                }
             }
         }
 
@@ -1404,14 +1573,26 @@ namespace MoonLauncher.Tests.ViewModels.Content
         {
             public Func<string, Task<byte[]>> BytesHandler;
             public int Calls { get; private set; }
+            public CancellationToken LastCancellationToken { get; private set; }
 
             public Task<byte[]> GetBytesAsync(string url)
             {
+                return GetBytesAsync(url, CancellationToken.None);
+            }
+
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+            {
                 Calls++;
+                LastCancellationToken = cancellationToken;
                 return BytesHandler(url);
             }
 
             public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }
@@ -1421,7 +1602,17 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 throw new NotSupportedException();
             }
 
+            public Task<MoonLauncher.Core.Json.JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<string> GetStringAsync(string url)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }
@@ -1437,6 +1628,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
             }
 
             public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostJsonAsync(string url, MoonLauncher.Core.Json.JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }

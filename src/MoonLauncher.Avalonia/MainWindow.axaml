@@ -203,6 +203,9 @@
                               <TextBlock Grid.Column="1" Classes="dl-task-pct" Text="{Binding ProgressText}" Margin="12,0,0,0" />
                             </Grid>
                             <ProgressBar Classes="dl-task-bar" Minimum="0" Maximum="100" Value="{Binding Progress}" />
+                            <TextBlock Classes="dl-task-meta" Text="{Binding SpeedText}" IsVisible="{Binding HasSpeed}" />
+                            <TextBlock Classes="dl-task-meta" Text="{Binding BytesText}" IsVisible="{Binding HasBytes}" />
+                            <TextBlock Classes="dl-task-meta" Text="{Binding SourceText}" IsVisible="{Binding HasSource}" TextWrapping="Wrap" />
                             <Grid ColumnDefinitions="*,Auto">
                               <TextBlock Classes="dl-task-meta" Text="{Binding StatusText}" />
                               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">

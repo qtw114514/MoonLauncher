@@ -172,7 +172,7 @@ namespace MoonLauncher.Avalonia
             accountService.YggdrasilAuth = yggdrasilAuth;
             var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
-            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir);
+            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir, settings);
             var crashAnalyzer = new CrashAnalyzer();
             var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
@@ -206,7 +206,7 @@ namespace MoonLauncher.Avalonia
             var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
-            var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService();
+            var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService(settings);
             var mainViewModel = new MainViewModel(dispatcher, navigation);
             var accounts = new AccountsViewModel(
                 dispatcher,
@@ -235,7 +235,8 @@ namespace MoonLauncher.Avalonia
                 navigation,
                 installService,
                 avatarService,
-                imageDecoder);
+                imageDecoder,
+                taskService);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
@@ -284,7 +285,10 @@ namespace MoonLauncher.Avalonia
                 updateFacade,
                 javaFacade,
                 navigation,
-                accountService);
+                accountService,
+                avatarService,
+                imageDecoder,
+                taskService);
             mainViewModel.AttachSettings(settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
 

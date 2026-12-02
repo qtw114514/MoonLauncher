@@ -224,14 +224,34 @@ namespace MoonLauncher.Tests.Ui.Maintenance
                 throw new NotSupportedException();
             }
 
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
             {
                 throw new NotSupportedException();
             }
 
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+            {
+                return GetStringAsync(url);
+            }
+
             public Task<byte[]> GetBytesAsync(string url)
             {
                 throw new NotSupportedException();
+            }
+
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+            {
+                return GetBytesAsync(url);
             }
 
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
@@ -240,6 +260,11 @@ namespace MoonLauncher.Tests.Ui.Maintenance
             }
 
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }

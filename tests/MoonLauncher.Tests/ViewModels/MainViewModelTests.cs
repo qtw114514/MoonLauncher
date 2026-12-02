@@ -1,7 +1,9 @@
 using System;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels;
+using MoonLauncher.ViewModels.Ui.Tasks;
 using MoonLauncher.ViewModels.Ui;
 using Xunit;
 
@@ -171,6 +173,21 @@ namespace MoonLauncher.Tests.ViewModels
             viewModel.CloseOverlaysCommand.Execute(null);
             Assert.False(viewModel.IsTaskDrawerOpen);
             Assert.True(viewModel.HasActiveTasks);
+        }
+
+        [Fact]
+        public void AttachedTasksUseTheProvidedSharedViewModel()
+        {
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            using (var tasks = new TasksViewModel(new InlineDispatcher(), service))
+            {
+                var viewModel = new MainViewModel(new InlineDispatcher(), new FakeNavigation());
+
+                viewModel.AttachTasks(tasks);
+
+                Assert.Same(tasks, viewModel.Tasks);
+                Assert.False(viewModel.HasActiveTasks);
+            }
         }
 
         [Fact]

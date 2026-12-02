@@ -192,6 +192,9 @@ namespace MoonLauncher.Core.Ui.Tasks
                 entry.Detail = L.Tasks.Retrying;
                 entry.Progress = 0;
                 entry.SpeedBytesPerSecond = 0;
+                entry.ReceivedBytes = -1;
+                entry.TotalBytes = -1;
+                entry.Source = string.Empty;
                 entry.Error = null;
                 entry.IsCancellationRequested = false;
                 entry.IsExecuting = false;
@@ -244,6 +247,32 @@ namespace MoonLauncher.Core.Ui.Tasks
                 if (detail != null)
                 {
                     entry.Detail = detail;
+                }
+            }
+
+            NotifyChanged();
+        }
+
+        internal void ReportDownloadProgress(
+            string taskId,
+            int attempt,
+            long receivedBytes,
+            long totalBytes,
+            string source)
+        {
+            lock (_gate)
+            {
+                TaskEntry entry = Find(taskId);
+                if (entry == null || entry.Attempt != attempt || !IsActive(entry.State))
+                {
+                    return;
+                }
+
+                entry.ReceivedBytes = Math.Max(-1, receivedBytes);
+                entry.TotalBytes = Math.Max(-1, totalBytes);
+                if (source != null)
+                {
+                    entry.Source = source;
                 }
             }
 
@@ -376,6 +405,7 @@ namespace MoonLauncher.Core.Ui.Tasks
                 entry.FinishedAt = DateTime.UtcNow;
                 if (state == TaskState.Completed)
                 {
+                    entry.Work = null;
                     entry.Progress = 100;
                     entry.Error = null;
                 }
@@ -486,6 +516,9 @@ namespace MoonLauncher.Core.Ui.Tasks
                 CreatedAt = now;
                 StartedAt = now;
                 CanPause = canPause;
+                ReceivedBytes = -1;
+                TotalBytes = -1;
+                Source = string.Empty;
             }
 
             public string Id { get; private set; }
@@ -494,7 +527,7 @@ namespace MoonLauncher.Core.Ui.Tasks
 
             public string Detail { get; set; }
 
-            public Func<TaskWorkContext, Task> Work { get; private set; }
+            public Func<TaskWorkContext, Task> Work { get; set; }
 
             public TaskWorkContext Control { get; set; }
 
@@ -503,6 +536,12 @@ namespace MoonLauncher.Core.Ui.Tasks
             public double Progress { get; set; }
 
             public double SpeedBytesPerSecond { get; set; }
+
+            public long ReceivedBytes { get; set; }
+
+            public long TotalBytes { get; set; }
+
+            public string Source { get; set; }
 
             public string Error { get; set; }
 
@@ -537,7 +576,10 @@ namespace MoonLauncher.Core.Ui.Tasks
                     CreatedAt,
                     StartedAt,
                     FinishedAt,
-                    CanPause);
+                    CanPause,
+                    ReceivedBytes,
+                    TotalBytes,
+                    Source);
             }
         }
     }

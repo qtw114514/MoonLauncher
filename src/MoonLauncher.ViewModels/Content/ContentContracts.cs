@@ -90,7 +90,7 @@ namespace MoonLauncher.ViewModels.Content
     public interface IContentInstaller
     {
         // progress 报 0-1 的比例；checkpoint 是任务层暂停门，下载循环在每个缓冲前调用，null 表示不暂停
-        Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null);
+        Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null, IProgress<ContentDownloadProgress> detailedProgress = null);
     }
 
     public interface IContentLocalService
@@ -222,7 +222,7 @@ namespace MoonLauncher.ViewModels.Content
             _service = service;
         }
 
-        public Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
+        public Task<string> InstallAsync(ContentInstallRequest request, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null, IProgress<ContentDownloadProgress> detailedProgress = null)
         {
             if (request == null)
             {
@@ -238,7 +238,8 @@ namespace MoonLauncher.ViewModels.Content
                 progress,
                 cancellationToken,
                 checkpoint,
-                request.CreateInstanceIfMissing);
+                request.CreateInstanceIfMissing,
+                detailedProgress);
         }
     }
 

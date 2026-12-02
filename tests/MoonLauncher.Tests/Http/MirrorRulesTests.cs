@@ -149,6 +149,24 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void OfficialOnlyDropsPreExpandedMirrorCandidate()
+        {
+            IList<string> candidates = new MirrorRules(_settings).Expand(PistonMetaMirror, MirrorRules.ModeOfficialOnly);
+
+            Assert.Empty(candidates);
+        }
+
+        [Fact]
+        public void DisabledBmclapiSwitchDropsPreExpandedMirrorCandidate()
+        {
+            _settings.Set("mirrors.bmclapi", false);
+
+            IList<string> candidates = new MirrorRules(_settings).Expand(PistonMetaMirror);
+
+            Assert.Empty(candidates);
+        }
+
+        [Fact]
         public void FailingHostIsDemotedToEnd()
         {
             for (int i = 0; i < 3; i++)

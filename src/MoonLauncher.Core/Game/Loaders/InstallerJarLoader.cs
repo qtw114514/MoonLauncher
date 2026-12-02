@@ -67,6 +67,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 {
                     mavenVersions = await FetchSourceVersionsAsync(context, cache, sources[i]).ConfigureAwait(false);
                 }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
                     // 单源失败换下一个，全部失败再报错
@@ -123,7 +127,7 @@ namespace MoonLauncher.Core.Game.Loaders
             bool fromNetwork = false;
             if (text == null)
             {
-                text = await context.Http.GetStringAsync(source.Url).ConfigureAwait(false);
+                text = await context.Http.GetStringAsync(source.Url, context.CancellationToken).ConfigureAwait(false);
                 fromNetwork = true;
             }
 
@@ -150,6 +154,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 try
                 {
                     mavenVersions = await FetchSourceVersionsAsync(context, cache, sources[i]).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception)
                 {
@@ -456,6 +464,10 @@ namespace MoonLauncher.Core.Game.Loaders
             {
                 text = await context.GetStringFirstWorkingAsync(sidecarUrls).ConfigureAwait(false);
             }
+            catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Log.Warn("installer sha1 sidecar unavailable: " + ex.Message);
@@ -505,6 +517,10 @@ namespace MoonLauncher.Core.Game.Loaders
                     var item = GameDownloadOptions.ToItem(RemoteFile.Create(path, null, -1, new List<string> { picked[i] }));
                     await context.Downloader.DownloadFileAsync(item, options, context.CancellationToken).ConfigureAwait(false);
                     downloaded.Add(path);
+                }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

@@ -1,17 +1,21 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Windows;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Ui.Maintenance;
 using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Accounts;
+using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
@@ -51,7 +55,7 @@ namespace MoonLauncher.Wpf
             accountService.YggdrasilAuth = yggdrasilAuth;
             var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
             var launchService = new LaunchService(AppPaths.GameDir);
-            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir);
+            launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir, settings);
             var crashAnalyzer = new CrashAnalyzer();
 
             // 镜像表经 settings 注入各服务（MirrorSet 读 mirrors.* 键）；下载器与安装器共用
@@ -70,6 +74,8 @@ namespace MoonLauncher.Wpf
             var notifications = new NotificationService(dispatcher);
             var imageDecoder = new ImageDecoder();
             IInstallService installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+            var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService(settings);
+            var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
             Action requestShutdown = () => Current.Dispatcher.BeginInvoke(new Action(() => Current.Shutdown()));
             var updateFacade = new CoreUpdateFacade(
@@ -92,6 +98,7 @@ namespace MoonLauncher.Wpf
                 clipboard,
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
+            mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -107,20 +114,81 @@ namespace MoonLauncher.Wpf
                 navigation,
                 installService,
                 avatarService,
-                imageDecoder);
+                imageDecoder,
+                taskService);
+            home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
             home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
-            mainViewModel.RegisterPage(PageKeys.Versions, () => new VersionsViewModel(
+            var versions = new VersionsViewModel(
                 dispatcher,
                 gameRepo,
                 versionList,
                 installService,
                 shell,
-                dialogs));
+                dialogs,
+                taskService);
+            var content = new ContentViewModel(
+                dispatcher,
+                new List<IContentProvider>
+                {
+                    new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
+                    new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)),
+                },
+                gameRepo,
+                settings,
+                new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
+                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
+                new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
+                new McmodIntro(http),
+                filePicker,
+                dialogs,
+                shell,
+                taskService,
+                new ContentIconService(http),
+                imageDecoder);
+            home.IsInstallInProgress = () => versions.IsInstalling;
+            versions.AttachContent(content);
+            versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            content.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
+            versions.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
+            mainViewModel.AttachContent(content);
+            versions.SelectSection("game");
+            mainViewModel.AttachDownload(versions);
+            mainViewModel.RegisterPage(PageKeys.Download, () => versions);
+            mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
+            mainViewModel.RegisterPage(PageKeys.Content, () => content);
             mainViewModel.RegisterPage(PageKeys.Accounts, () => accounts);
-            mainViewModel.RegisterPage(PageKeys.Settings, () => new SettingsViewModel(dispatcher, settings, shell, null, updateFacade, null));
+            var settingsViewModel = new SettingsViewModel(
+                dispatcher,
+                settings,
+                shell,
+                filePicker,
+                updateFacade,
+                null,
+                navigation,
+                accountService,
+                avatarService,
+                imageDecoder,
+                taskService);
+            mainViewModel.AttachSettings(settingsViewModel);
+            mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
+            mainViewModel.RegisterPage(PageKeys.More, () =>
+            {
+                var more = new MoreViewModel(
+                    dispatcher,
+                    maintenance,
+                    updateFacade,
+                    filePicker,
+                    dialogs,
+                    notifications,
+                    shell,
+                    clipboard);
+                mainViewModel.AttachMore(more);
+                return more;
+            });
             navigation.NavigateTo(PageKeys.Home);
 
             var window = new MainWindow();

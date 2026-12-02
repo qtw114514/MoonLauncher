@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
@@ -178,7 +179,7 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task SearchFallsBackToMirrorWhenOfficialFails()
+        public async Task MirrorEnabledUsesMirrorBeforeOfficial()
         {
             string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
             string mirrorUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets;
@@ -190,9 +191,39 @@ namespace MoonLauncher.Tests.Content
             var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
 
             Assert.Equal("AABBCC", Assert.Single(hits).ProjectId);
-            Assert.Equal(2, fake.RequestedUrls.Count);
-            Assert.StartsWith("https://api.modrinth.com/", fake.RequestedUrls[0]);
-            Assert.Equal(mirrorUrl, fake.RequestedUrls[1]);
+            Assert.Equal(mirrorUrl, Assert.Single(fake.RequestedUrls));
+        }
+
+        [Fact]
+        public async Task BadMirrorJsonFallsBackToOfficial()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            string officialUrl = "https://api.modrinth.com/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets;
+            string mirrorUrl = "https://mod.mcimirror.top/modrinth/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets;
+            var fake = new FakeHttpClient();
+            fake.Texts[mirrorUrl] = "not json";
+            fake.Texts[officialUrl] = "{\"hits\":[{\"project_id\":\"OFFICIAL\",\"title\":\"Official\"}]}";
+            var provider = new ModrinthProvider(fake, () => true);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Equal("OFFICIAL", Assert.Single(hits).ProjectId);
+            Assert.Equal(new[] { mirrorUrl, officialUrl }, fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task OfficialOnlyNeverRequestsContentMirror()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            string officialUrl = "https://api.modrinth.com/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets;
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.modSource", "officialOnly");
+            var fake = new FakeHttpClient();
+            fake.Texts[officialUrl] = "{\"hits\":[]}";
+            var provider = new ModrinthProvider(fake, settings);
+
+            Assert.Empty(await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+            Assert.Equal(officialUrl, Assert.Single(fake.RequestedUrls));
         }
 
         [Fact]

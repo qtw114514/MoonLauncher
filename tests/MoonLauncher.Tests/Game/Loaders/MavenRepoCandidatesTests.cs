@@ -50,6 +50,34 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public void OfficialOnlyDropsEveryMirrorRoot()
+        {
+            var settings = new SettingsStore(Path.Combine(Path.GetTempPath(), "ml-maven-" + Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.gameSource", "officialOnly");
+            settings.Set(MavenRepoCandidates.MavenMirrorKey, "https://private.example.com/maven");
+
+            IList<string> roots = MavenRepoCandidates.Roots(
+                settings,
+                "https://maven.neoforged.net/releases/",
+                new[] { "https://mirrors.lzu.edu.cn/bmclapi/" });
+
+            Assert.Equal(new[] { "https://maven.neoforged.net/releases/" }, roots);
+        }
+
+        [Fact]
+        public void OfficialFirstPutsOfficialRootBeforeMirrors()
+        {
+            var settings = new SettingsStore(Path.Combine(Path.GetTempPath(), "ml-maven-" + Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.gameSource", "officialFirst");
+            settings.Set(MavenRepoCandidates.MavenMirrorKey, "https://private.example.com/maven");
+
+            IList<string> roots = MavenRepoCandidates.Roots(settings, "https://official.example.com");
+
+            Assert.Equal("https://official.example.com/", roots[0]);
+            Assert.Equal("https://private.example.com/maven/", roots[1]);
+        }
+
+        [Fact]
         public void UrlsAppendRelativePathToEveryRoot()
         {
             List<string> urls = MavenRepoCandidates.Urls(null, "https://official.example.com", "net/x/maven-metadata.xml");

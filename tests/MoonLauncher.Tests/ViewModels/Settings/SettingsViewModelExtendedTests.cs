@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
@@ -98,7 +99,7 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("Minecraft {version}", settings.GetString("launch.windowTitle", string.Empty));
             Assert.Equal("officialOnly", settings.GetString("download.gameSource", string.Empty));
             Assert.Equal("officialFirst", settings.GetString("download.modSource", string.Empty));
-            Assert.Equal(24, settings.GetInt("download.threads", 0));
+            Assert.Equal(16, settings.GetInt("download.threads", 0));
             Assert.Equal(512, settings.GetInt("download.speedLimitKbps", 0));
             Assert.Equal("background.png", settings.GetString("ui.backgroundImage", string.Empty));
             Assert.Equal("https://example.test/home", settings.GetString("ui.homeUrl", string.Empty));
@@ -180,6 +181,121 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         }
 
         [Fact]
+        public async Task ApplyUpdateUsesSharedTaskAndPropagatesCancellation()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var tasks = new TaskService((CoreSettings)null);
+            var updates = new FakeUpdateFacade
+            {
+                ApplyResult = true,
+                ApplyGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously),
+                Result = new UpdateCheckResult
+                {
+                    CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                    Artifact = new UpdateArtifact { Version = "0.2.0" },
+                },
+            };
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates, tasks: tasks);
+            await viewModel.CheckUpdateAsync();
+
+            Task applying = viewModel.ApplyUpdateAsync();
+            for (int i = 0; i < 200 && (tasks.GetActiveTasks().Count != 1 || tasks.GetActiveTasks()[0].Progress != 50); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            TaskSnapshot active = Assert.Single(tasks.GetActiveTasks());
+            Assert.Equal(50, active.Progress);
+            Assert.True(tasks.Cancel(active.Id));
+            updates.ApplyGate.TrySetResult(true);
+            await applying;
+            for (int i = 0; i < 200 && tasks.GetHistory().Count != 1; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(updates.LastCancellationToken.IsCancellationRequested);
+            Assert.Equal(TaskState.Cancelled, Assert.Single(tasks.GetHistory()).State);
+            Assert.Contains("0.2.0", viewModel.UpdateStatusText);
+            Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
+        }
+
+        [Fact]
+        public async Task QueuedUpdateCancellationReleasesApplyCommand()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var queueSettings = new CoreSettings(NewSettingsPath());
+            queueSettings.Set("download.maxTasks", 1);
+            var tasks = new TaskService(queueSettings);
+            var blocker = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            tasks.Start("Blocking", async context => await blocker.Task);
+            var updates = new FakeUpdateFacade
+            {
+                ApplyResult = true,
+                Result = new UpdateCheckResult
+                {
+                    CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                    Artifact = new UpdateArtifact { Version = "0.2.0" },
+                },
+            };
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates, tasks: tasks);
+            await viewModel.CheckUpdateAsync();
+            try
+            {
+                Task applying = viewModel.ApplyUpdateAsync();
+                for (int i = 0; i < 200 && tasks.GetTasks().Count != 2; i++)
+                {
+                    await Task.Delay(10);
+                }
+
+                TaskSnapshot queued = tasks.GetTasks()[0];
+                Assert.Equal(TaskState.Queued, queued.State);
+                Assert.True(tasks.Cancel(queued.Id));
+                Task completed = await Task.WhenAny(applying, Task.Delay(5000));
+                Assert.Same(applying, completed);
+                await applying;
+                Assert.Equal(0, updates.ApplyCount);
+                Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
+            }
+            finally
+            {
+                blocker.TrySetResult(true);
+            }
+        }
+
+        [Fact]
+        public async Task FailedUpdateRetryRestoresApplyingStateAndCompletes()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var tasks = new TaskService((CoreSettings)null);
+            var updates = new FakeUpdateFacade
+            {
+                ApplyResult = true,
+                FirstApplyError = new InvalidOperationException("first update failed"),
+                Result = new UpdateCheckResult
+                {
+                    CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                    Artifact = new UpdateArtifact { Version = "0.2.0" },
+                },
+            };
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates, tasks: tasks);
+            await viewModel.CheckUpdateAsync();
+            await viewModel.ApplyUpdateAsync();
+            Assert.Equal(TaskState.Failed, Assert.Single(tasks.GetHistory()).State);
+            Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
+
+            Assert.True(tasks.Retry(tasks.GetHistory()[0].Id));
+            for (int i = 0; i < 200 && (updates.ApplyCount != 2 || tasks.GetHistory()[0].State != TaskState.Completed); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(TaskState.Completed, tasks.GetHistory()[0].State);
+            Assert.Equal(2, updates.ApplyCount);
+            Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
+        }
+
+        [Fact]
         public async Task ApplyUpdateWithoutResultDoesNothing()
         {
             var settings = new CoreSettings(NewSettingsPath());
@@ -195,9 +311,10 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             CoreSettings settings,
             IFilePickerService picker = null,
             IUpdateFacade updates = null,
-            IJavaSettingsFacade java = null)
+            IJavaSettingsFacade java = null,
+            ITaskService tasks = null)
         {
-            return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService(), picker, updates, java);
+            return new SettingsViewModel(new InlineDispatcher(), settings, new FakeShellService(), picker, updates, java, tasks: tasks);
         }
 
         private string NewSettingsPath()
@@ -256,6 +373,9 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             public int ApplyCount { get; private set; }
             public bool ApplyResult { get; set; }
             public UpdateCheckResult Result { get; set; }
+            public TaskCompletionSource<bool> ApplyGate { get; set; }
+            public Exception FirstApplyError { get; set; }
+            public System.Threading.CancellationToken LastCancellationToken { get; private set; }
 
             public Task<UpdateCheckResult> CheckForUpdateAsync()
             {
@@ -266,10 +386,29 @@ namespace MoonLauncher.Tests.ViewModels.Settings
                 });
             }
 
-            public Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)
+            public async Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)
             {
                 ApplyCount++;
-                return Task.FromResult(ApplyResult);
+                LastCancellationToken = cancellationToken;
+                if (progress != null)
+                {
+                    progress.Report(0.5);
+                }
+
+                if (ApplyGate != null)
+                {
+                    await ApplyGate.Task;
+                }
+
+                if (FirstApplyError != null)
+                {
+                    Exception error = FirstApplyError;
+                    FirstApplyError = null;
+                    throw error;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return ApplyResult;
             }
         }
     }

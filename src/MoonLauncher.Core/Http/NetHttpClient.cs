@@ -26,6 +26,8 @@ namespace MoonLauncher.Core.Http
 
         private readonly HttpClient _client;
 
+        internal MoonLauncher.Core.Settings.Settings Settings { get; private set; }
+
         public NetHttpClient()
             : this(DefaultTimeout)
         {
@@ -44,6 +46,7 @@ namespace MoonLauncher.Core.Http
                 UseCookies = false,
             };
             ApplyProxyMode(handler, settings);
+            Settings = settings;
             _client = new HttpClient(handler);
             _client.Timeout = timeout;
             _client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
@@ -81,12 +84,22 @@ namespace MoonLauncher.Core.Http
             // 非法地址按跟随系统处理，不因此断网
         }
 
-        public async Task<JNode> GetJsonAsync(string url)
+        public Task<JNode> GetJsonAsync(string url)
         {
-            return JNode.Parse(await GetStringAsync(url).ConfigureAwait(false));
+            return GetJsonAsync(url, CancellationToken.None);
+        }
+
+        public async Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
+        {
+            return JNode.Parse(await GetStringAsync(url, cancellationToken).ConfigureAwait(false));
         }
 
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+        {
+            return GetJsonAsync(url, headers, CancellationToken.None);
+        }
+
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
             return WithRetryAsync(async () =>
             {
@@ -94,36 +107,53 @@ namespace MoonLauncher.Core.Http
                 request.Headers.Accept.ParseAdd("application/json");
                 AddHeaders(request, headers);
 
-                string text = await SendForTextAsync(request, true).ConfigureAwait(false);
+                string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
                 return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
-            }, CancellationToken.None);
+            }, cancellationToken);
         }
 
         public Task<string> GetStringAsync(string url)
         {
-            return WithRetryAsync(() => SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false), CancellationToken.None);
+            return GetStringAsync(url, CancellationToken.None);
+        }
+
+        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+        {
+            return WithRetryAsync(
+                () => SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken),
+                cancellationToken);
         }
 
         public Task<byte[]> GetBytesAsync(string url)
         {
+            return GetBytesAsync(url, CancellationToken.None);
+        }
+
+        public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+        {
             return WithRetryAsync(async () =>
             {
-                using (var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url)).ConfigureAwait(false))
+                using (var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
                 {
                     EnsureSuccess(response, url, null);
                     return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                 }
-            }, CancellationToken.None);
+            }, cancellationToken);
         }
 
-        public async Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+        public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+        {
+            return PostJsonAsync(url, body, headers, CancellationToken.None);
+        }
+
+        public async Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
             var content = new StringContent(body.Serialize(), Encoding.UTF8, "application/json");
             var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -134,7 +164,7 @@ namespace MoonLauncher.Core.Http
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, CancellationToken.None).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -209,7 +239,7 @@ namespace MoonLauncher.Core.Http
         // Range 请求是幂等 GET，瞬时故障同样走重试
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
-            return WithRetryAsync(() => OpenRangeStreamCoreAsync(url, from, to, cancellationToken), cancellationToken);
+            return OpenRangeStreamCoreAsync(url, from, to, cancellationToken);
         }
 
         private async Task<RangeStreamResult> OpenRangeStreamCoreAsync(string url, long from, long to, CancellationToken cancellationToken)
@@ -284,11 +314,11 @@ namespace MoonLauncher.Core.Http
         }
 
         // detailedErrors=false 不读响应体；状态码错误统一抛 HttpStatusException，它是 HttpRequestException 子类，老调用方的 catch 不受影响
-        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors)
+        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken)
         {
             string url = request.RequestUri.ToString();
             using (request)
-            using (var response = await _client.SendAsync(request).ConfigureAwait(false))
+            using (var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (detailedErrors)

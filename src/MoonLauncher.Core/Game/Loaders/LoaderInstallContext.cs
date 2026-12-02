@@ -77,7 +77,11 @@ namespace MoonLauncher.Core.Game.Loaders
                 CancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    return await Http.GetStringAsync(url).ConfigureAwait(false);
+                    return await Http.GetStringAsync(url, CancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -90,7 +94,26 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task<JNode> GetJsonFirstWorkingAsync(IList<string> urls)
         {
-            return JNode.Parse(await GetStringFirstWorkingAsync(urls).ConfigureAwait(false));
+            Exception lastError = null;
+            foreach (string url in urls)
+            {
+                CancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    string text = await Http.GetStringAsync(url, CancellationToken).ConfigureAwait(false);
+                    return JNode.Parse(text);
+                }
+                catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
+            }
+
+            throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
         public void Report(string stage, double ratio)

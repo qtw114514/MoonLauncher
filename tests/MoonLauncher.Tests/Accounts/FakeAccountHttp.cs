@@ -40,7 +40,22 @@ namespace MoonLauncher.Tests.Accounts
             return Task.FromResult(Dequeue(url));
         }
 
+        public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
+        {
+            return GetJsonAsync(url);
+        }
+
+        public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            return GetJsonAsync(url, headers);
+        }
+
         public Task<string> GetStringAsync(string url)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();
         }
@@ -48,6 +63,11 @@ namespace MoonLauncher.Tests.Accounts
         public Task<byte[]> GetBytesAsync(string url)
         {
             throw new NotSupportedException();
+        }
+
+        public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+        {
+            return GetBytesAsync(url);
         }
 
         public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
@@ -60,6 +80,11 @@ namespace MoonLauncher.Tests.Accounts
             RequestedUrls.Add(url);
             PostedJsons.Add(body);
             return Task.FromResult(Dequeue(url));
+        }
+
+        public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            return PostJsonAsync(url, body, headers);
         }
 
         public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)

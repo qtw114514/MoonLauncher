@@ -19,6 +19,8 @@ namespace MoonLauncher.Core.Content
         private readonly Downloader _downloader;
         private readonly DownloadOptions _options;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
+        private static readonly object TargetGatesSync = new object();
+        private static readonly Dictionary<string, SemaphoreSlim> TargetGates = new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private readonly IInstallService _installService;
 
         public ContentDownloadService(GameRepo repo, IHttpClient http, Downloader downloader, MoonLauncher.Core.Settings.Settings settings, IInstallService installService = null)
@@ -59,7 +61,8 @@ namespace MoonLauncher.Core.Content
             IProgress<double> progress,
             CancellationToken cancellationToken,
             Action checkpoint = null,
-            bool createInstanceIfMissing = false)
+            bool createInstanceIfMissing = false,
+            IProgress<ContentDownloadProgress> detailedProgress = null)
         {
             if (file == null)
             {
@@ -74,64 +77,92 @@ namespace MoonLauncher.Core.Content
 
             if (type == ContentProjectType.Modpack)
             {
-                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken).ConfigureAwait(false);
+                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
             }
 
             string targetDir = GetTargetDirectory(type, versionId, loader, worldDir);
             string target = Path.Combine(targetDir, fileName);
-            if (File.Exists(target))
-            {
-                throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, fileName));
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(targetDir);
-            string temp = Path.Combine(targetDir, "." + fileName + "." + Guid.NewGuid().ToString("N") + ".download");
-            bool committed = false;
+            SemaphoreSlim gate = TargetGate(target);
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await DownloadToAsync(file, temp, progress, 0.0, 1.0, checkpoint, cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!MatchesDownload(temp, file))
-                {
-                    throw new IOException("content checksum mismatch");
-                }
-
-                if (type == ContentProjectType.DataPack && !Datapacks.IsValidPack(temp))
-                {
-                    throw new InvalidOperationException(L.Content.Datapack.Invalid);
-                }
-
                 if (File.Exists(target))
                 {
                     throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, fileName));
                 }
 
-                if (type == ContentProjectType.Mod)
+                cancellationToken.ThrowIfCancellationRequested();
+                Directory.CreateDirectory(targetDir);
+                string temp = Path.Combine(targetDir, "." + fileName + ".download");
+                bool committed = false;
+                bool preserveTemp = false;
+                try
                 {
-                    RemoveSupersededMods(targetDir, temp, fileName);
-                }
+                    await DownloadToAsync(file, temp, progress, 0.0, 1.0, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!MatchesDownload(temp, file))
+                    {
+                        throw new IOException("content checksum mismatch");
+                    }
 
-                File.Move(temp, target);
-                committed = true;
-                return target;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException(
-                    string.Format(CultureInfo.CurrentCulture, L.Content.DownloadFailed, fileName),
-                    ex);
+                    if (type == ContentProjectType.DataPack && !Datapacks.IsValidPack(temp))
+                    {
+                        throw new InvalidOperationException(L.Content.Datapack.Invalid);
+                    }
+
+                    if (File.Exists(target))
+                    {
+                        throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, fileName));
+                    }
+
+                    if (type == ContentProjectType.Mod)
+                    {
+                        RemoveSupersededMods(targetDir, temp, fileName);
+                    }
+
+                    File.Move(temp, target);
+                    committed = true;
+                    return target;
+                }
+                catch (OperationCanceledException)
+                {
+                    preserveTemp = true;
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException(
+                        string.Format(CultureInfo.CurrentCulture, L.Content.DownloadFailed, fileName),
+                        ex);
+                }
+                finally
+                {
+                    if (!committed && !preserveTemp)
+                    {
+                        TryDelete(temp);
+                        TryDelete(temp + ".mltmp");
+                    }
+                }
             }
             finally
             {
-                if (!committed)
+                gate.Release();
+            }
+        }
+
+        private static SemaphoreSlim TargetGate(string target)
+        {
+            string key = Path.GetFullPath(target);
+            lock (TargetGatesSync)
+            {
+                SemaphoreSlim gate;
+                if (!TargetGates.TryGetValue(key, out gate))
                 {
-                    TryDelete(temp);
+                    gate = new SemaphoreSlim(1, 1);
+                    TargetGates[key] = gate;
                 }
+
+                return gate;
             }
         }
 
@@ -142,7 +173,8 @@ namespace MoonLauncher.Core.Content
             bool createInstanceIfMissing,
             IProgress<double> progress,
             Action checkpoint,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IProgress<ContentDownloadProgress> detailedProgress)
         {
             if (string.IsNullOrEmpty(versionId) && !createInstanceIfMissing)
             {
@@ -154,7 +186,7 @@ namespace MoonLauncher.Core.Content
             try
             {
                 Directory.CreateDirectory(tempDir);
-                await DownloadToAsync(file, temp, progress, 0.0, ModpackDownloadPhaseEnd, checkpoint, cancellationToken).ConfigureAwait(false);
+                await DownloadToAsync(file, temp, progress, 0.0, ModpackDownloadPhaseEnd, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!MatchesDownload(temp, file))
                 {
@@ -164,16 +196,16 @@ namespace MoonLauncher.Core.Content
                 var importer = new ModpackImporter(
                     _repo,
                     _downloader,
-                    new CurseForgeProvider(_http, GetCurseForgeKey, GetMcimMirrorEnabled),
+                    new CurseForgeProvider(_http, GetCurseForgeKey, _settings),
                     _settings);
                 if (createInstanceIfMissing && _installService != null)
                 {
-                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken).ConfigureAwait(false);
+                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
                 }
 
-                ReportPhase(progress, ModpackGameInstallPhaseEnd);
-                ImportedPack imported = await importer.ImportAsync(temp, versionId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress)).ConfigureAwait(false);
-                ReportPhase(progress, 1.0);
+                ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
+                ImportedPack imported = await importer.ImportAsync(temp, versionId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(imported.VersionId);
             }
             catch (OperationCanceledException)
@@ -209,7 +241,8 @@ namespace MoonLauncher.Core.Content
             string versionId,
             IProgress<double> progress,
             Action checkpoint,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IProgress<ContentDownloadProgress> detailedProgress)
         {
             ModpackInfo info = ModpackImporter.ReadInfo(temp);
             string desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
@@ -217,9 +250,9 @@ namespace MoonLauncher.Core.Content
             InstalledVersion existing = FindInstalled(desired);
             if (existing != null && importer.CanImport(existing, info))
             {
-                ReportPhase(progress, ModpackGameInstallPhaseEnd);
-                ImportedPack direct = await importer.ImportAsync(temp, desired, null, cancellationToken, checkpoint, ImportPhaseProgress(progress)).ConfigureAwait(false);
-                ReportPhase(progress, 1.0);
+                ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
+                ImportedPack direct = await importer.ImportAsync(temp, desired, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(direct.VersionId);
             }
 
@@ -234,10 +267,28 @@ namespace MoonLauncher.Core.Content
             string cleanupId = null;
             try
             {
-                IProgress<InstallProgressInfo> installProgress = progress == null
+                IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
                     ? null
-                    : new ProgressSink<InstallProgressInfo>(p => progress.Report(
-                        ModpackDownloadPhaseEnd + Math.Max(0, Math.Min(1, p.Ratio)) * (ModpackGameInstallPhaseEnd - ModpackDownloadPhaseEnd)));
+                    : new ProgressSink<InstallProgressInfo>(p =>
+                    {
+                        double ratio = ModpackDownloadPhaseEnd + Math.Max(0, Math.Min(1, p.Ratio)) * (ModpackGameInstallPhaseEnd - ModpackDownloadPhaseEnd);
+                        if (progress != null)
+                        {
+                            progress.Report(ratio);
+                        }
+
+                        if (detailedProgress != null)
+                        {
+                            detailedProgress.Report(new ContentDownloadProgress
+                            {
+                                Ratio = ratio,
+                                SpeedBytesPerSecond = p.SpeedBytesPerSecond,
+                                ReceivedBytes = p.ReceivedBytes,
+                                TotalBytes = p.TotalBytes,
+                                SourceName = p.SourceName,
+                            });
+                        }
+                    });
                 string createdId = await _installService.InstallAsync(
                     info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
                 cleanupId = createdId;
@@ -247,9 +298,9 @@ namespace MoonLauncher.Core.Content
                     cleanupId = targetId;
                 }
 
-                ReportPhase(progress, ModpackGameInstallPhaseEnd);
-                ImportedPack imported = await importer.ImportAsync(temp, targetId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress)).ConfigureAwait(false);
-                ReportPhase(progress, 1.0);
+                ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
+                ImportedPack imported = await importer.ImportAsync(temp, targetId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(imported.VersionId);
             }
             catch
@@ -264,24 +315,37 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private static void ReportPhase(IProgress<double> progress, double value)
+        private static void ReportPhase(
+            IProgress<double> progress,
+            IProgress<ContentDownloadProgress> detailedProgress,
+            double value)
         {
             if (progress != null)
             {
                 progress.Report(value);
             }
+
+            if (detailedProgress != null)
+            {
+                detailedProgress.Report(new ContentDownloadProgress { Ratio = value, SourceName = string.Empty });
+            }
         }
 
         // 导入阶段映射到 0.7–1.0；导入器按包内文件数报比例
-        private IProgress<double> ImportPhaseProgress(IProgress<double> progress)
+        private IProgress<double> ImportPhaseProgress(
+            IProgress<double> progress,
+            IProgress<ContentDownloadProgress> detailedProgress)
         {
-            if (progress == null)
+            if (progress == null && detailedProgress == null)
             {
                 return null;
             }
 
-            return new ProgressSink<double>(ratio => progress.Report(
-                ModpackGameInstallPhaseEnd + Math.Max(0, Math.Min(1, ratio)) * (1.0 - ModpackGameInstallPhaseEnd)));
+            return new ProgressSink<double>(ratio =>
+            {
+                double mapped = ModpackGameInstallPhaseEnd + Math.Max(0, Math.Min(1, ratio)) * (1.0 - ModpackGameInstallPhaseEnd);
+                ReportPhase(progress, detailedProgress, mapped);
+            });
         }
 
         // Progress<T> 会切到线程池回调，测试与阶段顺序都要同步语义
@@ -392,13 +456,16 @@ namespace MoonLauncher.Core.Content
             return _settings == null ? string.Empty : _settings.GetString("content.curseforgeApiKey", string.Empty);
         }
 
-        private bool GetMcimMirrorEnabled()
-        {
-            return _settings != null && _settings.GetBool("mirrors.mcim", true);
-        }
-
         // 进度从 Downloader 的 700ms 计时事件转发，按文件大小换算成 from–to 区间内的比例；小文件可能一次都不报
-        private async Task DownloadToAsync(ProjectFileEntry file, string temp, IProgress<double> progress, double from, double to, Action checkpoint, CancellationToken cancellationToken)
+        private async Task DownloadToAsync(
+            ProjectFileEntry file,
+            string temp,
+            IProgress<double> progress,
+            double from,
+            double to,
+            Action checkpoint,
+            CancellationToken cancellationToken,
+            IProgress<ContentDownloadProgress> detailedProgress)
         {
             var item = new DownloadItem
             {
@@ -416,9 +483,30 @@ namespace MoonLauncher.Core.Content
             }
 
             // 大小未知时算不出比例，不报
-            Action<DownloadProgress> forward = progress == null || file.Size <= 0
+            Action<DownloadProgress> forward = progress == null && detailedProgress == null
                 ? (Action<DownloadProgress>)null
-                : p => progress.Report(from + (to - from) * Math.Min(1.0, p.ReceivedBytes / (double)file.Size));
+                : p =>
+                {
+                    double ratio = file.Size > 0
+                        ? from + (to - from) * Math.Min(1.0, p.ReceivedBytes / (double)file.Size)
+                        : from;
+                    if (progress != null && file.Size > 0)
+                    {
+                        progress.Report(ratio);
+                    }
+
+                    if (detailedProgress != null)
+                    {
+                        detailedProgress.Report(new ContentDownloadProgress
+                        {
+                            Ratio = ratio,
+                            SpeedBytesPerSecond = p.SpeedBytesPerSecond,
+                            ReceivedBytes = p.ReceivedBytes,
+                            TotalBytes = p.TotalBytes,
+                            SourceName = p.SourceName,
+                        });
+                    }
+                };
             Downloader downloader = _downloader.CreateIsolated();
             if (forward != null)
             {

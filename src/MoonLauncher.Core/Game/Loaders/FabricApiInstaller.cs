@@ -21,7 +21,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public FabricApiInstaller(IHttpClient http, Downloader downloader, string gameDir, MoonLauncher.Core.Settings.Settings settings)
         {
-            _modrinth = new ModrinthProvider(http, () => settings != null && settings.GetBool("mirrors.mcim", true));
+            _modrinth = new ModrinthProvider(http, settings);
             _downloader = downloader;
             _settings = settings;
             _repo = new GameRepo(gameDir);

@@ -24,6 +24,8 @@ namespace MoonLauncher.Core.Game
         private readonly ProbeSystemJavaAsync _systemProbe;
         private readonly Downloader _downloader;
         private readonly DownloadOptions _options;
+        private readonly object _runtimeGateSync = new object();
+        private readonly Dictionary<string, SemaphoreSlim> _runtimeGates = new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private readonly bool _validatesSystemMajor;
         private const string CompletionMarker = ".moonlauncher-complete";
 
@@ -59,7 +61,12 @@ namespace MoonLauncher.Core.Game
         }
 
         // 返回 java 可执行文件路径；找不到时抛 InvalidOperationException
-        public async Task<string> ResolveAsync(VersionInfo version, IProgress<string> stageProgress, CancellationToken cancellationToken)
+        public async Task<string> ResolveAsync(
+            VersionInfo version,
+            IProgress<string> stageProgress,
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress> downloadProgress = null,
+            Action checkpoint = null)
         {
             if (version == null)
             {
@@ -104,7 +111,7 @@ namespace MoonLauncher.Core.Game
             Exception downloadError = null;
             try
             {
-                return await DownloadRuntimeAsync(component, version.JavaMajor, stageProgress, cancellationToken).ConfigureAwait(false);
+                return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -127,7 +134,49 @@ namespace MoonLauncher.Core.Game
             throw new InvalidOperationException(L.Game.JavaNotFound, downloadError);
         }
 
-        private async Task<string> DownloadRuntimeAsync(string component, int major, IProgress<string> stageProgress, CancellationToken cancellationToken)
+        private async Task<string> DownloadRuntimeExclusiveAsync(
+            string component,
+            int major,
+            IProgress<string> stageProgress,
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress> downloadProgress,
+            Action checkpoint)
+        {
+            SemaphoreSlim gate;
+            lock (_runtimeGateSync)
+            {
+                if (!_runtimeGates.TryGetValue(component, out gate))
+                {
+                    gate = new SemaphoreSlim(1, 1);
+                    _runtimeGates[component] = gate;
+                }
+            }
+
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                string runtimeDir = Path.Combine(_javaRoot, component);
+                string existing = JavaRuntime.FindExecutable(runtimeDir);
+                if (existing != null && File.Exists(Path.Combine(runtimeDir, CompletionMarker)))
+                {
+                    return existing;
+                }
+
+                return await DownloadRuntimeAsync(component, major, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        private async Task<string> DownloadRuntimeAsync(
+            string component,
+            int major,
+            IProgress<string> stageProgress,
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress> downloadProgress,
+            Action checkpoint)
         {
             if (stageProgress != null)
             {
@@ -223,7 +272,7 @@ namespace MoonLauncher.Core.Game
                     });
                 }
 
-                await DownloadRuntimeFiles(downloads, cancellationToken).ConfigureAwait(false);
+                await DownloadRuntimeFiles(downloads, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
                 MaterializeLinks(links);
                 string executable = JavaRuntime.FindExecutable(stagingDir);
                 if (executable == null)
@@ -245,7 +294,11 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private async Task DownloadRuntimeFiles(List<RuntimeDownload> downloads, CancellationToken cancellationToken)
+        private async Task DownloadRuntimeFiles(
+            List<RuntimeDownload> downloads,
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress> downloadProgress,
+            Action checkpoint)
         {
             var items = new List<DownloadItem>();
             for (int i = 0; i < downloads.Count; i++)
@@ -253,7 +306,28 @@ namespace MoonLauncher.Core.Game
                 items.Add(GameDownloadOptions.ToItem(downloads[i].File));
             }
 
-            await _downloader.RunAsync(items, _options, cancellationToken).ConfigureAwait(false);
+            DownloadOptions options = OptionsFor(checkpoint);
+            Downloader downloader = _downloader.CreateIsolated();
+            Action<DownloadProgress> forward = downloadProgress == null
+                ? (Action<DownloadProgress>)null
+                : downloadProgress.Report;
+            if (forward != null)
+            {
+                downloader.ProgressChanged += forward;
+            }
+
+            try
+            {
+                await downloader.RunAsync(items, options, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (forward != null)
+                {
+                    downloader.ProgressChanged -= forward;
+                }
+            }
+
             for (int i = 0; i < downloads.Count; i++)
             {
                 if (downloads[i].Executable)
@@ -261,6 +335,18 @@ namespace MoonLauncher.Core.Game
                     PlatformInfo.SetExecutable(downloads[i].File.LocalPath);
                 }
             }
+        }
+
+        private DownloadOptions OptionsFor(Action checkpoint)
+        {
+            if (checkpoint == null)
+            {
+                return _options;
+            }
+
+            DownloadOptions options = GameDownloadOptions.Create(_settings);
+            options.Checkpoint = checkpoint;
+            return options;
         }
 
         private static string SafeRuntimePath(string root, string relative)
@@ -430,8 +516,26 @@ namespace MoonLauncher.Core.Game
 
         private async Task<JNode> GetJsonFirstWorking(IList<string> urls, CancellationToken cancellationToken)
         {
-            string text = await GetStringFirstWorking(urls, cancellationToken).ConfigureAwait(false);
-            return JNode.Parse(text);
+            Exception lastError = null;
+            foreach (string url in urls)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    string text = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+                    return JNode.Parse(text);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
+            }
+
+            throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
         internal static bool IsCompatibleVersion(string version, int requiredMajor)
@@ -448,7 +552,11 @@ namespace MoonLauncher.Core.Game
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    return await _http.GetStringAsync(url).ConfigureAwait(false);
+                    return await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

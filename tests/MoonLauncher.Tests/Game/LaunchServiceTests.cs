@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Json;
@@ -106,7 +107,17 @@ namespace MoonLauncher.Tests.Game
                 throw new NotSupportedException();
             }
 
+            public Task<JNode> GetJsonAsync(string url, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, System.Threading.CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }
@@ -116,9 +127,19 @@ namespace MoonLauncher.Tests.Game
                 throw new NotSupportedException();
             }
 
+            public Task<string> GetStringAsync(string url, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<byte[]> GetBytesAsync(string url)
             {
                 throw new NotSupportedException();
+            }
+
+            public Task<byte[]> GetBytesAsync(string url, System.Threading.CancellationToken cancellationToken)
+            {
+                return GetBytesAsync(url);
             }
 
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, System.Threading.CancellationToken cancellationToken)
@@ -127,6 +148,11 @@ namespace MoonLauncher.Tests.Game
             }
 
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
+            {
+                throw new NotSupportedException();
+            }
+
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, System.Threading.CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();
             }

@@ -8,5 +8,7 @@ namespace MoonLauncher.Core.Http
         public long TotalBytes { get; set; }
 
         public double SpeedBytesPerSecond { get; set; }
+
+        public string SourceName { get; set; }
     }
 }

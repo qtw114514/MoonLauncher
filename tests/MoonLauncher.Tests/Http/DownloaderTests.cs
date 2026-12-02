@@ -327,6 +327,257 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task BatchDefaultsToEightConcurrentFiles()
+        {
+            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
+            var items = new List<DownloadItem>();
+            for (int i = 0; i < 12; i++)
+            {
+                byte[] content = RandomBytes(1000 + i, 100 + i);
+                string url = "https://cdn.test/" + i;
+                fake.Blobs[url] = content;
+                items.Add(Item(Path.Combine(_dir, "default-" + i + ".bin"), url, content));
+            }
+
+            await new Downloader(fake, null).RunAsync(items, null, CancellationToken.None);
+
+            Assert.Equal(8, fake.MaxActiveRanges);
+        }
+
+        [Fact]
+        public async Task BatchClampsConfiguredConcurrencyToSixteen()
+        {
+            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
+            var items = new List<DownloadItem>();
+            for (int i = 0; i < 20; i++)
+            {
+                byte[] content = RandomBytes(1000 + i, 200 + i);
+                string url = "https://cdn.test/clamped-" + i;
+                fake.Blobs[url] = content;
+                items.Add(Item(Path.Combine(_dir, "clamped-" + i + ".bin"), url, content));
+            }
+
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "threads.json"));
+            settings.Set("download.threads", 99);
+            await new Downloader(fake, settings).RunAsync(items, null, CancellationToken.None);
+
+            Assert.Equal(16, fake.MaxActiveRanges);
+        }
+
+        [Fact]
+        public async Task IsolatedDownloadersShareGlobalLimitAndLoweringItDoesNotInterruptActiveFiles()
+        {
+            var fake = new FakeRangeHttp();
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var twoStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int started = 0;
+            var firstItems = new List<DownloadItem>();
+            var secondItems = new List<DownloadItem>();
+            for (int i = 0; i < 4; i++)
+            {
+                byte[] content = RandomBytes(1000 + i, 230 + i);
+                string url = "https://global.test/file-" + i;
+                fake.Add(url, content).StreamFactory = bytes =>
+                {
+                    if (Interlocked.Increment(ref started) == 2)
+                    {
+                        twoStarted.TrySetResult(true);
+                    }
+
+                    return new BlockingStream(
+                        bytes,
+                        new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously),
+                        release);
+                };
+                DownloadItem item = Item(Path.Combine(_dir, "global-" + i + ".bin"), url, content);
+                (i < 2 ? firstItems : secondItems).Add(item);
+            }
+
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "global-threads.json"));
+            settings.Set("download.threads", 2);
+            var first = new Downloader(fake, settings);
+            Downloader second = first.CreateIsolated();
+            Task firstBatch = first.RunAsync(firstItems, null, CancellationToken.None);
+            Task secondBatch = second.RunAsync(secondItems, null, CancellationToken.None);
+            Task reachedLimit = await Task.WhenAny(twoStarted.Task, Task.Delay(5000));
+            Assert.Same(twoStarted.Task, reachedLimit);
+            await Task.Delay(150);
+            Assert.Equal(2, Volatile.Read(ref started));
+
+            settings.Set("download.threads", 1);
+            await Task.Delay(100);
+            Assert.Equal(2, Volatile.Read(ref started));
+            Assert.False(firstBatch.IsCompleted);
+            Assert.False(secondBatch.IsCompleted);
+
+            release.TrySetResult(true);
+            await Task.WhenAll(firstBatch, secondBatch);
+            Assert.Equal(4, Volatile.Read(ref started));
+        }
+
+        [Fact]
+        public async Task CancellingGlobalSlotWaitDoesNotStartFileOrLeakSlot()
+        {
+            byte[] firstContent = RandomBytes(1000, 241);
+            byte[] secondContent = RandomBytes(1001, 242);
+            byte[] thirdContent = RandomBytes(1002, 243);
+            var fake = new FakeRangeHttp();
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            fake.Add("https://limit.test/first", firstContent).StreamFactory = bytes => new BlockingStream(bytes, started, release);
+            FakeRangeHttp.Route secondRoute = fake.Add("https://limit.test/second", secondContent);
+            FakeRangeHttp.Route thirdRoute = fake.Add("https://limit.test/third", thirdContent);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "cancel-limit.json"));
+            settings.Set("download.threads", 1);
+            var first = new Downloader(fake, settings);
+            var second = new Downloader(fake, settings);
+            Task firstDownload = first.DownloadFileAsync(
+                Item(Path.Combine(_dir, "limit-first.bin"), "https://limit.test/first", firstContent), null, CancellationToken.None);
+            await started.Task;
+            using (var cancellation = new CancellationTokenSource())
+            {
+                Task waiting = second.DownloadFileAsync(
+                    Item(Path.Combine(_dir, "limit-second.bin"), "https://limit.test/second", secondContent), null, cancellation.Token);
+                await Task.Delay(75);
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+            }
+
+            release.TrySetResult(true);
+            await firstDownload;
+            await second.DownloadFileAsync(
+                Item(Path.Combine(_dir, "limit-third.bin"), "https://limit.test/third", thirdContent), null, CancellationToken.None);
+            Assert.Equal(0, secondRoute.Requests);
+            Assert.Equal(1, thirdRoute.Requests);
+        }
+
+        [Fact]
+        public async Task ProgressReportsActualSourceHostAndUnknownTotal()
+        {
+            byte[] content = RandomBytes(200000, 240);
+            var fake = new FakeRangeHttp();
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            const string url = "https://mirror.example/file.bin";
+            fake.Add(url, content).StreamFactory = bytes => new BlockingStream(bytes, started, release);
+            var downloader = new Downloader(fake, null);
+            string source = null;
+            long total = 0;
+            downloader.ProgressChanged += p =>
+            {
+                source = p.SourceName;
+                total = p.TotalBytes;
+            };
+            DownloadItem item = Item(Path.Combine(_dir, "unknown-total.bin"), url, content);
+            item.Size = -1;
+            item.Sha1 = null;
+
+            Task<string> task = downloader.DownloadFileAsync(item, null, CancellationToken.None);
+            await started.Task;
+            await Task.Delay(850);
+            release.TrySetResult(true);
+            await task;
+
+            Assert.Equal("mirror.example", source);
+            Assert.Equal(-1, total);
+        }
+
+        [Fact]
+        public async Task ResumeSpeedExcludesHistoricalBytes()
+        {
+            byte[] content = RandomBytes(200000, 241);
+            var fake = new FakeRangeHttp();
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            const string url = "https://mirror.example/resume.bin";
+            fake.Add(url, content).StreamFactory = bytes => new BlockingStream(bytes, started, release, true);
+            string dest = Path.Combine(_dir, "resume-speed.bin");
+            File.WriteAllBytes(dest + ".mltmp", content.Take(100000).ToArray());
+            var downloader = new Downloader(fake, null);
+            double? speed = null;
+            downloader.ProgressChanged += p => speed = p.SpeedBytesPerSecond;
+
+            Task<string> task = downloader.DownloadFileAsync(Item(dest, url, content), null, CancellationToken.None);
+            await started.Task;
+            await Task.Delay(850);
+            double? observedSpeed = speed;
+            release.TrySetResult(true);
+            await task;
+
+            Assert.Equal(0, observedSpeed);
+        }
+
+        [Fact]
+        public async Task ProgressDoesNotCountBytesFromFailedAttempts()
+        {
+            byte[] correct = RandomBytes(200000, 80);
+            byte[] corrupted = RandomBytes(correct.Length, 81);
+            var fake = new FakeRangeHttp();
+            fake.Add("bad-progress", corrupted);
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            fake.Add("good-progress", correct).StreamFactory = bytes => new BlockingStream(bytes, started, release);
+            var downloader = new Downloader(fake, null);
+            long received = 0;
+            downloader.ProgressChanged += p => received = p.ReceivedBytes;
+            string dest = Path.Combine(_dir, "progress.bin");
+
+            Task<string> task = downloader.DownloadFileAsync(
+                Item(dest, "bad-progress", "good-progress", correct), null, CancellationToken.None);
+            await started.Task;
+            await Task.Delay(850);
+            long observed = received;
+            release.SetResult(true);
+            Assert.Equal("good-progress", await task);
+
+            Assert.True(observed > 0);
+            Assert.True(observed <= correct.Length, "reported " + observed + " for " + correct.Length + " bytes");
+        }
+
+        [Fact]
+        public async Task OfficialOnlySkipsPreExpandedMirrorDuringDownload()
+        {
+            byte[] content = RandomBytes(1000, 90);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route mirror = fake.Add("https://bmclapi2.bangbang93.com/maven/mod.jar", content);
+            fake.Add("https://libraries.minecraft.net/mod.jar", content);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "official-only.json"));
+            settings.Set("download.gameSource", MirrorRules.ModeOfficialOnly);
+            var options = new DownloadOptions
+            {
+                CandidateExpander = new MirrorRules(settings).CreateExpander(MirrorRules.ModeOfficialOnly),
+            };
+            var item = Item(Path.Combine(_dir, "official-only.bin"), new[]
+            {
+                "https://bmclapi2.bangbang93.com/maven/mod.jar",
+                "https://libraries.minecraft.net/mod.jar",
+            }, content);
+
+            string used = await new Downloader(fake, settings).DownloadFileAsync(item, options, CancellationToken.None);
+
+            Assert.Equal("https://libraries.minecraft.net/mod.jar", used);
+            Assert.Equal(0, mirror.Requests);
+        }
+
+        [Fact]
+        public async Task DefaultSlowWatchdogSwitchesSourceAtTenSeconds()
+        {
+            byte[] content = RandomBytes(1200000, 91);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route slow = fake.Add("default-slow", content);
+            slow.StreamFactory = bytes => new SlowStream(bytes, 4096, 50);
+            fake.Add("default-fast", content);
+            string dest = Path.Combine(_dir, "default-slow.bin");
+
+            string used = await new Downloader(fake, null).DownloadFileAsync(
+                Item(dest, "default-slow", "default-fast", content), null, CancellationToken.None);
+
+            Assert.Equal("default-fast", used);
+            Assert.Equal(1, slow.Requests);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
         public async Task SlowSourceIsAbandonedForFasterSource()
         {
             byte[] content = RandomBytes(512 * 1024, 20);
@@ -336,11 +587,11 @@ namespace MoonLauncher.Tests.Http
             fake.Add("fast", content);
 
             string dest = Path.Combine(_dir, "slow.bin");
-            var downloader = new Downloader(fake, null, TimeSpan.FromMilliseconds(300), 256 * 1024);
+            var downloader = new Downloader(fake, null, TimeSpan.FromMilliseconds(300), 128 * 1024 * 300 / 1000);
             string used = await downloader.DownloadFileAsync(Item(dest, "slow", "fast", content), null, CancellationToken.None);
 
             Assert.Equal("fast", used);
-            Assert.Equal(2, slow.Requests);
+            Assert.Equal(1, slow.Requests);
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
@@ -480,6 +731,61 @@ namespace MoonLauncher.Tests.Http
             Assert.Equal("u1", used);
             Assert.Equal(2, route.Requests);
             Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
+        private sealed class BlockingStream : Stream
+        {
+            private readonly byte[] _data;
+            private readonly TaskCompletionSource<bool> _started;
+            private readonly TaskCompletionSource<bool> _release;
+            private readonly bool _blockInitially;
+            private int _position;
+            private bool _entered;
+
+            internal BlockingStream(
+                byte[] data,
+                TaskCompletionSource<bool> started,
+                TaskCompletionSource<bool> release,
+                bool blockInitially = false)
+            {
+                _data = data;
+                _started = started;
+                _release = release;
+                _blockInitially = blockInitially;
+            }
+
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { return _data.LongLength; } }
+            public override long Position { get { return 0; } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+            public override int Read(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+
+            public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                if (_blockInitially && !_entered)
+                {
+                    _entered = true;
+                    _started.TrySetResult(true);
+                    await _release.Task;
+                }
+
+                if (_position >= _data.Length)
+                {
+                    _started.TrySetResult(true);
+                    await _release.Task;
+                    return 0;
+                }
+
+                int length = Math.Min(count, _data.Length - _position);
+                Array.Copy(_data, _position, buffer, offset, length);
+                _position += length;
+                return length;
+            }
         }
 
         // 每次读只给一小块并延迟，模拟有数据流动但极慢的连接
@@ -633,11 +939,16 @@ namespace MoonLauncher.Tests.Http
             }
 
             public Task<JNode> GetJsonAsync(string url) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<string> GetStringAsync(string url) { throw new NotSupportedException(); }
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<byte[]> GetBytesAsync(string url) { throw new NotSupportedException(); }
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { throw new NotSupportedException(); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { throw new NotSupportedException(); }
         }
     }

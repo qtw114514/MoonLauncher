@@ -65,13 +65,29 @@ namespace MoonLauncher.Core.Game.Loaders
         private static IList<string> MetaUrls(string path, LoaderInstallContext context)
         {
             var urls = new List<string>();
+            string official = "https://meta.fabricmc.net/" + path;
             string mirror = "https://bmclapi2.bangbang93.com/fabric-meta/" + path;
-            if (MirrorSet.IsMirrorEnabled(mirror, context.Settings))
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            bool mirrorEnabled = !officialOnly && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+            if (officialFirst)
+            {
+                urls.Add(official);
+            }
+
+            if (mirrorEnabled)
             {
                 urls.Add(mirror);
             }
 
-            urls.Add("https://meta.fabricmc.net/" + path);
+            if (!officialFirst)
+            {
+                urls.Add(official);
+            }
+
             return urls;
         }
     }

@@ -115,7 +115,11 @@ namespace MoonLauncher.Core.Game
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    return await _http.GetJsonAsync(url).ConfigureAwait(false);
+                    return await _http.GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

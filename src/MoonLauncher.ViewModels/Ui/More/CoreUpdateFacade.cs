@@ -19,6 +19,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         public const string DefaultSource = "https://github.com/qtw114514/MoonLauncher/releases/latest/download/feed.json";
         public const string StableChannel = "stable";
 
+        private static readonly SemaphoreSlim ApplyGate = new SemaphoreSlim(1, 1);
         private readonly IHttpClient _http;
         private readonly CoreSettings _settings;
         private readonly string _dataDirectory;
@@ -111,30 +112,38 @@ namespace MoonLauncher.ViewModels.Ui.More
                 return false;
             }
 
-            var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
-            var checker = CreateChecker(revisions);
-            string destination = Path.Combine(_dataDirectory, "updates", "download", PackageFileName(result.Artifact.Package));
-            string package = await checker.DownloadAndCommitAsync(
-                result,
-                destination,
-                revisions,
-                WrapProgress(progress, result.Artifact.Size),
-                cancellationToken).ConfigureAwait(false);
-
-            var stager = new SelfUpdateStager();
-            SelfUpdatePlan plan = stager.Prepare(
-                package,
-                CurrentExecutablePath(),
-                result.Artifact.Package,
-                Process.GetCurrentProcess().Id,
-                ApplicationArguments());
-            stager.Launch(plan);
-            if (_requestShutdown != null)
+            await ApplyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                _requestShutdown();
-            }
+                var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
+                var checker = CreateChecker(revisions);
+                string destination = Path.Combine(_dataDirectory, "updates", "download", PackageFileName(result.Artifact.Package));
+                string package = await checker.DownloadAndCommitAsync(
+                    result,
+                    destination,
+                    revisions,
+                    WrapProgress(progress, result.Artifact.Size),
+                    cancellationToken).ConfigureAwait(false);
 
-            return true;
+                var stager = new SelfUpdateStager();
+                SelfUpdatePlan plan = stager.Prepare(
+                    package,
+                    CurrentExecutablePath(),
+                    result.Artifact.Package,
+                    Process.GetCurrentProcess().Id,
+                    ApplicationArguments());
+                stager.Launch(plan);
+                if (_requestShutdown != null)
+                {
+                    _requestShutdown();
+                }
+
+                return true;
+            }
+            finally
+            {
+                ApplyGate.Release();
+            }
         }
 
         private UpdateChecker CreateChecker(UpdateRevisionStore revisions)

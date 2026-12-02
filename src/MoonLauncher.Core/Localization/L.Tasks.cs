@@ -16,6 +16,16 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "tasks.installContentFormat"); }
             }
 
+            public static string InstallJavaFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.installJavaFormat"); }
+            }
+
+            public static string UpdateLauncherFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.updateLauncherFormat"); }
+            }
+
             public static string Title
             {
                 get { return Localizer.Get(_culture, "tasks.title"); }
@@ -159,6 +169,36 @@ namespace MoonLauncher.Core.Localization
             public static string GigabytesPerSecond
             {
                 get { return Localizer.Get(_culture, "tasks.format.gigabytesPerSecond"); }
+            }
+
+            public static string Bytes
+            {
+                get { return Localizer.Get(_culture, "tasks.format.bytes"); }
+            }
+
+            public static string Kilobytes
+            {
+                get { return Localizer.Get(_culture, "tasks.format.kilobytes"); }
+            }
+
+            public static string Megabytes
+            {
+                get { return Localizer.Get(_culture, "tasks.format.megabytes"); }
+            }
+
+            public static string Gigabytes
+            {
+                get { return Localizer.Get(_culture, "tasks.format.gigabytes"); }
+            }
+
+            public static string ByteTransferFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.format.byteTransfer"); }
+            }
+
+            public static string SourceFormat
+            {
+                get { return Localizer.Get(_culture, "tasks.format.source"); }
             }
         }
     }

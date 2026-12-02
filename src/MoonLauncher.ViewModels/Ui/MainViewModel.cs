@@ -647,6 +647,10 @@ namespace MoonLauncher.ViewModels.Ui
                 }
 
                 CurrentView = page;
+                if (key == PageKeys.Download && Download != null)
+                {
+                    Task load = Download.EnsureManifestLoaded();
+                }
             }
 
             for (int i = 0; i < NavItems.Count; i++)

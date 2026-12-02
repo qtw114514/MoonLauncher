@@ -61,7 +61,8 @@ namespace MoonLauncher.ViewModels.Game
         private DateTime _manifestFetchedAtUtc;
         private int _loaderVersionsSeq;
         private CancellationTokenSource _installCts;
-        private string _installTaskId;
+        private readonly HashSet<string> _installTaskIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _installTaskProgress = new Dictionary<string, int>(StringComparer.Ordinal);
         private string _downloadSection = "game";
         private ContentViewModel _content;
 
@@ -153,7 +154,6 @@ namespace MoonLauncher.ViewModels.Game
 
             _statusText = L.App.StatusReady;
             RefreshInstalled();
-            Task load = LoadManifestAsync(false);
         }
 
         public RelayCommand OpenFolderCommand { get; private set; }
@@ -963,6 +963,11 @@ namespace MoonLauncher.ViewModels.Game
             return id.IndexOf("3D Shareware", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        public Task EnsureManifestLoaded()
+        {
+            return LoadManifestAsync(false);
+        }
+
         public async Task LoadManifestAsync(bool forceRefresh)
         {
             if (_isLoadingManifest)
@@ -1080,7 +1085,7 @@ namespace MoonLauncher.ViewModels.Game
                 RefreshInstalled();
                 await InstallFabricApiIfRequested(loader, mcVersion, installedId, _installCts.Token, progress).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (_installCts.IsCancellationRequested)
             {
                 StatusText = L.Versions.InstallCancelled;
             }
@@ -1137,27 +1142,41 @@ namespace MoonLauncher.ViewModels.Game
             bool withFabricApi = _withFabricApi;
             string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
             InstallStage = L.Game.StageManifest;
-            InstallPercent = 0;
             TaskWorkContext taskContext = null;
             var progress = new Progress<InstallProgressInfo>(p =>
             {
-                RunOnUi(() => OnInstallProgress(p));
                 if (taskContext != null)
                 {
-                    taskContext.ReportProgress(p.Ratio * 100, 0, p.Stage);
+                    string taskId = taskContext.TaskId;
+                    taskContext.ReportProgress(
+                        p.Ratio * 100,
+                        p.SpeedBytesPerSecond,
+                        p.Stage,
+                        p.ReceivedBytes,
+                        p.TotalBytes,
+                        p.SourceName);
+                    RunOnUi(() => OnInstallTaskProgress(taskId, p));
                 }
             });
             string title = string.Format(L.Tasks.InstallGameFormat, version.Id);
+            int targetOwned = 1;
             try
             {
-                _installTaskId = _tasks.Start(title, async context =>
+                string taskId = _tasks.Start(title, async context =>
                 {
                     taskContext = context;
+                    if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                    {
+                        Interlocked.Exchange(ref targetOwned, 0);
+                        throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                    }
+
                     try
                     {
                         string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
+                            OnInstallTaskProgress(context.TaskId, new InstallProgressInfo { Stage = InstallStage, Ratio = 1 });
                             StatusText = string.Format(L.Versions.InstallDone, version.Id);
                             RefreshInstalled();
                         });
@@ -1182,7 +1201,7 @@ namespace MoonLauncher.ViewModels.Game
                             }
                         }
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
                     {
                         RunOnUi(() => StatusText = L.Versions.InstallCancelled);
                         throw;
@@ -1195,8 +1214,14 @@ namespace MoonLauncher.ViewModels.Game
                         });
                         throw;
                     }
-                }, L.Game.StageManifest, false);
-                TrackInstallTask(_installTaskId, targetKey);
+                }, L.Game.StageManifest, true);
+                TrackInstallTask(taskId, targetKey, () =>
+                {
+                    if (Interlocked.Exchange(ref targetOwned, 0) == 1)
+                    {
+                        EndInstall(targetKey);
+                    }
+                });
             }
             catch
             {
@@ -1207,16 +1232,44 @@ namespace MoonLauncher.ViewModels.Game
 
         private bool TryBeginInstall(string targetKey)
         {
+            bool first;
             lock (_installGate)
             {
                 if (!_installTargets.Add(targetKey))
                 {
                     return false;
                 }
+
+                first = _installTargets.Count == 1;
+            }
+
+            if (first)
+            {
+                _installTaskProgress.Clear();
+                InstallPercent = 0;
             }
 
             IsInstalling = true;
             return true;
+        }
+
+        private void OnInstallTaskProgress(string taskId, InstallProgressInfo progress)
+        {
+            if (progress == null)
+            {
+                return;
+            }
+
+            InstallStage = progress.Stage ?? string.Empty;
+            double clamped = progress.Ratio < 0 ? 0 : (progress.Ratio > 1 ? 1 : progress.Ratio);
+            _installTaskProgress[taskId] = (int)Math.Round(clamped * 100);
+            int total = 0;
+            foreach (int value in _installTaskProgress.Values)
+            {
+                total += value;
+            }
+
+            InstallPercent = total / _installTaskProgress.Count;
         }
 
         private void EndInstall(string targetKey)
@@ -1235,29 +1288,38 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        private void TrackInstallTask(string taskId, string targetKey)
+        private void TrackInstallTask(string taskId, string targetKey, Action release)
         {
             EventHandler handler = null;
-            handler = (sender, args) =>
+            handler = (sender, args) => RunOnUi(() =>
             {
-                bool ended = true;
+                TaskSnapshot snapshot = null;
                 foreach (TaskSnapshot task in _tasks.GetTasks())
                 {
                     if (task.Id == taskId)
                     {
-                        ended = !task.IsActive;
+                        snapshot = task;
                         break;
                     }
                 }
 
-                if (!ended)
+                lock (_installGate)
                 {
-                    return;
+                    if (snapshot != null && snapshot.IsActive)
+                    {
+                        _installTaskIds.Add(taskId);
+                        return;
+                    }
+
+                    _installTaskIds.Remove(taskId);
                 }
 
-                _tasks.Changed -= handler;
-                RunOnUi(() => EndInstall(targetKey));
-            };
+                release();
+                if (snapshot == null || snapshot.State == TaskState.Completed)
+                {
+                    _tasks.Changed -= handler;
+                }
+            });
             _tasks.Changed += handler;
             handler(this, EventArgs.Empty);
         }
@@ -1376,11 +1438,11 @@ namespace MoonLauncher.ViewModels.Game
             List<VersionEntry> filtered = ApplyFilter(_manifest, _filter, _searchText);
             string previousId = _selectedAvailableVersion == null ? null : _selectedAvailableVersion.Id;
             _availableVersions = filtered;
-            string iconKey = LoaderIcons.KeyFor(_selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader);
+            VersionLoader loader = _selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader;
             var rows = new List<AvailableVersionRow>(filtered.Count);
             for (int i = 0; i < filtered.Count; i++)
             {
-                rows.Add(new AvailableVersionRow(filtered[i], iconKey));
+                rows.Add(new AvailableVersionRow(filtered[i], LoaderIcons.KeyFor(loader), LoaderIcons.AssetFor(loader)));
             }
 
             _availableRows = rows;
@@ -1395,10 +1457,11 @@ namespace MoonLauncher.ViewModels.Game
         // 切换加载器不动分页与选中项，只换行内角标
         private void RefreshLoaderBadges()
         {
-            string iconKey = LoaderIcons.KeyFor(_selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader);
+            VersionLoader loader = _selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader;
             for (int i = 0; i < _availableRows.Count; i++)
             {
-                _availableRows[i].IconKey = iconKey;
+                _availableRows[i].IconKey = LoaderIcons.KeyFor(loader);
+                _availableRows[i].IconAsset = LoaderIcons.AssetFor(loader);
             }
 
             Task load = ReloadLoaderVersions();
@@ -1531,10 +1594,23 @@ namespace MoonLauncher.ViewModels.Game
 
         private void CancelInstall()
         {
-            if (_tasks != null && !string.IsNullOrEmpty(_installTaskId))
+            if (_tasks != null)
             {
-                _tasks.Cancel(_installTaskId);
-                return;
+                var taskIds = new List<string>();
+                lock (_installGate)
+                {
+                    taskIds.AddRange(_installTaskIds);
+                }
+
+                foreach (string taskId in taskIds)
+                {
+                    _tasks.Cancel(taskId);
+                }
+
+                if (taskIds.Count > 0)
+                {
+                    return;
+                }
             }
 
             CancellationTokenSource cts = _installCts;
@@ -1547,10 +1623,11 @@ namespace MoonLauncher.ViewModels.Game
         private void RefreshInstalled()
         {
             List<InstalledVersion> versions = _repo.ListInstalled();
+            var iconStore = new InstanceIconStore(_repo);
             var rows = new List<InstalledVersionRow>(versions.Count);
             for (int i = 0; i < versions.Count; i++)
             {
-                rows.Add(new InstalledVersionRow(versions[i]));
+                rows.Add(new InstalledVersionRow(versions[i], iconStore.ReadIcon(versions[i].Id)));
             }
 
             string selectedId = _selectedVersion == null ? null : _selectedVersion.Id;
@@ -1582,9 +1659,10 @@ namespace MoonLauncher.ViewModels.Game
 
         public sealed class InstalledVersionRow
         {
-            internal InstalledVersionRow(InstalledVersion version)
+            internal InstalledVersionRow(InstalledVersion version, byte[] icon)
             {
                 Version = version;
+                Icon = icon;
             }
 
             public InstalledVersion Version { get; private set; }
@@ -1609,6 +1687,28 @@ namespace MoonLauncher.ViewModels.Game
                 get { return LoaderIcons.KeyFor(Version.Loader); }
             }
 
+            public string IconAsset
+            {
+                get { return LoaderIcons.AssetFor(Version.Loader); }
+            }
+
+            public byte[] Icon { get; private set; }
+
+            public bool HasIcon
+            {
+                get { return Icon != null && Icon.Length > 0; }
+            }
+
+            public bool HasDefaultIcon
+            {
+                get { return !HasIcon && !string.IsNullOrEmpty(IconAsset); }
+            }
+
+            public bool HasVectorIcon
+            {
+                get { return !HasIcon && string.IsNullOrEmpty(IconAsset); }
+            }
+
             public bool IsComplete
             {
                 get { return Version.IsComplete; }
@@ -1623,11 +1723,18 @@ namespace MoonLauncher.ViewModels.Game
         public sealed class AvailableVersionRow : INotifyPropertyChanged
         {
             private string _iconKey;
+            private string _iconAsset;
 
             public AvailableVersionRow(VersionEntry entry, string iconKey)
+                : this(entry, iconKey, null)
+            {
+            }
+
+            public AvailableVersionRow(VersionEntry entry, string iconKey, string iconAsset)
             {
                 Entry = entry;
                 _iconKey = iconKey ?? string.Empty;
+                _iconAsset = iconAsset ?? string.Empty;
             }
 
             public event PropertyChangedEventHandler PropertyChanged;
@@ -1651,6 +1758,48 @@ namespace MoonLauncher.ViewModels.Game
                         handler(this, new PropertyChangedEventArgs("IconKey"));
                     }
                 }
+            }
+
+            public string IconAsset
+            {
+                get { return _iconAsset; }
+                internal set
+                {
+                    string asset = value ?? string.Empty;
+                    if (string.Equals(_iconAsset, asset, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    _iconAsset = asset;
+                    PropertyChangedEventHandler handler = PropertyChanged;
+                    if (handler != null)
+                    {
+                        handler(this, new PropertyChangedEventArgs("IconAsset"));
+                        handler(this, new PropertyChangedEventArgs("HasDefaultIcon"));
+                        handler(this, new PropertyChangedEventArgs("HasVectorIcon"));
+                    }
+                }
+            }
+
+            public byte[] Icon
+            {
+                get { return null; }
+            }
+
+            public bool HasIcon
+            {
+                get { return false; }
+            }
+
+            public bool HasDefaultIcon
+            {
+                get { return !string.IsNullOrEmpty(IconAsset); }
+            }
+
+            public bool HasVectorIcon
+            {
+                get { return string.IsNullOrEmpty(IconAsset); }
             }
 
             public string Id

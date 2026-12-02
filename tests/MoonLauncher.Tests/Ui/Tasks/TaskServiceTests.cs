@@ -20,7 +20,7 @@ namespace MoonLauncher.Tests.Ui.Tasks
 
             string id = service.Start("Download", async context =>
             {
-                context.ReportProgress(42.5, 2048, "half");
+                context.ReportProgress(42.5, 2048, "half", 512, 1024, "https://mirror.example/file");
                 reported.TrySetResult(true);
                 await release.Task;
                 context.Checkpoint();
@@ -31,6 +31,9 @@ namespace MoonLauncher.Tests.Ui.Tasks
             Assert.Equal(TaskState.Running, active.State);
             Assert.Equal(42.5, active.Progress);
             Assert.Equal(2048, active.SpeedBytesPerSecond);
+            Assert.Equal(512, active.ReceivedBytes);
+            Assert.Equal(1024, active.TotalBytes);
+            Assert.Equal("https://mirror.example/file", active.Source);
             Assert.Equal("half", active.Detail);
             Assert.Empty(service.GetHistory());
 
@@ -114,6 +117,41 @@ namespace MoonLauncher.Tests.Ui.Tasks
             Assert.True(cancelled.IsCancellationRequested);
             Assert.NotNull(cancelled.FinishedAt);
             Assert.False(service.Resume(id));
+            Assert.True(service.Retry(id));
+            TaskSnapshot completed = await WaitForState(service, id, TaskState.Completed);
+            Assert.Equal(2, completed.Attempt);
+        }
+
+        [Fact]
+        public async Task CompletedTaskReleasesWorkClosureAndKeepsHistory()
+        {
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            string id;
+            WeakReference captured = StartCompletedWork(service, out id);
+
+            await WaitForState(service, id, TaskState.Completed);
+            Assert.Single(service.GetHistory());
+            for (int i = 0; i < 20 && captured.IsAlive; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                await Task.Delay(10);
+            }
+
+            Assert.False(captured.IsAlive);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference StartCompletedWork(TaskService service, out string id)
+        {
+            var captured = new object();
+            id = service.Start("Release", context =>
+            {
+                GC.KeepAlive(captured);
+                return Task.CompletedTask;
+            });
+            return new WeakReference(captured);
         }
 
         [Fact]

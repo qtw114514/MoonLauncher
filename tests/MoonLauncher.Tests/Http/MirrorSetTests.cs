@@ -106,6 +106,21 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void OfficialOnlyIgnoresCustomSourceOverride()
+        {
+            string path = Path.Combine(_dir, "settings.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("download.gameSource", "officialOnly");
+            var custom = JNode.CreateArray();
+            custom.Add(JNode.CreateString("https://mirror.example.com"));
+            settings.SetNode("mirrors.version-manifest", custom);
+
+            IList<string> sources = MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings);
+
+            Assert.Equal("https://piston-meta.mojang.com", Assert.Single(sources));
+        }
+
+        [Fact]
         public void DisabledCustomMirrorIsNotUsed()
         {
             string path = Path.Combine(_dir, "settings.json");

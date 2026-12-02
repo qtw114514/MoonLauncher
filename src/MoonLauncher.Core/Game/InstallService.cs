@@ -91,7 +91,15 @@ namespace MoonLauncher.Core.Game
             }
 
             return new Progress<InstallProgress>(p =>
-                progress.Report(new InstallProgressInfo { Stage = p.Stage, Ratio = p.Ratio }));
+                progress.Report(new InstallProgressInfo
+                {
+                    Stage = p.Stage,
+                    Ratio = p.Ratio,
+                    SpeedBytesPerSecond = p.SpeedBytesPerSecond,
+                    ReceivedBytes = p.ReceivedBytes,
+                    TotalBytes = p.TotalBytes,
+                    SourceName = p.SourceName,
+                }));
         }
     }
 }

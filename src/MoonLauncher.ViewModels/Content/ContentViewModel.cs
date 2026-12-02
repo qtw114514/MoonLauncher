@@ -75,7 +75,9 @@ namespace MoonLauncher.ViewModels.Content
         private int _detailsSequence;
         private int _introSequence;
         private CancellationTokenSource _searchCts;
+        private CancellationTokenSource _searchIconCts;
         private CancellationTokenSource _detailsCts;
+        private CancellationTokenSource _detailsIconCts;
         private CancellationTokenSource _introCts;
         private CancellationTokenSource _installCts;
         private StatusKind _statusKind;
@@ -561,6 +563,7 @@ namespace MoonLauncher.ViewModels.Content
             CloseDetails();
             _searchSequence++;
             CancelToken(_searchCts);
+            CancelToken(_searchIconCts);
             IsSearching = false;
             CanLoadMore = false;
             SourceErrorText = string.Empty;
@@ -1144,12 +1147,15 @@ namespace MoonLauncher.ViewModels.Content
             int sequence = reset ? ++_searchSequence : _searchSequence;
             if (reset)
             {
+                CancelToken(_searchIconCts);
+                _searchIconCts = new CancellationTokenSource();
                 SourceErrorText = string.Empty;
                 // 换分区/来源/筛选时旧结果立即清空，加载动画才有意义；
                 // 滚动加载（reset=false）是追加，不动列表
                 Results = new List<SearchResultRow>();
             }
 
+            CancellationToken iconToken = _searchIconCts.Token;
             CancelToken(_searchCts);
             var cts = new CancellationTokenSource();
             _searchCts = cts;
@@ -1290,7 +1296,7 @@ namespace MoonLauncher.ViewModels.Content
                 });
                 for (int i = 0; i < snapshot.Count; i++)
                 {
-                    Task pendingIcon = LoadRowIconAsync(snapshot[i]);
+                    Task pendingIcon = LoadRowIconAsync(snapshot[i], iconToken);
                 }
             }
             catch (OperationCanceledException)
@@ -1381,9 +1387,12 @@ namespace MoonLauncher.ViewModels.Content
 
             int sequence = ++_detailsSequence;
             CancelToken(_detailsCts);
+            CancelToken(_detailsIconCts);
             CancelToken(_introCts);
             var cts = new CancellationTokenSource();
             _detailsCts = cts;
+            _detailsIconCts = new CancellationTokenSource();
+            CancellationToken iconToken = _detailsIconCts.Token;
             SelectedResult = FindRow(hit);
             RaisePropertyChanged("DetailTargetSummary");
             RaisePropertyChanged("DetailNoteText");
@@ -1426,7 +1435,7 @@ namespace MoonLauncher.ViewModels.Content
                     DetailFileGroups = fileGroups;
                     SetStatus(StatusKind.Ready);
                 });
-                Task pendingIcon = LoadDetailsIconAsync(iconUrl);
+                Task pendingIcon = LoadDetailsIconAsync(iconUrl, iconToken);
             }
             catch (OperationCanceledException)
             {
@@ -1465,6 +1474,7 @@ namespace MoonLauncher.ViewModels.Content
             _detailsSequence++;
             _introSequence++;
             CancelToken(_detailsCts);
+            CancelToken(_detailsIconCts);
             CancelToken(_introCts);
             IsDetailsOpen = false;
             IsLoadingDetails = false;
@@ -1734,7 +1744,7 @@ namespace MoonLauncher.ViewModels.Content
             return null;
         }
 
-        private async Task LoadRowIconAsync(SearchResultRow row)
+        private async Task LoadRowIconAsync(SearchResultRow row, CancellationToken ct)
         {
             if (row == null || row.HasIcon || _iconService == null || _imageDecoder == null || string.IsNullOrEmpty(row.IconUrl))
             {
@@ -1743,16 +1753,22 @@ namespace MoonLauncher.ViewModels.Content
 
             try
             {
-                byte[] source = await _iconService.FetchAsync(row.IconUrl, CancellationToken.None).ConfigureAwait(false);
+                byte[] source = await _iconService.FetchAsync(row.IconUrl, ct).ConfigureAwait(false);
                 if (source == null || source.Length == 0)
                 {
                     return;
                 }
 
                 byte[] png = await _imageDecoder.DecodeAsync(source, 128).ConfigureAwait(false);
-                if (png != null && png.Length > 0)
+                if (png != null && png.Length > 0 && !ct.IsCancellationRequested)
                 {
-                    RunOnUi(() => row.SetIcon(png));
+                    RunOnUi(() =>
+                    {
+                        if (!ct.IsCancellationRequested)
+                        {
+                            row.SetIcon(png);
+                        }
+                    });
                 }
             }
             catch (Exception)
@@ -1760,7 +1776,7 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        private async Task LoadDetailsIconAsync(string url)
+        private async Task LoadDetailsIconAsync(string url, CancellationToken ct)
         {
             if (_iconService == null || _imageDecoder == null || string.IsNullOrEmpty(url))
             {
@@ -1769,16 +1785,22 @@ namespace MoonLauncher.ViewModels.Content
 
             try
             {
-                byte[] source = await _iconService.FetchAsync(url, CancellationToken.None).ConfigureAwait(false);
+                byte[] source = await _iconService.FetchAsync(url, ct).ConfigureAwait(false);
                 if (source == null || source.Length == 0)
                 {
                     return;
                 }
 
                 byte[] png = await _imageDecoder.DecodeAsync(source, 128).ConfigureAwait(false);
-                if (png != null && png.Length > 0)
+                if (png != null && png.Length > 0 && !ct.IsCancellationRequested)
                 {
-                    RunOnUi(() => DetailsIcon = png);
+                    RunOnUi(() =>
+                    {
+                        if (!ct.IsCancellationRequested)
+                        {
+                            DetailsIcon = png;
+                        }
+                    });
                 }
             }
             catch (Exception)

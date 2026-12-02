@@ -21,6 +21,8 @@ namespace MoonLauncher.ViewModels.Content
         private string _exportName = string.Empty;
         private string _exportVersion = "1.0.0";
         private string _exportSummary = string.Empty;
+        private readonly Dictionary<string, int> _installTaskProgress = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> _installTaskIds = new HashSet<string>(StringComparer.Ordinal);
 
         public bool IsImporting
         {
@@ -136,30 +138,51 @@ namespace MoonLauncher.ViewModels.Content
 
         private void StartInstallTask(ProjectFileEntry file, ContentInstallRequest request, string displayName, string targetKey)
         {
-            InstallPercent = 0;
             OperationProgress = string.Empty;
             TaskWorkContext taskContext = null;
             var progress = new Progress<double>(ratio =>
             {
                 int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
-                RunOnUi(() => InstallPercent = percent);
                 if (taskContext != null)
                 {
-                    taskContext.ReportProgress(percent);
+                    string taskId = taskContext.TaskId;
+                    RunOnUi(() => UpdateInstallTaskProgress(taskId, percent));
+                }
+            });
+            var detailedProgress = new Progress<ContentDownloadProgress>(p =>
+            {
+                if (taskContext != null)
+                {
+                    string taskId = taskContext.TaskId;
+                    taskContext.ReportProgress(
+                        p.Ratio * 100,
+                        p.SpeedBytesPerSecond,
+                        L.ContentUi.Installing,
+                        p.ReceivedBytes,
+                        p.TotalBytes,
+                        p.SourceName);
+                    RunOnUi(() => UpdateInstallTaskProgress(taskId, (int)Math.Round(p.Ratio * 100)));
                 }
             });
             string title = string.Format(L.Tasks.InstallContentFormat, displayName);
+            int targetOwned = 1;
             try
             {
                 string taskId = _tasks.Start(title, async context =>
                 {
                     taskContext = context;
+                    if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                    {
+                        Interlocked.Exchange(ref targetOwned, 0);
+                        throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                    }
+
                     try
                     {
-                        await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
+                        await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint, detailedProgress).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
-                            InstallPercent = 100;
+                            UpdateInstallTaskProgress(context.TaskId, 100);
                             SetStatus(StatusKind.InstallSucceeded, displayName);
                             try
                             {
@@ -170,7 +193,7 @@ namespace MoonLauncher.ViewModels.Content
                             }
                         });
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
                     {
                         RunOnUi(() => SetStatus(StatusKind.Cancelled));
                         throw;
@@ -180,12 +203,23 @@ namespace MoonLauncher.ViewModels.Content
                         RunOnUi(() =>
                         {
                             SetStatus(StatusKind.InstallFailed);
-                            var ignored = ShowInstallErrorAsync(ex, file, request, displayName);
+                            var ignored = ShowInstallErrorAsync(ex, file, request, displayName, context.TaskId);
                         });
                         throw;
                     }
                 }, L.ContentUi.Installing);
-                TrackInstallTask(taskId, targetKey);
+                lock (_installGate)
+                {
+                    _installTaskIds.Add(taskId);
+                }
+
+                TrackInstallTask(taskId, targetKey, () =>
+                {
+                    if (Interlocked.Exchange(ref targetOwned, 0) == 1)
+                    {
+                        EndInstall(targetKey);
+                    }
+                });
             }
             catch
             {
@@ -194,16 +228,33 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        private static string InstallTargetKey(ContentInstallRequest request, ContentTarget target)
+        private string InstallTargetKey(ContentInstallRequest request, ContentTarget target)
         {
-            return InstallTargetKey(request.File, target);
+            if (target == null)
+            {
+                return "modpack\n" + request.File.FileName;
+            }
+
+            string directory = _targetService.GetLocalDirectory(request.Type, request.VersionId, request.Loader, request.WorldDirectory);
+            return Path.GetFullPath(Path.Combine(directory, request.File.FileName));
         }
 
-        private static string InstallTargetKey(ProjectFileEntry file, ContentTarget target)
+        private string InstallTargetKey(ProjectFileEntry file, ContentTarget target)
         {
-            return target == null
-                ? "modpack\n" + file.FileName
-                : target.McVersion + "\n" + target.Loader;
+            if (target == null)
+            {
+                return "modpack\n" + file.FileName;
+            }
+
+            var request = new ContentInstallRequest
+            {
+                File = file,
+                Type = ProjectType,
+                VersionId = target.Id,
+                Loader = target.Loader,
+                WorldDirectory = ProjectType == ContentProjectType.DataPack && SelectedWorld != null ? SelectedWorld.DirectoryPath : null,
+            };
+            return InstallTargetKey(request, target);
         }
 
         private bool CanInstallTarget(ProjectFileEntry file)
@@ -228,16 +279,37 @@ namespace MoonLauncher.ViewModels.Content
 
         private bool TryBeginInstall(string targetKey)
         {
+            bool first;
             lock (_installGate)
             {
                 if (!_installTargets.Add(targetKey))
                 {
                     return false;
                 }
+
+                first = _installTargets.Count == 1;
+            }
+
+            if (first)
+            {
+                _installTaskProgress.Clear();
+                InstallPercent = 0;
             }
 
             IsInstalling = true;
             return true;
+        }
+
+        private void UpdateInstallTaskProgress(string taskId, int percent)
+        {
+            _installTaskProgress[taskId] = percent;
+            int total = 0;
+            foreach (int value in _installTaskProgress.Values)
+            {
+                total += value;
+            }
+
+            InstallPercent = total / _installTaskProgress.Count;
         }
 
         private void EndInstall(string targetKey)
@@ -256,35 +328,44 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        private void TrackInstallTask(string taskId, string targetKey)
+        private void TrackInstallTask(string taskId, string targetKey, Action release)
         {
             EventHandler handler = null;
-            handler = (sender, args) =>
+            handler = (sender, args) => RunOnUi(() =>
             {
-                bool ended = true;
+                TaskSnapshot snapshot = null;
                 foreach (TaskSnapshot task in _tasks.GetTasks())
                 {
                     if (task.Id == taskId)
                     {
-                        ended = !task.IsActive;
+                        snapshot = task;
                         break;
                     }
                 }
 
-                if (!ended)
+                lock (_installGate)
                 {
-                    return;
+                    if (snapshot != null && snapshot.IsActive)
+                    {
+                        _installTaskIds.Add(taskId);
+                        return;
+                    }
+
+                    _installTaskIds.Remove(taskId);
                 }
 
-                _tasks.Changed -= handler;
-                RunOnUi(() => EndInstall(targetKey));
-            };
+                release();
+                if (snapshot == null || snapshot.State == TaskState.Completed)
+                {
+                    _tasks.Changed -= handler;
+                }
+            });
             _tasks.Changed += handler;
             handler(this, EventArgs.Empty);
         }
 
         // 安装失败：附最内层原因并给重试入口；重试走同一文件、同一请求（.mltmp 断点续传）
-        private async Task ShowInstallErrorAsync(Exception error, ProjectFileEntry file, ContentInstallRequest request, string displayName)
+        private async Task ShowInstallErrorAsync(Exception error, ProjectFileEntry file, ContentInstallRequest request, string displayName, string taskId)
         {
             bool retry = await _dialogs.ShowRetryAsync(L.Ui.ErrorTitle, DescribeError(error), L.ContentUi.Retry).ConfigureAwait(false);
             if (!retry)
@@ -295,21 +376,14 @@ namespace MoonLauncher.ViewModels.Content
             // await 之后在线程池；重试入口会写绑定属性，封送回 UI 线程
             RunOnUi(() =>
             {
-                ContentTarget target = ProjectType == ContentProjectType.Modpack ? null : SelectedTarget;
-                string targetKey = InstallTargetKey(request, target);
-                EndInstall(targetKey);
                 if (_tasks != null)
                 {
-                    if (!TryBeginInstall(targetKey))
-                    {
-                        var ignored = ShowError(L.Tasks.DuplicateTarget);
-                        return;
-                    }
-
-                    StartInstallTask(file, request, displayName, targetKey);
+                    _tasks.Retry(taskId);
                     return;
                 }
 
+                ContentTarget target = ProjectType == ContentProjectType.Modpack ? null : SelectedTarget;
+                EndInstall(InstallTargetKey(request, target));
                 Task pending = InstallAsync(file);
             });
         }
@@ -404,14 +478,14 @@ namespace MoonLauncher.ViewModels.Content
                     }
                 });
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 RunOnUi(() => SetStatus(StatusKind.Cancelled));
             }
             catch (Exception ex)
             {
                 RunOnUi(() => SetStatus(StatusKind.InstallFailed));
-                await ShowInstallErrorAsync(ex, file, request, displayName).ConfigureAwait(false);
+                await ShowInstallErrorAsync(ex, file, request, displayName, null).ConfigureAwait(false);
             }
             finally
             {
@@ -716,6 +790,23 @@ namespace MoonLauncher.ViewModels.Content
 
         private void CancelInstall()
         {
+            if (_tasks != null)
+            {
+                var taskIds = new List<string>();
+                lock (_installGate)
+                {
+                    foreach (string taskId in _installTaskIds)
+                    {
+                        taskIds.Add(taskId);
+                    }
+                }
+
+                for (int i = 0; i < taskIds.Count; i++)
+                {
+                    _tasks.Cancel(taskIds[i]);
+                }
+            }
+
             CancelToken(_installCts);
         }
 

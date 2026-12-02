@@ -17,7 +17,10 @@ namespace MoonLauncher.Core.Ui.Tasks
             DateTime createdAt,
             DateTime startedAt,
             DateTime? finishedAt,
-            bool canPause)
+            bool canPause,
+            long receivedBytes,
+            long totalBytes,
+            string source)
         {
             Id = id;
             Title = title;
@@ -32,6 +35,9 @@ namespace MoonLauncher.Core.Ui.Tasks
             StartedAt = startedAt;
             FinishedAt = finishedAt;
             CanPause = canPause;
+            ReceivedBytes = receivedBytes;
+            TotalBytes = totalBytes;
+            Source = source ?? string.Empty;
         }
 
         public string Id { get; private set; }
@@ -59,6 +65,12 @@ namespace MoonLauncher.Core.Ui.Tasks
         public DateTime? FinishedAt { get; private set; }
 
         public bool CanPause { get; private set; }
+
+        public long ReceivedBytes { get; private set; }
+
+        public long TotalBytes { get; private set; }
+
+        public string Source { get; private set; }
 
         public bool IsActive
         {

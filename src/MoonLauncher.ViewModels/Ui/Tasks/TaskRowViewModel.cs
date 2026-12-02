@@ -75,6 +75,33 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             get { return FormatSpeed(SpeedBytesPerSecond); }
         }
 
+        public bool HasBytes
+        {
+            get { return _snapshot.ReceivedBytes >= 0 && _snapshot.TotalBytes > 0; }
+        }
+
+        public string BytesText
+        {
+            get
+            {
+                return string.Format(
+                    CultureInfo.CurrentCulture,
+                    L.Tasks.ByteTransferFormat,
+                    FormatBytes(_snapshot.ReceivedBytes),
+                    FormatBytes(_snapshot.TotalBytes));
+            }
+        }
+
+        public bool HasSource
+        {
+            get { return !string.IsNullOrEmpty(_snapshot.Source); }
+        }
+
+        public string SourceText
+        {
+            get { return string.Format(CultureInfo.CurrentCulture, L.Tasks.SourceFormat, _snapshot.Source); }
+        }
+
         public bool ShowProgress
         {
             get { return _snapshot.IsActive; }
@@ -184,6 +211,8 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("ProgressText");
             RaisePropertyChanged("SpeedText");
+            RaisePropertyChanged("BytesText");
+            RaisePropertyChanged("SourceText");
         }
 
         private void RefreshCommands()
@@ -212,6 +241,26 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             }
 
             return string.Format(CultureInfo.CurrentCulture, L.Tasks.BytesPerSecond, bytesPerSecond);
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1024L * 1024 * 1024)
+            {
+                return string.Format(CultureInfo.CurrentCulture, L.Tasks.Gigabytes, bytes / (1024.0 * 1024 * 1024));
+            }
+
+            if (bytes >= 1024L * 1024)
+            {
+                return string.Format(CultureInfo.CurrentCulture, L.Tasks.Megabytes, bytes / (1024.0 * 1024));
+            }
+
+            if (bytes >= 1024)
+            {
+                return string.Format(CultureInfo.CurrentCulture, L.Tasks.Kilobytes, bytes / 1024.0);
+            }
+
+            return string.Format(CultureInfo.CurrentCulture, L.Tasks.Bytes, bytes);
         }
     }
 }

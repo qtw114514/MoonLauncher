@@ -52,6 +52,45 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task ConcurrentResolutionInstallsTheSameComponentOnlyOnce()
+        {
+            string exeName = MoonLauncher.Core.Platform.PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "runtime/bin/" + exeName;
+            byte[] content = Encoding.UTF8.GetBytes("java-binary");
+            string manifestUrl = "https://piston-meta.mojang.com/v1/packages/rt/manifest.json";
+            string rawUrl = "https://piston-data.mojang.com/v1/objects/java";
+            var http = new FakeHttpClient { OpenRangeDelayMilliseconds = 1000 };
+            http.Texts["https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] =
+                "{\"" + JavaRuntime.PlatformKey() + "\":{\"java-runtime-gamma\":[{\"version\":{\"name\":\"21.0.1\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}}";
+            http.Texts[manifestUrl] = "{\"files\":{\"" + relative + "\":{\"type\":\"file\",\"executable\":true,\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(content) + "\",\"size\":" + content.Length + "}}}}}";
+            http.Blobs[rawUrl] = content;
+            http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = content;
+            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
+
+            Task<string> first = manager.ResolveAsync(Version(21), null, CancellationToken.None);
+            for (int i = 0; i < 200 && http.MaxActiveRanges == 0; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(1, http.MaxActiveRanges);
+            Task<string> second = manager.ResolveAsync(Version(21), null, CancellationToken.None);
+            string[] paths = await Task.WhenAll(first, second);
+
+            Assert.Equal(paths[0], paths[1]);
+            int downloads = 0;
+            for (int i = 0; i < http.RequestedUrls.Count; i++)
+            {
+                if (http.RequestedUrls[i].EndsWith("/v1/objects/java", StringComparison.Ordinal))
+                {
+                    downloads++;
+                }
+            }
+
+            Assert.Equal(1, downloads);
+        }
+
+        [Fact]
         public async Task IncompleteRuntimeIsNotReused()
         {
             string home = Path.Combine(_dir, "java", "java-runtime-gamma");

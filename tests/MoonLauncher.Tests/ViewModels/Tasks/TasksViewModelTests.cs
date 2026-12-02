@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels.Ui.Tasks;
 using Xunit;
@@ -118,6 +119,38 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
                 await WaitUntil(() => viewModel.Tasks[0].State == TaskState.Completed);
                 Assert.Same(row, viewModel.Tasks[0]);
                 Assert.Equal(100, row.Progress);
+            }
+        }
+
+        [Fact]
+        public async Task RowMapsStageSpeedBytesAndSource()
+        {
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            using (var viewModel = new TasksViewModel(new InlineDispatcher(), service))
+            {
+                var report = Signal();
+                var release = Signal();
+                service.Start("Download", async context =>
+                {
+                    await report.Task;
+                    context.ReportProgress(50, 2048, "stage", 512, 1024, "https://mirror.example/file");
+                    await release.Task;
+                });
+                await WaitUntil(() => viewModel.ActiveTasks.Count == 1);
+                TaskRowViewModel row = viewModel.ActiveTasks[0];
+                Assert.False(row.HasSpeed);
+                Assert.False(row.HasBytes);
+                Assert.False(row.HasSource);
+
+                report.TrySetResult(true);
+                await WaitUntil(() => row.HasBytes);
+                Assert.Equal("stage", row.Detail);
+                Assert.Equal(string.Format(L.Tasks.ProgressFormat, 50), row.ProgressText);
+                Assert.True(row.HasSpeed);
+                Assert.Equal(string.Format(L.Tasks.ByteTransferFormat, "512 B", "1.0 KB"), row.BytesText);
+                Assert.Equal(string.Format(L.Tasks.SourceFormat, "https://mirror.example/file"), row.SourceText);
+
+                release.TrySetResult(true);
             }
         }
 

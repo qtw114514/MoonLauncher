@@ -30,8 +30,12 @@ namespace MoonLauncher.Core.Http
         // Settings 里 mirrors.<group> 字符串数组可覆盖内置表
         public static IList<string> Sources(string group, MoonLauncher.Core.Settings.Settings settings)
         {
+            string policy = settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(policy, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
             IList<string> baseSources = null;
-            if (settings != null)
+            if (settings != null && !officialOnly)
             {
                 IList<string> custom = settings.GetStringList("mirrors." + group);
                 if (custom != null && custom.Count > 0)
@@ -40,10 +44,8 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
-            bool builtin = false;
             if (baseSources == null)
             {
-                builtin = true;
                 if (string.Equals(group, GroupVersionManifest, StringComparison.OrdinalIgnoreCase))
                 {
                     baseSources = new List<string>(BuiltinVersionManifest);
@@ -58,12 +60,8 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
-            string policy = "mirrorFirst";
-            bool officialOnly = false;
-            if (builtin && settings != null)
+            if (settings != null)
             {
-                policy = settings.GetString("download.gameSource", "mirrorFirst");
-                officialOnly = string.Equals(policy, "officialOnly", StringComparison.OrdinalIgnoreCase);
                 var filtered = new List<string>();
                 for (int i = 0; i < baseSources.Count; i++)
                 {

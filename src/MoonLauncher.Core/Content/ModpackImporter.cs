@@ -414,8 +414,10 @@ namespace MoonLauncher.Core.Content
                 return 0;
             }
 
-            int threads = _settings == null ? 32 : _settings.GetInt("download.threads", 32);
-            threads = Math.Max(1, Math.Min(128, threads));
+            int threads = _settings == null
+                ? Downloader.DefaultFileConcurrency
+                : _settings.GetInt("download.threads", Downloader.DefaultFileConcurrency);
+            threads = Math.Max(1, Math.Min(Downloader.MaxFileConcurrency, threads));
             int done = 0;
             var progressGate = new object();
             var errors = new List<Exception>();
