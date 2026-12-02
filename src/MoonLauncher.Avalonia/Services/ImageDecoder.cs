@@ -18,19 +18,37 @@ namespace MoonLauncher.Avalonia.Services
                 return Task.FromResult<byte[]>(null);
             }
 
+            return Task.Run(() => DecodeCore(source, maxWidth));
+        }
+
+        private static byte[] DecodeCore(byte[] source, int maxWidth)
+        {
             try
             {
                 using (var input = new MemoryStream(source))
                 using (var bitmap = new Bitmap(input))
                 using (var output = new MemoryStream())
                 {
-                    bitmap.Save(output);
-                    return Task.FromResult(output.ToArray());
+                    if (maxWidth > 0 && bitmap.PixelSize.Width > maxWidth)
+                    {
+                        double scale = maxWidth / (double)bitmap.PixelSize.Width;
+                        var size = new PixelSize(maxWidth, Math.Max(1, (int)Math.Round(bitmap.PixelSize.Height * scale)));
+                        using (Bitmap scaled = bitmap.CreateScaledBitmap(size))
+                        {
+                            scaled.Save(output);
+                        }
+                    }
+                    else
+                    {
+                        bitmap.Save(output);
+                    }
+
+                    return output.ToArray();
                 }
             }
             catch (Exception)
             {
-                return Task.FromResult<byte[]>(null);
+                return null;
             }
         }
 

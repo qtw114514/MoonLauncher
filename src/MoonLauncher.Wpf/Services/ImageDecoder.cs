@@ -26,24 +26,31 @@ namespace MoonLauncher.Wpf.Services
                 return null;
             }
 
-            var image = new BitmapImage();
-            using (var stream = new MemoryStream(source))
+            try
             {
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.StreamSource = stream;
-                image.EndInit();
-                image.Freeze();
-            }
+                var image = new BitmapImage();
+                using (var stream = new MemoryStream(source))
+                {
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.StreamSource = stream;
+                    image.EndInit();
+                    image.Freeze();
+                }
 
-            BitmapSource frame = image;
-            if (maxWidth > 0 && image.PixelWidth > maxWidth)
+                BitmapSource frame = image;
+                if (maxWidth > 0 && image.PixelWidth > maxWidth)
+                {
+                    double scale = maxWidth / (double)image.PixelWidth;
+                    frame = BitmapFrame.Create(new TransformedBitmap(image, new ScaleTransform(scale, scale)));
+                }
+
+                return Encode(frame);
+            }
+            catch (Exception)
             {
-                double scale = maxWidth / (double)image.PixelWidth;
-                frame = BitmapFrame.Create(new TransformedBitmap(image, new ScaleTransform(scale, scale)));
+                return null;
             }
-
-            return Encode(frame);
         }
 
         private static byte[] DecodeAvatarCore(byte[] source, bool alex)

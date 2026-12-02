@@ -249,9 +249,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             string line = DateTime.Now.ToString("HH:mm:ss") + "  " + message;
             _dispatcher.Post(() =>
             {
-                ConnectionLogText = ConnectionLogText.Length == 0
-                    ? line
-                    : ConnectionLogText + Environment.NewLine + line;
+                _connectionLogBuffer.AppendLine(line);
+                ConnectionLogText = _connectionLogBuffer.Snapshot();
             });
         }
     }

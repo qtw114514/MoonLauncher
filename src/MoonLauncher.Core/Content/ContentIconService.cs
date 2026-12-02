@@ -9,10 +9,20 @@ namespace MoonLauncher.Core.Content
     // 图标 URL 可能重复出现在多行结果里；失败 URL 不重试
     public sealed class ContentIconService
     {
+        private const int CacheCapacityBytes = 16 * 1024 * 1024;
+        private const int FailedUrlCapacity = 1024;
+        private const int ConcurrentRequestCapacity = 8;
         private readonly object _sync = new object();
         private readonly IHttpClient _http;
-        private readonly Dictionary<string, byte[]> _cache = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        private readonly SemaphoreSlim _requestSlots = new SemaphoreSlim(ConcurrentRequestCapacity, ConcurrentRequestCapacity);
+        private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cache =
+            new Dictionary<string, LinkedListNode<CacheEntry>>(StringComparer.Ordinal);
+        private readonly LinkedList<CacheEntry> _cacheOrder = new LinkedList<CacheEntry>();
         private readonly HashSet<string> _failed = new HashSet<string>(StringComparer.Ordinal);
+        private readonly LinkedList<string> _failedOrder = new LinkedList<string>();
+        private readonly Dictionary<string, IconRequest> _inflight =
+            new Dictionary<string, IconRequest>(StringComparer.Ordinal);
+        private int _cacheBytes;
 
         public ContentIconService(IHttpClient http)
         {
@@ -32,51 +42,242 @@ namespace MoonLauncher.Core.Content
             }
 
             ct.ThrowIfCancellationRequested();
+            IconRequest request;
+            bool start = false;
             lock (_sync)
             {
-                byte[] cached;
+                LinkedListNode<CacheEntry> cached;
                 if (_cache.TryGetValue(url, out cached))
                 {
-                    return cached;
+                    _cacheOrder.Remove(cached);
+                    _cacheOrder.AddFirst(cached);
+                    return cached.Value.Bytes;
                 }
 
                 if (_failed.Contains(url))
                 {
                     return null;
                 }
+
+                if (!_inflight.TryGetValue(url, out request) || request.Cancellation.IsCancellationRequested)
+                {
+                    request = new IconRequest();
+                    _inflight[url] = request;
+                    start = true;
+                }
+
+                request.Waiters++;
             }
 
-            byte[] bytes;
+            if (start)
+            {
+                _ = FetchAndCacheAsync(url, request);
+            }
+
             try
             {
-                bytes = await _http.GetBytesAsync(url).ConfigureAwait(false);
+                return await WaitForCallerAsync(request, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            finally
             {
-                lock (_sync)
-                {
-                    _failed.Add(url);
-                }
-
-                return null;
+                ReleaseWaiter(url, request);
             }
+        }
 
-            if (bytes == null || bytes.Length == 0)
+        private static async Task<byte[]> WaitForCallerAsync(IconRequest request, CancellationToken ct)
+        {
+            if (!ct.CanBeCanceled)
             {
-                lock (_sync)
-                {
-                    _failed.Add(url);
-                }
-
-                return null;
+                return await request.Completion.Task.ConfigureAwait(false);
             }
 
+            var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (ct.Register(() => cancelled.TrySetResult(true)))
+            {
+                Task completed = await Task.WhenAny(request.Completion.Task, cancelled.Task).ConfigureAwait(false);
+                if (completed == cancelled.Task)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+            }
+
+            return await request.Completion.Task.ConfigureAwait(false);
+        }
+
+        private void ReleaseWaiter(string url, IconRequest request)
+        {
+            bool cancel = false;
             lock (_sync)
             {
-                _cache[url] = bytes;
+                request.Waiters--;
+                if (request.Waiters == 0 && !request.Completion.Task.IsCompleted)
+                {
+                    IconRequest current;
+                    if (_inflight.TryGetValue(url, out current) && ReferenceEquals(current, request))
+                    {
+                        _inflight.Remove(url);
+                    }
+
+                    cancel = true;
+                }
             }
 
-            return bytes;
+            if (cancel)
+            {
+                try
+                {
+                    request.Cancellation.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
+        }
+
+        private async Task FetchAndCacheAsync(string url, IconRequest request)
+        {
+            bool hasSlot = false;
+            CancellationToken ct = request.Cancellation.Token;
+            try
+            {
+                await _requestSlots.WaitAsync(ct).ConfigureAwait(false);
+                hasSlot = true;
+                byte[] bytes;
+                try
+                {
+                    bytes = await _http.GetBytesAsync(url, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    bytes = null;
+                }
+
+                ct.ThrowIfCancellationRequested();
+                if (bytes == null || bytes.Length == 0)
+                {
+                    RememberFailure(url);
+                    request.Completion.TrySetResult(null);
+                    return;
+                }
+
+                Cache(url, bytes);
+                request.Completion.TrySetResult(bytes);
+            }
+            catch (OperationCanceledException ex)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    request.Completion.TrySetCanceled();
+                }
+                else
+                {
+                    request.Completion.TrySetException(ex);
+                }
+            }
+            catch (Exception ex)
+            {
+                request.Completion.TrySetException(ex);
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    IconRequest current;
+                    if (_inflight.TryGetValue(url, out current) && ReferenceEquals(current, request))
+                    {
+                        _inflight.Remove(url);
+                    }
+                }
+
+                if (hasSlot)
+                {
+                    _requestSlots.Release();
+                }
+
+                request.Cancellation.Dispose();
+            }
+        }
+
+        private void Cache(string url, byte[] bytes)
+        {
+            lock (_sync)
+            {
+                LinkedListNode<CacheEntry> existing;
+                if (_cache.TryGetValue(url, out existing))
+                {
+                    RemoveCachedLocked(existing);
+                }
+
+                if (bytes.Length > CacheCapacityBytes)
+                {
+                    return;
+                }
+
+                var node = new LinkedListNode<CacheEntry>(new CacheEntry(url, bytes));
+                _cache.Add(url, node);
+                _cacheOrder.AddFirst(node);
+                _cacheBytes += bytes.Length;
+                while (_cacheBytes > CacheCapacityBytes)
+                {
+                    RemoveCachedLocked(_cacheOrder.Last);
+                }
+            }
+        }
+
+        private void RemoveCachedLocked(LinkedListNode<CacheEntry> node)
+        {
+            _cache.Remove(node.Value.Url);
+            _cacheOrder.Remove(node);
+            _cacheBytes -= node.Value.Bytes.Length;
+        }
+
+        private void RememberFailure(string url)
+        {
+            lock (_sync)
+            {
+                if (!_failed.Add(url))
+                {
+                    return;
+                }
+
+                _failedOrder.AddLast(url);
+                if (_failedOrder.Count <= FailedUrlCapacity)
+                {
+                    return;
+                }
+
+                string oldest = _failedOrder.First.Value;
+                _failedOrder.RemoveFirst();
+                _failed.Remove(oldest);
+            }
+        }
+
+        private sealed class IconRequest
+        {
+            public IconRequest()
+            {
+                Completion = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+                Cancellation = new CancellationTokenSource();
+            }
+
+            public TaskCompletionSource<byte[]> Completion { get; private set; }
+
+            public CancellationTokenSource Cancellation { get; private set; }
+
+            public int Waiters { get; set; }
+        }
+
+        private sealed class CacheEntry
+        {
+            public CacheEntry(string url, byte[] bytes)
+            {
+                Url = url;
+                Bytes = bytes;
+            }
+
+            public string Url { get; private set; }
+
+            public byte[] Bytes { get; private set; }
         }
     }
 }

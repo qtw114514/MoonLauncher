@@ -11,6 +11,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
 {
     public sealed partial class MultiplayerViewModel : LocalizedViewModelBase, ISectionAwareViewModel
     {
+        private const int ConnectionLogCharacterLimit = 131072;
+
         private readonly IUiDispatcher _dispatcher;
         private readonly AccountService _accounts;
         private readonly MultiplayerBackendSelector _backendSelector;
@@ -18,6 +20,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private readonly IDialogService _dialogs;
         private readonly INotificationService _notifications;
         private readonly IShellService _shell;
+        private readonly TailTextBuffer _connectionLogBuffer = new TailTextBuffer(ConnectionLogCharacterLimit);
 
         private IAccount _currentAccount;
         private IMultiplayerBackend _backend;

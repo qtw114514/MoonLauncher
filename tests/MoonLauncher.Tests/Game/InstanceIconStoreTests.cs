@@ -57,6 +57,25 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void SetIconBytesCreatesDirectoryAndStoresPng()
+        {
+            byte[] png = { 0x89, 0x50, 0x4E, 0x47, 7, 8 };
+
+            _store.SetIcon("decoded-instance", png);
+
+            Assert.Equal(png, _store.ReadIcon("decoded-instance"));
+        }
+
+        [Fact]
+        public void SetIconBytesRejectsNonPng()
+        {
+            byte[] jpeg = { 0xFF, 0xD8, 0xFF, 0xE0 };
+
+            Assert.Throws<InvalidDataException>(() => _store.SetIcon("decoded-instance", jpeg));
+            Assert.Null(_store.GetIconPath("decoded-instance"));
+        }
+
+        [Fact]
         public void SetCreatesMissingInstanceDirectory()
         {
             string source = WritePng("icon.png");

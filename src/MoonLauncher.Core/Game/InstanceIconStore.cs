@@ -47,7 +47,7 @@ namespace MoonLauncher.Core.Game
         }
 
         // 扩展名或文件头不是 png/jpg 时抛 InvalidDataException
-        public void SetIcon(string versionId, string sourcePath)
+        public byte[] ReadSource(string sourcePath)
         {
             if (string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
             {
@@ -58,14 +58,38 @@ namespace MoonLauncher.Core.Game
             bool knownExtension = string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase);
-            if (!knownExtension || !HasImageSignature(sourcePath))
+            if (!knownExtension)
             {
                 throw new InvalidDataException("not a png or jpeg image");
             }
 
+            byte[] source = File.ReadAllBytes(sourcePath);
+            if (!HasImageSignature(source))
+            {
+                throw new InvalidDataException("not a png or jpeg image");
+            }
+
+            return source;
+        }
+
+        public void SetIcon(string versionId, string sourcePath)
+        {
+            ReadSource(sourcePath);
             string path = IconPath(versionId);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.Copy(sourcePath, path, true);
+        }
+
+        public void SetIcon(string versionId, byte[] png)
+        {
+            if (!HasPngSignature(png))
+            {
+                throw new InvalidDataException("not a png image");
+            }
+
+            string path = IconPath(versionId);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, png);
         }
 
         public void ResetIcon(string versionId)
@@ -88,21 +112,18 @@ namespace MoonLauncher.Core.Game
             return Path.Combine(_repo.VersionDir(versionId), IconFileName);
         }
 
-        private static bool HasImageSignature(string path)
+        private static bool HasImageSignature(byte[] source)
         {
-            var header = new byte[4];
-            int read;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                read = stream.Read(header, 0, header.Length);
-            }
+            return HasPngSignature(source)
+                || source != null && source.Length >= 3
+                && source[0] == 0xFF && source[1] == 0xD8 && source[2] == 0xFF;
+        }
 
-            if (read >= 4 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
-            {
-                return true;
-            }
-
-            return read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+        private static bool HasPngSignature(byte[] source)
+        {
+            return source != null && source.Length >= 4
+                && source[0] == 0x89 && source[1] == 0x50
+                && source[2] == 0x4E && source[3] == 0x47;
         }
     }
 }
