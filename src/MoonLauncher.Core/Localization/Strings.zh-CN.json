@@ -736,7 +736,7 @@
       "legalFormat": "{0} · GPL-3.0 · 与 Mojang、Microsoft 无关；Minecraft 是 Mojang AB 的商标。"
     },
     "acknowledgements": {
-      "content": "感谢 Mojang、Fabric、Forge、NeoForge、Modrinth、CurseForge 与所有开源项目。",
+      "content": "感谢 Mojang、Fabric、Forge、NeoForge、Modrinth、CurseForge 与所有开源项目。版本图标来源：Minecraft Wiki、Forge、NeoForge（CC BY 4.0）、Fabric、Quilt、OptiFine。",
       "title": "致谢",
       "projects": "BMCLAPI（bangbang93）· MCIM 镜像 · Modrinth · CurseForge · authlib-injector（yushijinhun）· Fabric · Quilt · Forge · NeoForge · Mojang。"
     },

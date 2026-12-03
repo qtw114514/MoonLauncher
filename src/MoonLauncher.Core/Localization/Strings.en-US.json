@@ -736,7 +736,7 @@
       "legalFormat": "{0} · GPL-3.0 · Not affiliated with Mojang or Microsoft; Minecraft is a trademark of Mojang AB."
     },
     "acknowledgements": {
-      "content": "Thanks to Mojang, Fabric, Forge, NeoForge, Modrinth, CurseForge and all open-source projects.",
+      "content": "Thanks to Mojang, Fabric, Forge, NeoForge, Modrinth, CurseForge and all open-source projects. Version icons: Minecraft Wiki, Forge, NeoForge (CC BY 4.0), Fabric, Quilt and OptiFine.",
       "title": "Acknowledgements",
       "projects": "BMCLAPI (bangbang93) · MCIM mirror · Modrinth · CurseForge · authlib-injector (yushijinhun) · Fabric · Quilt · Forge · NeoForge · Mojang."
     },

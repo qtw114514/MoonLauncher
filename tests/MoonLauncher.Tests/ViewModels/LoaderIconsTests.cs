@@ -27,11 +27,11 @@ namespace MoonLauncher.Tests.ViewModels
 
         [Theory]
         [InlineData(VersionLoader.Vanilla, LoaderIcons.VanillaAsset)]
+        [InlineData(VersionLoader.Forge, LoaderIcons.ForgeAsset)]
+        [InlineData(VersionLoader.NeoForge, LoaderIcons.NeoForgeAsset)]
         [InlineData(VersionLoader.Fabric, LoaderIcons.FabricAsset)]
-        [InlineData(VersionLoader.Forge, null)]
-        [InlineData(VersionLoader.NeoForge, null)]
-        [InlineData(VersionLoader.Quilt, null)]
-        [InlineData(VersionLoader.OptiFine, null)]
+        [InlineData(VersionLoader.Quilt, LoaderIcons.QuiltAsset)]
+        [InlineData(VersionLoader.OptiFine, LoaderIcons.OptiFineAsset)]
         [InlineData((VersionLoader)999, LoaderIcons.FallbackAsset)]
         public void AssetForMapsBitmapAndVectorLoaders(VersionLoader loader, string expected)
         {
@@ -59,7 +59,7 @@ namespace MoonLauncher.Tests.ViewModels
         public void AvailableRowWithoutBitmapUsesVectorIcon()
         {
             var entry = new VersionEntry { Id = "1.20.4", Type = "release" };
-            var row = new VersionsViewModel.AvailableVersionRow(entry, LoaderIcons.Forge, LoaderIcons.AssetFor(VersionLoader.Forge));
+            var row = new VersionsViewModel.AvailableVersionRow(entry, LoaderIcons.Forge, null);
 
             Assert.False(row.HasDefaultIcon);
             Assert.True(row.HasVectorIcon);

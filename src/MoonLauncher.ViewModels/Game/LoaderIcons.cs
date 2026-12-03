@@ -12,7 +12,12 @@ namespace MoonLauncher.ViewModels.Game
         public const string Quilt = "Icon.Loader.Quilt";
         public const string OptiFine = "Icon.Loader.OptiFine";
         public const string VanillaAsset = "grass.png";
-        public const string FabricAsset = "crafting.png";
+        public const string CraftingAsset = "crafting.png";
+        public const string ForgeAsset = "forge.png";
+        public const string NeoForgeAsset = "neoforge.png";
+        public const string FabricAsset = "fabric.png";
+        public const string QuiltAsset = "quilt.png";
+        public const string OptiFineAsset = "optifine.png";
         public const string FallbackAsset = "furnace.png";
 
         public static string KeyFor(VersionLoader loader)
@@ -40,13 +45,16 @@ namespace MoonLauncher.ViewModels.Game
             {
                 case VersionLoader.Vanilla:
                     return VanillaAsset;
+                case VersionLoader.Forge:
+                    return ForgeAsset;
+                case VersionLoader.NeoForge:
+                    return NeoForgeAsset;
                 case VersionLoader.Fabric:
                     return FabricAsset;
-                case VersionLoader.Forge:
-                case VersionLoader.NeoForge:
                 case VersionLoader.Quilt:
+                    return QuiltAsset;
                 case VersionLoader.OptiFine:
-                    return null;
+                    return OptiFineAsset;
                 default:
                     return FallbackAsset;
             }

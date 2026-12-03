@@ -771,7 +771,7 @@ namespace MoonLauncher.Tests.ViewModels
                 gate.TrySetResult(true);
             }
 
-            await WaitUntilAsync(() => tasks.GetHistory().Count == 1);
+            await WaitUntilAsync(() => tasks.GetHistory().Count == 1 && !viewModel.IsInstalling);
             Assert.False(viewModel.IsInstalling);
         }
 
