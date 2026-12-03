@@ -453,7 +453,90 @@ namespace MoonLauncher.Tests.Content
 
         private const string FabricLibraries = ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]";
 
+        private static readonly byte[] PackIconPng = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1 };
+        private static readonly byte[] RequestIconPng = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 2 };
+        private static readonly byte[] UserIconPng = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 3 };
+
+        [Fact]
+        public async Task ModpackInstallWritesPackIconIntoNewInstance()
+        {
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes, PackIconPng);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true, null, RequestIconPng);
+
+            Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
+            Assert.Equal(PackIconPng, File.ReadAllBytes(Path.Combine(installed, "icon.png")));
+        }
+
+        [Fact]
+        public async Task ModpackInstallWritesRequestIconWhenPackHasNone()
+        {
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true, null, RequestIconPng);
+
+            Assert.Equal(RequestIconPng, File.ReadAllBytes(Path.Combine(installed, "icon.png")));
+        }
+
+        [Fact]
+        public async Task ModpackInstallKeepsExistingInstanceIcon()
+        {
+            ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(_repo, "Cool Pack", FabricLibraries);
+            string iconPath = Path.Combine(_repo.VersionDir("Cool Pack"), "icon.png");
+            File.WriteAllBytes(iconPath, UserIconPng);
+            byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
+            byte[] packBytes = FabricPackZip(modBytes, PackIconPng);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo);
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            string installed = await service.InstallAsync(
+                Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
+                ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
+                null, true, null, RequestIconPng);
+
+            Assert.Empty(installer.InstallCalls);
+            Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
+            Assert.Equal(UserIconPng, File.ReadAllBytes(iconPath));
+        }
+
         private byte[] FabricPackZip(byte[] modBytes)
+        {
+            return FabricPackZip(modBytes, null);
+        }
+
+        private byte[] FabricPackZip(byte[] modBytes, byte[] iconPng)
         {
             string index =
                 "{\"formatVersion\":1,\"game\":\"minecraft\",\"name\":\"Cool Pack\",\"versionId\":\"1.0\","
@@ -461,7 +544,16 @@ namespace MoonLauncher.Tests.Content
                 + "\"files\":[{\"path\":\"mods/a.jar\",\"hashes\":{\"sha1\":\"" + ContentTestFiles.Sha1Hex(modBytes) + "\"},"
                 + "\"fileSize\":" + modBytes.Length + ",\"downloads\":[\"https://cdn.test/a.jar\"]}]}";
             string path = Path.Combine(_dir, "pack-" + Guid.NewGuid().ToString("N") + ".mrpack");
-            ContentTestFiles.WriteZip(path, new KeyValuePair<string, string>("modrinth.index.json", index));
+            var entries = new List<KeyValuePair<string, byte[]>>
+            {
+                new KeyValuePair<string, byte[]>("modrinth.index.json", Encoding.UTF8.GetBytes(index)),
+            };
+            if (iconPng != null)
+            {
+                entries.Add(new KeyValuePair<string, byte[]>("icon.png", iconPng));
+            }
+
+            ContentTestFiles.WriteZipBytes(path, entries.ToArray());
             return File.ReadAllBytes(path);
         }
 

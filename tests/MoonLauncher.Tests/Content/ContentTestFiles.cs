@@ -32,6 +32,22 @@ namespace MoonLauncher.Tests.Content
             }
         }
 
+        internal static void WriteZipBytes(string path, params KeyValuePair<string, byte[]>[] entries)
+        {
+            using (var stream = new FileStream(path, FileMode.Create))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+            {
+                foreach (var entry in entries)
+                {
+                    ZipArchiveEntry item = zip.CreateEntry(entry.Key);
+                    using (Stream target = item.Open())
+                    {
+                        target.Write(entry.Value, 0, entry.Value.Length);
+                    }
+                }
+            }
+        }
+
         internal static void WriteJar(string path, string metaEntry, string metaJson)
         {
             WriteZip(path, new KeyValuePair<string, string>(metaEntry, metaJson));

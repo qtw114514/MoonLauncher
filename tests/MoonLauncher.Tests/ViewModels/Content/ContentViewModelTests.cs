@@ -251,6 +251,63 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task ModpackInstallCarriesDecodedIconPng()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "cool-pack.mrpack", DisplayName = "Cool Pack", Url = "https://example.com/pack.mrpack", Size = 100 },
+            };
+            provider.Details = new ProjectDetails
+            {
+                Source = ContentSource.Modrinth,
+                ProjectId = "pack",
+                Name = "Cool Pack",
+                IconUrl = "https://example.test/pack.png",
+            };
+            var http = new FakeIconHttp { BytesHandler = url => Task.FromResult(new byte[] { 7, 8 }) };
+            var decoder = new FakeImageDecoder();
+            var harness = new Harness(null, new ContentIconService(http), decoder, provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Cool Pack", IconUrl = "https://example.test/pack.png" };
+            provider.Results = new List<SearchHit> { hit };
+            await harness.ViewModel.SearchAsync();
+
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
+
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Equal(ContentProjectType.Modpack, request.Type);
+            Assert.Equal(new byte[] { 7 }, request.IconPng);
+            Assert.Equal(128, decoder.LastMaxWidth);
+        }
+
+        [Fact]
+        public async Task ModpackInstallWithoutIconServiceLeavesIconPngNull()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "cool-pack.mrpack", DisplayName = "Cool Pack", Url = "https://example.com/pack.mrpack", Size = 100 },
+            };
+            var harness = new Harness(provider);
+            harness.Targets.Result.Clear();
+            harness.ViewModel.RefreshTargets();
+            harness.ViewModel.SelectSection(ContentSection.Modpack);
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Cool Pack", IconUrl = "https://example.test/pack.png" };
+            provider.Results = new List<SearchHit> { hit };
+            await harness.ViewModel.SearchAsync();
+
+            await harness.ViewModel.OpenDetailsAsync(hit);
+            await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
+
+            ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
+            Assert.Null(request.IconPng);
+        }
+
+        [Fact]
         public async Task ModpackDetailsIgnoreUiLoaderFilter()
         {
             var provider = new FakeProvider(ContentSource.CurseForge);

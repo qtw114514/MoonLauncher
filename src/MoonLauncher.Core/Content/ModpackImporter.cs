@@ -51,6 +51,57 @@ namespace MoonLauncher.Core.Content
             }
         }
 
+        private static readonly string[] IconEntryNames = { "icon.png", "pack.png", "overrides/pack.png" };
+
+        public static byte[] ReadIcon(string packPath)
+        {
+            if (string.IsNullOrEmpty(packPath) || !File.Exists(packPath))
+            {
+                return null;
+            }
+
+            try
+            {
+                using (ZipArchive zip = ZipFile.OpenRead(packPath))
+                {
+                    foreach (string name in IconEntryNames)
+                    {
+                        ZipArchiveEntry entry = zip.GetEntry(name);
+                        if (entry == null)
+                        {
+                            continue;
+                        }
+
+                        byte[] bytes;
+                        using (Stream stream = entry.Open())
+                        using (var memory = new MemoryStream())
+                        {
+                            stream.CopyTo(memory);
+                            bytes = memory.ToArray();
+                        }
+
+                        if (HasPngSignature(bytes))
+                        {
+                            return bytes;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("read pack icon failed: " + ex.Message);
+            }
+
+            return null;
+        }
+
+        private static bool HasPngSignature(byte[] bytes)
+        {
+            return bytes != null && bytes.Length >= 4
+                && bytes[0] == 0x89 && bytes[1] == 0x50
+                && bytes[2] == 0x4E && bytes[3] == 0x47;
+        }
+
         // 目标版本缺失、原版或加载器不满足时抛 InvalidOperationException（对应词条），UI 据此引导安装
         // fileProgress 按包内文件数报 0-1 比例；progress 是阶段文案
         public async Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken, Action checkpoint = null, IProgress<double> fileProgress = null)
@@ -123,6 +174,7 @@ namespace MoonLauncher.Core.Content
                 int overridden = ExtractOverrides(packPath, parsed, stagingDir, cancellationToken);
                 CommitStagedFiles(stagingDir);
                 WriteRecord(targetVersionId, info);
+                TryWriteInstanceIcon(packPath, targetVersionId);
 
                 Log.Info("modpack imported: " + info.Name + " -> " + targetVersionId);
                 return new ImportedPack
@@ -669,6 +721,30 @@ namespace MoonLauncher.Core.Content
             DownloadOptions options = GameDownloadOptions.Create(_settings, "download.modSource");
             options.Checkpoint = checkpoint;
             return options;
+        }
+
+        private void TryWriteInstanceIcon(string packPath, string versionId)
+        {
+            try
+            {
+                byte[] png = ReadIcon(packPath);
+                if (png == null)
+                {
+                    return;
+                }
+
+                var store = new InstanceIconStore(_repo);
+                if (store.GetIconPath(versionId) != null)
+                {
+                    return;
+                }
+
+                store.SetIcon(versionId, png);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("write pack icon failed: " + ex.Message);
+            }
         }
 
         private void WriteRecord(string versionId, ModpackInfo info)

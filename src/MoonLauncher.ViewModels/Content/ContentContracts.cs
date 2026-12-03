@@ -71,6 +71,8 @@ namespace MoonLauncher.ViewModels.Content
 
         // 整合包专用：目标实例不存在时按清单自动安装 mc+loader 建新实例
         public bool CreateInstanceIfMissing { get; set; }
+
+        public byte[] IconPng { get; set; }
     }
 
     public interface IContentQueryTranslator
@@ -239,7 +241,8 @@ namespace MoonLauncher.ViewModels.Content
                 cancellationToken,
                 checkpoint,
                 request.CreateInstanceIfMissing,
-                detailedProgress);
+                detailedProgress,
+                request.IconPng);
         }
     }
 

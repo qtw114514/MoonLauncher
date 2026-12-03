@@ -516,5 +516,78 @@ namespace MoonLauncher.Tests.Content
         {
             return "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"" + mcVersion + "\"},\"files\":[]}";
         }
+
+        private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+
+        [Fact]
+        public void ReadIconReturnsRootIconPngFirst()
+        {
+            string packPath = Path.Combine(_dir, "icon-root.mrpack");
+            ContentTestFiles.WriteZipBytes(packPath,
+                new KeyValuePair<string, byte[]>("icon.png", PngBytes),
+                new KeyValuePair<string, byte[]>("pack.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 9 }),
+                new KeyValuePair<string, byte[]>("overrides/pack.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 8 }));
+
+            Assert.Equal(PngBytes, ModpackImporter.ReadIcon(packPath));
+        }
+
+        [Fact]
+        public void ReadIconFallsBackToOverridesPackPng()
+        {
+            string packPath = Path.Combine(_dir, "icon-overrides.mrpack");
+            ContentTestFiles.WriteZipBytes(packPath,
+                new KeyValuePair<string, byte[]>("modrinth.index.json", Encoding.UTF8.GetBytes(MinimalIndex("1.20.1"))),
+                new KeyValuePair<string, byte[]>("overrides/pack.png", PngBytes));
+
+            Assert.Equal(PngBytes, ModpackImporter.ReadIcon(packPath));
+        }
+
+        [Fact]
+        public void ReadIconReturnsNullWithoutIconEntry()
+        {
+            string packPath = Path.Combine(_dir, "no-icon.mrpack");
+            ContentTestFiles.WriteZipBytes(packPath,
+                new KeyValuePair<string, byte[]>("modrinth.index.json", Encoding.UTF8.GetBytes(MinimalIndex("1.20.1"))));
+
+            Assert.Null(ModpackImporter.ReadIcon(packPath));
+        }
+
+        [Fact]
+        public void ReadIconReturnsNullForNonPngEntry()
+        {
+            string packPath = Path.Combine(_dir, "bad-icon.mrpack");
+            ContentTestFiles.WriteZipBytes(packPath,
+                new KeyValuePair<string, byte[]>("icon.png", Encoding.UTF8.GetBytes("not a png")));
+
+            Assert.Null(ModpackImporter.ReadIcon(packPath));
+        }
+
+        [Fact]
+        public async Task ImportWritesPackIconAndKeepsExistingIcon()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string firstPack = Path.Combine(_dir, "with-icon.mrpack");
+            ContentTestFiles.WriteZipBytes(firstPack,
+                new KeyValuePair<string, byte[]>("modrinth.index.json", Encoding.UTF8.GetBytes(MinimalIndex("1.20.1"))),
+                new KeyValuePair<string, byte[]>("icon.png", PngBytes));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            await importer.ImportAsync(firstPack, "1.20.1", null, CancellationToken.None);
+
+            string iconPath = Path.Combine(repo.VersionDir("1.20.1"), "icon.png");
+            Assert.Equal(PngBytes, File.ReadAllBytes(iconPath));
+
+            byte[] otherIcon = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 9 };
+            string secondPack = Path.Combine(_dir, "other-icon.mrpack");
+            ContentTestFiles.WriteZipBytes(secondPack,
+                new KeyValuePair<string, byte[]>("modrinth.index.json", Encoding.UTF8.GetBytes(MinimalIndex("1.20.1"))),
+                new KeyValuePair<string, byte[]>("icon.png", otherIcon));
+
+            await importer.ImportAsync(secondPack, "1.20.1", null, CancellationToken.None);
+
+            Assert.Equal(PngBytes, File.ReadAllBytes(iconPath));
+        }
     }
 }

@@ -437,6 +437,7 @@ namespace MoonLauncher.ViewModels.Content
                 Loader = target != null ? target.Loader : VersionLoader.Vanilla,
                 WorldDirectory = ProjectType == ContentProjectType.DataPack ? world.DirectoryPath : null,
                 CreateInstanceIfMissing = isModpack,
+                IconPng = isModpack ? await ResolveInstallIconPngAsync().ConfigureAwait(false) : null,
             };
             string displayName = ResolveInstallDisplayName(file);
             string targetKey = InstallTargetKey(request, target);

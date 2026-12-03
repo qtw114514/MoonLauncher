@@ -1808,6 +1808,38 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        private async Task<byte[]> ResolveInstallIconPngAsync()
+        {
+            if (_iconService == null || _imageDecoder == null)
+            {
+                return null;
+            }
+
+            string url = Details != null && !string.IsNullOrEmpty(Details.IconUrl)
+                ? Details.IconUrl
+                : SelectedResult == null ? null : SelectedResult.IconUrl;
+            if (string.IsNullOrEmpty(url))
+            {
+                return null;
+            }
+
+            try
+            {
+                byte[] source = await _iconService.FetchAsync(url, CancellationToken.None).ConfigureAwait(false);
+                if (source == null || source.Length == 0)
+                {
+                    return null;
+                }
+
+                byte[] png = await _imageDecoder.DecodeAsync(source, 128).ConfigureAwait(false);
+                return png == null || png.Length == 0 ? null : png;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         private IContentProvider FindProvider(ContentSource source)
         {
             for (int i = 0; i < _providers.Count; i++)

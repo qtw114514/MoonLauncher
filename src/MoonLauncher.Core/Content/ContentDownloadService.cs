@@ -9,6 +9,7 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Content
 {
@@ -62,7 +63,8 @@ namespace MoonLauncher.Core.Content
             CancellationToken cancellationToken,
             Action checkpoint = null,
             bool createInstanceIfMissing = false,
-            IProgress<ContentDownloadProgress> detailedProgress = null)
+            IProgress<ContentDownloadProgress> detailedProgress = null,
+            byte[] iconPng = null)
         {
             if (file == null)
             {
@@ -77,7 +79,7 @@ namespace MoonLauncher.Core.Content
 
             if (type == ContentProjectType.Modpack)
             {
-                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
+                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
             }
 
             string targetDir = GetTargetDirectory(type, versionId, loader, worldDir);
@@ -174,7 +176,8 @@ namespace MoonLauncher.Core.Content
             IProgress<double> progress,
             Action checkpoint,
             CancellationToken cancellationToken,
-            IProgress<ContentDownloadProgress> detailedProgress)
+            IProgress<ContentDownloadProgress> detailedProgress,
+            byte[] iconPng)
         {
             if (string.IsNullOrEmpty(versionId) && !createInstanceIfMissing)
             {
@@ -200,11 +203,12 @@ namespace MoonLauncher.Core.Content
                     _settings);
                 if (createInstanceIfMissing && _installService != null)
                 {
-                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
+                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
                 }
 
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
                 ImportedPack imported = await importer.ImportAsync(temp, versionId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                TryWriteRequestIcon(iconPng, imported.VersionId);
                 ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(imported.VersionId);
             }
@@ -242,7 +246,8 @@ namespace MoonLauncher.Core.Content
             IProgress<double> progress,
             Action checkpoint,
             CancellationToken cancellationToken,
-            IProgress<ContentDownloadProgress> detailedProgress)
+            IProgress<ContentDownloadProgress> detailedProgress,
+            byte[] iconPng)
         {
             ModpackInfo info = ModpackImporter.ReadInfo(temp);
             string desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
@@ -252,6 +257,7 @@ namespace MoonLauncher.Core.Content
             {
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
                 ImportedPack direct = await importer.ImportAsync(temp, desired, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                TryWriteRequestIcon(iconPng, direct.VersionId);
                 ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(direct.VersionId);
             }
@@ -300,6 +306,7 @@ namespace MoonLauncher.Core.Content
 
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
                 ImportedPack imported = await importer.ImportAsync(temp, targetId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
+                TryWriteRequestIcon(iconPng, imported.VersionId);
                 ReportPhase(progress, detailedProgress, 1.0);
                 return _repo.VersionDir(imported.VersionId);
             }
@@ -312,6 +319,29 @@ namespace MoonLauncher.Core.Content
                 }
 
                 throw;
+            }
+        }
+
+        private void TryWriteRequestIcon(byte[] iconPng, string versionId)
+        {
+            if (iconPng == null || iconPng.Length == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var store = new InstanceIconStore(_repo);
+                if (store.GetIconPath(versionId) != null)
+                {
+                    return;
+                }
+
+                store.SetIcon(versionId, iconPng);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("write instance icon failed: " + ex.Message);
             }
         }
 
