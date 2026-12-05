@@ -217,6 +217,48 @@ namespace MoonLauncher.Core.Content
             return map;
         }
 
+        public async Task<Dictionary<string, int>> GetProjectClassIdsAsync(IEnumerable<string> projectIds, CancellationToken cancellationToken)
+        {
+            var ids = JNode.CreateArray();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string projectId in projectIds)
+            {
+                if (!string.IsNullOrEmpty(projectId) && seen.Add(projectId))
+                {
+                    ids.Add(JNode.CreateNumber(ParseLong(projectId)));
+                }
+            }
+
+            var map = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (ids.Count == 0)
+            {
+                return map;
+            }
+
+            var body = JNode.CreateObject();
+            body["modIds"] = ids;
+            cancellationToken.ThrowIfCancellationRequested();
+            JNode json = await PostJsonWithFallbackAsync("/mods", body, cancellationToken).ConfigureAwait(false);
+            JNode list = json == null ? null : json["data"];
+            if (list == null || list.Type != JNodeType.Array)
+            {
+                return map;
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                JNode item = list.Get(i);
+                string id = IdOf(item, "id");
+                int classId = JsonFields.Int(item, "classId", 0);
+                if (!string.IsNullOrEmpty(id) && classId > 0)
+                {
+                    map[id] = classId;
+                }
+            }
+
+            return map;
+        }
+
         // CurseForge 的 id 字段是 JSON 数字，统一转成不变区配的字符串
         internal static string IdOf(JNode node, string key)
         {

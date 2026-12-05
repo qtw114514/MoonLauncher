@@ -589,5 +589,99 @@ namespace MoonLauncher.Tests.Content
 
             Assert.Equal(PngBytes, File.ReadAllBytes(iconPath));
         }
+
+        [Fact]
+        public async Task IsolatedImportPlacesOverridesAndNonModFilesInInstanceDirectory()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "iso-settings.json"));
+            settings.Set("launch.isolation", "all");
+
+            string packPath = Path.Combine(_dir, "iso.mrpack");
+            WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/config/app.toml", "k=1"),
+                new KeyValuePair<string, string>("overrides/resourcepacks/ui.zip", "rp"),
+                new KeyValuePair<string, string>("overrides/shaderpacks/s.zip", "sh"));
+
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, settings);
+            await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            string instanceDir = repo.VersionDir("1.20.1");
+            Assert.True(File.Exists(Path.Combine(instanceDir, "config", "app.toml")));
+            Assert.True(File.Exists(Path.Combine(instanceDir, "resourcepacks", "ui.zip")));
+            Assert.True(File.Exists(Path.Combine(instanceDir, "shaderpacks", "s.zip")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "config", "app.toml")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "resourcepacks", "ui.zip")));
+        }
+
+        [Fact]
+        public async Task ReimportingPackRemovesObsoleteModsAndConfigs()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+
+            string packV1 = Path.Combine(_dir, "pack-v1.mrpack");
+            WritePack(packV1, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/old-mod.jar", "old"),
+                new KeyValuePair<string, string>("overrides/config/removed.cfg", "gone"),
+                new KeyValuePair<string, string>("overrides/config/kept.cfg", "v1"));
+
+            string packV2 = Path.Combine(_dir, "pack-v2.mrpack");
+            WritePack(packV2, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/new-mod.jar", "new"),
+                new KeyValuePair<string, string>("overrides/config/kept.cfg", "v2"));
+
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+            await importer.ImportAsync(packV1, "1.20.1", null, CancellationToken.None);
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "old-mod.jar")));
+            Assert.True(File.Exists(Path.Combine(gameDir, "config", "removed.cfg")));
+
+            await importer.ImportAsync(packV2, "1.20.1", null, CancellationToken.None);
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "old-mod.jar")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "config", "removed.cfg")));
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "new-mod.jar")));
+            Assert.Equal("v2", File.ReadAllText(Path.Combine(gameDir, "config", "kept.cfg")));
+        }
+
+        [Fact]
+        public async Task CurseForgeImportRoutesZipFilesByProjectClassIdAndRejectsUnknownZip()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", ",\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.2.0\"}]");
+
+            string manifest =
+                "{\"manifestType\":\"minecraftModpack\",\"manifestVersion\":1,\"name\":\"CF Zip\",\"version\":\"1.0\","
+                + "\"minecraft\":{\"version\":\"1.20.1\",\"modLoaders\":[{\"id\":\"forge-47.2.0\",\"primary\":true}]},"
+                + "\"files\":[{\"projectID\":101,\"fileID\":1001,\"required\":true},{\"projectID\":102,\"fileID\":1002,\"required\":true}],\"overrides\":\"overrides\"}";
+            string packPath = Path.Combine(_dir, "cf-zip.zip");
+            WritePack(packPath, "manifest.json", manifest);
+
+            byte[] modZip = Encoding.UTF8.GetBytes("legacy-zip-mod");
+            byte[] shaderZip = Encoding.UTF8.GetBytes("shader-pack");
+            var fake = new FakeHttpClient();
+            fake.PostResponses["https://api.curseforge.com/v1/mods/files"] = JNode.Parse(
+                "{\"data\":["
+                + "{\"id\":1001,\"modId\":101,\"fileName\":\"oldmod.zip\",\"downloadUrl\":\"https://cf.test/oldmod.zip\",\"fileLength\":" + modZip.Length + ",\"hashes\":[{\"algo\":1,\"value\":\"" + ContentTestFiles.Sha1Hex(modZip) + "\"}]},"
+                + "{\"id\":1002,\"modId\":102,\"fileName\":\"bsl.zip\",\"downloadUrl\":\"https://cf.test/bsl.zip\",\"fileLength\":" + shaderZip.Length + ",\"hashes\":[{\"algo\":1,\"value\":\"" + ContentTestFiles.Sha1Hex(shaderZip) + "\"}]}"
+                + "]}");
+            fake.PostResponses["https://api.curseforge.com/v1/mods"] = JNode.Parse(
+                "{\"data\":[{\"id\":101,\"classId\":6},{\"id\":102,\"classId\":6552}]}");
+            fake.Blobs["https://cf.test/oldmod.zip"] = modZip;
+            fake.Blobs["https://cf.test/bsl.zip"] = shaderZip;
+
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), new CurseForgeProvider(fake, "k"), null);
+            await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "oldmod.zip")));
+            Assert.True(File.Exists(Path.Combine(gameDir, "shaderpacks", "bsl.zip")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "resourcepacks", "oldmod.zip")));
+
+            fake.PostResponses["https://api.curseforge.com/v1/mods"] = JNode.Parse("{\"data\":[{\"id\":101,\"classId\":9999}]}");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+        }
     }
 }

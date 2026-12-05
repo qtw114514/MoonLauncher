@@ -138,11 +138,17 @@ namespace MoonLauncher.Core.Content
             }
 
             var dependencies = JNode.CreateObject();
-            dependencies["minecraft"] = JNode.CreateString(info.McVersion ?? target.Id);
-            string loaderKey = LoaderDependencyKey(info.Loader);
-            if (loaderKey != null && !string.IsNullOrEmpty(info.LoaderVersion))
+            dependencies["minecraft"] = JNode.CreateString(info.McVersion ?? target.McVersion ?? target.Id);
+            VersionLoader effectiveLoader = info.Loader != VersionLoader.Vanilla ? info.Loader : target.Loader;
+            string loaderKey = LoaderDependencyKey(effectiveLoader);
+            string loaderVersion = !string.IsNullOrEmpty(info.LoaderVersion)
+                ? info.LoaderVersion
+                : (effectiveLoader == VersionLoader.Vanilla
+                    ? null
+                    : ModpackImporter.GetInstalledLoaderVersion(_repo, target, effectiveLoader));
+            if (loaderKey != null && !string.IsNullOrEmpty(loaderVersion))
             {
-                dependencies[loaderKey] = JNode.CreateString(info.LoaderVersion);
+                dependencies[loaderKey] = JNode.CreateString(loaderVersion);
             }
 
             var index = JNode.CreateObject();
@@ -197,14 +203,14 @@ namespace MoonLauncher.Core.Content
             return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
         }
 
-        // mods 走隔离目录；resourcepacks / config 是全局目录，直接挂游戏目录下
         private List<string> Collect(InstalledVersion target)
         {
             var list = new List<string>();
-            string modsDir = ContentDirs.GetModsDir(_repo, target.Id, target.Loader, Isolation());
-            CollectFiles(modsDir, "mods", false, list);
-            CollectFiles(Path.Combine(_repo.GameDir, "resourcepacks"), "resourcepacks", false, list);
-            CollectFiles(Path.Combine(_repo.GameDir, "config"), "config", true, list);
+            string isolation = Isolation();
+            CollectFiles(ContentDirs.GetModsDir(_repo, target.Id, target.Loader, isolation), "mods", false, list);
+            CollectFiles(ContentDirs.GetResourcePacksDir(_repo, target.Id, target.Loader, isolation), "resourcepacks", false, list);
+            CollectFiles(ContentDirs.GetShaderPacksDir(_repo, target.Id, target.Loader, isolation), "shaderpacks", false, list);
+            CollectFiles(ContentDirs.GetConfigDir(_repo, target.Id, target.Loader, isolation), "config", true, list);
             list.Sort(StringComparer.OrdinalIgnoreCase);
             return list;
         }
@@ -242,23 +248,17 @@ namespace MoonLauncher.Core.Content
                 string name = Path.GetFileName(sub);
                 if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0)
                 {
-                    continue; // 符号链接不跟进，避免把别处的文件打包进去
+                    continue;
                 }
 
                 CollectFiles(sub, prefix + "/" + name, true, list);
             }
         }
 
-        // mods/ 前缀映射到隔离后的 mods 目录，其余相对路径原样挂游戏目录
         private string FullPath(InstalledVersion target, string relative)
         {
-            if (relative.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
-            {
-                string modsDir = ContentDirs.GetModsDir(_repo, target.Id, target.Loader, Isolation());
-                return Path.Combine(modsDir, relative.Substring("mods/".Length).Replace('/', Path.DirectorySeparatorChar));
-            }
-
-            return Path.Combine(_repo.GameDir, relative.Replace('/', Path.DirectorySeparatorChar));
+            string gameDir = ContentDirs.GetGameDir(_repo, target.Id, target.Loader, Isolation());
+            return Path.Combine(gameDir, relative.Replace('/', Path.DirectorySeparatorChar));
         }
 
         private static string FindFileUrl(JNode version, string sha1)

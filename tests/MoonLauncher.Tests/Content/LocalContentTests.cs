@@ -166,6 +166,27 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(new[] { "Alpha", "Beta" }, items.Select(i => i.DisplayName).ToArray());
         }
 
+        [Fact]
+        public void ReadsNativeQuiltModMetadataAndModId()
+        {
+            string path = Path.Combine(_dir, "quilt-native.jar");
+            ContentTestFiles.WriteJar(
+                path,
+                "quilt.mod.json",
+                "{\"schema_version\":1,\"quilt_loader\":{\"id\":\"quilt_demo\",\"version\":\"2.3.4\",\"metadata\":{\"name\":\"Quilt Demo\",\"description\":\"Native Quilt mod\"}}}");
+
+            LocalModItem item = LocalContent.ReadFile(path);
+
+            Assert.Equal("quilt", item.Loader);
+            Assert.Equal("Quilt Demo", item.DisplayName);
+            Assert.Equal("2.3.4", item.Version);
+            Assert.Equal("Native Quilt mod", item.Description);
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+            {
+                Assert.Equal("quilt_demo", ModJarMeta.ReadModId(zip));
+            }
+        }
+
         private static void WriteEntry(System.IO.Compression.ZipArchive zip, string name, string content)
         {
             System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry(name);

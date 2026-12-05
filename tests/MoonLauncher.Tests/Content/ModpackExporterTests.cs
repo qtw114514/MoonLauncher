@@ -135,5 +135,51 @@ namespace MoonLauncher.Tests.Content
                 Assert.NotNull(zip.GetEntry("overrides/mods/sodium.jar"));
             }
         }
+
+        [Fact]
+        public async Task ExportResolvesLoaderVersionAndIncludesIsolatedShaderpacks()
+        {
+            string gameDir = Path.Combine(_dir, "game-isolated");
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "1.20.1-fabric",
+                ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.9\"}]");
+
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "iso-export.json"));
+            settings.Set("launch.isolation", "all");
+
+            string instanceDir = repo.VersionDir("1.20.1-fabric");
+            Directory.CreateDirectory(Path.Combine(instanceDir, "shaderpacks"));
+            Directory.CreateDirectory(Path.Combine(instanceDir, "resourcepacks"));
+            File.WriteAllBytes(Path.Combine(instanceDir, "shaderpacks", "complementary.zip"), Encoding.UTF8.GetBytes("shader"));
+            File.WriteAllBytes(Path.Combine(instanceDir, "resourcepacks", "rp.zip"), Encoding.UTF8.GetBytes("rp"));
+
+            var exporter = new ModpackExporter(repo, new ModrinthProvider(new FakeHttpClient()), settings);
+            var info = new ModpackInfo
+            {
+                Name = "Fabric Pack",
+                Version = "1.0.0",
+                McVersion = "1.20.1",
+                Loader = VersionLoader.Fabric,
+                LoaderVersion = null,
+            };
+
+            string output = Path.Combine(_dir, "fabric-isolated.mrpack");
+            await exporter.ExportMrpackAsync("1.20.1-fabric", info, output, null, CancellationToken.None);
+
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(output))
+            {
+                Assert.NotNull(zip.GetEntry("overrides/shaderpacks/complementary.zip"));
+                Assert.NotNull(zip.GetEntry("overrides/resourcepacks/rp.zip"));
+                JNode index;
+                using (var reader = new StreamReader(zip.GetEntry("modrinth.index.json").Open()))
+                {
+                    index = JNode.Parse(reader.ReadToEnd());
+                }
+
+                Assert.Equal("0.16.9", index["dependencies"]["fabric-loader"].AsString());
+            }
+        }
     }
 }

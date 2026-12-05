@@ -436,7 +436,8 @@
       "noDownloadUrl": "No download URL is available for {0} in the modpack",
       "stageExtract": "Extracting override files",
       "stageResolve": "Fetching CurseForge file info",
-      "stageDownload": "Downloading modpack files ({0}/{1})"
+      "stageDownload": "Downloading modpack files ({0}/{1})",
+      "unknownFileCategory": "Cannot determine the content category for modpack file \"{0}\". Import aborted"
     },
     "downloadFailed": "Download failed: {0}",
     "export": {

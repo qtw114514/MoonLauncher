@@ -436,7 +436,8 @@
       "noDownloadUrl": "整合包里的 {0} 拿不到下载地址",
       "stageExtract": "解压覆盖文件",
       "stageResolve": "正在获取 CurseForge 文件信息",
-      "stageDownload": "正在下载整合包文件（{0}/{1}）"
+      "stageDownload": "正在下载整合包文件（{0}/{1}）",
+      "unknownFileCategory": "无法识别整合包文件「{0}」的资源类型，已中止导入"
     },
     "downloadFailed": "下载失败：{0}",
     "export": {

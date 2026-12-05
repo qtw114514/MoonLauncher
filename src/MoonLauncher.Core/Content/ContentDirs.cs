@@ -4,13 +4,8 @@ using MoonLauncher.Core.Game;
 
 namespace MoonLauncher.Core.Content
 {
-    // 版本隔离（设置键 launch.isolation）下 mods 放哪：
-    //   none    所有版本共用 .minecraft/mods
-    //   modded  有加载器的版本用 versions/<id>/mods，原版仍用公共目录
-    //   all     所有版本都用 versions/<id>/mods
     public static class ContentDirs
     {
-        // 缺省值必须与设置页显示一致，否则界面显示与启动行为对不上
         public const string DefaultIsolation = "none";
 
         public static bool IsIsolated(VersionLoader loader, string isolation)
@@ -20,7 +15,6 @@ namespace MoonLauncher.Core.Content
                     && loader != VersionLoader.Vanilla);
         }
 
-        // 隔离时游戏工作目录（saves/mods 的根）指向实例目录
         public static string GetGameDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
         {
             if (repo == null)
@@ -41,6 +35,30 @@ namespace MoonLauncher.Core.Content
         public static string GetModsDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
         {
             return Path.Combine(GetGameDir(repo, versionId, loader, isolation), "mods");
+        }
+
+        public static string GetResourcePacksDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
+        {
+            string root = string.IsNullOrEmpty(versionId) ? repo.GameDir : GetGameDir(repo, versionId, loader, isolation);
+            return Path.Combine(root, "resourcepacks");
+        }
+
+        public static string GetShaderPacksDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
+        {
+            string root = string.IsNullOrEmpty(versionId) ? repo.GameDir : GetGameDir(repo, versionId, loader, isolation);
+            return Path.Combine(root, "shaderpacks");
+        }
+
+        public static string GetConfigDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
+        {
+            string root = string.IsNullOrEmpty(versionId) ? repo.GameDir : GetGameDir(repo, versionId, loader, isolation);
+            return Path.Combine(root, "config");
+        }
+
+        public static string GetSavesDir(GameRepo repo, string versionId, VersionLoader loader, string isolation)
+        {
+            string root = string.IsNullOrEmpty(versionId) ? repo.GameDir : GetGameDir(repo, versionId, loader, isolation);
+            return Path.Combine(root, "saves");
         }
     }
 }

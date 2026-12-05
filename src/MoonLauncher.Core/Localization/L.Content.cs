@@ -76,6 +76,11 @@ namespace MoonLauncher.Core.Localization
                 {
                     get { return Localizer.Get(_culture, "content.pack.stageDownload"); }
                 }
+
+                public static string UnknownFileCategory
+                {
+                    get { return Localizer.Get(_culture, "content.pack.unknownFileCategory"); }
+                }
             }
 
             public static string DownloadFailed

@@ -6,12 +6,16 @@ using MoonLauncher.Core.Json;
 
 namespace MoonLauncher.Core.Content
 {
-    // 从 jar（zip）里读 Mod 元数据；依次尝试 fabric.mod.json、mods.toml、neoforge.mods.toml、mcmod.info
     internal static class ModJarMeta
     {
         internal static void Read(ZipArchive zip, LocalModItem item)
         {
             if (TryFabric(zip, item))
+            {
+                return;
+            }
+
+            if (TryQuilt(zip, item))
             {
                 return;
             }
@@ -29,11 +33,18 @@ namespace MoonLauncher.Core.Content
             TryMcmodInfo(zip, item);
         }
 
-        // 同 mod 判定用的身份键：fabric id、mods.toml modId、mcmod.info modid；读不出返回 null
         internal static string ReadModId(ZipArchive zip)
         {
             JNode fabric = ParseEntry(zip, "fabric.mod.json");
             string id = fabric == null ? null : JsonFields.String(fabric, "id");
+            if (!string.IsNullOrEmpty(id))
+            {
+                return id;
+            }
+
+            JNode quilt = ParseEntry(zip, "quilt.mod.json");
+            JNode quiltLoader = quilt == null ? null : quilt["quilt_loader"];
+            id = quiltLoader == null ? null : JsonFields.String(quiltLoader, "id");
             if (!string.IsNullOrEmpty(id))
             {
                 return id;
@@ -96,6 +107,30 @@ namespace MoonLauncher.Core.Content
             return true;
         }
 
+        private static bool TryQuilt(ZipArchive zip, LocalModItem item)
+        {
+            JNode json = ParseEntry(zip, "quilt.mod.json");
+            JNode loader = json == null ? null : json["quilt_loader"];
+            if (loader == null || loader.Type != JNodeType.Object)
+            {
+                return false;
+            }
+
+            JNode metadata = loader["metadata"];
+            string modId = JsonFields.String(loader, "id");
+            string name = metadata == null ? null : JsonFields.String(metadata, "name");
+            if (string.IsNullOrEmpty(name) && string.IsNullOrEmpty(modId))
+            {
+                return false;
+            }
+
+            item.Loader = "quilt";
+            item.DisplayName = name ?? modId;
+            item.Version = JsonFields.String(loader, "version");
+            item.Description = TrimToNull(metadata == null ? null : JsonFields.String(metadata, "description"));
+            return true;
+        }
+
         private static bool TryModsToml(ZipArchive zip, LocalModItem item, string entryName, string loader)
         {
             ZipArchiveEntry entry = zip.GetEntry(entryName);
@@ -127,7 +162,6 @@ namespace MoonLauncher.Core.Content
             item.Version = Get(values, "version");
             item.Description = TrimToNull(Get(values, "description"));
 
-            // 版本常写成 ${file.jarVersion} 占位，回落到 jar 清单里的 Implementation-Version
             if (string.IsNullOrEmpty(item.Version) || item.Version.Contains("${"))
             {
                 string manifestVersion = ReadManifestVersion(zip);
@@ -206,7 +240,6 @@ namespace MoonLauncher.Core.Content
                 text = reader.ReadToEnd();
             }
 
-            // 清单行以回车换行分隔；只读主属性段
             foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
             {
                 if (line.Length == 0)

@@ -171,8 +171,10 @@ namespace MoonLauncher.Core.Content
                     progress.Report(L.Content.Pack.StageExtract);
                 }
 
-                int overridden = ExtractOverrides(packPath, parsed, stagingDir, cancellationToken);
-                CommitStagedFiles(stagingDir);
+                int overridden = ExtractOverrides(packPath, parsed, target, stagingDir, cancellationToken);
+                List<string> previousManaged = ReadManagedFiles(targetVersionId);
+                List<string> newManaged = CommitStagedFiles(stagingDir, previousManaged);
+                WriteManagedFiles(targetVersionId, newManaged);
                 WriteRecord(targetVersionId, info);
                 TryWriteInstanceIcon(packPath, targetVersionId);
 
@@ -253,16 +255,24 @@ namespace MoonLauncher.Core.Content
 
         private string GetInstalledLoaderVersion(InstalledVersion target, VersionLoader loader)
         {
+            return GetInstalledLoaderVersion(_repo, target, loader);
+        }
+
+        internal static string GetInstalledLoaderVersion(GameRepo repo, InstalledVersion target, VersionLoader loader)
+        {
+            if (repo == null || target == null || string.IsNullOrEmpty(target.VersionJsonPath) || !File.Exists(target.VersionJsonPath))
+            {
+                return null;
+            }
+
             JNode json = JNode.Parse(File.ReadAllText(target.VersionJsonPath));
 
-            // 安装时落盘的产品版本字段最可靠；NeoForge 的 FML 库版本与产品版本是两套编号
             string declared = JsonFields.String(json, Game.Loaders.LoaderInstallContext.LoaderVersionField);
             if (!string.IsNullOrEmpty(declared))
             {
                 return declared;
             }
 
-            // 旧实例没有字段：NeoForge 产品版本只存在于实例 id（<mc>-neoforge-<version>）；被改名才走到库推断
             if (loader == VersionLoader.NeoForge)
             {
                 const string marker = "-neoforge-";
@@ -289,9 +299,10 @@ namespace MoonLauncher.Core.Content
                 }
 
                 string parent = JsonFields.String(json, "inheritsFrom");
-                json = string.IsNullOrEmpty(parent)
+                string parentPath = string.IsNullOrEmpty(parent) ? null : repo.VersionJsonPath(parent);
+                json = string.IsNullOrEmpty(parentPath) || !File.Exists(parentPath)
                     ? null
-                    : JNode.Parse(File.ReadAllText(_repo.VersionJsonPath(parent)));
+                    : JNode.Parse(File.ReadAllText(parentPath));
             }
 
             return null;
@@ -329,12 +340,17 @@ namespace MoonLauncher.Core.Content
             return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
         }
 
+        private string GetInstanceGameDir(InstalledVersion target)
+        {
+            return ContentDirs.GetGameDir(_repo, target.Id, target.Loader, Isolation());
+        }
+
         private string GetModsDir(InstalledVersion target)
         {
             return ContentDirs.GetModsDir(_repo, target.Id, target.Loader, Isolation());
         }
 
-        private int ExtractOverrides(string packPath, ParsedPack parsed, string stagingDir, CancellationToken cancellationToken)
+        private int ExtractOverrides(string packPath, ParsedPack parsed, InstalledVersion targetVersion, string stagingDir, CancellationToken cancellationToken)
         {
             int count = 0;
             using (ZipArchive zip = ZipFile.OpenRead(packPath))
@@ -362,7 +378,7 @@ namespace MoonLauncher.Core.Content
                                 string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, fullName));
                         }
 
-                        string target = Path.Combine(stagingDir, relative.Replace('/', Path.DirectorySeparatorChar));
+                        string target = ToStagingPath(ResolvePackPath(relative, targetVersion), stagingDir);
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         entry.ExtractToFile(target, true);
                         count++;
@@ -376,11 +392,10 @@ namespace MoonLauncher.Core.Content
 
         private Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
         {
-            string modsDir = GetModsDir(target);
             var downloads = new List<PackDownload>(files.Count);
             foreach (PackFileRef file in files)
             {
-                string path = ToStagingPath(ResolvePackPath(file.Path, modsDir), stagingDir);
+                string path = ToStagingPath(ResolvePackPath(file.Path, target), stagingDir);
                 var download = new PackDownload
                 {
                     Path = path,
@@ -422,15 +437,36 @@ namespace MoonLauncher.Core.Content
             }
 
             var fileIds = new List<string>();
+            var projectIds = new List<string>();
             foreach (PackFileRef file in required)
             {
                 fileIds.Add(file.FileId);
+                if (!string.IsNullOrEmpty(file.ProjectId))
+                {
+                    projectIds.Add(file.ProjectId);
+                }
             }
 
             Dictionary<string, ProjectFileEntry> resolved =
                 await _curseForge.GetFilesByIdsAsync(fileIds, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, int> classIds = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (projectIds.Count > 0)
+            {
+                try
+                {
+                    classIds = await _curseForge.GetProjectClassIdsAsync(projectIds, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("curseforge project category lookup failed: " + ex.Message);
+                }
+            }
 
-            string modsDir = GetModsDir(target);
+            string instanceGameDir = GetInstanceGameDir(target);
             var downloads = new List<PackDownload>(required.Count);
             foreach (PackFileRef file in required)
             {
@@ -441,9 +477,7 @@ namespace MoonLauncher.Core.Content
                         string.Format(CultureInfo.CurrentCulture, L.Content.Pack.NoDownloadUrl, file.FileId));
                 }
 
-                string folder = entry.FileName != null && entry.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                    ? Path.Combine(_repo.GameDir, "resourcepacks")
-                    : modsDir;
+                string folder = ResolveCurseForgeFolder(file, entry, classIds, instanceGameDir);
                 var download = new PackDownload
                 {
                     Path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir),
@@ -457,6 +491,38 @@ namespace MoonLauncher.Core.Content
             }
 
             return await DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static string ResolveCurseForgeFolder(
+            PackFileRef file,
+            ProjectFileEntry entry,
+            Dictionary<string, int> classIds,
+            string instanceGameDir)
+        {
+            int classId;
+            if (!string.IsNullOrEmpty(file.ProjectId) && classIds.TryGetValue(file.ProjectId, out classId))
+            {
+                switch (classId)
+                {
+                    case 6:
+                        return Path.Combine(instanceGameDir, "mods");
+                    case 12:
+                        return Path.Combine(instanceGameDir, "resourcepacks");
+                    case 6552:
+                        return Path.Combine(instanceGameDir, "shaderpacks");
+                    default:
+                        throw new InvalidOperationException(
+                            string.Format(CultureInfo.CurrentCulture, L.Content.Pack.UnknownFileCategory, entry.FileName ?? file.FileId));
+                }
+            }
+
+            if (entry.FileName != null && entry.FileName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.Combine(instanceGameDir, "mods");
+            }
+
+            throw new InvalidOperationException(
+                string.Format(CultureInfo.CurrentCulture, L.Content.Pack.UnknownFileCategory, entry.FileName ?? file.FileId));
         }
 
         private async Task<int> DownloadFilesAsync(List<PackDownload> files, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
@@ -563,16 +629,10 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // mods/ 前缀的文件落到隔离后的 mods 目录，其余相对游戏目录
-        private string ResolvePackPath(string packPath, string modsDir)
+        private string ResolvePackPath(string packPath, InstalledVersion target)
         {
-            const string modsPrefix = "mods/";
-            if (packPath.StartsWith(modsPrefix, StringComparison.OrdinalIgnoreCase))
-            {
-                return Path.Combine(modsDir, packPath.Substring(modsPrefix.Length).Replace('/', Path.DirectorySeparatorChar));
-            }
-
-            return Path.Combine(_repo.GameDir, packPath.Replace('/', Path.DirectorySeparatorChar));
+            string instanceGameDir = GetInstanceGameDir(target);
+            return Path.Combine(instanceGameDir, packPath.Replace('/', Path.DirectorySeparatorChar));
         }
 
         private string ToStagingPath(string finalPath, string stagingDir)
@@ -580,7 +640,7 @@ namespace MoonLauncher.Core.Content
             string gameRoot = Path.GetFullPath(_repo.GameDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
             string fullFinalPath = Path.GetFullPath(finalPath);
-            if (!fullFinalPath.StartsWith(gameRoot, StringComparison.Ordinal))
+            if (!fullFinalPath.StartsWith(gameRoot, Platform.PlatformInfo.PathComparison))
             {
                 throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, finalPath));
             }
@@ -588,17 +648,22 @@ namespace MoonLauncher.Core.Content
             return Path.Combine(stagingDir, fullFinalPath.Substring(gameRoot.Length));
         }
 
-        private void CommitStagedFiles(string stagingDir)
+        private List<string> CommitStagedFiles(string stagingDir, List<string> previousManaged)
         {
             string stagingRoot = Path.GetFullPath(stagingDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
             string backupDir = Path.Combine(Path.GetDirectoryName(stagingRoot.TrimEnd(Path.DirectorySeparatorChar)), "backup");
+            var newRelativeSet = new HashSet<string>(Platform.PlatformInfo.PathComparer);
+            var newRelativeList = new List<string>();
             var commits = new List<PackCommit>();
             try
             {
                 foreach (string source in Directory.GetFiles(stagingRoot, "*", SearchOption.AllDirectories))
                 {
                     string relative = source.Substring(stagingRoot.Length);
+                    string normalizedRel = NormalizePath(relative);
+                    newRelativeSet.Add(normalizedRel);
+                    newRelativeList.Add(normalizedRel);
                     string finalPath = Path.Combine(_repo.GameDir, relative);
                     var commit = new PackCommit { FinalPath = finalPath };
                     if (File.Exists(finalPath))
@@ -614,11 +679,116 @@ namespace MoonLauncher.Core.Content
                     commit.Installed = true;
                     File.Copy(source, finalPath, true);
                 }
+
+                if (previousManaged != null)
+                {
+                    string gameRoot = Path.GetFullPath(_repo.GameDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                        + Path.DirectorySeparatorChar;
+                    for (int i = 0; i < previousManaged.Count; i++)
+                    {
+                        string oldRel = NormalizePath(previousManaged[i]);
+                        if (newRelativeSet.Contains(oldRel) || !IsSafeRelative(oldRel))
+                        {
+                            continue;
+                        }
+
+                        string oldFull = Path.GetFullPath(Path.Combine(_repo.GameDir, oldRel.Replace('/', Path.DirectorySeparatorChar)));
+                        if (!oldFull.StartsWith(gameRoot, Platform.PlatformInfo.PathComparison) || !File.Exists(oldFull))
+                        {
+                            continue;
+                        }
+
+                        string backupPath = Path.Combine(backupDir, "removed", oldRel.Replace('/', Path.DirectorySeparatorChar));
+                        Directory.CreateDirectory(Path.GetDirectoryName(backupPath));
+                        File.Copy(oldFull, backupPath, true);
+                        var commit = new PackCommit
+                        {
+                            FinalPath = oldFull,
+                            BackupPath = backupPath,
+                            HadOriginal = true,
+                            Installed = false,
+                        };
+                        commits.Add(commit);
+                        File.Delete(oldFull);
+                    }
+                }
+
+                newRelativeList.Sort(StringComparer.OrdinalIgnoreCase);
+                return newRelativeList;
             }
             catch
             {
                 Rollback(commits);
                 throw;
+            }
+        }
+
+        private string ManagedFilesPath(string versionId)
+        {
+            return Path.Combine(_repo.VersionDir(versionId), ".moonlauncher-modpack-files.json");
+        }
+
+        private List<string> ReadManagedFiles(string versionId)
+        {
+            var result = new List<string>();
+            string path = ManagedFilesPath(versionId);
+            if (!File.Exists(path))
+            {
+                return result;
+            }
+
+            try
+            {
+                JNode root = JNode.Parse(File.ReadAllText(path));
+                JNode files = root == null ? null : root["files"];
+                if (files != null && files.Type == JNodeType.Array)
+                {
+                    for (int i = 0; i < files.Count; i++)
+                    {
+                        string rel = files.Get(i) == null ? null : files.Get(i).AsString();
+                        if (!string.IsNullOrEmpty(rel))
+                        {
+                            result.Add(rel);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("read modpack managed files failed: " + ex.Message);
+            }
+
+            return result;
+        }
+
+        private void WriteManagedFiles(string versionId, List<string> managed)
+        {
+            try
+            {
+                string path = ManagedFilesPath(versionId);
+                string temp = path + ".tmp";
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var root = JNode.CreateObject();
+                var array = JNode.CreateArray();
+                for (int i = 0; i < managed.Count; i++)
+                {
+                    array.Add(JNode.CreateString(managed[i]));
+                }
+
+                root["files"] = array;
+                File.WriteAllText(temp, root.Serialize());
+                if (File.Exists(path))
+                {
+                    File.Replace(temp, path, null);
+                }
+                else
+                {
+                    File.Move(temp, path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("write modpack managed files failed: " + ex.Message);
             }
         }
 
