@@ -115,5 +115,31 @@ namespace MoonLauncher.Tests.Accounts
             Assert.True(ex.NeedsRelogin);
             Assert.Equal(L.Accounts.Yggdrasil.Relogin, ex.Message);
         }
+
+        [Fact]
+        public async Task PlainHttpRemoteUrlIsRejectedBeforeNetwork()
+        {
+            var http = new FakeAccountHttp();
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new YggdrasilAuth(http).LoginAsync("http://skin.example.com/api/yggdrasil", "user", "secret", CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Yggdrasil.HttpsRequired, ex.Message);
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task LoopbackHttpUrlIsAllowedForLocalDevelopment()
+        {
+            const string localBase = "http://127.0.0.1:8080/api/yggdrasil";
+            var http = new FakeAccountHttp();
+            http.Enqueue(localBase, "{\"meta\":{\"serverName\":\"Local\"}}");
+            http.Enqueue(localBase + "/authserver/authenticate",
+                "{\"accessToken\":\"local-tok\",\"clientToken\":\"local-ct\",\"selectedProfile\":{\"id\":\"0123456789abcdef0123456789abcdef\",\"name\":\"LocalUser\"}}");
+
+            YggdrasilAccount account = await new YggdrasilAuth(http).LoginAsync(localBase, "dev", "pw", CancellationToken.None);
+
+            Assert.Equal("LocalUser", account.UserName);
+        }
     }
 }

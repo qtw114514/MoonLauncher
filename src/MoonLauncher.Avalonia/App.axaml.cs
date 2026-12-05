@@ -217,6 +217,8 @@ namespace MoonLauncher.Avalonia
                 clipboard,
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
+            accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            accounts.NotifyRecoveryIfNeeded();
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
             var home = new HomeViewModel(
                 dispatcher,

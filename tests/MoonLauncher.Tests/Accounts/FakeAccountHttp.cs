@@ -7,13 +7,13 @@ using MoonLauncher.Core.Json;
 
 namespace MoonLauncher.Tests.Accounts
 {
-    // 按 URL 排队响应（JSON 字符串或 HttpStatusException），消费完再请求就抛错让测试亮红
     internal sealed class FakeAccountHttp : IHttpClient
     {
         public readonly List<string> RequestedUrls = new List<string>();
         public readonly List<Dictionary<string, string>> PostedForms = new List<Dictionary<string, string>>();
         public readonly List<JNode> PostedJsons = new List<JNode>();
         public readonly List<Dictionary<string, string>> RequestedHeaders = new List<Dictionary<string, string>>();
+        public Action<string> OnRequest { get; set; }
 
         private readonly Dictionary<string, Queue<object>> _responses =
             new Dictionary<string, Queue<object>>(StringComparer.OrdinalIgnoreCase);
@@ -42,11 +42,13 @@ namespace MoonLauncher.Tests.Accounts
 
         public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return GetJsonAsync(url);
         }
 
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return GetJsonAsync(url, headers);
         }
 
@@ -84,6 +86,7 @@ namespace MoonLauncher.Tests.Accounts
 
         public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return PostJsonAsync(url, body, headers);
         }
 
@@ -113,6 +116,7 @@ namespace MoonLauncher.Tests.Accounts
 
         private JNode Dequeue(string url)
         {
+            OnRequest?.Invoke(url);
             Queue<object> queue;
             object response;
             if (!_responses.TryGetValue(url, out queue) || queue.Count == 0)

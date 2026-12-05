@@ -280,6 +280,7 @@
       "loginFailed": "Third-party sign-in failed: {0}",
       "loginFailedUnexpected": "The authentication server returned no token. Sign-in failed",
       "relogin": "The third-party sign-in is no longer valid. Please sign in with your password again",
+      "httpsRequired": "The authentication server URL must use HTTPS (except localhost)",
       "authlibFailed": "Failed to download the third-party sign-in component (authlib-injector): {0}"
     },
     "offline": {
@@ -287,7 +288,8 @@
     },
     "store": {
       "saveFailed": "Failed to save accounts. Your changes may not persist",
-      "loadFailed": "Failed to read the account list. Starting with an empty list"
+      "loadFailed": "Failed to read the account list. Starting with an empty list",
+      "backupNotice": "Corrupted account data was detected. The original file was backed up to {0}"
     }
   },
   "versions": {

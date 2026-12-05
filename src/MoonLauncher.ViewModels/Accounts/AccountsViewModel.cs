@@ -8,7 +8,6 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.ViewModels.Accounts
 {
-    // 账户页编排：列表维护 + 离线/微软（设备代码）/外置三种添加流程
     public sealed class AccountsViewModel : LocalizedViewModelBase
     {
         public const string AddKindOffline = "offline";
@@ -28,7 +27,6 @@ namespace MoonLauncher.ViewModels.Accounts
         private AccountRow _selectedAccount;
         private bool _syncingSelection;
         private string _offlineName = string.Empty;
-        // LittleSkin 是国内最常用的外置登录服，默认值降低上手成本，用户仍可改
         private string _yggdrasilBaseUrl = "https://littleskin.cn/api/yggdrasil";
         private string _yggdrasilUserName = string.Empty;
         private string _yggdrasilPassword = string.Empty;
@@ -456,7 +454,6 @@ namespace MoonLauncher.ViewModels.Accounts
             }
         }
 
-        // 经 View 的 PasswordChanged 事件写入；PasswordBox.Password 不能绑定
         public string YggdrasilPassword
         {
             get { return _yggdrasilPassword; }
@@ -542,6 +539,20 @@ namespace MoonLauncher.ViewModels.Accounts
         {
             RefreshAccounts();
             IsManagerDialogOpen = true;
+            NotifyRecoveryIfNeeded();
+        }
+
+        public void NotifyRecoveryIfNeeded()
+        {
+            string backupPath = _accounts.Store.ConsumeRecoveryBackupPath();
+            if (string.IsNullOrEmpty(backupPath))
+            {
+                return;
+            }
+
+            string message = string.Format(L.Accounts.Store.BackupNotice, backupPath);
+            StatusText = message;
+            Notify(message);
         }
 
         public void CloseManagerDialog()
@@ -632,15 +643,24 @@ namespace MoonLauncher.ViewModels.Accounts
             IsWaitingDeviceCode = true;
             MicrosoftStatusText = string.Empty;
             _loginCts = new CancellationTokenSource();
+            CancellationToken cancellationToken = _loginCts.Token;
             bool added = false;
-            // Core 层 ConfigureAwait(false)，await 之后已不在 UI 线程；状态变更统一经 RunOnUi 回 UI，
-            // 否则 PropertyChanged 在非 UI 线程触发会让 Avalonia 直接抛未处理异常（进程闪退）
             try
             {
-                DeviceCode code = await _microsoftAuth.BeginAsync(AccountService.MicrosoftClientId, _loginCts.Token).ConfigureAwait(false);
+                DeviceCode code = await _microsoftAuth.BeginAsync(AccountService.MicrosoftClientId, cancellationToken).ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 RunOnUi(() => ActiveDeviceCode = code);
                 var status = new Progress<string>(text => RunOnUi(() => MicrosoftStatusText = text));
-                MicrosoftAccount account = await _microsoftAuth.CompleteAsync(code, status, _loginCts.Token).ConfigureAwait(false);
+                MicrosoftAccount account = await _microsoftAuth.CompleteAsync(code, status, cancellationToken).ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 added = TryStoreAccount(account);
                 if (added)
                 {
@@ -652,7 +672,6 @@ namespace MoonLauncher.ViewModels.Accounts
             }
             catch (Exception ex)
             {
-                // AccountAuthException.Message 已是面向用户的词条
                 RunOnUi(() =>
                 {
                     StatusText = ex.Message;
@@ -714,7 +733,6 @@ namespace MoonLauncher.ViewModels.Accounts
                 YggdrasilAccount account = await _yggdrasilAuth.LoginAsync(baseUrl, userName, _yggdrasilPassword, cancellationToken).ConfigureAwait(false);
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    // 对话框已关闭：登录结果直接丢弃，不静默加账户
                     return;
                 }
 
@@ -754,13 +772,11 @@ namespace MoonLauncher.ViewModels.Accounts
             }
         }
 
-        // 写盘失败（IO/加密）在 UI 呈现错误而不是闪退；必须在调用线程接住，
-        // 放进 RunOnUi 的 lambda 里异常会逃出到 UI 线程
         private bool TryStoreAccount(IAccount account)
         {
             try
             {
-                _accounts.Store.Add(account);
+                _accounts.SaveInteractiveLogin(account);
                 return true;
             }
             catch (Exception ex)
@@ -832,7 +848,6 @@ namespace MoonLauncher.ViewModels.Accounts
                 return;
             }
 
-            // await 之后在线程池：Remove 会触发 Store.Changed，落盘失败也可能抛 IOException，都在这里接住
             bool removed;
             try
             {
@@ -896,7 +911,6 @@ namespace MoonLauncher.ViewModels.Accounts
 
         private void OnStoreChanged()
         {
-            // Store.Add/Remove 可能发生在后台线程（登录、删除流程），刷新列表必须回 UI
             RunOnUi(RefreshAccounts);
         }
 

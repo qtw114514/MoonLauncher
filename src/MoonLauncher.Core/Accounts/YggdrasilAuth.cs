@@ -9,8 +9,6 @@ using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Accounts
 {
-    // 外置登录（Yggdrasil / authlib-injector 规范），如 LittleSkin、Blessing Skin 皮肤站。
-    // 密码只用于本次 authenticate 请求，绝不落盘；存储的 accessToken 失效后提示重输密码。
     public sealed class YggdrasilAuth
     {
         private readonly IHttpClient _http;
@@ -25,6 +23,8 @@ namespace MoonLauncher.Core.Accounts
             _http = http;
         }
 
+        public bool AllowInsecureHttp { get; set; }
+
         public async Task<YggdrasilAccount> LoginAsync(string baseUrl, string loginName, string password, CancellationToken cancellationToken)
         {
             baseUrl = NormalizeBaseUrl(baseUrl);
@@ -34,10 +34,12 @@ namespace MoonLauncher.Core.Accounts
                 throw new AccountAuthException(L.Accounts.Yggdrasil.EmptyInput);
             }
 
+            ValidateTransportSecurity(baseUrl);
+
             string serverName = null;
             try
             {
-                JNode meta = await _http.GetJsonAsync(baseUrl).ConfigureAwait(false);
+                JNode meta = await _http.GetJsonAsync(baseUrl, cancellationToken).ConfigureAwait(false);
                 JNode metaNode = meta == null ? null : meta["meta"];
                 serverName = AuthErrors.Str(metaNode == null ? null : metaNode["serverName"]);
             }
@@ -62,7 +64,7 @@ namespace MoonLauncher.Core.Accounts
             body["clientToken"] = JNode.CreateString(clientToken);
             body["requestUser"] = JNode.CreateBool(true);
 
-            JNode response = await Post(baseUrl + "/authserver/authenticate", body, false).ConfigureAwait(false);
+            JNode response = await Post(baseUrl + "/authserver/authenticate", body, false, cancellationToken).ConfigureAwait(false);
             string accessToken = AuthErrors.Str(response["accessToken"]);
             if (string.IsNullOrEmpty(accessToken))
             {
@@ -88,7 +90,6 @@ namespace MoonLauncher.Core.Accounts
             };
         }
 
-        // /authserver/refresh 保活；403/401 表示令牌已失效，抛 NeedsRelogin
         public async Task RefreshAsync(YggdrasilAccount account, CancellationToken cancellationToken)
         {
             if (account == null)
@@ -102,6 +103,8 @@ namespace MoonLauncher.Core.Accounts
                 throw new AccountAuthException(L.Accounts.Yggdrasil.Relogin, true);
             }
 
+            ValidateTransportSecurity(baseUrl);
+
             JNode body = JNode.CreateObject();
             body["accessToken"] = JNode.CreateString(account.AccessToken);
             body["requestUser"] = JNode.CreateBool(true);
@@ -110,7 +113,7 @@ namespace MoonLauncher.Core.Accounts
                 body["clientToken"] = JNode.CreateString(account.ClientToken);
             }
 
-            JNode response = await Post(baseUrl + "/authserver/refresh", body, true).ConfigureAwait(false);
+            JNode response = await Post(baseUrl + "/authserver/refresh", body, true, cancellationToken).ConfigureAwait(false);
             string token = AuthErrors.Str(response["accessToken"]);
             if (!string.IsNullOrEmpty(token))
             {
@@ -128,11 +131,11 @@ namespace MoonLauncher.Core.Accounts
             Log.Info("yggdrasil token refreshed: " + account.UserName);
         }
 
-        private async Task<JNode> Post(string url, JNode body, bool relogin)
+        private async Task<JNode> Post(string url, JNode body, bool relogin, CancellationToken cancellationToken)
         {
             try
             {
-                return await _http.PostJsonAsync(url, body, null).ConfigureAwait(false);
+                return await _http.PostJsonAsync(url, body, null, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex) when (ex.Status >= 400 && ex.Status < 500)
             {
@@ -154,6 +157,28 @@ namespace MoonLauncher.Core.Accounts
             {
                 throw new AccountAuthException(string.Format(L.Accounts.Yggdrasil.LoginFailed, ex.Message), false, ex);
             }
+        }
+
+        private void ValidateTransportSecurity(string baseUrl)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out uri))
+            {
+                throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired);
+            }
+
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                && (AllowInsecureHttp || uri.IsLoopback))
+            {
+                return;
+            }
+
+            throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired);
         }
 
         private static string NormalizeBaseUrl(string baseUrl)

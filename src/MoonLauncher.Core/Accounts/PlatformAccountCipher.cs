@@ -1,16 +1,21 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using MoonLauncher.Core.Platform;
 
 namespace MoonLauncher.Core.Accounts
 {
-    // Windows 用 DPAPI；其他平台用本地口令文件派生 PortableAccountCipher。密钥文件权限由系统用户目录约束
     public sealed class PlatformAccountCipher : IAccountCipher
     {
         private readonly IAccountCipher _inner;
 
         public PlatformAccountCipher(string configDirectory)
+            : this(configDirectory, DefaultKeyDirectory(configDirectory))
+        {
+        }
+
+        public PlatformAccountCipher(string configDirectory, string keyDirectory)
         {
             if (PlatformInfo.IsWindows)
             {
@@ -18,21 +23,43 @@ namespace MoonLauncher.Core.Accounts
                 return;
             }
 
-            string keyPath = Path.Combine(configDirectory, "account.key");
+            string normalizedConfig = Path.GetFullPath(configDirectory);
+            string legacyKeyPath = Path.Combine(normalizedConfig, "account.key");
+            string keyPath = ResolveKeyPath(normalizedConfig, keyDirectory);
+            string keyDir = Path.GetDirectoryName(keyPath);
+
+            Directory.CreateDirectory(keyDir);
+            TryRestrict(keyDir);
+
             if (!File.Exists(keyPath))
             {
-                Directory.CreateDirectory(configDirectory);
-                var key = new byte[32];
-                using (var random = RandomNumberGenerator.Create())
+                if (!string.Equals(keyPath, legacyKeyPath, PlatformInfo.PathComparison) && File.Exists(legacyKeyPath))
                 {
-                    random.GetBytes(key);
+                    string migrated = File.ReadAllText(legacyKeyPath).Trim();
+                    WriteRestrictedKey(keyPath, migrated);
+                    TryDelete(legacyKeyPath);
                 }
+                else
+                {
+                    var key = new byte[32];
+                    using (var random = RandomNumberGenerator.Create())
+                    {
+                        random.GetBytes(key);
+                    }
 
-                File.WriteAllText(keyPath, Convert.ToBase64String(key));
+                    WriteRestrictedKey(keyPath, Convert.ToBase64String(key));
+                }
+            }
+            else
+            {
+                TryRestrict(keyPath);
             }
 
+            KeyPath = keyPath;
             _inner = new PortableAccountCipher(File.ReadAllText(keyPath).Trim());
         }
+
+        public string KeyPath { get; private set; }
 
         public bool TryProtect(string plainText, out string protectedText)
         {
@@ -42,6 +69,79 @@ namespace MoonLauncher.Core.Accounts
         public bool TryUnprotect(string protectedText, out string plainText)
         {
             return _inner.TryUnprotect(protectedText, out plainText);
+        }
+
+        private static string DefaultKeyDirectory(string configDirectory)
+        {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrWhiteSpace(localAppData))
+            {
+                return Path.Combine(localAppData, "MoonLauncher", "keys");
+            }
+
+            return configDirectory;
+        }
+
+        private static string ResolveKeyPath(string normalizedConfig, string keyDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(keyDirectory))
+            {
+                return Path.Combine(normalizedConfig, "account.key");
+            }
+
+            string normalizedKeyDir = Path.GetFullPath(keyDirectory);
+            if (string.Equals(normalizedKeyDir, normalizedConfig, PlatformInfo.PathComparison))
+            {
+                return Path.Combine(normalizedConfig, "account.key");
+            }
+
+            return Path.Combine(normalizedKeyDir, ScopeHash(normalizedConfig) + ".key");
+        }
+
+        private static string ScopeHash(string value)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(value));
+                var builder = new StringBuilder(16);
+                for (int i = 0; i < 8; i++)
+                {
+                    builder.Append(hash[i].ToString("x2"));
+                }
+
+                return builder.ToString();
+            }
+        }
+
+        private static void WriteRestrictedKey(string path, string content)
+        {
+            File.WriteAllText(path, content);
+            TryRestrict(path);
+        }
+
+        private static void TryRestrict(string path)
+        {
+            try
+            {
+                PlatformInfo.RestrictToCurrentUser(path);
+            }
+            catch
+            {
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+            }
         }
     }
 }

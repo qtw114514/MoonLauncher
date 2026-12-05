@@ -109,6 +109,11 @@ namespace MoonLauncher.Core.Localization
                     get { return Localizer.Get(_culture, "accounts.yggdrasil.relogin"); }
                 }
 
+                public static string HttpsRequired
+                {
+                    get { return Localizer.Get(_culture, "accounts.yggdrasil.httpsRequired"); }
+                }
+
                 public static string AuthlibFailed
                 {
                     get { return Localizer.Get(_culture, "accounts.yggdrasil.authlibFailed"); }
@@ -133,6 +138,11 @@ namespace MoonLauncher.Core.Localization
                 public static string LoadFailed
                 {
                     get { return Localizer.Get(_culture, "accounts.store.loadFailed"); }
+                }
+
+                public static string BackupNotice
+                {
+                    get { return Localizer.Get(_culture, "accounts.store.backupNotice"); }
                 }
             }
         }

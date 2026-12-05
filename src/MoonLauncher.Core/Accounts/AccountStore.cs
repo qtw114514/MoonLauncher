@@ -12,7 +12,6 @@ namespace MoonLauncher.Core.Accounts
 {
     using Settings = MoonLauncher.Core.Settings.Settings;
 
-    // 账户列表持久化到 ConfigDir/accounts.json；令牌字段只能加密落盘
     public sealed class AccountStore
     {
         public const string SelectedSettingKey = "accounts.selected";
@@ -21,8 +20,11 @@ namespace MoonLauncher.Core.Accounts
         private readonly string _filePath;
         private readonly Settings _settings;
         private readonly IAccountCipher _cipher;
+        private readonly HashSet<string> _invalidCredentials = new HashSet<string>(StringComparer.Ordinal);
         private List<IAccount> _accounts = new List<IAccount>();
         private bool _loaded;
+        private string _lastBackupPath;
+        private string _pendingRecoveryBackupPath;
 
         public event Action Changed;
 
@@ -51,6 +53,43 @@ namespace MoonLauncher.Core.Accounts
         public string FilePath
         {
             get { return _filePath; }
+        }
+
+        public string LastBackupPath
+        {
+            get
+            {
+                EnsureLoaded();
+                lock (_gate)
+                {
+                    return _lastBackupPath;
+                }
+            }
+        }
+
+        public string ConsumeRecoveryBackupPath()
+        {
+            EnsureLoaded();
+            lock (_gate)
+            {
+                string path = _pendingRecoveryBackupPath;
+                _pendingRecoveryBackupPath = null;
+                return path;
+            }
+        }
+
+        public bool HasInvalidCredentials(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return false;
+            }
+
+            EnsureLoaded();
+            lock (_gate)
+            {
+                return _invalidCredentials.Contains(id);
+            }
         }
 
         public IList<IAccount> List()
@@ -84,7 +123,6 @@ namespace MoonLauncher.Core.Accounts
             return null;
         }
 
-        // 当前选中账户（存 Settings 的 accounts.selected）；未设置或找不到时退回第一个
         public IAccount Selected
         {
             get
@@ -124,7 +162,6 @@ namespace MoonLauncher.Core.Accounts
             }
         }
 
-        // 同 Id 或同类型同 UUID（外置登录再加服务器地址）视为同一账户，新对象替换旧对象并沿用旧 Id
         public void Add(IAccount account)
         {
             if (account == null)
@@ -155,6 +192,8 @@ namespace MoonLauncher.Core.Accounts
                 {
                     _accounts.Add(account);
                 }
+
+                _invalidCredentials.Remove(account.Id);
             }
 
             Save();
@@ -180,6 +219,11 @@ namespace MoonLauncher.Core.Accounts
                 {
                     _accounts.Add(account);
                 }
+
+                if (!string.IsNullOrEmpty(account.Id))
+                {
+                    _invalidCredentials.Remove(account.Id);
+                }
             }
 
             Save();
@@ -198,6 +242,7 @@ namespace MoonLauncher.Core.Accounts
             lock (_gate)
             {
                 removed = _accounts.RemoveAll(a => string.Equals(a.Id, id, StringComparison.Ordinal)) > 0;
+                _invalidCredentials.Remove(id);
             }
 
             if (!removed)
@@ -218,6 +263,11 @@ namespace MoonLauncher.Core.Accounts
         public void Save()
         {
             EnsureLoaded();
+            SaveCore();
+        }
+
+        private void SaveCore()
+        {
             string tempPath = _filePath + ".tmp";
             try
             {
@@ -264,6 +314,7 @@ namespace MoonLauncher.Core.Accounts
                 return;
             }
 
+            bool migratePlaintext = false;
             lock (_gate)
             {
                 if (_loaded)
@@ -272,13 +323,28 @@ namespace MoonLauncher.Core.Accounts
                 }
 
                 _loaded = true;
-                LoadCore();
+                migratePlaintext = LoadCore();
+            }
+
+            if (migratePlaintext)
+            {
+                try
+                {
+                    SaveCore();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("plaintext account secret migration failed: " + ex.Message);
+                }
             }
         }
 
-        private void LoadCore()
+        private bool LoadCore()
         {
             var loaded = new List<IAccount>();
+            _invalidCredentials.Clear();
+            bool hadBrokenEntries = false;
+            bool hadPlaintextSecrets = false;
             try
             {
                 if (File.Exists(_filePath))
@@ -289,12 +355,39 @@ namespace MoonLauncher.Core.Accounts
                     {
                         for (int i = 0; i < array.Count; i++)
                         {
-                            IAccount account = ReadAccount(array.Get(i));
-                            if (account != null && !string.IsNullOrEmpty(account.UserName))
+                            try
                             {
-                                loaded.Add(account);
+                                bool secretFailed = false;
+                                bool plaintextFound = false;
+                                IAccount account = ReadAccount(array.Get(i), ref secretFailed, ref plaintextFound);
+                                if (account != null && !string.IsNullOrEmpty(account.UserName))
+                                {
+                                    loaded.Add(account);
+                                    if (secretFailed && !string.IsNullOrEmpty(account.Id))
+                                    {
+                                        _invalidCredentials.Add(account.Id);
+                                    }
+
+                                    if (plaintextFound)
+                                    {
+                                        hadPlaintextSecrets = true;
+                                    }
+                                }
+                                else
+                                {
+                                    hadBrokenEntries = true;
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                hadBrokenEntries = true;
+                                Log.Warn("skipping broken account entry at index " + i + ": " + ex.Message);
                             }
                         }
+                    }
+                    else
+                    {
+                        hadBrokenEntries = true;
                     }
                 }
             }
@@ -303,10 +396,19 @@ namespace MoonLauncher.Core.Accounts
                 Log.Warn(L.Accounts.Store.LoadFailed + ": " + ex.Message);
                 BackupBrokenFile();
                 loaded.Clear();
+                _invalidCredentials.Clear();
+                hadPlaintextSecrets = false;
+                hadBrokenEntries = false;
+            }
+
+            if (hadBrokenEntries)
+            {
+                BackupBrokenFile();
             }
 
             _accounts = loaded;
             Log.Info("loaded " + loaded.Count + " accounts");
+            return hadPlaintextSecrets && loaded.Count > 0;
         }
 
         private void BackupBrokenFile()
@@ -315,7 +417,10 @@ namespace MoonLauncher.Core.Accounts
             {
                 if (File.Exists(_filePath))
                 {
-                    File.Copy(_filePath, _filePath + ".bak", true);
+                    string backupPath = _filePath + ".bak";
+                    File.Copy(_filePath, backupPath, true);
+                    _lastBackupPath = backupPath;
+                    _pendingRecoveryBackupPath = backupPath;
                 }
             }
             catch (Exception ex)
@@ -421,7 +526,7 @@ namespace MoonLauncher.Core.Accounts
             return node;
         }
 
-        private IAccount ReadAccount(JNode node)
+        private IAccount ReadAccount(JNode node, ref bool secretFailed, ref bool plaintextFound)
         {
             if (node == null || node.Type != JNodeType.Object)
             {
@@ -442,10 +547,10 @@ namespace MoonLauncher.Core.Accounts
                         Uuid = AuthErrors.Str(node["uuid"]),
                         Xuid = AuthErrors.Str(node["xuid"]),
                         ExpiresAtUtc = ParseTime(AuthErrors.Str(node["expiresAtUtc"])),
-                        AccessToken = ReadSecret(node, "accessToken"),
-                        RefreshToken = ReadSecret(node, "refreshToken"),
-                        XstsToken = ReadSecret(node, "xstsToken"),
-                        XstsUhs = ReadSecret(node, "xstsUhs"),
+                        AccessToken = ReadSecret(node, "accessToken", ref secretFailed, ref plaintextFound),
+                        RefreshToken = ReadSecret(node, "refreshToken", ref secretFailed, ref plaintextFound),
+                        XstsToken = ReadSecret(node, "xstsToken", ref secretFailed, ref plaintextFound),
+                        XstsUhs = ReadSecret(node, "xstsUhs", ref secretFailed, ref plaintextFound),
                     };
                 case "yggdrasil":
                     return new YggdrasilAccount
@@ -455,8 +560,8 @@ namespace MoonLauncher.Core.Accounts
                         Uuid = AuthErrors.Str(node["uuid"]),
                         BaseUrl = AuthErrors.Str(node["baseUrl"]),
                         ServerName = AuthErrors.Str(node["serverName"]),
-                        AccessToken = ReadSecret(node, "accessToken"),
-                        ClientToken = ReadSecret(node, "clientToken"),
+                        AccessToken = ReadSecret(node, "accessToken", ref secretFailed, ref plaintextFound),
+                        ClientToken = ReadSecret(node, "clientToken", ref secretFailed, ref plaintextFound),
                     };
                 case "offline":
                     var offline = new OfflineAccount(userName);
@@ -487,7 +592,7 @@ namespace MoonLauncher.Core.Accounts
             node[key] = holder;
         }
 
-        private string ReadSecret(JNode node, string key)
+        private string ReadSecret(JNode node, string key, ref bool secretFailed, ref bool plaintextFound)
         {
             JNode holder = node[key];
             if (holder == null)
@@ -497,6 +602,7 @@ namespace MoonLauncher.Core.Accounts
 
             if (holder.Type == JNodeType.String)
             {
+                plaintextFound = true;
                 return holder.AsString();
             }
 
@@ -510,6 +616,7 @@ namespace MoonLauncher.Core.Accounts
             JNode enc = holder["enc"];
             if (enc == null || enc.Type != JNodeType.Bool || !enc.AsBool())
             {
+                plaintextFound = true;
                 return text;
             }
 
@@ -524,6 +631,7 @@ namespace MoonLauncher.Core.Accounts
                 return plain;
             }
 
+            secretFailed = true;
             Log.Warn("account secret undecryptable, login info lost for: " + key);
             return null;
         }

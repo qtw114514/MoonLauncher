@@ -238,7 +238,7 @@ namespace MoonLauncher.Core.Accounts
             xblBody["RelyingParty"] = JNode.CreateString("http://auth.xboxlive.com");
             xblBody["TokenType"] = JNode.CreateString("JWT");
 
-            JNode xbl = await PostJson(XblUrl, xblBody);
+            JNode xbl = await PostJson(XblUrl, xblBody, cancellationToken).ConfigureAwait(false);
             string xblToken = AuthErrors.Str(xbl["Token"]);
             string xblUhs = FirstXuiValue(xbl, "uhs");
             if (string.IsNullOrEmpty(xblToken) || string.IsNullOrEmpty(xblUhs))
@@ -264,7 +264,7 @@ namespace MoonLauncher.Core.Accounts
             JNode xsts;
             try
             {
-                xsts = await _http.PostJsonAsync(XstsUrl, xstsBody, null).ConfigureAwait(false);
+                xsts = await _http.PostJsonAsync(XstsUrl, xstsBody, null, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
@@ -297,7 +297,7 @@ namespace MoonLauncher.Core.Accounts
             JNode mcBody = JNode.CreateObject();
             mcBody["identityToken"] = JNode.CreateString("XBL3.0 x=" + account.XstsUhs + ";" + xstsToken);
 
-            JNode mc = await PostJson(McLoginUrl, mcBody);
+            JNode mc = await PostJson(McLoginUrl, mcBody, cancellationToken).ConfigureAwait(false);
             string mcToken = AuthErrors.Str(mc["access_token"]);
             if (string.IsNullOrEmpty(mcToken))
             {
@@ -306,8 +306,7 @@ namespace MoonLauncher.Core.Accounts
 
             double lifetime = Number(mc["expires_in"], DefaultMcTokenLifetimeSeconds);
 
-            // 所有权：items 为空 = 未购买 Java 版
-            JNode entitlements = await GetJson(EntitlementsUrl, mcToken);
+            JNode entitlements = await GetJson(EntitlementsUrl, mcToken, cancellationToken).ConfigureAwait(false);
             JNode items = entitlements == null ? null : entitlements["items"];
             if (items == null || items.Type != JNodeType.Array || items.Count == 0)
             {
@@ -317,7 +316,7 @@ namespace MoonLauncher.Core.Accounts
             JNode profile;
             try
             {
-                profile = await _http.GetJsonAsync(ProfileUrl, BearerHeaders(mcToken)).ConfigureAwait(false);
+                profile = await _http.GetJsonAsync(ProfileUrl, BearerHeaders(mcToken), cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
@@ -392,11 +391,12 @@ namespace MoonLauncher.Core.Accounts
             }
         }
 
-        private async Task<JNode> PostJson(string url, JNode body)
+        private async Task<JNode> PostJson(string url, JNode body, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await _http.PostJsonAsync(url, body, null).ConfigureAwait(false);
+                return await _http.PostJsonAsync(url, body, null, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
@@ -409,11 +409,12 @@ namespace MoonLauncher.Core.Accounts
             }
         }
 
-        private async Task<JNode> GetJson(string url, string bearerToken)
+        private async Task<JNode> GetJson(string url, string bearerToken, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await _http.GetJsonAsync(url, BearerHeaders(bearerToken)).ConfigureAwait(false);
+                return await _http.GetJsonAsync(url, BearerHeaders(bearerToken), cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {

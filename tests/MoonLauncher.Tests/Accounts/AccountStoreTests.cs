@@ -106,13 +106,13 @@ namespace MoonLauncher.Tests.Accounts
             };
             NewStore(new ReverseCipher()).Add(account);
 
-            // 换一台"机器"：能解密的 cipher 不在了
             AccountStore reloaded = NewStore(new FailingCipher());
             var loaded = Assert.IsType<MicrosoftAccount>(reloaded.Get(account.Id));
 
             Assert.Equal("Notch", loaded.UserName);
             Assert.Equal("069a79f4-44e9-4726-a5be-fca90e38aaf5", loaded.Uuid);
             Assert.Null(loaded.RefreshToken);
+            Assert.True(reloaded.HasInvalidCredentials(account.Id));
         }
 
         [Fact]
@@ -193,7 +193,6 @@ namespace MoonLauncher.Tests.Accounts
             var first = new OfflineAccount("Alice");
             var second = new OfflineAccount("Bob");
 
-            // 选中状态存在独立的 settings.json，两个 store 共享一份 Settings 才有意义
             Settings settings = new Settings(Path.Combine(_dir, "settings.json"));
             var store = new AccountStore(settings, new ReverseCipher(), StorePath());
             store.Add(first);
@@ -230,6 +229,52 @@ namespace MoonLauncher.Tests.Accounts
             AccountStore store = NewStore(new ReverseCipher());
 
             Assert.Empty(store.List());
+            Assert.NotNull(store.LastBackupPath);
+            Assert.True(File.Exists(store.LastBackupPath));
+            Assert.Equal(store.LastBackupPath, store.ConsumeRecoveryBackupPath());
+            Assert.Null(store.ConsumeRecoveryBackupPath());
+        }
+
+        [Fact]
+        public void SingleBrokenEntryPreservesValidAccountsAndCreatesBackup()
+        {
+            Directory.CreateDirectory(_dir);
+            File.WriteAllText(StorePath(),
+                "{\"version\":1,\"accounts\":["
+                + "{\"id\":\"ok-1\",\"kind\":\"offline\",\"userName\":\"Steve\"},"
+                + "{\"id\":\"bad-1\",\"kind\":\"offline\",\"userName\":\"bad name with spaces\"},"
+                + "{\"id\":\"ok-2\",\"kind\":\"offline\",\"userName\":\"Alex\"}"
+                + "]}");
+
+            AccountStore store = NewStore(new ReverseCipher());
+
+            Assert.Equal(2, store.List().Count);
+            Assert.NotNull(store.Get("ok-1"));
+            Assert.NotNull(store.Get("ok-2"));
+            Assert.NotNull(store.LastBackupPath);
+            Assert.True(File.Exists(store.LastBackupPath));
+        }
+
+        [Fact]
+        public void LegacyPlaintextSecretsAreMigratedToEncryptedOnLoad()
+        {
+            Directory.CreateDirectory(_dir);
+            File.WriteAllText(StorePath(),
+                "{\"version\":1,\"accounts\":[{"
+                + "\"id\":\"ms-1\",\"kind\":\"microsoft\",\"userName\":\"Notch\","
+                + "\"uuid\":\"069a79f4-44e9-4726-a5be-fca90e38aaf5\","
+                + "\"accessToken\":\"plain-mc-token\",\"refreshToken\":{\"enc\":false,\"data\":\"plain-ms-refresh\"}"
+                + "}]}");
+
+            AccountStore store = NewStore(new ReverseCipher());
+            var loaded = Assert.IsType<MicrosoftAccount>(store.Get("ms-1"));
+            Assert.Equal("plain-mc-token", loaded.AccessToken);
+            Assert.Equal("plain-ms-refresh", loaded.RefreshToken);
+
+            string rewritten = File.ReadAllText(StorePath());
+            Assert.DoesNotContain("plain-mc-token", rewritten);
+            Assert.DoesNotContain("plain-ms-refresh", rewritten);
+            Assert.Contains("\"enc\":true", rewritten);
         }
 
         private string StorePath()
@@ -245,7 +290,6 @@ namespace MoonLauncher.Tests.Accounts
                 StorePath());
         }
 
-        // 可逆的假 cipher：验证编排（加密写入、解密读回、enc 标记），不依赖 DPAPI
         private sealed class ReverseCipher : IAccountCipher
         {
             public bool TryProtect(string plainText, out string protectedText)

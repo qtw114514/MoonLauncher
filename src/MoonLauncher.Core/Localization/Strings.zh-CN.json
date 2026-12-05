@@ -280,6 +280,7 @@
       "loginFailed": "外置登录失败：{0}",
       "loginFailedUnexpected": "认证服务器没有返回令牌，登录失败",
       "relogin": "外置登录已失效，请重新输入密码登录",
+      "httpsRequired": "外置登录服务器必须使用 HTTPS 地址（本地调试地址除外）",
       "authlibFailed": "外置登录组件（authlib-injector）下载失败：{0}"
     },
     "offline": {
@@ -287,7 +288,8 @@
     },
     "store": {
       "saveFailed": "账户保存失败，本次更改可能不会保留",
-      "loadFailed": "读取账户列表失败，已从空列表开始"
+      "loadFailed": "读取账户列表失败，已从空列表开始",
+      "backupNotice": "检测到账户数据损坏，原文件已备份至 {0}"
     }
   },
   "versions": {

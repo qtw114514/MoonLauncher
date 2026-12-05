@@ -198,6 +198,26 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public async Task CancellationDuringPostXblExchangeAbortsLogin()
+        {
+            var http = HttpThroughXbl();
+            using (var cts = new CancellationTokenSource())
+            {
+                http.OnRequest = url =>
+                {
+                    if (url == MicrosoftAuth.XblUrl)
+                    {
+                        cts.Cancel();
+                    }
+                };
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                    () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, cts.Token));
+                Assert.DoesNotContain(MicrosoftAuth.XstsUrl, http.RequestedUrls);
+            }
+        }
+
+        [Fact]
         public async Task RefreshWithoutRefreshTokenNeedsRelogin()
         {
             var http = new FakeAccountHttp();

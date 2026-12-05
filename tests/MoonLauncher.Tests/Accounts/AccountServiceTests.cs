@@ -65,7 +65,6 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Equal("Alex", session.PlayerName);
             Assert.Equal("mc-token-2", session.AccessToken);
 
-            // 刷新结果已写回存储
             var reloaded = Assert.IsType<MicrosoftAccount>(NewStore(NewSettings()).Get(account.Id));
             Assert.Equal("ms-refresh-2", reloaded.RefreshToken);
         }
@@ -157,11 +156,108 @@ namespace MoonLauncher.Tests.Accounts
             Assert.True(error.NeedsRelogin);
             Assert.True(service.NeedsRelogin(account));
 
-            // 已标记的账户不再发请求，直接要求重新登录
             AccountAuthException again = await Assert.ThrowsAsync<AccountAuthException>(
                 () => service.OpenSessionAsync(account, new MicrosoftAuth(http), CancellationToken.None));
             Assert.True(again.NeedsRelogin);
             Assert.Single(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task SaveInteractiveLoginClearsReloginStateForYggdrasilAndMicrosoft()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            var http = new FakeAccountHttp();
+            http.Enqueue(baseUrl + "/authserver/refresh",
+                new HttpStatusException(403, baseUrl + "/authserver/refresh", "{\"error\":\"ForbiddenOperationException\"}"));
+            http.Enqueue(MicrosoftAuth.TokenUrl,
+                new HttpStatusException(400, MicrosoftAuth.TokenUrl, "{\"error\":\"invalid_grant\"}"));
+
+            AccountStore store = NewStore(NewSettings());
+            var ygg = new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                BaseUrl = baseUrl,
+                AccessToken = "dead-yg",
+            };
+            var ms = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = "old-ms",
+                RefreshToken = "dead-refresh",
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5),
+            };
+            store.Add(ygg);
+            store.Add(ms);
+
+            var service = new AccountService(store);
+            service.YggdrasilAuth = new YggdrasilAuth(http);
+
+            await Assert.ThrowsAsync<AccountAuthException>(() => service.OpenSessionAsync(ygg, new MicrosoftAuth(http), CancellationToken.None));
+            await Assert.ThrowsAsync<AccountAuthException>(() => service.OpenSessionAsync(ms, new MicrosoftAuth(http), CancellationToken.None));
+            Assert.True(service.NeedsRelogin(ygg));
+            Assert.True(service.NeedsRelogin(ms));
+
+            service.SaveInteractiveLogin(new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = ygg.Uuid,
+                BaseUrl = baseUrl,
+                AccessToken = "fresh-yg",
+            });
+            service.SaveInteractiveLogin(new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = ms.Uuid,
+                AccessToken = "fresh-ms",
+                RefreshToken = "fresh-refresh",
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(6),
+            });
+
+            Assert.False(service.NeedsRelogin(store.Get(ygg.Id)));
+            Assert.False(service.NeedsRelogin(store.Get(ms.Id)));
+
+            http.Enqueue(baseUrl + "/authserver/refresh",
+                "{\"accessToken\":\"fresh-yg-2\",\"selectedProfile\":{\"id\":\"069a79f444e94726a5befca90e38aaf5\",\"name\":\"SkinUser\"}}");
+            IGameSession ygSession = await service.OpenSessionAsync(store.Get(ygg.Id), new MicrosoftAuth(http), CancellationToken.None);
+            IGameSession msSession = await service.OpenSessionAsync(store.Get(ms.Id), new MicrosoftAuth(http), CancellationToken.None);
+            Assert.Equal("fresh-yg-2", ygSession.AccessToken);
+            Assert.Equal("fresh-ms", msSession.AccessToken);
+        }
+
+        [Fact]
+        public async Task OpenSessionRejectsEmptyOnlineTokensAndMarksRelogin()
+        {
+            AccountStore store = NewStore(NewSettings());
+            var ygg = new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                BaseUrl = "https://littleskin.cn/api/yggdrasil",
+                AccessToken = null,
+            };
+            var ms = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = null,
+                RefreshToken = null,
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(5),
+            };
+            store.Add(ygg);
+            store.Add(ms);
+
+            var service = new AccountService(store);
+
+            AccountAuthException ygErr = await Assert.ThrowsAsync<AccountAuthException>(
+                () => service.OpenSessionAsync(ygg, new MicrosoftAuth(new FakeAccountHttp()), CancellationToken.None));
+            AccountAuthException msErr = await Assert.ThrowsAsync<AccountAuthException>(
+                () => service.OpenSessionAsync(ms, new MicrosoftAuth(new FakeAccountHttp()), CancellationToken.None));
+            Assert.True(ygErr.NeedsRelogin);
+            Assert.True(msErr.NeedsRelogin);
+            Assert.True(service.NeedsRelogin(ygg));
+            Assert.True(service.NeedsRelogin(ms));
         }
 
         private Settings NewSettings()

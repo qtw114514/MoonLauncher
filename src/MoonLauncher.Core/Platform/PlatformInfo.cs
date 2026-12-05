@@ -15,7 +15,6 @@ namespace MoonLauncher.Core.Platform
 
         public static readonly bool Is64Bit = Environment.Is64BitOperatingSystem;
 
-        // Windows 路径不区分大小写，Unix 区分；路径相等判断一律用它
         public static readonly StringComparison PathComparison =
             IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -60,12 +59,47 @@ namespace MoonLauncher.Core.Platform
             }
         }
 
+        public static void RestrictToCurrentUser(string path)
+        {
+            if (IsWindows || string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            string mode;
+            if (Directory.Exists(path))
+            {
+                mode = "700";
+            }
+            else if (File.Exists(path))
+            {
+                mode = "600";
+            }
+            else
+            {
+                return;
+            }
+
+            var startInfo = new System.Diagnostics.ProcessStartInfo("/bin/chmod", mode + " " + QuotePosix(path))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using (var process = System.Diagnostics.Process.Start(startInfo))
+            {
+                process.WaitForExit(5000);
+                if (process.HasExited && process.ExitCode != 0)
+                {
+                    throw new IOException("chmod failed for " + path);
+                }
+            }
+        }
+
         private static string QuotePosix(string value)
         {
             return "\"" + (value ?? string.Empty).Replace("\"", "\\\"") + "\"";
         }
 
-        // 只在 Windows 生效；\\?\ 前缀在 Unix 上会让路径失效
         public static string LongPath(string path)
         {
             if (!IsWindows || string.IsNullOrEmpty(path) || path.StartsWith(@"\\?\") || path.Length < 240)
