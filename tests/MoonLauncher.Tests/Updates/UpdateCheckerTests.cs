@@ -113,6 +113,64 @@ namespace MoonLauncher.Tests.Updates
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.CheckAsync(new[] { "https://feed.example" }, "stable", Identity, "1.0.0"));
         }
 
+        [Fact]
+        public async Task SlowDeadSourceDoesNotBlockHealthyMirror()
+        {
+            string goodEnvelope = UpdateTestData.Envelope(UpdateTestData.Feed("1.5.0", revision: 4));
+            var http = new UpdateHttp();
+            bool slowCanceled = false;
+            http.TextHandlerWithToken = async (url, token) =>
+            {
+                if (url.Contains("slow"))
+                {
+                    try
+                    {
+                        await Task.Delay(30000, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        slowCanceled = true;
+                        throw;
+                    }
+                }
+
+                return goodEnvelope;
+            };
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            UpdateCheckResult result = await checker.CheckAsync(
+                new[] { "https://slow.example/feed", "https://fast.example/feed" },
+                "stable",
+                Identity,
+                "1.0.0",
+                CancellationToken.None,
+                5000,
+                150);
+            watch.Stop();
+
+            Assert.Equal("1.5.0", result.Artifact.Version);
+            Assert.True(watch.ElapsedMilliseconds < 2500);
+            Assert.True(slowCanceled);
+        }
+
+        [Fact]
+        public async Task CheckAsyncRespectsExternalCancellation()
+        {
+            var http = new UpdateHttp();
+            http.TextHandlerWithToken = async (url, token) =>
+            {
+                await Task.Delay(30000, token);
+                return string.Empty;
+            };
+            var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());
+            using (var cts = new CancellationTokenSource(120))
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    checker.CheckAsync(new[] { "https://hung.example/feed" }, "stable", Identity, "1.0.0", cts.Token, 10000, 150));
+            }
+        }
+
         private static MemoryTrustedKeys Keys()
         {
             var keys = new MemoryTrustedKeys();

@@ -96,7 +96,6 @@ namespace MoonLauncher.Avalonia
             }
         }
 
-        // 后台任务异常（如动画失败）只记日志，弹窗留给进程级故障
         private static bool IsFatal(string source, Exception exception)
         {
             if (source == "TaskScheduler")
@@ -187,7 +186,6 @@ namespace MoonLauncher.Avalonia
             var notifications = new NotificationService(dispatcher);
             var imageDecoder = new ImageDecoder();
             var installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
-            // 退出走 desktop lifetime，facade 在后台线程回调，必须切回 UI 线程
             Action requestShutdown = () => Dispatcher.UIThread.Post(() =>
             {
                 var lifetime = Current == null ? null : Current.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
@@ -307,7 +305,6 @@ namespace MoonLauncher.Avalonia
                 return more;
             });
 
-            // 后端工厂留到功能阶段接线。selector 只在有账户时被调用，返回 null 表示联机不可用
             var multiplayerBackends = new MultiplayerBackendSelector(
                 account => null,
                 account => null);
@@ -331,6 +328,7 @@ namespace MoonLauncher.Avalonia
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
+            UpdateCleanup.ConfirmStartup();
             home.AfterLaunchRequested = action => Dispatcher.UIThread.Post(() =>
             {
                 if (string.Equals(action, "close", StringComparison.Ordinal))
@@ -357,7 +355,6 @@ namespace MoonLauncher.Avalonia
 
                         if (result.IsForced)
                         {
-                            // 强制更新不硬锁界面：确认即走更新流程，取消即退出
                             bool apply = await dialogs.ShowConfirmAsync(
                                 L.More.ForcedUpdateTitle,
                                 string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
@@ -378,8 +375,7 @@ namespace MoonLauncher.Avalonia
                     }
                     catch (Exception ex)
                     {
-                        Log.Error("update check failed: " + ex);
-                        var ignored = mainViewModel.ShowToastAsync(string.Format(L.More.UpdateFailedFormat, ex.Message), true);
+                        Log.Warn("auto update check failed: " + ex);
                     }
                 }, TimeSpan.FromSeconds(3));
             }
@@ -387,7 +383,6 @@ namespace MoonLauncher.Avalonia
             return window;
         }
 
-        // 下载失败不静默放行：报出原因，用户选重试或退出；成功后 facade 触发关机
         private static async System.Threading.Tasks.Task ApplyForcedUpdate(
             CoreUpdateFacade updateFacade,
             DialogService dialogs,
@@ -412,7 +407,7 @@ namespace MoonLauncher.Avalonia
                     Log.Error("forced update failed: " + ex);
                     bool retry = await dialogs.ShowRetryAsync(
                         L.More.ForcedUpdateTitle,
-                        string.Format(L.More.UpdateFailedFormat, ex.Message),
+                        string.Format(L.More.UpdateFailedFormat, UpdateErrorMessage.Describe(ex)),
                         L.More.UpdateRetry).ConfigureAwait(true);
                     if (!retry)
                     {

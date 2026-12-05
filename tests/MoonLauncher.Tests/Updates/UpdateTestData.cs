@@ -81,10 +81,17 @@ namespace MoonLauncher.Tests.Updates
         public Dictionary<string, byte[]> Blobs { get; } = new Dictionary<string, byte[]>();
         public List<string> Requests { get; } = new List<string>();
         public Func<string, Task<string>> TextHandler { get; set; }
+        public Func<string, CancellationToken, Task<string>> TextHandlerWithToken { get; set; }
 
         public Task<string> GetStringAsync(string url)
         {
+            return GetStringAsync(url, CancellationToken.None);
+        }
+
+        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+        {
             lock (Requests) Requests.Add(url);
+            if (TextHandlerWithToken != null) return TextHandlerWithToken(url, cancellationToken);
             if (TextHandler != null) return TextHandler(url);
             return Texts.TryGetValue(url, out string text)
                 ? Task.FromResult(text)
@@ -95,7 +102,6 @@ namespace MoonLauncher.Tests.Updates
         public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) => GetJsonAsync(url);
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers) => GetJsonAsync(url);
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken) => GetJsonAsync(url);
-        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) => GetStringAsync(url);
         public Task<byte[]> GetBytesAsync(string url) => Task.FromResult(Blobs[url]);
         public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) => GetBytesAsync(url);
 

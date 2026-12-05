@@ -9,6 +9,8 @@ namespace MoonLauncher.Core.Updates
 {
     public sealed class DirectoryUpdateStager
     {
+        public int StartupConfirmSeconds { get; set; } = UpdateCleanup.DefaultStartupConfirmSeconds;
+
         public SelfUpdatePlan Prepare(
             string downloadedPackage,
             string currentExecutable,
@@ -49,7 +51,7 @@ namespace MoonLauncher.Core.Updates
                 new ArchiveUpdateExtractor().Extract(downloadedPackage, extracted, package);
                 if (!wholeDirectory)
                 {
-                    return PrepareFileSwap(downloadedPackage, current, extracted, staging, parentProcessId, applicationArguments);
+                    return PrepareFileSwap(downloadedPackage, current, extracted, staging, parentProcessId, applicationArguments, StartupConfirmSeconds);
                 }
 
                 string payload = FindPayload(extracted, current, target);
@@ -62,7 +64,7 @@ namespace MoonLauncher.Core.Updates
                 if (PlatformInfo.IsWindows)
                 {
                     string script = Path.Combine(staging, "apply-directory.ps1");
-                    File.WriteAllText(script, WindowsScript(), new UTF8Encoding(false));
+                    File.WriteAllText(script, WindowsScript(StartupConfirmSeconds), new UTF8Encoding(false));
                     return new SelfUpdatePlan
                     {
                         FileName = "powershell.exe",
@@ -77,17 +79,17 @@ namespace MoonLauncher.Core.Updates
                 }
 
                 string shell = Path.Combine(staging, "apply-directory.sh");
-                File.WriteAllText(shell, UnixScript(), new UTF8Encoding(false));
+                File.WriteAllText(shell, UnixScript(StartupConfirmSeconds), new UTF8Encoding(false));
                 return new SelfUpdatePlan
                 {
                     FileName = "/bin/sh",
-                    Arguments = SelfUpdateStager.QuoteShell(shell) + " " + SelfUpdateStager.QuoteShell(payload)
-                        + " " + SelfUpdateStager.QuoteShell(target) + " " + SelfUpdateStager.QuoteShell(previous)
-                        + " " + SelfUpdateStager.QuoteShell(retired) + " " + SelfUpdateStager.QuoteShell(failed)
-                        + " " + SelfUpdateStager.QuoteShell(launch)
-                        + " " + SelfUpdateStager.QuoteShell(Path.GetFullPath(downloadedPackage)) + " " + SelfUpdateStager.QuoteShell(staging)
+                    Arguments = SelfUpdateStager.QuoteWindows(shell) + " " + SelfUpdateStager.QuoteWindows(payload)
+                        + " " + SelfUpdateStager.QuoteWindows(target) + " " + SelfUpdateStager.QuoteWindows(previous)
+                        + " " + SelfUpdateStager.QuoteWindows(retired) + " " + SelfUpdateStager.QuoteWindows(failed)
+                        + " " + SelfUpdateStager.QuoteWindows(launch)
+                        + " " + SelfUpdateStager.QuoteWindows(Path.GetFullPath(downloadedPackage)) + " " + SelfUpdateStager.QuoteWindows(staging)
                         + " " + parentProcessId
-                        + SelfUpdateStager.JoinArguments(applicationArguments, false),
+                        + SelfUpdateStager.JoinArguments(applicationArguments, true),
                     StagingDirectory = staging,
                 };
             }
@@ -98,7 +100,6 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        // Linux 只换可执行文件本身：目标目录里的其他文件（用户放在旁边的存档、脚本）不动
         private static bool ReplacesWholeDirectory
         {
             get { return PlatformInfo.IsMac || PlatformInfo.IsWindows; }
@@ -110,20 +111,21 @@ namespace MoonLauncher.Core.Updates
             string extracted,
             string staging,
             int parentProcessId,
-            string[] applicationArguments)
+            string[] applicationArguments,
+            int confirmSeconds)
         {
             string payload = FindPayloadExecutable(extracted, current);
             string previous = Path.Combine(staging, "previous");
             File.Copy(current, previous);
             string script = Path.Combine(staging, "apply-file.sh");
-            File.WriteAllText(script, UnixFileScript(), new UTF8Encoding(false));
+            File.WriteAllText(script, UnixFileScript(confirmSeconds), new UTF8Encoding(false));
             return new SelfUpdatePlan
             {
                 FileName = "/bin/sh",
-                Arguments = SelfUpdateStager.QuoteShell(script) + " " + SelfUpdateStager.QuoteShell(payload)
-                    + " " + SelfUpdateStager.QuoteShell(current) + " " + SelfUpdateStager.QuoteShell(previous)
-                    + " " + SelfUpdateStager.QuoteShell(Path.GetFullPath(downloadedPackage)) + " " + SelfUpdateStager.QuoteShell(staging)
-                    + " " + parentProcessId + SelfUpdateStager.JoinArguments(applicationArguments, false),
+                Arguments = SelfUpdateStager.QuoteWindows(script) + " " + SelfUpdateStager.QuoteWindows(payload)
+                    + " " + SelfUpdateStager.QuoteWindows(current) + " " + SelfUpdateStager.QuoteWindows(previous)
+                    + " " + SelfUpdateStager.QuoteWindows(Path.GetFullPath(downloadedPackage)) + " " + SelfUpdateStager.QuoteWindows(staging)
+                    + " " + parentProcessId + SelfUpdateStager.JoinArguments(applicationArguments, true),
                 StagingDirectory = staging,
             };
         }
@@ -289,16 +291,34 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        // 只有成功分支清理暂存目录：失败分支留下备份供排查，残留由下次启动的 UpdateCleanup.Sweep 兜底
-        private static string WindowsScript()
+        private static string WindowsScript(int confirmSeconds)
         {
+            int maxTicks = Math.Max(1, confirmSeconds) * 4;
             return string.Join("\r\n", new[]
             {
                 "param([string]$NewDirectory, [string]$TargetDirectory, [string]$BackupDirectory, [string]$RetiredDirectory, [string]$FailedDirectory, [string]$LaunchExecutable, [string]$Package, [string]$Staging, [int]$ParentPid, [string[]]$AppArguments)",
                 "$ErrorActionPreference = 'Stop'",
-                "function Start-Launcher {",
-                "    if ($null -eq $AppArguments -or $AppArguments.Count -eq 0) { Start-Process -FilePath $LaunchExecutable -ErrorAction Stop }",
-                "    else { Start-Process -FilePath $LaunchExecutable -ArgumentList $AppArguments -ErrorAction Stop }",
+                "$ReadyFile = Join-Path $Staging '" + UpdateCleanup.ReadyMarkerFileName + "'",
+                "$ConfirmTicks = " + maxTicks,
+                "function Start-Launcher([bool]$AwaitHandshake) {",
+                "    if ($AwaitHandshake) {",
+                "        Remove-Item -LiteralPath $ReadyFile -Force -ErrorAction SilentlyContinue",
+                "        $env:" + UpdateCleanup.ReadyFileEnvVar + " = $ReadyFile",
+                "    } else {",
+                "        Remove-Item Env:" + UpdateCleanup.ReadyFileEnvVar + " -ErrorAction SilentlyContinue",
+                "    }",
+                "    if ($null -eq $AppArguments -or $AppArguments.Count -eq 0) { return Start-Process -FilePath $LaunchExecutable -PassThru -ErrorAction Stop }",
+                "    return Start-Process -FilePath $LaunchExecutable -ArgumentList $AppArguments -PassThru -ErrorAction Stop",
+                "}",
+                "function Wait-StartupConfirm($Process) {",
+                "    for ($i = 0; $i -lt $ConfirmTicks; $i++) {",
+                "        if (Test-Path -LiteralPath $ReadyFile) { return $true }",
+                "        if ($Process.HasExited) { return (Test-Path -LiteralPath $ReadyFile) }",
+                "        Start-Sleep -Milliseconds 250",
+                "    }",
+                "    if (Test-Path -LiteralPath $ReadyFile) { return $true }",
+                "    if (-not $Process.HasExited) { Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue }",
+                "    return $false",
                 "}",
                 "function Remove-Staging {",
                 "    try {",
@@ -313,7 +333,8 @@ namespace MoonLauncher.Core.Updates
                 "    Move-Item -LiteralPath $TargetDirectory -Destination $RetiredDirectory -ErrorAction Stop",
                 "    $MovedOld = $true",
                 "    Move-Item -LiteralPath $NewDirectory -Destination $TargetDirectory -ErrorAction Stop",
-                "    Start-Launcher",
+                "    $child = Start-Launcher $true",
+                "    if (-not (Wait-StartupConfirm $child)) { throw 'startup confirmation failed' }",
                 "    Remove-Staging",
                 "    exit 0",
                 "} catch {",
@@ -322,15 +343,16 @@ namespace MoonLauncher.Core.Updates
                 "        if (Test-Path -LiteralPath $RetiredDirectory) { Move-Item -LiteralPath $RetiredDirectory -Destination $TargetDirectory }",
                 "        else { Copy-Item -LiteralPath $BackupDirectory -Destination $TargetDirectory -Recurse }",
                 "    }",
-                "    Start-Launcher",
+                "    $null = Start-Launcher $false",
                 "    exit 1",
                 "}",
                 "",
             });
         }
 
-        private static string UnixScript()
+        private static string UnixScript(int confirmSeconds)
         {
+            int maxChecks = Math.Max(1, confirmSeconds) * 5;
             return string.Join("\n", new[]
             {
                 "#!/bin/sh",
@@ -344,28 +366,53 @@ namespace MoonLauncher.Core.Updates
                 "STAGING=$8",
                 "PARENT_PID=$9",
                 "shift 9",
+                "READY_FILE=\"$STAGING/" + UpdateCleanup.ReadyMarkerFileName + "\"",
                 "while kill -0 \"$PARENT_PID\" 2>/dev/null; do sleep 1; done",
                 "if ! mv \"$TARGET\" \"$RETIRED\"; then",
+                "    unset " + UpdateCleanup.ReadyFileEnvVar,
                 "    nohup \"$LAUNCH\" \"$@\" >/dev/null 2>&1 &",
                 "    exit 1",
                 "fi",
                 "if mv \"$NEW\" \"$TARGET\"; then",
-                "    nohup \"$LAUNCH\" \"$@\" >/dev/null 2>&1 &",
-                "    cd /",
-                "    rm -f \"$PACKAGE\"",
-                "    rm -rf \"$STAGING\"",
-                "    exit 0",
+                "    rm -f \"$READY_FILE\"",
+                "    " + UpdateCleanup.ReadyFileEnvVar + "=\"$READY_FILE\" nohup \"$LAUNCH\" \"$@\" </dev/null >/dev/null 2>&1 &",
+                "    CHILD_PID=$!",
+                "    CONFIRMED=0",
+                "    I=0",
+                "    while [ \"$I\" -lt " + maxChecks + " ]; do",
+                "        if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; break; fi",
+                "        STATE=$(ps -o stat= -p \"$CHILD_PID\" 2>/dev/null | tr -d ' ')",
+                "        if [ -z \"$STATE\" ] || [ \"${STATE#Z}\" != \"$STATE\" ]; then",
+                "            if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; fi",
+                "            break",
+                "        fi",
+                "        sleep 0.2 2>/dev/null || sleep 1",
+                "        I=$((I + 1))",
+                "    done",
+                "    if [ \"$CONFIRMED\" -eq 1 ]; then",
+                "        cd /",
+                "        rm -f \"$PACKAGE\"",
+                "        rm -rf \"$STAGING\"",
+                "        exit 0",
+                "    fi",
+                "    if kill -0 \"$CHILD_PID\" 2>/dev/null; then",
+                "        kill \"$CHILD_PID\" 2>/dev/null || true",
+                "        sleep 1",
+                "        kill -9 \"$CHILD_PID\" 2>/dev/null || true",
+                "    fi",
                 "fi",
                 "if [ -e \"$TARGET\" ]; then mv \"$TARGET\" \"$FAILED\" || exit 1; fi",
                 "mv \"$RETIRED\" \"$TARGET\" || cp -R \"$BACKUP\" \"$TARGET\" || exit 1",
+                "unset " + UpdateCleanup.ReadyFileEnvVar,
                 "nohup \"$LAUNCH\" \"$@\" >/dev/null 2>&1 &",
                 "exit 1",
                 "",
             });
         }
 
-        private static string UnixFileScript()
+        private static string UnixFileScript(int confirmSeconds)
         {
+            int maxChecks = Math.Max(1, confirmSeconds) * 5;
             return string.Join("\n", new[]
             {
                 "#!/bin/sh",
@@ -376,15 +423,38 @@ namespace MoonLauncher.Core.Updates
                 "STAGING=$5",
                 "PARENT_PID=$6",
                 "shift 6",
+                "READY_FILE=\"$STAGING/" + UpdateCleanup.ReadyMarkerFileName + "\"",
                 "while kill -0 \"$PARENT_PID\" 2>/dev/null; do sleep 1; done",
                 "if cp \"$NEW\" \"$TARGET\" && chmod +x \"$TARGET\"; then",
-                "    nohup \"$TARGET\" \"$@\" >/dev/null 2>&1 &",
-                "    cd /",
-                "    rm -f \"$PACKAGE\"",
-                "    rm -rf \"$STAGING\"",
-                "    exit 0",
+                "    rm -f \"$READY_FILE\"",
+                "    " + UpdateCleanup.ReadyFileEnvVar + "=\"$READY_FILE\" nohup \"$TARGET\" \"$@\" </dev/null >/dev/null 2>&1 &",
+                "    CHILD_PID=$!",
+                "    CONFIRMED=0",
+                "    I=0",
+                "    while [ \"$I\" -lt " + maxChecks + " ]; do",
+                "        if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; break; fi",
+                "        STATE=$(ps -o stat= -p \"$CHILD_PID\" 2>/dev/null | tr -d ' ')",
+                "        if [ -z \"$STATE\" ] || [ \"${STATE#Z}\" != \"$STATE\" ]; then",
+                "            if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; fi",
+                "            break",
+                "        fi",
+                "        sleep 0.2 2>/dev/null || sleep 1",
+                "        I=$((I + 1))",
+                "    done",
+                "    if [ \"$CONFIRMED\" -eq 1 ]; then",
+                "        cd /",
+                "        rm -f \"$PACKAGE\"",
+                "        rm -rf \"$STAGING\"",
+                "        exit 0",
+                "    fi",
+                "    if kill -0 \"$CHILD_PID\" 2>/dev/null; then",
+                "        kill \"$CHILD_PID\" 2>/dev/null || true",
+                "        sleep 1",
+                "        kill -9 \"$CHILD_PID\" 2>/dev/null || true",
+                "    fi",
                 "fi",
                 "cp \"$BACKUP\" \"$TARGET\" && chmod +x \"$TARGET\"",
+                "unset " + UpdateCleanup.ReadyFileEnvVar,
                 "nohup \"$TARGET\" \"$@\" >/dev/null 2>&1 &",
                 "exit 1",
                 "",

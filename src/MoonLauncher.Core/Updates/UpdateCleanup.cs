@@ -7,43 +7,88 @@ namespace MoonLauncher.Core.Updates
     public static class UpdateCleanup
     {
         public const string StagingPrefix = ".moonlauncher-update-";
+        public const string ReadyFileEnvVar = "MOONLAUNCHER_UPDATE_READY_FILE";
+        public const string ReadyMarkerFileName = ".moonlauncher-update-ready";
+        public const int DefaultStartupConfirmSeconds = 30;
 
-        // 全部 best-effort：清理失败不阻塞启动，残留留到下次启动再扫
-        public static void Sweep(string currentExecutable, string dataDirectory)
+        public static void ConfirmStartup()
         {
             try
             {
-                SweepStagingDirectories(currentExecutable);
-            }
-            catch
-            {
-            }
+                string readyPath = Environment.GetEnvironmentVariable(ReadyFileEnvVar);
+                if (string.IsNullOrWhiteSpace(readyPath))
+                {
+                    return;
+                }
 
-            try
-            {
-                SweepDownloadedPackage(dataDirectory);
+                string fullPath = Path.GetFullPath(readyPath);
+                string parent = Path.GetDirectoryName(fullPath);
+                if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
+                {
+                    File.WriteAllText(fullPath, "ok");
+                }
             }
             catch
             {
             }
         }
 
-        private static void SweepStagingDirectories(string currentExecutable)
+        public static void Sweep(string currentExecutable, string dataDirectory)
+        {
+            string protectedStaging = ActiveStagingDirectory();
+            try
+            {
+                SweepStagingDirectories(currentExecutable, protectedStaging);
+            }
+            catch
+            {
+            }
+
+            if (string.IsNullOrEmpty(protectedStaging))
+            {
+                try
+                {
+                    SweepDownloadedPackage(dataDirectory);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private static string ActiveStagingDirectory()
+        {
+            try
+            {
+                string readyPath = Environment.GetEnvironmentVariable(ReadyFileEnvVar);
+                if (string.IsNullOrWhiteSpace(readyPath))
+                {
+                    return null;
+                }
+
+                return Path.GetDirectoryName(Path.GetFullPath(readyPath));
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void SweepStagingDirectories(string currentExecutable, string protectedStaging)
         {
             string executableDirectory = Path.GetDirectoryName(Path.GetFullPath(currentExecutable));
-            DeleteStagingIn(executableDirectory);
+            DeleteStagingIn(executableDirectory, protectedStaging);
             if (!PlatformInfo.IsMac)
             {
                 return;
             }
 
-            // mac 的暂存目录建在 .app 旁边，不在 Contents/MacOS 里
             var directory = new DirectoryInfo(executableDirectory);
             while (directory != null)
             {
                 if (directory.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
                 {
-                    DeleteStagingIn(directory.Parent == null ? null : directory.Parent.FullName);
+                    DeleteStagingIn(directory.Parent == null ? null : directory.Parent.FullName, protectedStaging);
                     return;
                 }
 
@@ -60,7 +105,7 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        private static void DeleteStagingIn(string directory)
+        private static void DeleteStagingIn(string directory, string protectedStaging)
         {
             if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
             {
@@ -70,6 +115,12 @@ namespace MoonLauncher.Core.Updates
             string[] staging = Directory.GetDirectories(directory, StagingPrefix + "*");
             for (int i = 0; i < staging.Length; i++)
             {
+                if (!string.IsNullOrEmpty(protectedStaging)
+                    && string.Equals(Path.GetFullPath(staging[i]), protectedStaging, PlatformInfo.PathComparison))
+                {
+                    continue;
+                }
+
                 try
                 {
                     Directory.Delete(staging[i], true);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
@@ -9,6 +10,9 @@ namespace MoonLauncher.Core.Updates
 {
     public sealed class UpdateChecker
     {
+        public const int DefaultSourceTimeoutMs = 15000;
+        public const int DefaultGraceWindowMs = 2000;
+
         private readonly IHttpClient _http;
         private readonly Downloader _downloader;
         private readonly ITrustedKeyStore _keys;
@@ -26,36 +30,103 @@ namespace MoonLauncher.Core.Updates
             IList<string> sources,
             string channel,
             UpdateIdentity identity,
-            string currentVersion)
+            string currentVersion,
+            CancellationToken cancellationToken = default(CancellationToken),
+            int sourceTimeoutMs = DefaultSourceTimeoutMs,
+            int graceWindowMs = DefaultGraceWindowMs)
         {
             if (sources == null || sources.Count == 0) throw new ArgumentException("at least one update source is required", "sources");
             if (channel != "stable" && channel != "beta") throw new ArgumentException("invalid update channel", "channel");
             if (identity == null) throw new ArgumentNullException("identity");
+            cancellationToken.ThrowIfCancellationRequested();
             SemanticVersion current = SemanticVersion.Parse(currentVersion);
             IList<UpdatePublicKey> trustedKeys = _keys.GetTrustedKeys();
             if (trustedKeys.Count == 0) throw new InvalidDataException(L.Updates.NoTrustedKeys);
 
-            var requests = new List<Task<SourceResult>>();
-            for (int i = 0; i < sources.Count; i++) requests.Add(FetchAsync(sources[i], trustedKeys, channel));
-            SourceResult[] results = await Task.WhenAll(requests).ConfigureAwait(false);
             var candidates = new List<SourceResult>();
             Exception lastError = null;
             long acceptedRevision = _revisions.GetRevision(channel);
-            for (int i = 0; i < results.Length; i++)
+
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                if (results[i].Error != null)
+                if (sourceTimeoutMs > 0)
                 {
-                    lastError = results[i].Error;
-                    continue;
+                    linked.CancelAfter(sourceTimeoutMs);
                 }
 
-                if (results[i].Feed.Revision < acceptedRevision)
+                var pending = new List<Task<SourceResult>>();
+                for (int i = 0; i < sources.Count; i++)
                 {
-                    lastError = new InvalidDataException(L.Updates.RevisionRollback);
-                    continue;
+                    pending.Add(FetchAsync(sources[i], trustedKeys, channel, linked.Token));
                 }
 
-                candidates.Add(results[i]);
+                Task overallTimeout = sourceTimeoutMs > 0 ? Task.Delay(sourceTimeoutMs, linked.Token) : null;
+                Task graceTask = null;
+
+                try
+                {
+                    while (pending.Count > 0)
+                    {
+                        var waiters = new List<Task>(pending.Count + 2);
+                        for (int i = 0; i < pending.Count; i++) waiters.Add(pending[i]);
+                        if (overallTimeout != null) waiters.Add(overallTimeout);
+                        if (graceTask != null) waiters.Add(graceTask);
+
+                        Task finished = await Task.WhenAny(waiters).ConfigureAwait(false);
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+
+                        if (finished == graceTask || finished == overallTimeout)
+                        {
+                            linked.Cancel();
+                            break;
+                        }
+
+                        var completed = (Task<SourceResult>)finished;
+                        pending.Remove(completed);
+                        SourceResult item = await completed.ConfigureAwait(false);
+                        if (item.Canceled)
+                        {
+                            if (cancellationToken.IsCancellationRequested)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                            }
+
+                            if (lastError == null) lastError = item.Error;
+                            continue;
+                        }
+
+                        if (item.Error != null)
+                        {
+                            lastError = item.Error;
+                            continue;
+                        }
+
+                        if (item.Feed.Revision < acceptedRevision)
+                        {
+                            lastError = new InvalidDataException(L.Updates.RevisionRollback);
+                            continue;
+                        }
+
+                        candidates.Add(item);
+                        if (graceTask == null && pending.Count > 0)
+                        {
+                            if (graceWindowMs <= 0)
+                            {
+                                linked.Cancel();
+                                break;
+                            }
+
+                            graceTask = Task.Delay(graceWindowMs, linked.Token);
+                        }
+                    }
+                }
+                finally
+                {
+                    linked.Cancel();
+                }
             }
 
             if (candidates.Count == 0)
@@ -93,7 +164,7 @@ namespace MoonLauncher.Core.Updates
             string destinationPath,
             IUpdateRevisionStore revisions,
             IProgress<long> progress = null,
-            System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+            CancellationToken cancellationToken = default(CancellationToken))
         {
             if (result == null || result.Artifact == null) throw new ArgumentException("no downloadable artifact", "result");
             string path = await new UpdateDownloader(_downloader).DownloadAsync(result.Artifact, destinationPath, progress, cancellationToken).ConfigureAwait(false);
@@ -101,14 +172,18 @@ namespace MoonLauncher.Core.Updates
             return path;
         }
 
-        private async Task<SourceResult> FetchAsync(string url, IList<UpdatePublicKey> keys, string channel)
+        private async Task<SourceResult> FetchAsync(string url, IList<UpdatePublicKey> keys, string channel, CancellationToken cancellationToken)
         {
             try
             {
-                string text = await _http.GetStringAsync(url).ConfigureAwait(false);
+                string text = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
                 UpdateFeed feed = FeedCodec.DecodeAndVerify(text, keys);
                 if (feed.Channel != channel) throw new InvalidDataException(L.Updates.ChannelMismatch);
                 return new SourceResult { SourceUrl = url, Feed = feed };
+            }
+            catch (OperationCanceledException ex)
+            {
+                return new SourceResult { SourceUrl = url, Error = ex, Canceled = true };
             }
             catch (Exception ex)
             {
@@ -138,6 +213,7 @@ namespace MoonLauncher.Core.Updates
             public UpdateFeed Feed { get; set; }
             public UpdateArtifact BestArtifact { get; set; }
             public Exception Error { get; set; }
+            public bool Canceled { get; set; }
         }
     }
 }

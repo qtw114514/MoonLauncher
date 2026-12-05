@@ -13,7 +13,6 @@ using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Ui.More
 {
-    // 自更新编排：检查、下载、暂存、起助手进程；退出动作由 UI 端注入
     public sealed class CoreUpdateFacade : IUpdateFacade
     {
         public const string DefaultSource = "https://github.com/qtw114514/MoonLauncher/releases/latest/download/feed.json";
@@ -44,11 +43,9 @@ namespace MoonLauncher.ViewModels.Ui.More
             _currentVersion = currentVersion;
             _identity = identity;
             _requestShutdown = requestShutdown;
-            // 兜底清扫上次更新残留的暂存目录与安装包；放后台线程，清理大目录不拖慢启动
             var ignored = Task.Run(() => UpdateCleanup.Sweep(CurrentExecutablePath(), _dataDirectory));
         }
 
-        // 与 MoreViewModel.VersionText 同源：程序集版本取前三段
         public static string CurrentVersionText
         {
             get
@@ -74,7 +71,6 @@ namespace MoonLauncher.ViewModels.Ui.More
             return Path.Combine(dataDirectory, "updates", "revisions.json");
         }
 
-        // updates.sources 为空时回退到内置默认源；多个源用分号、逗号或换行分隔
         public static IList<string> ResolveSources(string configured)
         {
             var sources = new List<string>();
@@ -101,8 +97,18 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public Task<UpdateCheckResult> CheckForUpdateAsync()
         {
+            return CheckForUpdateAsync(CancellationToken.None);
+        }
+
+        public Task<UpdateCheckResult> CheckForUpdateAsync(CancellationToken cancellationToken)
+        {
             var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
-            return CreateChecker(revisions).CheckAsync(ResolveSources(_settings.GetString("updates.sources", string.Empty)), StableChannel, _identity, _currentVersion);
+            return CreateChecker(revisions).CheckAsync(
+                ResolveSources(_settings.GetString("updates.sources", string.Empty)),
+                StableChannel,
+                _identity,
+                _currentVersion,
+                cancellationToken);
         }
 
         public async Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, CancellationToken cancellationToken)

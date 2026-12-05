@@ -96,6 +96,99 @@ namespace MoonLauncher.Tests.Updates
             Assert.Throws<System.IO.InvalidDataException>(() => new SelfUpdateStager().Prepare(package, current, "zip", 1, null));
         }
 
+        [Fact]
+        public void UnixHelperRollsBackWhenNewExecutableCrashesWithoutHandshake()
+        {
+            if (MoonLauncher.Core.Platform.PlatformInfo.IsWindows) return;
+            Directory.CreateDirectory(_directory);
+            string current = Path.Combine(_directory, "app");
+            string downloaded = Path.Combine(_directory, "downloaded");
+            string marker = Path.Combine(_directory, "restored.txt");
+            File.WriteAllText(current, "#!/bin/sh\necho restored > '" + marker + "'\n");
+            File.WriteAllText(downloaded, "#!/bin/sh\nexit 1\n");
+            MakeExecutable(current);
+            MakeExecutable(downloaded);
+
+            var stager = new SelfUpdateStager { StartupConfirmSeconds = 2 };
+            SelfUpdatePlan plan = stager.Prepare(downloaded, current, "exe", 999999, null, Path.Combine(_directory, "stage"));
+            using (System.Diagnostics.Process process = stager.Launch(plan))
+            {
+                Assert.True(process.WaitForExit(15000));
+                Assert.Equal(1, process.ExitCode);
+            }
+
+            for (int i = 0; i < 20 && !File.Exists(marker); i++)
+            {
+                System.Threading.Thread.Sleep(50);
+            }
+
+            Assert.True(File.Exists(marker));
+            Assert.Contains("echo restored", File.ReadAllText(current));
+            Assert.True(Directory.Exists(plan.StagingDirectory));
+        }
+
+        [Fact]
+        public void UnixHelperCommitsAndCleansUpWhenNewExecutableConfirmsStartup()
+        {
+            if (MoonLauncher.Core.Platform.PlatformInfo.IsWindows) return;
+            Directory.CreateDirectory(_directory);
+            string current = Path.Combine(_directory, "app");
+            string downloaded = Path.Combine(_directory, "downloaded");
+            File.WriteAllText(current, "#!/bin/sh\nexit 0\n");
+            File.WriteAllText(downloaded, "#!/bin/sh\necho ok > \"$" + UpdateCleanup.ReadyFileEnvVar + "\"\n");
+            MakeExecutable(current);
+            MakeExecutable(downloaded);
+
+            var stager = new SelfUpdateStager { StartupConfirmSeconds = 3 };
+            SelfUpdatePlan plan = stager.Prepare(downloaded, current, "exe", 999999, null, Path.Combine(_directory, "stage"));
+            using (System.Diagnostics.Process process = stager.Launch(plan))
+            {
+                Assert.True(process.WaitForExit(15000));
+                Assert.Equal(0, process.ExitCode);
+            }
+
+            Assert.Contains(UpdateCleanup.ReadyFileEnvVar, File.ReadAllText(current));
+            Assert.False(Directory.Exists(plan.StagingDirectory));
+            Assert.False(File.Exists(downloaded));
+        }
+
+        [Fact]
+        public void ConfirmStartupWritesMarkerAndSweepProtectsActiveStaging()
+        {
+            Directory.CreateDirectory(_directory);
+            string current = Path.Combine(_directory, "app");
+            string data = Path.Combine(_directory, "data");
+            string activeStage = Path.Combine(_directory, UpdateCleanup.StagingPrefix + "active");
+            string staleStage = Path.Combine(_directory, UpdateCleanup.StagingPrefix + "stale");
+            string readyFile = Path.Combine(activeStage, UpdateCleanup.ReadyMarkerFileName);
+            Directory.CreateDirectory(activeStage);
+            Directory.CreateDirectory(staleStage);
+            File.WriteAllText(current, "bin");
+
+            string previous = Environment.GetEnvironmentVariable(UpdateCleanup.ReadyFileEnvVar);
+            try
+            {
+                Environment.SetEnvironmentVariable(UpdateCleanup.ReadyFileEnvVar, readyFile);
+                UpdateCleanup.ConfirmStartup();
+                Assert.True(File.Exists(readyFile));
+                UpdateCleanup.Sweep(current, data);
+                Assert.True(Directory.Exists(activeStage));
+                Assert.False(Directory.Exists(staleStage));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(UpdateCleanup.ReadyFileEnvVar, previous);
+            }
+        }
+
+        private static void MakeExecutable(string path)
+        {
+            using (System.Diagnostics.Process process = System.Diagnostics.Process.Start("/bin/chmod", "+x \"" + path + "\""))
+            {
+                process.WaitForExit();
+            }
+        }
+
         public void Dispose()
         {
             for (int attempt = 0; attempt < 20 && Directory.Exists(_directory); attempt++)

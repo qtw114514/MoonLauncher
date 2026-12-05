@@ -70,6 +70,7 @@ namespace MoonLauncher.Core.Updates
                     }
 
                     string output = OutputPath(entry.FullName, directory);
+                    if (output == null) continue;
                     if (entry.Length < 0 || entry.Length > MaxEntryBytes || _totalBytes + entry.Length > MaxTotalBytes)
                     {
                         throw new InvalidDataException(L.Updates.ArchiveTooLarge);
@@ -93,7 +94,7 @@ namespace MoonLauncher.Core.Updates
                     using (var input = entry.Open())
                     using (var target = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
-                        CopyLimited(input, target, entry.Length);
+                        CopyLimited(input, target, entry.Length, false);
                     }
 
                     AddPermission(output, mode);
@@ -103,7 +104,6 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        // netstandard2.0 的 ZipArchiveEntry 没有 ExternalAttributes；net48 与 net8 运行时都有
         private static int ExternalAttributes(ZipArchiveEntry entry)
         {
             try
@@ -171,6 +171,12 @@ namespace MoonLauncher.Core.Updates
                     bool directory = type == (byte)'5';
                     if (!directory && type != 0 && type != (byte)'0') throw new InvalidDataException(L.Updates.ArchiveSpecialFileRejected);
                     string output = OutputPath(name, directory);
+                    if (output == null)
+                    {
+                        SkipExactly(gzip, size);
+                        ReadPadding(gzip, size);
+                        continue;
+                    }
                     if (directory)
                     {
                         Directory.CreateDirectory(output);
@@ -182,7 +188,7 @@ namespace MoonLauncher.Core.Updates
                         EnsureParent(output);
                         using (var target = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         {
-                            CopyLimited(gzip, target, size);
+                            CopyLimited(gzip, target, size, true);
                         }
 
                         AddPermission(output, mode);
@@ -204,6 +210,17 @@ namespace MoonLauncher.Core.Updates
                 throw new InvalidDataException(L.Updates.ArchivePathRejected);
             }
 
+            while (portable.StartsWith("./", StringComparison.Ordinal))
+            {
+                portable = portable.Substring(2);
+            }
+
+            if (portable == "." || portable.Length == 0)
+            {
+                if (directory) return null;
+                throw new InvalidDataException(L.Updates.ArchivePathRejected);
+            }
+
             string[] parts = portable.Split('/');
             var clean = new List<string>();
             for (int i = 0; i < parts.Length; i++)
@@ -215,7 +232,11 @@ namespace MoonLauncher.Core.Updates
                 clean.Add(part);
             }
 
-            if (clean.Count == 0) throw new InvalidDataException(L.Updates.ArchivePathRejected);
+            if (clean.Count == 0)
+            {
+                if (directory) return null;
+                throw new InvalidDataException(L.Updates.ArchivePathRejected);
+            }
             string output = _root;
             for (int i = 0; i < clean.Count; i++) output = Path.Combine(output, clean[i]);
             output = Path.GetFullPath(output);
@@ -224,13 +245,16 @@ namespace MoonLauncher.Core.Updates
             return output;
         }
 
-        private void CopyLimited(Stream input, Stream target, long declaredSize)
+        private void CopyLimited(Stream input, Stream target, long declaredSize, bool stopAtDeclaredSize)
         {
             var buffer = new byte[1 << 16];
             long written = 0;
-            while (true)
+            while (!stopAtDeclaredSize || written < declaredSize)
             {
-                int read = input.Read(buffer, 0, buffer.Length);
+                int wanted = stopAtDeclaredSize
+                    ? (int)Math.Min(buffer.Length, declaredSize - written)
+                    : buffer.Length;
+                int read = input.Read(buffer, 0, wanted);
                 if (read <= 0) break;
                 written += read;
                 if (written > declaredSize || written > MaxEntryBytes || _totalBytes + written > MaxTotalBytes)

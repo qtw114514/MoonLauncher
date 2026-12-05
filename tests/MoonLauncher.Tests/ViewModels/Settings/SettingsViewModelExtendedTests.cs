@@ -379,6 +379,11 @@ namespace MoonLauncher.Tests.ViewModels.Settings
 
             public Task<UpdateCheckResult> CheckForUpdateAsync()
             {
+                return CheckForUpdateAsync(System.Threading.CancellationToken.None);
+            }
+
+            public Task<UpdateCheckResult> CheckForUpdateAsync(System.Threading.CancellationToken cancellationToken)
+            {
                 CheckCount++;
                 return Task.FromResult(Result ?? new UpdateCheckResult
                 {
