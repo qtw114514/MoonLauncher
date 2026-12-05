@@ -449,6 +449,24 @@ namespace MoonLauncher.Tests.Game
             Assert.Contains("--renderDistance", args);
         }
 
+        [Fact]
+        public void BuildArgumentsSubstitutesLegacyAuthSessionAndGameAssets()
+        {
+            string json = "{"
+                + "\"id\":\"1.5.2\",\"type\":\"release\",\"assets\":\"legacy\",\"mainClass\":\"net.minecraft.launchwrapper.Launch\","
+                + "\"minecraftArguments\":\"${auth_player_name} ${auth_session} --gameDir ${game_directory} --assetsDir ${game_assets}\","
+                + "\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("1.5.2", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new FakeSession(), new LaunchOptions());
+
+            Assert.DoesNotContain("${auth_session}", args);
+            Assert.DoesNotContain("${game_assets}", args);
+            Assert.Contains("secret-token", args);
+            Assert.Contains(Path.Combine(_gameDir, "assets", "virtual", "legacy"), args);
+        }
+
         private static string Quote(string arg)
         {
             return arg.IndexOfAny(new[] { ' ', '\t', '"' }) >= 0

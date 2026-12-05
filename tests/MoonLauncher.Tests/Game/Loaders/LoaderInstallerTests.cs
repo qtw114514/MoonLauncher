@@ -892,13 +892,13 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
-        public async Task QuiltInstallParsesWrappedLoaderList()
+        public async Task QuiltInstallUsesV3MetaApiWithMirrorFallback()
         {
-            _http.Texts["https://v1.quiltmc.org/api/loader/" + McVersion] = "{\"loaders\":[{\"version\":\"0.26.0\"},{\"loader\":{\"version\":\"0.25.0\"}}]}";
+            _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.26.0\"}},{\"loader\":{\"version\":\"0.25.0\"}}]";
 
             string profile = "{\"id\":\"quilt-loader\",\"inheritsFrom\":\"" + McVersion + "\","
                 + "\"mainClass\":\"org.quiltmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[],\"arguments\":{\"jvm\":[],\"game\":[]}}";
-            _http.Texts["https://v1.quiltmc.org/api/loader/" + McVersion + "/0.26.0/profile/json"] = profile;
+            _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion + "/0.26.0/profile/json"] = profile;
 
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             Assert.Equal(new List<string> { "0.26.0", "0.25.0" }, await installer.ListVersionsAsync(VersionLoader.Quilt, McVersion, CancellationToken.None));

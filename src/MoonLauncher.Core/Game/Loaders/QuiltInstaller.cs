@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Game.Loaders
 {
-    // 版本来源：https://v1.quiltmc.org/api/loader/<mc>；接口无公开文档，响应形状按 fabric-meta 同款解析，object 形态是旧版包装的兜底
     internal sealed class QuiltInstaller : ILoaderInstaller
     {
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
-            string url = "https://v1.quiltmc.org/api/loader/" + Uri.EscapeDataString(context.McVersion);
-            JNode root = await context.GetJsonFirstWorkingAsync(new List<string> { url }).ConfigureAwait(false);
+            string path = "v3/versions/loader/" + Uri.EscapeDataString(context.McVersion);
+            JNode root = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
             var result = new List<string>();
             CollectLoaderVersions(root, result);
             return result;
@@ -32,18 +32,48 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + loaderVersion + ")");
             }
 
+            context.ResolvedLoaderVersion = loaderVersion;
             context.NewVersionId = context.McVersion + "-quilt-" + loaderVersion;
 
-            string profileUrl = "https://v1.quiltmc.org/api/loader/"
+            string path = "v3/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"
                 + Uri.EscapeDataString(loaderVersion) + "/profile/json";
-            JNode profile = await context.GetJsonFirstWorkingAsync(new List<string> { profileUrl }).ConfigureAwait(false);
+            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
             if (profile.Type != JNodeType.Object)
             {
                 throw new FormatException(L.Loaders.ProfileMissing);
             }
 
             await context.WriteVersionJsonAsync(profile).ConfigureAwait(false);
+        }
+
+        private static IList<string> MetaUrls(string path, LoaderInstallContext context)
+        {
+            var urls = new List<string>();
+            string official = "https://meta.quiltmc.org/" + path;
+            string mirror = "https://bmclapi2.bangbang93.com/quilt-meta/" + path;
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            bool mirrorEnabled = !officialOnly && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+            if (officialFirst)
+            {
+                urls.Add(official);
+            }
+
+            if (mirrorEnabled)
+            {
+                urls.Add(mirror);
+            }
+
+            if (!officialFirst)
+            {
+                urls.Add(official);
+            }
+
+            return urls;
         }
 
         private static void CollectLoaderVersions(JNode root, List<string> output)
@@ -55,7 +85,6 @@ namespace MoonLauncher.Core.Game.Loaders
 
             if (root.Type == JNodeType.Array)
             {
-                // 数组形态：与 fabric-meta 相同，每项 { loader: { version } }
                 for (int i = 0; i < root.Count; i++)
                 {
                     string version = JsonFields.String(JsonFields.Nav(root.Get(i), "loader"), "version");
@@ -70,7 +99,6 @@ namespace MoonLauncher.Core.Game.Loaders
 
             if (root.Type == JNodeType.Object)
             {
-                // 兜底形态：{ loaders: [ { version } 或 { loader: { version } } ] }
                 JNode loaders = JsonFields.Nav(root, "loaders");
                 if (loaders == null || loaders.Type != JNodeType.Array)
                 {

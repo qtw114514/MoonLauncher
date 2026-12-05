@@ -60,7 +60,8 @@ namespace MoonLauncher.Core.Game
             _options = GameDownloadOptions.Create(settings);
         }
 
-        // 返回 java 可执行文件路径；找不到时抛 InvalidOperationException
+        internal Func<string, Task<string>> ProbeVersionOverride { get; set; }
+
         public async Task<string> ResolveAsync(
             VersionInfo version,
             IProgress<string> stageProgress,
@@ -87,12 +88,23 @@ namespace MoonLauncher.Core.Game
                 {
                 }
 
-                if (File.Exists(full))
+                if (!File.Exists(full))
                 {
-                    return full;
+                    throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
                 }
 
-                throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
+                string probed = await ProbeForcedJavaAsync(full).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(probed))
+                {
+                    throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
+                }
+
+                if (!IsCompatibleVersion(probed, version.JavaMajor))
+                {
+                    throw new InvalidOperationException(string.Format(L.Game.JavaVersionIncompatible, probed, version.JavaMajor));
+                }
+
+                return full;
             }
 
             string component = version.JavaComponent;
@@ -567,7 +579,27 @@ namespace MoonLauncher.Core.Game
             throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
-        // 只在兜底时调用：扫 PATH 里的 java，跑 -version 确认可用，结果记日志
+        private Task<string> ProbeForcedJavaAsync(string exePath)
+        {
+            if (ProbeVersionOverride != null)
+            {
+                return ProbeVersionOverride(exePath);
+            }
+
+            string probeExe = exePath;
+            if (PlatformInfo.IsWindows
+                && string.Equals(Path.GetFileName(exePath), "javaw.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                string consoleSibling = Path.Combine(Path.GetDirectoryName(exePath) ?? string.Empty, "java.exe");
+                if (File.Exists(consoleSibling))
+                {
+                    probeExe = consoleSibling;
+                }
+            }
+
+            return ProbeVersionAsync(probeExe);
+        }
+
         private static async Task<string> ProbePathJavaAsync(int requiredMajor)
         {
             string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";

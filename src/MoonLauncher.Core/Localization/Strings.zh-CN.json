@@ -250,7 +250,8 @@
       "stageIndex": "正在获取 Java 运行时信息",
       "stageDownload": "正在下载 Java 运行时",
       "notFound": "没有找到能运行这个版本的 Java，自动下载也失败了",
-      "pathInvalid": "设置里指定的 Java 路径无效：{0}"
+      "pathInvalid": "设置里指定的 Java 路径无效：{0}",
+      "versionIncompatible": "所选 Java 版本（{0}）与当前游戏版本不兼容，需要 Java {1}"
     },
     "loader": {
       "processorFailed": "加载器处理器执行失败，安装已停止",

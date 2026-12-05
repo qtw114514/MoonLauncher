@@ -36,7 +36,7 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
-        public async Task ExplicitSettingWinsWhenFileExists()
+        public async Task ExplicitSettingWinsWhenFileExistsAndVersionCompatible()
         {
             string forced = Path.Combine(_dir, "forced", "javaw.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(forced));
@@ -44,11 +44,56 @@ namespace MoonLauncher.Tests.Game
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
             settings.Set("launch.javaPath", forced);
             var http = new FakeHttpClient();
-            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null);
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
 
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
             Assert.Equal(forced, exe);
+        }
+
+        [Fact]
+        public async Task ExplicitSettingRejectsIncompatibleMajorVersion()
+        {
+            string forced = Path.Combine(_dir, "forced-old", "java");
+            Directory.CreateDirectory(Path.GetDirectoryName(forced));
+            File.WriteAllText(forced, "exe");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-old.json"));
+            settings.Set("launch.javaPath", forced);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("1.8.0_392"),
+            };
+
+            var info = VersionInfo.FromJson("1.20.4", JNode.Parse("{\"id\":\"1.20.4\",\"javaVersion\":{\"majorVersion\":17}}"));
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None));
+
+            Assert.Equal(string.Format(L.Game.JavaVersionIncompatible, "1.8.0_392", 17), ex.Message);
+        }
+
+        [Fact]
+        public async Task ExplicitSettingRejectsNonExecutablePath()
+        {
+            string forced = Path.Combine(_dir, "forced-bad", "not-java.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(forced));
+            File.WriteAllText(forced, "not an executable");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-bad.json"));
+            settings.Set("launch.javaPath", forced);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult<string>(null),
+            };
+
+            var info = VersionInfo.FromJson("1.20.4", JNode.Parse("{\"id\":\"1.20.4\",\"javaVersion\":{\"majorVersion\":17}}"));
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None));
+
+            Assert.Equal(string.Format(L.Game.JavaPathInvalid, forced), ex.Message);
         }
 
         [Fact]

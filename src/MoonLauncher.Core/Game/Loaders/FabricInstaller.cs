@@ -7,7 +7,6 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Game.Loaders
 {
-    // 版本来源：https://meta.fabricmc.net/v2/versions/loader/<mc>（返回数组，从新到旧）
     internal sealed class FabricInstaller : ILoaderInstaller
     {
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
@@ -46,9 +45,9 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + loaderVersion + ")");
             }
 
+            context.ResolvedLoaderVersion = loaderVersion;
             context.NewVersionId = context.McVersion + "-fabric-" + loaderVersion;
 
-            // meta 直接给合成好的 version json
             string path = "v2/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"
                 + Uri.EscapeDataString(loaderVersion) + "/profile/json";
@@ -61,7 +60,6 @@ namespace MoonLauncher.Core.Game.Loaders
             await context.WriteVersionJsonAsync(profile).ConfigureAwait(false);
         }
 
-        // BMCLAPI 的 fabric-meta 前缀镜像 meta.fabricmc.net；镜像 500 时按序回退官方
         private static IList<string> MetaUrls(string path, LoaderInstallContext context)
         {
             var urls = new List<string>();

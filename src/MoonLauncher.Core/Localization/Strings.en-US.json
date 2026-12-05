@@ -250,7 +250,8 @@
       "stageIndex": "Fetching Java runtime info",
       "stageDownload": "Downloading Java runtime",
       "notFound": "No Java runtime able to run this version was found, and automatic download failed",
-      "pathInvalid": "The Java path configured in settings is invalid: {0}"
+      "pathInvalid": "The Java path configured in settings is invalid: {0}",
+      "versionIncompatible": "Selected Java version ({0}) is incompatible with this game version (requires Java {1})"
     },
     "loader": {
       "processorFailed": "The loader processor failed. Installation aborted",

@@ -175,7 +175,12 @@ namespace MoonLauncher.Core.Game
             var gameArguments = new List<string>();
             if (info.UsesLegacyArguments)
             {
-                AddSplitArguments(gameArguments, Substitute(info.LegacyArguments ?? string.Empty, vars));
+                var legacyTokens = new List<string>();
+                AddSplitArguments(legacyTokens, info.LegacyArguments);
+                for (int i = 0; i < legacyTokens.Count; i++)
+                {
+                    gameArguments.Add(Substitute(legacyTokens[i], vars));
+                }
             }
             else
             {
@@ -434,8 +439,6 @@ namespace MoonLauncher.Core.Game
             return string.Join(Path.PathSeparator.ToString(), entries);
         }
 
-        // 版本隔离开启时游戏目录指向实例目录，与 ContentDirs 的 mods 位置一致
-        // 每次启动重新读设置文件，设置页修改才能在下次启动生效
         private static string ResolveGameDirectory(GameRepo repo, VersionInfo info)
         {
             string isolation = new MoonLauncher.Core.Settings.Settings()
@@ -453,15 +456,18 @@ namespace MoonLauncher.Core.Game
             }
 
             string launcherName = string.IsNullOrEmpty(options.LauncherName) ? "MoonLauncher" : options.LauncherName;
+            string legacyAssetsDir = ResolveLegacyAssetsDir(repo, info);
             return new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "auth_player_name", session.PlayerName },
                 { "version_name", info.Id },
                 { "game_directory", ResolveGameDirectory(repo, info) },
                 { "assets_root", repo.AssetsDir },
+                { "game_assets", legacyAssetsDir },
                 { "assets_index_name", info.AssetsId },
                 { "auth_uuid", session.Uuid },
                 { "auth_access_token", session.AccessToken },
+                { "auth_session", session.AccessToken ?? string.Empty },
                 { "auth_xuid", session.Xuid ?? string.Empty },
                 { "clientid", "moonlauncher" },
                 { "user_type", session.UserType },
@@ -476,6 +482,18 @@ namespace MoonLauncher.Core.Game
                 { "resolution_width", options.WindowWidth > 0 ? options.WindowWidth.ToString() : "854" },
                 { "resolution_height", options.WindowHeight > 0 ? options.WindowHeight.ToString() : "480" },
             };
+        }
+
+        private static string ResolveLegacyAssetsDir(GameRepo repo, VersionInfo info)
+        {
+            string assetsId = info.AssetsId;
+            if (string.Equals(assetsId, "legacy", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(assetsId, "pre-1.6", StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.Combine(repo.AssetsDir, "virtual", "legacy");
+            }
+
+            return repo.AssetsDir;
         }
 
         private static void ExpandArgumentArray(List<string> output, JNode array, Dictionary<string, bool> features, Dictionary<string, string> vars)
