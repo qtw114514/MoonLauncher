@@ -9,11 +9,8 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Game.Loaders
 {
-    // 一次加载器安装的共享输入；NewVersionId 允许实现解析出最新版本后再定
     internal sealed class LoaderInstallContext
     {
-        // 写在版本 json 里的 loader 产品版本字段：FML 库版本与 NeoForge 产品版本是两套编号，
-        // 整合包导入的版本比对只认这个产品版本
         internal const string LoaderVersionField = "moonlauncher:loaderVersion";
 
         public LoaderInstallContext(
@@ -46,7 +43,6 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public IHttpClient Http { get; private set; }
 
-        // 元数据竞速用
         public RacingDownloader RacingDownloader { get; private set; }
 
         public Downloader Downloader { get; private set; }
@@ -57,12 +53,12 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public string McVersion { get; private set; }
 
-        // null = 装最新
         public string LoaderVersion { get; set; }
+
+        public string CustomVersionId { get; set; }
 
         public string NewVersionId { get; set; }
 
-        // 安装器解析出的产品版本（裸号），随版本 json 落盘
         public string ResolvedLoaderVersion { get; set; }
 
         public IProgress<InstallProgress> Progress { get; private set; }
@@ -124,7 +120,6 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        // IsValid(false) 与旧跳过语义等价：有校验值才校验；sha1 与 size 都缺省时（官网直链没有副车）拿到即算数
         public async Task DownloadFileAsync(RemoteFile file)
         {
             DownloadItem item = GameDownloadOptions.ToItem(file);
@@ -141,9 +136,13 @@ namespace MoonLauncher.Core.Game.Loaders
             await Downloader.DownloadFileAsync(item, Options, CancellationToken).ConfigureAwait(false);
         }
 
-        // 定稿 version json（id / inheritsFrom）并写盘，随后拉取合并继承链后的 libraries
         public async Task WriteVersionJsonAsync(JNode json)
         {
+            if (!string.IsNullOrWhiteSpace(CustomVersionId))
+            {
+                NewVersionId = CustomVersionId.Trim();
+            }
+
             json["id"] = JNode.CreateString(NewVersionId);
             json["inheritsFrom"] = JNode.CreateString(McVersion);
             if (!string.IsNullOrEmpty(ResolvedLoaderVersion))
@@ -152,13 +151,35 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             json.Remove("jar");
-            string versionDir = Repo.VersionDir(NewVersionId);
-            Directory.CreateDirectory(versionDir);
-            File.WriteAllText(Repo.VersionJsonPath(NewVersionId), json.Serialize());
 
-            VersionInfo merged = VersionInfo.Load(Repo.VersionsDir, NewVersionId);
+            VersionInfo merged = VersionInfo.LoadWithChild(Repo.VersionsDir, NewVersionId, json);
             var installer = new GameInstaller(Http, RacingDownloader, Downloader, Repo.GameDir, Settings);
             await installer.InstallLoaderLibrariesAsync(merged, Progress, CancellationToken, Options).ConfigureAwait(false);
+
+            string versionDir = Repo.VersionDir(NewVersionId);
+            string jsonPath = Repo.VersionJsonPath(NewVersionId);
+            string tempJsonPath = jsonPath + ".mltmp";
+            Directory.CreateDirectory(versionDir);
+            try
+            {
+                File.WriteAllText(tempJsonPath, json.Serialize());
+                if (File.Exists(jsonPath))
+                {
+                    File.Replace(tempJsonPath, jsonPath, null);
+                }
+                else
+                {
+                    File.Move(tempJsonPath, jsonPath);
+                }
+
+                File.WriteAllText(Path.Combine(versionDir, GameRepo.CompletionMarker), string.Empty);
+                TryDelete(Path.Combine(versionDir, GameRepo.InstallingMarker));
+            }
+            catch
+            {
+                TryDelete(tempJsonPath);
+                throw;
+            }
         }
 
         private static void TryDelete(string path)

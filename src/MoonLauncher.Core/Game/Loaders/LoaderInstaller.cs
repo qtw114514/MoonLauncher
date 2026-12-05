@@ -7,7 +7,6 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Game.Loaders
 {
-    // 加载器统一入口：原版缺失先补原版，再写 inheritsFrom 指向原版的加载器版本 json
     public sealed class LoaderInstaller
     {
         private readonly IHttpClient _http;
@@ -57,7 +56,12 @@ namespace MoonLauncher.Core.Game.Loaders
             _processorRunner = processorRunner;
         }
 
-        public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
+        public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
+        {
+            return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
+        }
+
+        public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
         {
             if (string.IsNullOrEmpty(mcVersion))
             {
@@ -82,6 +86,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 loaderVersion,
                 progress,
                 cancellationToken);
+            if (!string.IsNullOrWhiteSpace(customVersionId))
+            {
+                context.CustomVersionId = customVersionId.Trim();
+            }
             if (checkpoint != null)
             {
                 context.Options.Checkpoint = checkpoint;

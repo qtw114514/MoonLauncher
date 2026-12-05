@@ -1020,16 +1020,29 @@ namespace MoonLauncher.Tests.ViewModels
             public Action<string> DeleteHandler;
             public Action LastCheckpoint;
 
-            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            public string LastCustomVersionId;
+
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
+                return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
+            }
+
+            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
+                LastCustomVersionId = customVersionId;
                 LastCheckpoint = checkpoint;
                 if (InstallHandler != null)
                 {
                     await InstallHandler(loader, mcVersion, loaderVersion, progress, cancellationToken);
                 }
 
-                return mcVersion;
+                return string.IsNullOrWhiteSpace(customVersionId) ? mcVersion : customVersionId;
+            }
+
+            public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
             }
 
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)

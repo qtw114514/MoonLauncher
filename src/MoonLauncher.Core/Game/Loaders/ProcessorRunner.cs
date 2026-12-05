@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
@@ -27,6 +28,10 @@ namespace MoonLauncher.Core.Game.Loaders
 
     internal sealed class JavaProcessorRunner : IProcessorRunner
     {
+        public static readonly TimeSpan DefaultProcessTimeout = TimeSpan.FromMinutes(10);
+
+        public TimeSpan ProcessTimeout { get; set; } = DefaultProcessTimeout;
+
         public async Task RunAsync(LoaderInstallContext context, ProcessorRequest request)
         {
             var java = new JavaManager(context.Http, context.Downloader, AppPaths.JavaDir, context.Settings, null);
@@ -56,6 +61,12 @@ namespace MoonLauncher.Core.Game.Loaders
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
+            await RunProcessAsync(startInfo, request.Name, context.CancellationToken, ProcessTimeout).ConfigureAwait(false);
+        }
+
+        internal static async Task RunProcessAsync(ProcessStartInfo startInfo, string name, CancellationToken cancellationToken, TimeSpan timeout)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var output = new StringBuilder();
             DataReceivedEventHandler handler = (sender, args) =>
             {
@@ -68,14 +79,53 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
             };
 
-            using (var process = new Process { StartInfo = startInfo })
+            using (var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true })
             {
+                var exited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                process.Exited += (sender, args) => exited.TrySetResult(true);
                 process.OutputDataReceived += handler;
                 process.ErrorDataReceived += handler;
                 process.Start();
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
-                await Task.Run(() => process.WaitForExit()).ConfigureAwait(false);
+
+                using (cancellationToken.Register(() => TryKill(process)))
+                {
+                    if (process.HasExited)
+                    {
+                        exited.TrySetResult(true);
+                    }
+
+                    Task waitTask = exited.Task;
+                    if (timeout > TimeSpan.Zero)
+                    {
+                        Task delayTask = Task.Delay(timeout, cancellationToken);
+                        Task completed = await Task.WhenAny(waitTask, delayTask).ConfigureAwait(false);
+                        if (completed != waitTask)
+                        {
+                            TryKill(process);
+                            if (cancellationToken.IsCancellationRequested)
+                            {
+                                throw new OperationCanceledException(cancellationToken);
+                            }
+
+                            Log.Warn("processor " + name + " timed out");
+                            throw new IOException(L.Game.ProcessorFailed + " (" + name + ")");
+                        }
+                    }
+                    else
+                    {
+                        await waitTask.ConfigureAwait(false);
+                    }
+                }
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    TryKill(process);
+                    throw new OperationCanceledException(cancellationToken);
+                }
+
+                process.WaitForExit();
                 if (process.ExitCode != 0)
                 {
                     string details;
@@ -84,9 +134,23 @@ namespace MoonLauncher.Core.Game.Loaders
                         details = output.ToString();
                     }
 
-                    Log.Warn("processor " + request.Name + " failed: " + details);
-                    throw new IOException(L.Game.ProcessorFailed + " (" + request.Name + ")");
+                    Log.Warn("processor " + name + " failed: " + details);
+                    throw new IOException(L.Game.ProcessorFailed + " (" + name + ")");
                 }
+            }
+        }
+
+        private static void TryKill(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
+            }
+            catch
+            {
             }
         }
 

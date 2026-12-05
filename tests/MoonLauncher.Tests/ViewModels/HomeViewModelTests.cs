@@ -663,6 +663,17 @@ namespace MoonLauncher.Tests.ViewModels
                 return Task.FromResult<string>(null);
             }
 
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion,
                 CancellationToken cancellationToken)
             {

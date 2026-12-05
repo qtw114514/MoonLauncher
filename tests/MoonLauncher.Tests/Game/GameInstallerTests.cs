@@ -238,6 +238,53 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task ReinstallRepairsDeletedAndSameLengthCorruptFilesEvenWithCompletionMarker()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            string jarPath = Path.Combine(_gameDir, "versions", VersionId, VersionId + ".jar");
+            string libPath = Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar");
+            File.Delete(jarPath);
+            File.WriteAllText(libPath, "LIBRARY-JAR");
+            Assert.Equal("library-jar".Length, new FileInfo(libPath).Length);
+
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal("client-jar", File.ReadAllText(jarPath));
+            Assert.Equal("library-jar", File.ReadAllText(libPath));
+        }
+
+        [Fact]
+        public async Task CustomVersionIdCreatesVersionDirectoryWithMatchingId()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, "MySurvival", null, CancellationToken.None);
+
+            string customDir = Path.Combine(_gameDir, "versions", "MySurvival");
+            Assert.True(File.Exists(Path.Combine(customDir, "MySurvival.json")));
+            Assert.True(File.Exists(Path.Combine(customDir, "MySurvival.jar")));
+            Assert.Contains("\"id\":\"MySurvival\"", File.ReadAllText(Path.Combine(customDir, "MySurvival.json")));
+        }
+
+        [Fact]
+        public async Task InstallServiceRejectsDeletingRunningVersionAndRepairsMissingFiles()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+
+            service.IsVersionRunning = id => string.Equals(id, VersionId, StringComparison.Ordinal);
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteVersionAsync(VersionId));
+            Assert.Equal(MoonLauncher.Core.Localization.L.Launch.InstanceRunning, ex.Message);
+            Assert.True(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
+
+            string libPath = Path.Combine(_gameDir, "libraries", "com", "example", "core", "1.0", "core-1.0.jar");
+            File.Delete(libPath);
+            await service.RepairVersionAsync(VersionId, null, CancellationToken.None);
+            Assert.Equal("library-jar", File.ReadAllText(libPath));
+        }
+
+        [Fact]
         public async Task RejectsVersionJsonWithMismatchedSha1()
         {
             string manifestJson = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\"" + VersionJsonOfficial + "\",\"sha1\":\"0000000000000000000000000000000000000000\"}]}";

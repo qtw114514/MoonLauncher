@@ -73,7 +73,7 @@ namespace MoonLauncher.Wpf
             var clipboard = new ClipboardService();
             var notifications = new NotificationService(dispatcher);
             var imageDecoder = new ImageDecoder();
-            IInstallService installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
+            var installService = new InstallService(http, downloader, fileDownloader, AppPaths.GameDir, settings, shell.TryMoveToRecycle);
             var taskService = new MoonLauncher.Core.Ui.Tasks.TaskService(settings);
             var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
 
@@ -119,6 +119,7 @@ namespace MoonLauncher.Wpf
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
             home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
+            installService.IsVersionRunning = id => home.IsGameRunning && string.Equals(home.RunningVersionId, id, StringComparison.Ordinal);
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
             var versions = new VersionsViewModel(

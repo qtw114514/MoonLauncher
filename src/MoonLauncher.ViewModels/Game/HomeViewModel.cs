@@ -453,6 +453,11 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        public string RunningVersionId
+        {
+            get { return _runningVersionId; }
+        }
+
         public bool IsGameRunning
         {
             get { return _isGameRunning; }
@@ -1451,6 +1456,11 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken)
         {
+            if (_installService != null && SelectedVersion != null)
+            {
+                await _installService.RepairVersionAsync(SelectedVersion.Id, null, cancellationToken).ConfigureAwait(false);
+            }
+
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
             MoonLauncher.Core.Logging.Log.Info("launch: opening account session");
             IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);

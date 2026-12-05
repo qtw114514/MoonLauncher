@@ -575,6 +575,12 @@ namespace MoonLauncher.Tests.Content
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
                 IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
+                return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
+            }
+
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
                 InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
                 if (progress != null && ReportRatio >= 0)
                 {
@@ -588,6 +594,11 @@ namespace MoonLauncher.Tests.Content
 
                 ContentTestFiles.WriteVersion(_repo, CreatedId, ExtraJson ?? string.Empty);
                 return Task.FromResult(CreatedId);
+            }
+
+            public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
             }
 
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)

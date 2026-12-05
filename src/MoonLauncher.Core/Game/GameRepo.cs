@@ -23,16 +23,17 @@ namespace MoonLauncher.Core.Game
         public string Type { get; internal set; }
         public VersionLoader Loader { get; internal set; }
 
-        // 继承链最底层的原版版本号；加载器实例的 Id（1.20.1-fabric-0.16.9）不是合法 MC 版本
         public string McVersion { get; internal set; }
 
         public string VersionJsonPath { get; internal set; }
         public bool IsComplete { get; internal set; }
     }
 
-    // .minecraft 目录的纯文件视图；扫描失败单个目录不拖垮整个列表
     public sealed class GameRepo
     {
+        public const string CompletionMarker = ".moonlauncher-complete";
+        public const string InstallingMarker = ".moonlauncher-installing";
+
         public GameRepo()
             : this(AppPaths.GameDir)
         {
@@ -118,7 +119,8 @@ namespace MoonLauncher.Core.Game
                         Loader = DetectLoader(json, VersionsDir),
                         McVersion = ResolveBaseId(json, VersionsDir, id),
                         VersionJsonPath = jsonPath,
-                        IsComplete = HasInheritedClientJar(VersionsDir, json, id),
+                        IsComplete = !File.Exists(Path.Combine(VersionDir(id), InstallingMarker))
+                            && HasInheritedClientJar(VersionsDir, json, id),
                     });
                 }
                 catch (Exception ex)

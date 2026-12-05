@@ -115,28 +115,48 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("id");
             }
 
-            var chain = new List<string>();
-            JNode merged = null;
-            string current = id;
-            for (int depth = 0; current != null && depth < MaxInheritDepth; depth++)
+            string path = Path.Combine(versionsDir, id, id + ".json");
+            if (!File.Exists(path))
             {
+                throw new FileNotFoundException(L.Game.VersionJsonMissing + " (" + id + ")", path);
+            }
+
+            JNode json = JNode.Parse(File.ReadAllText(path));
+            return LoadWithChild(versionsDir, id, json);
+        }
+
+        internal static VersionInfo LoadWithChild(string versionsDir, string id, JNode childJson)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                throw new ArgumentNullException("id");
+            }
+
+            if (childJson == null)
+            {
+                throw new ArgumentNullException("childJson");
+            }
+
+            var chain = new List<string> { id };
+            JNode merged = childJson;
+            string current = JsonFields.String(childJson, "inheritsFrom");
+            for (int depth = 1; current != null && depth < MaxInheritDepth; depth++)
+            {
+                if (chain.Contains(current))
+                {
+                    break;
+                }
+
                 string path = Path.Combine(versionsDir, current, current + ".json");
                 if (!File.Exists(path))
                 {
-                    string message = depth == 0
-                        ? L.Game.VersionJsonMissing
-                        : L.Game.ParentVersionMissing;
-                    throw new FileNotFoundException(message + " (" + current + ")", path);
+                    throw new FileNotFoundException(L.Game.ParentVersionMissing + " (" + current + ")", path);
                 }
 
                 JNode json = JNode.Parse(File.ReadAllText(path));
                 chain.Add(current);
-                merged = merged == null ? json : Combine(merged, json);
+                merged = Combine(merged, json);
                 current = JsonFields.String(json, "inheritsFrom");
-                if (current != null && chain.Contains(current))
-                {
-                    break;
-                }
             }
 
             merged.Remove("inheritsFrom");

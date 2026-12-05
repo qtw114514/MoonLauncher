@@ -1067,9 +1067,10 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            string customVersionId = string.IsNullOrWhiteSpace(_installDialogVersionName) ? null : _installDialogVersionName.Trim();
             if (_tasks != null)
             {
-                StartInstallTask(targetKey);
+                StartInstallTask(targetKey, customVersionId);
                 return;
             }
 
@@ -1080,8 +1081,8 @@ namespace MoonLauncher.ViewModels.Game
             try
             {
                 string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, progress, _installCts.Token).ConfigureAwait(false);
-                StatusText = string.Format(L.Versions.InstallDone, mcVersion);
+                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token).ConfigureAwait(false);
+                StatusText = string.Format(L.Versions.InstallDone, installedId);
                 RefreshInstalled();
                 await InstallFabricApiIfRequested(loader, mcVersion, installedId, _installCts.Token, progress).ConfigureAwait(false);
             }
@@ -1135,7 +1136,7 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        private void StartInstallTask(string targetKey)
+        private void StartInstallTask(string targetKey, string customVersionId)
         {
             AvailableVersionRow version = _selectedAvailableVersion;
             VersionLoader loader = EffectiveLoader();
@@ -1158,7 +1159,8 @@ namespace MoonLauncher.ViewModels.Game
                     RunOnUi(() => OnInstallTaskProgress(taskId, p));
                 }
             });
-            string title = string.Format(L.Tasks.InstallGameFormat, version.Id);
+            string displayName = string.IsNullOrWhiteSpace(customVersionId) ? version.Id : customVersionId;
+            string title = string.Format(L.Tasks.InstallGameFormat, displayName);
             int targetOwned = 1;
             try
             {
@@ -1173,11 +1175,11 @@ namespace MoonLauncher.ViewModels.Game
 
                     try
                     {
-                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
+                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
                             OnInstallTaskProgress(context.TaskId, new InstallProgressInfo { Stage = InstallStage, Ratio = 1 });
-                            StatusText = string.Format(L.Versions.InstallDone, version.Id);
+                            StatusText = string.Format(L.Versions.InstallDone, installedId);
                             RefreshInstalled();
                         });
                         if (loader == VersionLoader.Fabric && withFabricApi)

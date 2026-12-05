@@ -240,6 +240,7 @@ namespace MoonLauncher.Avalonia
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
+            installService.IsVersionRunning = id => home.IsGameRunning && string.Equals(home.RunningVersionId, id, StringComparison.Ordinal);
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
 
