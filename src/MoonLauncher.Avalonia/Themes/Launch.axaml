@@ -1,6 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- 账号卡 -->
   <Style Selector="Border.acct">
     <Setter Property="Padding" Value="10" />
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Account}" />
@@ -175,8 +174,8 @@
   <Style Selector="Border.current-version-icon">
     <Setter Property="Width" Value="42" />
     <Setter Property="Height" Value="42" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionIcon}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionIcon}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="TextBlock.current-version-label">
     <Setter Property="FontSize" Value="10.5" />
@@ -209,7 +208,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
   </Style>
 
-  <!-- 启动游戏 -->
   <Style Selector="Button.play-primary">
     <Setter Property="Height" Value="44" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -244,7 +242,6 @@
     <Setter Property="RenderTransform" Value="translateY(1px)" />
   </Style>
 
-  <!-- 版本列表头 -->
   <Style Selector="TextBlock.listhead-title">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -290,7 +287,6 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <!-- 版本列表 -->
   <Style Selector="Border.verbox">
     <Setter Property="Padding" Value="6" />
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionBox}" />
@@ -318,15 +314,15 @@
   <Style Selector="Border.ver-icon">
     <Setter Property="Width" Value="30" />
     <Setter Property="Height" Value="30" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionIcon}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionIcon}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Path.ver-icon-path">
     <Setter Property="Width" Value="17" />
     <Setter Property="Height" Value="17" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -400,7 +396,6 @@
     <Setter Property="Padding" Value="8,22,8,24" />
   </Style>
 
-  <!-- 首页卡片 -->
   <Style Selector="Border.widget-card">
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsCard}" />
     <Setter Property="Background" Value="{DynamicResource Brush.WidgetBackground}" />

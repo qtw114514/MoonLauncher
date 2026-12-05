@@ -33,8 +33,7 @@
 
       <Button Grid.Row="2" Classes="current-version" Command="{Binding OpenCurrentVersionCommand}">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Classes="current-version-icon" Background="{Binding SelectedVersionLoader, Converter={StaticResource LoaderBrushConverter}}"
-                  ClipToBounds="True">
+          <Border Classes="current-version-icon" ClipToBounds="True">
             <Panel>
               <Path Classes="ver-icon-path" Data="{Binding SelectedVersionLoader, Converter={StaticResource IconKeyConverter}}"
                     IsVisible="{Binding HasSelectedVectorVersionIcon}" />
@@ -89,7 +88,7 @@
                                 CommandParameter="{Binding}" />
                     </ContextMenu>
                   </Grid.ContextMenu>
-                  <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
+                  <Border Classes="ver-icon" ClipToBounds="True">
                     <Panel>
                       <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
                             IsVisible="{Binding HasVectorIcon}" />
@@ -237,7 +236,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate>
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Border Classes="ver-icon" Background="{Binding Loader, Converter={StaticResource LoaderBrushConverter}}" ClipToBounds="True">
+              <Border Classes="ver-icon" ClipToBounds="True">
                 <Panel>
                   <Path Classes="ver-icon-path" Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
                         IsVisible="{Binding HasVectorIcon}" />
