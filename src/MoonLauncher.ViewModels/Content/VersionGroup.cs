@@ -6,7 +6,6 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.ViewModels.Content
 {
-    // 详情页版本分组：加载器 + MC 版本；提供者已按发布时间倒序返回，组内保持原顺序
     public sealed class VersionGroup
     {
         private VersionGroup(VersionLoader loader, string mcVersion)
@@ -29,21 +28,59 @@ namespace MoonLauncher.ViewModels.Content
             for (int i = 0; i < files.Count; i++)
             {
                 ProjectFileEntry file = files[i];
-                VersionLoader loader = ParseLoader(file.Loaders.Count > 0 ? file.Loaders[0] : null);
-                string mc = file.GameVersions.Count > 0 ? file.GameVersions[0] : null;
-                string key = (int)loader + "|" + (mc ?? string.Empty);
-                VersionGroup group;
-                if (!byKey.TryGetValue(key, out group))
+                var loaders = new List<VersionLoader>();
+                if (file.Loaders.Count == 0)
                 {
-                    group = new VersionGroup(loader, mc);
-                    byKey.Add(key, group);
-                    groups.Add(group);
+                    loaders.Add(VersionLoader.Vanilla);
+                }
+                else
+                {
+                    for (int l = 0; l < file.Loaders.Count; l++)
+                    {
+                        VersionLoader parsed = ParseLoader(file.Loaders[l]);
+                        if (!loaders.Contains(parsed))
+                        {
+                            loaders.Add(parsed);
+                        }
+                    }
                 }
 
-                group.Items.Add(new VersionPickerItem(file));
+                var versions = new List<string>();
+                if (file.GameVersions.Count == 0)
+                {
+                    versions.Add(null);
+                }
+                else
+                {
+                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    for (int v = 0; v < file.GameVersions.Count; v++)
+                    {
+                        string mc = file.GameVersions[v];
+                        if (seen.Add(mc ?? string.Empty))
+                        {
+                            versions.Add(mc);
+                        }
+                    }
+                }
+
+                for (int l = 0; l < loaders.Count; l++)
+                {
+                    for (int v = 0; v < versions.Count; v++)
+                    {
+                        string key = (int)loaders[l] + "|" + (versions[v] ?? string.Empty);
+                        VersionGroup group;
+                        if (!byKey.TryGetValue(key, out group))
+                        {
+                            group = new VersionGroup(loaders[l], versions[v]);
+                            byKey.Add(key, group);
+                            groups.Add(group);
+                        }
+
+                        group.Items.Add(new VersionPickerItem(file));
+                    }
+                }
             }
 
-            // 当前实例的加载器 + MC 版本匹配的组置顶，减少翻找
             if (target != null)
             {
                 for (int i = 0; i < groups.Count; i++)

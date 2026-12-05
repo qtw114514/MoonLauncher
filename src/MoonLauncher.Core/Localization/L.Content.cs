@@ -110,6 +110,11 @@ namespace MoonLauncher.Core.Localization
                 {
                     get { return Localizer.Get(_culture, "content.mod.duplicate"); }
                 }
+
+                public static string Incompatible
+                {
+                    get { return Localizer.Get(_culture, "content.mod.incompatible"); }
+                }
             }
         }
     }

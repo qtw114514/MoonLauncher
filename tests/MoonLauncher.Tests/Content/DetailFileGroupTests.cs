@@ -95,6 +95,22 @@ namespace MoonLauncher.Tests.Content
             Assert.False(groups[0].IsExpanded);
         }
 
+        [Fact]
+        public void MultiVersionFileAppearsInEveryDeclaredVersionGroup()
+        {
+            var multi = File("multi", "1.20");
+            multi.GameVersions.Add("1.20.1");
+            multi.GameVersions.Add("1.20.1");
+
+            var groups = DetailFileGroup.Build(new List<ProjectFileEntry> { multi }, "1.20.1");
+
+            Assert.Equal(new[] { "1.20.1", "1.20" }, Keys(groups));
+            Assert.Single(groups[0].Items);
+            Assert.Single(groups[1].Items);
+            Assert.Equal("multi", groups[0].Items[0].Entry.FileId);
+            Assert.Equal("multi", groups[1].Items[0].Entry.FileId);
+        }
+
         private static ProjectFileEntry File(string id, string version, DateTimeOffset? publishTime = null)
         {
             var file = new ProjectFileEntry

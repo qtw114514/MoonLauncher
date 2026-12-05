@@ -125,7 +125,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await harness.ViewModel.InstallSelectedAsync();
 
             Assert.Equal("sodium", provider.DetailsProjectId);
-            Assert.Equal(string.Empty, provider.FilesMcVersion);
+            Assert.Equal("1.20.1", provider.FilesMcVersion);
             Assert.Equal(VersionLoader.Fabric, provider.FilesLoader);
             ContentInstallRequest request = Assert.Single(harness.Installer.Requests);
             Assert.Same(file, request.File);
@@ -222,8 +222,48 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal("target-1", request.VersionId);
             Assert.Contains("Sodium", toast);
             Assert.True(drawerOpened);
-            Assert.Equal(string.Empty, provider.FilesMcVersion);
+            Assert.Equal("1.20.1", provider.FilesMcVersion);
             Assert.Equal(VersionLoader.Fabric, provider.FilesLoader);
+        }
+
+        [Fact]
+        public async Task OpenDetailsSelectsCompatibleDefaultFileAndBlocksIncompatibleInstall()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var incompatible = new ProjectFileEntry
+            {
+                FileId = "forge-119",
+                FileName = "mod-forge.jar",
+                DisplayName = "Forge 1.19.4",
+                Url = "https://example.com/forge.jar",
+                Size = 100,
+            };
+            incompatible.GameVersions.Add("1.19.4");
+            incompatible.Loaders.Add("forge");
+
+            var compatible = new ProjectFileEntry
+            {
+                FileId = "fabric-1201",
+                FileName = "mod-fabric.jar",
+                DisplayName = "Fabric 1.20.1",
+                Url = "https://example.com/fabric.jar",
+                Size = 100,
+            };
+            compatible.GameVersions.Add("1.20.1");
+            compatible.Loaders.Add("fabric");
+
+            provider.Files = new List<ProjectFileEntry> { incompatible, compatible };
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "demo", Name = "Demo" };
+
+            await harness.ViewModel.OpenDetailsAsync(hit);
+
+            Assert.Equal("fabric-1201", harness.ViewModel.SelectedFile.FileId);
+
+            await harness.ViewModel.InstallAsync(incompatible);
+            Assert.Empty(harness.Installer.Requests);
+            Assert.Equal(L.Content.Mod.Incompatible, harness.Dialogs.LastMessage);
         }
 
         [Fact]
@@ -319,7 +359,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.Targets.Result.Clear();
             harness.ViewModel.RefreshTargets();
             harness.ViewModel.SelectSection(ContentSection.Modpack);
-            // 筛选条停在 Fabric：Forge 整合包按它过滤会没有版本可装
             harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
             var hit = new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" };
 
@@ -342,7 +381,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             };
             var harness = new Harness(provider);
             harness.ViewModel.SelectSection(ContentSection.Modpack);
-            // 当前实例是 target-1（Fabric 1.20.1），对应组应置顶，即使列表顺序靠后
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
 
             await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" });
@@ -362,7 +400,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var harness = new Harness(provider);
 
             Task first = harness.ViewModel.SearchAsync();
-            // 第一次搜索在途时连续切分区：取消在途搜索并各自触发新搜索
             harness.ViewModel.SelectSection(ContentSection.ResourcePack);
             harness.ViewModel.SelectSection(ContentSection.Shader);
             harness.ViewModel.SelectSection(ContentSection.Mod);
@@ -378,14 +415,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
         [Fact]
         public void CancelTokenToleratesDisposedSource()
         {
-            // 工作线程 finally 先 Dispose、UI 线程后取消的竞态终态；取消必须是 no-op
             var cts = new CancellationTokenSource();
             cts.Cancel();
             cts.Dispose();
             var cancel = typeof(ContentViewModel).GetMethod(
                 "CancelToken", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
-            // Invoke 会把内部异常包成 TargetInvocationException，Record.Exception 一并兜住
             Exception thrown = Record.Exception(() => cancel.Invoke(null, new object[] { cts, }));
 
             Assert.Null(thrown);
@@ -449,7 +484,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await harness.ViewModel.InstallVersionItemAsync(item);
             await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
 
-            // IsInstalling 复位必须通知安装命令，否则按钮永久禁用
             Assert.True(canExecuteChanges >= 2);
             Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
 
@@ -490,7 +524,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
         [Fact]
         public async Task DetailFileRowCanInstallFromDetailsPage()
         {
-            // 详情页绑的是 DetailFileGroups（DetailFileRow），不是 VersionPickerItem
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
             {
@@ -518,7 +551,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.SelectSection(ContentSection.Modpack);
             await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
 
-            // 选非默认组（Forge 1.19.4）的一行，验证安装的就是那一版
             VersionPickerItem chosen = harness.ViewModel.DetailGroups[1].Items[0];
             await harness.ViewModel.InstallVersionItemAsync(chosen);
 
@@ -551,7 +583,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             provider.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
             harness.ViewModel.SelectSection(ContentSection.ResourcePack);
 
-            // 切换即清空，加载动画立刻接管
             Assert.Empty(harness.ViewModel.Results);
             Assert.True(harness.ViewModel.ShowInitialLoading);
 
@@ -942,7 +973,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.CloseDetailsCommand.Execute(null);
 
             Assert.False(harness.ViewModel.IsDetailsOpen);
-            // 返回不丢搜索状态
             Assert.Equal("sodium", harness.ViewModel.SearchText);
             Assert.Same(row, harness.ViewModel.Results[0]);
         }
@@ -1202,7 +1232,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal("p0", harness.ViewModel.Results[0].ProjectId);
         }
 
-        // 三页：50 / 50 / 20，供分页加载测试
         private static List<SearchHit> PagedHits(int offset)
         {
             var hits = new List<SearchHit>();

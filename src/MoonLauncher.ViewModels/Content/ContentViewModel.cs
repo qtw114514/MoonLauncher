@@ -28,7 +28,6 @@ namespace MoonLauncher.ViewModels.Content
         private readonly ContentIconService _iconService;
         private readonly IImageDecoder _imageDecoder;
 
-        // 与两个 provider 的页大小保持一致；满页说明后面可能还有结果
         private const int SearchPageSize = 50;
 
         private readonly List<ContentFilterOption> _sections;
@@ -722,7 +721,6 @@ namespace MoonLauncher.ViewModels.Content
 
         public bool HasWorlds { get { return Worlds.Count > 0; } }
 
-        // 数据包必须装进存档；隔离实例无存档时禁用安装并提示
         private bool CanInstallForSection { get { return !IsDataPackSection || SelectedWorld != null; } }
 
         public bool ShowNoWorldsHint { get { return IsDataPackSection && SelectedTarget != null && !HasWorlds; } }
@@ -764,13 +762,10 @@ namespace MoonLauncher.ViewModels.Content
 
         public bool HasResults { get { return Results.Count > 0; } }
 
-        // 有源错误时由失败态（错误 + 重试）接管，不再显示「没有找到资源」
         public bool IsResultEmpty { get { return IsResourceSection && !IsSearching && !HasResults && !HasSourceError; } }
 
-        // 初始加载态：搜索中且还没有任何结果；有结果时的翻页加载不显示
         public bool ShowInitialLoading { get { return IsResourceSection && IsSearching && !HasResults; } }
 
-        // 全部来源失败且没有结果可显示时给出错误与重试
         public bool ShowSearchFailure { get { return IsResourceSection && !IsSearching && !HasResults && HasSourceError; } }
 
         private void RaiseEmptyStateChanged()
@@ -864,7 +859,6 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        // 页内详情的版本分组列表：加载器 + MC 版本，当前实例匹配组置顶
         public IList<VersionGroup> DetailGroups
         {
             get { return _detailGroups; }
@@ -1053,8 +1047,6 @@ namespace MoonLauncher.ViewModels.Content
                 RaisePropertyChanged("InstallLabel");
                 RaisePropertyChanged("InstallActionLabel");
                 InstallCommand.RaiseCanExecuteChanged();
-                // 各安装按钮的 CanExecute 依赖 IsInstalling；不通知的话
-                // 安装期间被其他触发点刷成禁用的按钮永远不会恢复
                 InstallVersionItemCommand.RaiseCanExecuteChanged();
                 CancelInstallCommand.RaiseCanExecuteChanged();
             }
@@ -1123,7 +1115,6 @@ namespace MoonLauncher.ViewModels.Content
             await RunSearchAsync(0, true).ConfigureAwait(false);
         }
 
-        // 滚动到底部时由 UI 触发；_isLoadingMore 防重入，滚动事件会连续到达
         public async Task RequestMoreAsync()
         {
             if (IsGameSection || IsSearching || !CanLoadMore || _isLoadingMore)
@@ -1150,8 +1141,6 @@ namespace MoonLauncher.ViewModels.Content
                 CancelToken(_searchIconCts);
                 _searchIconCts = new CancellationTokenSource();
                 SourceErrorText = string.Empty;
-                // 换分区/来源/筛选时旧结果立即清空，加载动画才有意义；
-                // 滚动加载（reset=false）是追加，不动列表
                 Results = new List<SearchResultRow>();
             }
 
@@ -1277,7 +1266,6 @@ namespace MoonLauncher.ViewModels.Content
                     status = StatusKind.Ready;
                 }
 
-                // await 之后在线程池；绑定属性的写入统一封送回 UI 线程，否则 Avalonia 直接抛
                 RunOnUi(delegate
                 {
                     Results = sorted;
@@ -1409,12 +1397,19 @@ namespace MoonLauncher.ViewModels.Content
             IsLoadingDetails = true;
             VersionLoader loader = IsModpackSection
                 ? VersionLoader.Vanilla
-                : (_selectedLoader == null || _selectedLoader.IsAll ? VersionLoader.Vanilla : _selectedLoader.Loader);
+                : (_selectedLoader == null || _selectedLoader.IsAll
+                    ? (ProjectType == ContentProjectType.Mod && SelectedTarget != null ? SelectedTarget.Loader : VersionLoader.Vanilla)
+                    : _selectedLoader.Loader);
+            string filterMcVersion = IsModpackSection
+                ? string.Empty
+                : (!string.IsNullOrWhiteSpace(_selectedGameVersion == null ? null : _selectedGameVersion.Value)
+                    ? _selectedGameVersion.Value
+                    : (SelectedTarget == null ? string.Empty : (SelectedTarget.McVersion ?? string.Empty)));
 
             try
             {
                 Task<ProjectDetails> detailsTask = provider.GetDetailsAsync(hit.ProjectId, cts.Token);
-                Task<List<ProjectFileEntry>> filesTask = provider.ListFilesAsync(hit.ProjectId, string.Empty, loader, cts.Token);
+                Task<List<ProjectFileEntry>> filesTask = provider.ListFilesAsync(hit.ProjectId, filterMcVersion, loader, cts.Token);
                 await Task.WhenAll(detailsTask, filesTask).ConfigureAwait(false);
                 if (sequence != _detailsSequence)
                 {
@@ -1425,12 +1420,15 @@ namespace MoonLauncher.ViewModels.Content
                 List<ProjectFileEntry> files = filesTask.Result;
                 IList<VersionGroup> groups = VersionGroup.Build(files, SelectedTarget);
                 IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, SelectedTarget == null ? null : SelectedTarget.McVersion);
+                ProjectFileEntry defaultFile = IsModpackSection || SelectedTarget == null
+                    ? (files.Count > 0 ? files[0] : null)
+                    : ContentCompatibility.SelectBestCompatible(files, ProjectType, SelectedTarget.McVersion, SelectedTarget.Loader);
                 string iconUrl = details != null && !string.IsNullOrEmpty(details.IconUrl) ? details.IconUrl : hit.IconUrl;
                 RunOnUi(delegate
                 {
                     Details = details;
                     Files = files;
-                    SelectedFile = files.Count > 0 ? files[0] : null;
+                    SelectedFile = defaultFile;
                     DetailGroups = groups;
                     DetailFileGroups = fileGroups;
                     SetStatus(StatusKind.Ready);
@@ -1448,7 +1446,6 @@ namespace MoonLauncher.ViewModels.Content
             {
                 if (sequence == _detailsSequence)
                 {
-                    // 页内详情自己显示错误与重试，不弹对话框
                     RunOnUi(() =>
                     {
                         SetStatus(StatusKind.DetailsFailed);
@@ -1685,7 +1682,6 @@ namespace MoonLauncher.ViewModels.Content
             var sorted = new List<SearchResultRow>(source ?? new List<SearchResultRow>());
             string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
 
-            // relevance 保持 API 返回顺序
             if (sort == ContentSort.Downloads)
             {
                 sorted.Sort(delegate(SearchResultRow left, SearchResultRow right)
@@ -1939,8 +1935,6 @@ namespace MoonLauncher.ViewModels.Content
             }
             catch (ObjectDisposedException)
             {
-                // 搜索/详情在工作线程的 finally 里 Dispose 同一个引用，与 UI 线程的取消存在竞态；
-                // 已释放说明操作已结束，取消是 no-op
             }
         }
 

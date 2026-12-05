@@ -125,7 +125,6 @@ namespace MoonLauncher.ViewModels.Content
             return InstallAsync(SelectedFile);
         }
 
-        // 任务标题用项目名而不是包内文件名；列表安装与详情页安装都先更新了 SelectedResult
         private string ResolveInstallDisplayName(ProjectFileEntry file)
         {
             if (SelectedResult != null && !string.IsNullOrEmpty(SelectedResult.Name))
@@ -364,7 +363,6 @@ namespace MoonLauncher.ViewModels.Content
             handler(this, EventArgs.Empty);
         }
 
-        // 安装失败：附最内层原因并给重试入口；重试走同一文件、同一请求（.mltmp 断点续传）
         private async Task ShowInstallErrorAsync(Exception error, ProjectFileEntry file, ContentInstallRequest request, string displayName, string taskId)
         {
             bool retry = await _dialogs.ShowRetryAsync(L.Ui.ErrorTitle, DescribeError(error), L.ContentUi.Retry).ConfigureAwait(false);
@@ -373,7 +371,6 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            // await 之后在线程池；重试入口会写绑定属性，封送回 UI 线程
             RunOnUi(() =>
             {
                 if (_tasks != null)
@@ -406,8 +403,6 @@ namespace MoonLauncher.ViewModels.Content
         public async Task InstallAsync(ProjectFileEntry file)
         {
             bool isModpack = ProjectType == ContentProjectType.Modpack;
-            // 整合包分区忽略 SelectedTarget（该分区目标选择器隐藏，自动选中的实例用户不可见）；
-            // 装入哪个实例由 Core 按清单决定：同名兼容直接导入，否则新建
             ContentTarget target = isModpack ? null : SelectedTarget;
             if (target == null && !isModpack)
             {
@@ -418,6 +413,12 @@ namespace MoonLauncher.ViewModels.Content
             if (file == null)
             {
                 await ShowError(L.ContentUi.SelectFile).ConfigureAwait(false);
+                return;
+            }
+
+            if (!isModpack && target != null && !ContentCompatibility.IsFileCompatible(file, ProjectType, target.McVersion, target.Loader))
+            {
+                await ShowError(L.Content.Mod.Incompatible).ConfigureAwait(false);
                 return;
             }
 
@@ -432,7 +433,6 @@ namespace MoonLauncher.ViewModels.Content
             {
                 File = file,
                 Type = ProjectType,
-                // 整合包由 Core 按清单包名命名/选择实例
                 VersionId = target != null ? target.Id : null,
                 Loader = target != null ? target.Loader : VersionLoader.Vanilla,
                 WorldDirectory = ProjectType == ContentProjectType.DataPack ? world.DirectoryPath : null,
@@ -490,7 +490,6 @@ namespace MoonLauncher.ViewModels.Content
             }
             finally
             {
-                // 重试已换新 cts 并接管目标；只有本次安装没被重试接替时才复位
                 if (ReferenceEquals(_installCts, cts))
                 {
                     _installCts = null;
@@ -577,7 +576,6 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            // 调用方在文件选择器之后 await 进来时已不在 UI 线程；绑定属性的写入封送回 UI
             RunOnUi(() =>
             {
                 IsImporting = true;
@@ -609,7 +607,6 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
-        // 损坏的包在 zip/JSON 解析层抛英文原文，换成本地化说明
         private static string DescribeImportError(Exception ex)
         {
             return ex is InvalidDataException || ex is FormatException ? L.Content.Pack.Invalid : ex.Message;

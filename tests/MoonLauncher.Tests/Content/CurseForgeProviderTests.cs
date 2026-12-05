@@ -92,7 +92,6 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(new[] { "1.20.1" }, map["22"].GameVersions);
             Assert.Equal(new[] { "Forge" }, map["22"].Loaders);
 
-            // downloadUrl 为 null 时按 forgecdn 规则拼 CDN 地址，mediafilez 作备用候选
             Assert.Equal(
                 "https://edge.forgecdn.net/files/0/33/closed.jar",
                 map["33"].Url);
@@ -238,6 +237,48 @@ namespace MoonLauncher.Tests.Content
                 "1738031", string.Empty, MoonLauncher.Core.Game.VersionLoader.Fabric, CancellationToken.None);
 
             Assert.Empty(files);
+        }
+
+        [Fact]
+        public async Task ListFilesPaginatesBeyondFirstPage()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.curseforge.com/v1/mods/42/files?pageSize=50"] =
+                "{\"data\":[{\"id\":1,\"fileName\":\"first.jar\",\"downloadUrl\":\"https://cf/1.jar\"}],\"pagination\":{\"index\":0,\"pageSize\":50,\"resultCount\":1,\"totalCount\":2}}";
+            fake.Texts["https://api.curseforge.com/v1/mods/42/files?pageSize=50&index=1"] =
+                "{\"data\":[{\"id\":2,\"fileName\":\"second.jar\",\"downloadUrl\":\"https://cf/2.jar\"}],\"pagination\":{\"index\":1,\"pageSize\":50,\"resultCount\":1,\"totalCount\":2}}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            List<ProjectFileEntry> files = await provider.ListFilesAsync("42", string.Empty, CancellationToken.None);
+
+            Assert.Equal(2, files.Count);
+            Assert.Equal("first.jar", files[0].FileName);
+            Assert.Equal("second.jar", files[1].FileName);
+        }
+
+        [Fact]
+        public async Task OptiFineFilterFiltersSearchAndFiles()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&sortField=1&sortOrder=desc&index=0&pageSize=50&searchFilter=cape"] =
+                "{\"data\":["
+                + "{\"id\":1,\"name\":\"OptiFine Capes\",\"summary\":\"Requires OptiFine\"},"
+                + "{\"id\":2,\"name\":\"Fabric Only Mod\",\"summary\":\"Fabric loader mod\"}"
+                + "]}";
+            fake.Texts["https://api.curseforge.com/v1/mods/1/files?pageSize=50"] =
+                "{\"data\":["
+                + "{\"id\":10,\"fileName\":\"capes-optifine.jar\",\"gameVersions\":[\"1.20.1\",\"OptiFine\"]},"
+                + "{\"id\":11,\"fileName\":\"capes-fabric.jar\",\"gameVersions\":[\"1.20.1\",\"Fabric\"]}"
+                + "]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            List<SearchHit> hits = await provider.SearchAsync("cape", string.Empty, ContentProjectType.Mod, MoonLauncher.Core.Game.VersionLoader.OptiFine, 0, CancellationToken.None);
+            Assert.Single(hits);
+            Assert.Equal("1", hits[0].ProjectId);
+
+            List<ProjectFileEntry> files = await provider.ListFilesAsync("1", string.Empty, MoonLauncher.Core.Game.VersionLoader.OptiFine, CancellationToken.None);
+            Assert.Single(files);
+            Assert.Equal("capes-optifine.jar", files[0].FileName);
         }
 
         private sealed class HeaderCaptureHttpClient : IHttpClient

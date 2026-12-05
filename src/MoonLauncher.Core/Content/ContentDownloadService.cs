@@ -49,7 +49,6 @@ namespace MoonLauncher.Core.Content
             _installService = installService;
         }
 
-        // 整合包安装进度分三段：下载包、补装游戏、导入包文件
         private const double ModpackDownloadPhaseEnd = 0.1;
         private const double ModpackGameInstallPhaseEnd = 0.7;
 
@@ -80,6 +79,16 @@ namespace MoonLauncher.Core.Content
             if (type == ContentProjectType.Modpack)
             {
                 return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
+            }
+
+            if (type == ContentProjectType.Mod && !string.IsNullOrEmpty(versionId))
+            {
+                string targetMcVersion = ResolveTargetMcVersion(versionId);
+                VersionLoader targetLoader = ResolveTargetLoader(versionId, loader);
+                if (!ContentCompatibility.IsFileCompatible(file, type, targetMcVersion, targetLoader))
+                {
+                    throw new InvalidOperationException(L.Content.Mod.Incompatible);
+                }
             }
 
             string targetDir = GetTargetDirectory(type, versionId, loader, worldDir);
@@ -236,7 +245,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 整合包创建新实例：同名实例兼容就直接导入；否则装清单要求的 mc+loader，装完按包名改名
         private async Task<string> ImportAsNewInstanceAsync(
             ModpackImporter importer,
             string temp,
@@ -312,7 +320,6 @@ namespace MoonLauncher.Core.Content
             }
             catch
             {
-                // 导入失败时删掉本次新建的实例；LoaderInstaller 顺带补装的原版保留
                 if (cleanupId != null)
                 {
                     TryDeleteDirectory(_repo.VersionDir(cleanupId));
@@ -361,7 +368,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 导入阶段映射到 0.7–1.0；导入器按包内文件数报比例
         private IProgress<double> ImportPhaseProgress(
             IProgress<double> progress,
             IProgress<ContentDownloadProgress> detailedProgress)
@@ -378,7 +384,6 @@ namespace MoonLauncher.Core.Content
             });
         }
 
-        // Progress<T> 会切到线程池回调，测试与阶段顺序都要同步语义
         private sealed class ProgressSink<T> : IProgress<T>
         {
             private readonly Action<T> _handler;
@@ -414,7 +419,6 @@ namespace MoonLauncher.Core.Content
             return Path.GetFileNameWithoutExtension(fileName);
         }
 
-        // 实例 id 即 versions/ 下的目录名，非法字符换成 -；Windows 目录名不能以点或空格结尾
         private static string SanitizeInstanceId(string raw)
         {
             string name = raw ?? string.Empty;
@@ -455,7 +459,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 安装器按 mc+loader 定 id；版本目录改名时 json/jar 文件名与 json 里的 id 字段要一起换
         private void RenameInstance(string fromId, string toId)
         {
             string toDir = _repo.VersionDir(toId);
@@ -486,7 +489,6 @@ namespace MoonLauncher.Core.Content
             return _settings == null ? string.Empty : _settings.GetString("content.curseforgeApiKey", string.Empty);
         }
 
-        // 进度从 Downloader 的 700ms 计时事件转发，按文件大小换算成 from–to 区间内的比例；小文件可能一次都不报
         private async Task DownloadToAsync(
             ProjectFileEntry file,
             string temp,
@@ -512,7 +514,6 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            // 大小未知时算不出比例，不报
             Action<DownloadProgress> forward = progress == null && detailedProgress == null
                 ? (Action<DownloadProgress>)null
                 : p =>
@@ -556,7 +557,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 有暂停门时按调用建一份带 Checkpoint 的选项；没有就共用构造时的默认选项
         private DownloadOptions OptionsFor(Action checkpoint)
         {
             if (checkpoint == null)
@@ -587,6 +587,39 @@ namespace MoonLauncher.Core.Content
             catch
             {
             }
+        }
+
+        private string ResolveTargetMcVersion(string versionId)
+        {
+            List<InstalledVersion> installed = _repo.ListInstalled();
+            for (int i = 0; i < installed.Count; i++)
+            {
+                if (string.Equals(installed[i].Id, versionId, StringComparison.Ordinal))
+                {
+                    return installed[i].McVersion ?? versionId;
+                }
+            }
+
+            return null;
+        }
+
+        private VersionLoader ResolveTargetLoader(string versionId, VersionLoader fallback)
+        {
+            if (fallback != VersionLoader.Vanilla)
+            {
+                return fallback;
+            }
+
+            List<InstalledVersion> installed = _repo.ListInstalled();
+            for (int i = 0; i < installed.Count; i++)
+            {
+                if (string.Equals(installed[i].Id, versionId, StringComparison.Ordinal))
+                {
+                    return installed[i].Loader;
+                }
+            }
+
+            return fallback;
         }
 
         private string GetTargetDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDir)
@@ -623,7 +656,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 合法存档目录：游戏根 saves 下，或版本隔离时 versions/<id>/saves 下
         private bool IsInsideSaves(string fullWorldDir)
         {
             string trimmed = fullWorldDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -649,8 +681,6 @@ namespace MoonLauncher.Core.Content
                 || root.StartsWith(versionsDir + Path.AltDirectorySeparatorChar, Platform.PlatformInfo.PathComparison);
         }
 
-        // 同 mod 旧版本（含 .disabled）留在目录里会 duplicate mod 崩溃；优先按 jar 元数据的
-        // mod id 匹配，元数据读不出时退化为文件名主干（去版本号尾巴）比较
         private static void RemoveSupersededMods(string targetDir, string newFilePath, string newFileName)
         {
             string newId = TryReadModId(newFilePath);
@@ -703,7 +733,6 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 文件名主干启发式：反复去掉尾部的版本号段（数字或 v+数字开头）与加载器名段
         internal static string StemOf(string fileName)
         {
             string stem = Path.GetFileNameWithoutExtension(fileName);

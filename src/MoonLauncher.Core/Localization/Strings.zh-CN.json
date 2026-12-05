@@ -447,7 +447,8 @@
       "invalid": "不是有效的数据包：zip 根目录下缺少 pack.mcmeta"
     },
     "mod": {
-      "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod"
+      "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod",
+      "incompatible": "该文件与当前目标实例的游戏版本或加载器不兼容"
     },
     "ui": {
       "allLoaders": "全部",

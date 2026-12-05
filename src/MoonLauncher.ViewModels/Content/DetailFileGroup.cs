@@ -64,16 +64,21 @@ namespace MoonLauncher.ViewModels.Content
                     continue;
                 }
 
-                string version = file.GameVersions.Count > 0 ? file.GameVersions[0] : string.Empty;
-                DetailFileGroup group;
-                if (!byVersion.TryGetValue(version, out group))
+                if (file.GameVersions.Count == 0)
                 {
-                    group = new DetailFileGroup(version);
-                    byVersion.Add(version, group);
-                    groups.Add(group);
+                    AddToGroup(byVersion, groups, string.Empty, file);
+                    continue;
                 }
 
-                group.Items.Add(new DetailFileRow(file));
+                var addedVersions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int v = 0; v < file.GameVersions.Count; v++)
+                {
+                    string version = file.GameVersions[v] ?? string.Empty;
+                    if (addedVersions.Add(version))
+                    {
+                        AddToGroup(byVersion, groups, version, file);
+                    }
+                }
             }
 
             for (int i = 0; i < groups.Count; i++)
@@ -108,6 +113,23 @@ namespace MoonLauncher.ViewModels.Content
         private void Toggle()
         {
             IsExpanded = !IsExpanded;
+        }
+
+        private static void AddToGroup(
+            Dictionary<string, DetailFileGroup> byVersion,
+            List<DetailFileGroup> groups,
+            string version,
+            ProjectFileEntry file)
+        {
+            DetailFileGroup group;
+            if (!byVersion.TryGetValue(version, out group))
+            {
+                group = new DetailFileGroup(version);
+                byVersion.Add(version, group);
+                groups.Add(group);
+            }
+
+            group.Items.Add(new DetailFileRow(file));
         }
 
         private static int CompareRows(DetailFileRow left, DetailFileRow right)

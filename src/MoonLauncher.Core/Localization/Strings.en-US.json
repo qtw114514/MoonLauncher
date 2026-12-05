@@ -447,7 +447,8 @@
       "invalid": "Not a valid data pack: pack.mcmeta is missing at the zip root"
     },
     "mod": {
-      "duplicate": "A file named {0} already exists. Resolve the duplicate mod first"
+      "duplicate": "A file named {0} already exists. Resolve the duplicate mod first",
+      "incompatible": "This file is incompatible with the target instance's Minecraft version or mod loader"
     },
     "ui": {
       "allLoaders": "All",

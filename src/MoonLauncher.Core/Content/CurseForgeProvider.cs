@@ -10,17 +10,12 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Content
 {
-    // CurseForge Core API v1，文档 https://docs.curseforge.com/rest-api/
-    // 启动器不内置 API Key：设置键 content.curseforgeApiKey
-    // 没填 Key 或官方源请求失败时按 mirrors.mcim 开关回退 MCIM 镜像（镜像不需要 x-api-key）
     public sealed class CurseForgeProvider : IContentProvider
     {
         public const string ApiBase = "https://api.curseforge.com/v1";
 
-        // MCIM 按 /<源>/<原 API 路径> 镜像 CurseForge
         public const string MirrorBase = "https://mod.mcimirror.top/curseforge/v1";
 
-        // CurseForge 的 Minecraft 游戏 id
         public const int GameId = 432;
 
         private const int SearchPageSize = 50;
@@ -112,7 +107,13 @@ namespace MoonLauncher.Core.Content
             {
                 for (int i = 0; i < list.Count; i++)
                 {
-                    hits.Add(ParseMod(list.Get(i)));
+                    JNode mod = list.Get(i);
+                    if (loader == VersionLoader.OptiFine && !MatchesOptiFineMod(mod))
+                    {
+                        continue;
+                    }
+
+                    hits.Add(ParseMod(mod));
                 }
             }
 
@@ -137,7 +138,6 @@ namespace MoonLauncher.Core.Content
             var details = new ProjectDetails();
             FillDetails(details, json["data"]);
 
-            // 完整介绍是单独的接口；拿不到就只留 summary，不影响详情页其余部分
             try
             {
                 JNode description = await GetJsonWithFallbackAsync("/mods/" + escaped + "/description", cancellationToken).ConfigureAwait(false);
@@ -154,7 +154,8 @@ namespace MoonLauncher.Core.Content
             return details;
         }
 
-        // mcVersion 为空返回第一页（最多 FilesPageSize 个）
+        private const int MaxFilePages = 10;
+
         public Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, CancellationToken cancellationToken)
         {
             return ListFilesAsync(projectId, mcVersion, VersionLoader.Vanilla, cancellationToken);
@@ -168,31 +169,153 @@ namespace MoonLauncher.Core.Content
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            string path = "/mods/" + Uri.EscapeDataString(projectId) + "/files?pageSize=" + FilesPageSize;
+            string basePath = "/mods/" + Uri.EscapeDataString(projectId) + "/files?pageSize=" + FilesPageSize;
             if (!string.IsNullOrWhiteSpace(mcVersion))
             {
-                path += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
+                basePath += "&gameVersion=" + Uri.EscapeDataString(mcVersion.Trim());
             }
 
             int loaderType = ModLoaderType(loader);
             if (loaderType > 0)
             {
-                path += "&modLoaderType=" + loaderType;
+                basePath += "&modLoaderType=" + loaderType;
             }
 
-            JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
-            JNode list = json == null ? null : json["data"];
-            // 镜像降级会返回空 body 或错误结构（无 data 数组）；这与「真的没有文件」必须区分，
-            // 否则调用方会把源故障报成「没有找到适配文件」
-            if (list == null || list.Type != JNodeType.Array)
+            var all = new List<ProjectFileEntry>();
+            int index = 0;
+            for (int page = 0; page < MaxFilePages; page++)
             {
-                throw new InvalidOperationException(L.Content.SourceDisabled);
+                cancellationToken.ThrowIfCancellationRequested();
+                string path = index == 0 ? basePath : basePath + "&index=" + index;
+                JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
+                JNode list = json == null ? null : json["data"];
+                if (list == null || list.Type != JNodeType.Array)
+                {
+                    if (page == 0)
+                    {
+                        throw new InvalidOperationException(L.Content.SourceDisabled);
+                    }
+
+                    break;
+                }
+
+                List<ProjectFileEntry> batch = ParseFileList(json);
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    if (loader == VersionLoader.OptiFine && !MatchesOptiFineFile(batch[i]))
+                    {
+                        continue;
+                    }
+
+                    all.Add(batch[i]);
+                }
+
+                JNode pagination = json["pagination"];
+                if (pagination == null || pagination.Type != JNodeType.Object)
+                {
+                    break;
+                }
+
+                int resultCount = JsonFields.Int(pagination, "resultCount", batch.Count);
+                int totalCount = JsonFields.Int(pagination, "totalCount", 0);
+                if (resultCount <= 0 || index + resultCount >= totalCount)
+                {
+                    break;
+                }
+
+                index += resultCount;
             }
 
-            return ParseFileList(json);
+            return all;
         }
 
-        // 整合包导入用：由 fileId 查文件信息。curseforge 整合包清单只给 fileID，下载地址要再查这个接口
+        private static bool MatchesOptiFineMod(JNode mod)
+        {
+            if (mod == null || mod.Type != JNodeType.Object)
+            {
+                return false;
+            }
+
+            string name = JsonFields.String(mod, "name") ?? string.Empty;
+            string summary = JsonFields.String(mod, "summary") ?? string.Empty;
+            if (name.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0
+                || summary.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            JNode categories = mod["categories"];
+            if (categories != null && categories.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < categories.Count; i++)
+                {
+                    string slug = JsonFields.String(categories.Get(i), "slug") ?? string.Empty;
+                    string catName = JsonFields.String(categories.Get(i), "name") ?? string.Empty;
+                    if (slug.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0
+                        || catName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            JNode files = mod["latestFiles"];
+            if (files != null && files.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < files.Count; i++)
+                {
+                    JNode file = files.Get(i);
+                    string fileName = JsonFields.String(file, "fileName") ?? string.Empty;
+                    if (fileName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+
+                    JNode gvs = file == null ? null : file["gameVersions"];
+                    if (gvs != null && gvs.Type == JNodeType.Array)
+                    {
+                        for (int j = 0; j < gvs.Count; j++)
+                        {
+                            string gv = gvs.Get(j) == null ? null : gvs.Get(j).AsString();
+                            if (gv != null && gv.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool MatchesOptiFineFile(ProjectFileEntry entry)
+        {
+            if (entry == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < entry.Loaders.Count; i++)
+            {
+                if (string.Equals(entry.Loaders[i], "optifine", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            for (int i = 0; i < entry.GameVersions.Count; i++)
+            {
+                if (entry.GameVersions[i] != null && entry.GameVersions[i].IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return (entry.FileName != null && entry.FileName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                || (entry.DisplayName != null && entry.DisplayName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
         public async Task<Dictionary<string, ProjectFileEntry>> GetFilesByIdsAsync(IEnumerable<string> fileIds, CancellationToken cancellationToken)
         {
             var ids = JNode.CreateArray();
@@ -259,7 +382,6 @@ namespace MoonLauncher.Core.Content
             return map;
         }
 
-        // CurseForge 的 id 字段是 JSON 数字，统一转成不变区配的字符串
         internal static string IdOf(JNode node, string key)
         {
             if (node == null || node.Type != JNodeType.Object)
@@ -283,7 +405,6 @@ namespace MoonLauncher.Core.Content
                 : null;
         }
 
-        // CF sortField：1 Featured、2 Popularity、3 LastUpdated、6 TotalDownloads、7 CreationDate
         internal static int SortField(string sort)
         {
             switch (sort)
@@ -538,8 +659,6 @@ namespace MoonLauncher.Core.Content
                 PublishTime = ParseFileTime(file["fileDate"]),
             };
 
-            // 作者关闭第三方分发时 downloadUrl 为 null，按 forgecdn 路径规则拼 CDN 地址；
-            // mediafilez 与 edge 同路径，实测更快，作备用候选
             if (string.IsNullOrEmpty(entry.Url))
             {
                 long numericId = ParseLong(id);
@@ -564,7 +683,6 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            // gameVersions 同时携带 MC 版本和加载器名字
             JNode versions = file["gameVersions"];
             if (versions != null && versions.Type == JNodeType.Array)
             {
@@ -616,7 +734,6 @@ namespace MoonLauncher.Core.Content
             return value == DateTime.MinValue ? (DateTimeOffset?)null : new DateTimeOffset(value);
         }
 
-        // dateCreated/dateModified 可能是 epoch 秒（数字）或 ISO 8601 字符串，两种都收
         private static DateTime ParseTime(JNode node)
         {
             if (node == null)

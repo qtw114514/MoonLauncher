@@ -147,6 +147,32 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task RejectsIncompatibleModVersionOrLoaderBeforeDownload()
+        {
+            ContentTestFiles.WriteVersion(_repo, "1.20.1-fabric", ",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\"}]");
+            byte[] bytes = Encoding.UTF8.GetBytes("mod");
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/wrong.jar"] = bytes;
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null);
+
+            ProjectFileEntry wrongLoader = Entry("wrong.jar", bytes, null);
+            wrongLoader.GameVersions.Add("1.20.1");
+            wrongLoader.Loaders.Add("forge");
+            InvalidOperationException loaderEx = await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                wrongLoader, ContentProjectType.Mod, "1.20.1-fabric", VersionLoader.Fabric, null, null, CancellationToken.None));
+            Assert.Equal(MoonLauncher.Core.Localization.L.Content.Mod.Incompatible, loaderEx.Message);
+            Assert.Empty(fake.RequestedUrls);
+
+            ProjectFileEntry wrongMc = Entry("wrong.jar", bytes, null);
+            wrongMc.GameVersions.Add("1.19.4");
+            wrongMc.Loaders.Add("fabric");
+            InvalidOperationException mcEx = await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                wrongMc, ContentProjectType.Mod, "1.20.1-fabric", VersionLoader.Fabric, null, null, CancellationToken.None));
+            Assert.Equal(MoonLauncher.Core.Localization.L.Content.Mod.Incompatible, mcEx.Message);
+            Assert.Empty(fake.RequestedUrls);
+        }
+
+        [Fact]
         public async Task ConflictKeepsExistingFile()
         {
             string mods = Path.Combine(_repo.GameDir, "mods");
@@ -381,7 +407,6 @@ namespace MoonLauncher.Tests.Content
         [Fact]
         public async Task ModpackImportFailureDeletesCreatedInstance()
         {
-            // 包内文件不在 Blobs 里，导入阶段必然失败
             byte[] packBytes = FabricPackZip(Encoding.UTF8.GetBytes("pack mod"));
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
@@ -426,7 +451,6 @@ namespace MoonLauncher.Tests.Content
                 ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, new SyncProgress(values),
                 CancellationToken.None, null, true);
 
-            // 装游戏阶段 0.1–0.7（假安装器报 0.5 到 0.4），导入阶段起点 0.7，收尾 1.0
             Assert.Contains(values, v => Math.Abs(v - 0.4) < 1e-9);
             Assert.Contains(values, v => Math.Abs(v - 0.7) < 1e-9);
             Assert.Equal(1.0, values[values.Count - 1]);
