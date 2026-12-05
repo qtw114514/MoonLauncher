@@ -26,7 +26,6 @@ namespace MoonLauncher.Core.Accounts
 
         public string UserName { get; set; }
 
-        // null 或空值沿用 UUID 奇偶默认皮肤；有效值为 SkinService.Steve / Alex
         public string Skin { get; set; }
 
         public IGameSession ToSession()
@@ -34,7 +33,6 @@ namespace MoonLauncher.Core.Accounts
             return new OfflineGameSession(UserName);
         }
 
-        // 与服务端 offline 模式保持一致的命名约束；UUID 复用 OfflineGameSession 的算法
         public static bool IsValidName(string userName)
         {
             if (string.IsNullOrEmpty(userName) || userName.Length > 16)
@@ -42,9 +40,14 @@ namespace MoonLauncher.Core.Accounts
                 return false;
             }
 
-            foreach (char c in userName)
+            for (int i = 0; i < userName.Length; i++)
             {
-                if (char.IsWhiteSpace(c))
+                char c = userName[i];
+                bool valid = (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || c == '_';
+                if (!valid)
                 {
                     return false;
                 }

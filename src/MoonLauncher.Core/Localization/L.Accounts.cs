@@ -66,6 +66,16 @@ namespace MoonLauncher.Core.Localization
                     get { return Localizer.Get(_culture, "accounts.microsoft.noXboxProfile"); }
                 }
 
+                public static string RegionUnavailable
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.regionUnavailable"); }
+                }
+
+                public static string AdultVerification
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.adultVerification"); }
+                }
+
                 public static string ChildAccount
                 {
                     get { return Localizer.Get(_culture, "accounts.microsoft.childAccount"); }

@@ -147,7 +147,7 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
-        public async Task XstsErrorChildAccountMapsMessage()
+        public async Task XstsErrorRegionUnavailableMapsMessage()
         {
             var http = HttpThroughXbl();
             http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916235}"));
@@ -155,7 +155,61 @@ namespace MoonLauncher.Tests.Accounts
             AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
                 () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
 
+            Assert.Equal(L.Accounts.Microsoft.RegionUnavailable, ex.Message);
+        }
+
+        [Theory]
+        [InlineData(2148916236)]
+        [InlineData(2148916237)]
+        public async Task XstsErrorAdultVerificationMapsMessage(long code)
+        {
+            var http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":" + code + "}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
+            Assert.Equal(L.Accounts.Microsoft.AdultVerification, ex.Message);
+        }
+
+        [Fact]
+        public async Task XstsErrorChildAccountMapsMessage()
+        {
+            var http = HttpThroughXbl();
+            http.Enqueue(MicrosoftAuth.XstsUrl, new HttpStatusException(401, MicrosoftAuth.XstsUrl, "{\"XErr\":2148916238}"));
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, CancellationToken.None));
+
             Assert.Equal(L.Accounts.Microsoft.ChildAccount, ex.Message);
+        }
+
+        [Fact]
+        public async Task ProfileHttp404MapsToNotOwnedWhileServerErrorMapsToRequestFailed()
+        {
+            var http404 = HttpThroughXsts();
+            http404.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http404.Enqueue(MicrosoftAuth.ProfileUrl, new HttpStatusException(404, MicrosoftAuth.ProfileUrl, "{}"));
+            AccountAuthException notOwned = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http404).CompleteAsync(NewCode(), null, CancellationToken.None));
+            Assert.Equal(L.Accounts.Microsoft.NotOwned, notOwned.Message);
+
+            var http401 = HttpThroughXsts();
+            http401.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http401.Enqueue(MicrosoftAuth.ProfileUrl, new HttpStatusException(401, MicrosoftAuth.ProfileUrl, "{}"));
+            AccountAuthException relogin = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http401).CompleteAsync(NewCode(), null, CancellationToken.None));
+            Assert.True(relogin.NeedsRelogin);
+            Assert.Equal(L.Accounts.Microsoft.Relogin, relogin.Message);
+
+            var http500 = HttpThroughXsts();
+            http500.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http500.Enqueue(MicrosoftAuth.ProfileUrl, new HttpStatusException(500, MicrosoftAuth.ProfileUrl, "{}"));
+            AccountAuthException serviceError = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http500).CompleteAsync(NewCode(), null, CancellationToken.None));
+            Assert.False(serviceError.NeedsRelogin);
+            Assert.NotEqual(L.Accounts.Microsoft.NotOwned, serviceError.Message);
+            Assert.Contains("500", serviceError.Message);
         }
 
         [Fact]

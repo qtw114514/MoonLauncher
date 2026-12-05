@@ -270,6 +270,8 @@
       "badResponse": "Microsoft services returned an unrecognized response",
       "notOwned": "This account does not own Minecraft: Java Edition, or has no game profile yet",
       "noXboxProfile": "This Microsoft account has no Xbox profile. Create one at xbox.com first",
+      "regionUnavailable": "Xbox Live is not available in this account's country or region",
+      "adultVerification": "This account requires adult identity verification before signing in to Xbox Live",
       "childAccount": "This is a child account. A parent must add it to a Microsoft family group before it can sign in",
       "xstsRejected": "Xbox Live rejected the authorization ({0})",
       "requestFailed": "Microsoft sign-in request failed: {0}"
@@ -284,7 +286,7 @@
       "authlibFailed": "Failed to download the third-party sign-in component (authlib-injector): {0}"
     },
     "offline": {
-      "invalidName": "The name must not be empty, must not contain whitespace, and must be at most 16 characters"
+      "invalidName": "Usernames may only contain letters, digits, and underscores (1–16 characters)"
     },
     "store": {
       "saveFailed": "Failed to save accounts. Your changes may not persist",

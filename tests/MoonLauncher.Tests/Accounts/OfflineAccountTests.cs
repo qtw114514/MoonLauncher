@@ -26,6 +26,9 @@ namespace MoonLauncher.Tests.Accounts
         [InlineData("   ")]
         [InlineData("name with space")]
         [InlineData("0123456789abcdefg")]
+        [InlineData("玩家")]
+        [InlineData("Steve!")]
+        [InlineData("Steve-1")]
         public void InvalidNamesRejected(string name)
         {
             Assert.Throws<ArgumentException>(() => new OfflineAccount(name));
@@ -34,9 +37,9 @@ namespace MoonLauncher.Tests.Accounts
         [Fact]
         public void BoundaryNameAccepted()
         {
-            var account = new OfflineAccount("0123456789abcdef");
+            var account = new OfflineAccount("Player_012345678");
 
-            Assert.Equal("0123456789abcdef", account.UserName);
+            Assert.Equal("Player_012345678", account.UserName);
             Assert.Equal(AccountKind.Offline, account.Kind);
         }
     }

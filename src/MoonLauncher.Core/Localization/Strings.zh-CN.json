@@ -270,6 +270,8 @@
       "badResponse": "微软服务返回了无法识别的结果",
       "notOwned": "该账号没有购买 Minecraft Java 版，或还没有创建游戏角色",
       "noXboxProfile": "该微软账号没有 Xbox 档案，请先到 xbox.com 创建",
+      "regionUnavailable": "当前账号所在地区暂不支持 Xbox Live 服务",
+      "adultVerification": "该账号需要完成成人身份验证后才能登录 Xbox Live",
       "childAccount": "这是未成年人账号，需要家长把它加入 Microsoft 家庭组后才能登录",
       "xstsRejected": "Xbox Live 拒绝了授权（{0}）",
       "requestFailed": "微软登录请求失败：{0}"
@@ -284,7 +286,7 @@
       "authlibFailed": "外置登录组件（authlib-injector）下载失败：{0}"
     },
     "offline": {
-      "invalidName": "名字不能为空、不能包含空格且不能超过 16 个字符"
+      "invalidName": "用户名只能包含英文字母、数字和下划线，长度 1–16 个字符"
     },
     "store": {
       "saveFailed": "账户保存失败，本次更改可能不会保留",

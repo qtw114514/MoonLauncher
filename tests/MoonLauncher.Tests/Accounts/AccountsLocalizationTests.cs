@@ -19,6 +19,8 @@ namespace MoonLauncher.Tests.Accounts
             "accounts.microsoft.badResponse",
             "accounts.microsoft.notOwned",
             "accounts.microsoft.noXboxProfile",
+            "accounts.microsoft.regionUnavailable",
+            "accounts.microsoft.adultVerification",
             "accounts.microsoft.childAccount",
             "accounts.microsoft.xstsRejected",
             "accounts.microsoft.requestFailed",
@@ -27,9 +29,11 @@ namespace MoonLauncher.Tests.Accounts
             "accounts.yggdrasil.loginFailed",
             "accounts.yggdrasil.loginFailedUnexpected",
             "accounts.yggdrasil.relogin",
+            "accounts.yggdrasil.httpsRequired",
             "accounts.offline.invalidName",
             "accounts.store.saveFailed",
             "accounts.store.loadFailed",
+            "accounts.store.backupNotice",
         };
 
         private readonly Localizer _localizer = new Localizer();

@@ -9,8 +9,6 @@ using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Accounts
 {
-    // 微软正版登录：OAuth2 设备代码流程（consumers 租户）、XBL、XSTS、Minecraft 服务
-    // 认证请求不走镜像；令牌只进账户对象，不进日志。
     public sealed class MicrosoftAuth
     {
         public const string DeviceCodeUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
@@ -38,7 +36,6 @@ namespace MoonLauncher.Core.Accounts
             _http = http;
         }
 
-        // clientId 为空抛 AccountAuthException（引导文案见词条），不发起请求
         public async Task<DeviceCode> BeginAsync(string clientId, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(clientId))
@@ -73,7 +70,6 @@ namespace MoonLauncher.Core.Accounts
             return code;
         }
 
-        // 轮询直到用户授权 / 拒绝 / 过期；每步进度经 status 上报（词条）
         public async Task<MicrosoftAccount> CompleteAsync(DeviceCode code, IProgress<string> status, CancellationToken cancellationToken)
         {
             if (code == null)
@@ -137,7 +133,6 @@ namespace MoonLauncher.Core.Accounts
             return await FinishLogin(token, code.ClientId, status, cancellationToken).ConfigureAwait(false);
         }
 
-        // 用 refresh_token 重新走完整条链；整条链成功才写回 account（needsRelogin=true 时需重新登录）
         public async Task RefreshAsync(MicrosoftAccount account, string clientId, CancellationToken cancellationToken)
         {
             if (account == null)
@@ -184,7 +179,6 @@ namespace MoonLauncher.Core.Accounts
                 throw new AccountAuthException(string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
             }
 
-            // 先写在临时对象上，XBL/XSTS/Minecraft 任何一步失败都不留下半新半旧的状态
             var next = new MicrosoftAccount
             {
                 Id = account.Id,
@@ -221,7 +215,6 @@ namespace MoonLauncher.Core.Accounts
             return account;
         }
 
-        // 依次执行 XBL、XSTS、Minecraft 登录、所有权检查、档案；失败抛 AccountAuthException
         private async Task FillAccount(MicrosoftAccount account, string microsoftAccess, IProgress<string> status, CancellationToken cancellationToken)
         {
             if (status != null)
@@ -318,9 +311,18 @@ namespace MoonLauncher.Core.Accounts
             {
                 profile = await _http.GetJsonAsync(ProfileUrl, BearerHeaders(mcToken), cancellationToken).ConfigureAwait(false);
             }
-            catch (HttpStatusException ex)
+            catch (HttpStatusException ex) when (ex.Status == 404)
             {
                 throw new AccountAuthException(L.Accounts.Microsoft.NotOwned, false, ex);
+            }
+            catch (HttpStatusException ex) when (ex.Status == 401 || ex.Status == 403)
+            {
+                throw new AccountAuthException(L.Accounts.Microsoft.Relogin, true, ex);
+            }
+            catch (HttpStatusException ex)
+            {
+                throw new AccountAuthException(
+                    string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
             }
             catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
             {
@@ -340,7 +342,6 @@ namespace MoonLauncher.Core.Accounts
             account.ExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, lifetime));
         }
 
-        // XErr 码来源：Xbox Live 公开错误码
         private static AccountAuthException MapXstsError(HttpStatusException ex)
         {
             long xerr = 0;
@@ -356,6 +357,11 @@ namespace MoonLauncher.Core.Accounts
                 case 2148916233:
                     return new AccountAuthException(L.Accounts.Microsoft.NoXboxProfile, false, ex);
                 case 2148916235:
+                    return new AccountAuthException(L.Accounts.Microsoft.RegionUnavailable, false, ex);
+                case 2148916236:
+                case 2148916237:
+                    return new AccountAuthException(L.Accounts.Microsoft.AdultVerification, false, ex);
+                case 2148916238:
                     return new AccountAuthException(L.Accounts.Microsoft.ChildAccount, false, ex);
                 default:
                     string detail = xerr != 0 ? "XErr " + xerr.ToString() : "HTTP " + ex.Status;
