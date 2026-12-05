@@ -215,6 +215,7 @@
       "stageNatives": "Extracting native libraries",
       "stageAssetIndex": "Downloading asset index",
       "stageAssets": "Downloading game assets",
+      "stageWaitingNetwork": "Network disconnected, waiting to reconnect...",
       "versionNotFound": "This version was not found in the official version list",
       "versionJsonMissing": "Version description file is missing",
       "parentVersionMissing": "The vanilla version required by this version is not installed",

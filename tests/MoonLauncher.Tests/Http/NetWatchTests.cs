@@ -132,5 +132,42 @@ namespace MoonLauncher.Tests.Http
                     NetWatch.WaitOnlineAsync(cts.Token));
             }
         }
+
+        [Fact]
+        public async Task WaitOnlineTimesOutWhenProbesKeepFailing()
+        {
+            NetWatch.ProbeAsync = (url, ct) => Task.FromResult(false);
+            await Assert.ThrowsAsync<TimeoutException>(() =>
+                NetWatch.WaitOnlineAsync(null, TimeSpan.FromMilliseconds(150), CancellationToken.None));
+        }
+
+        [Fact]
+        public void ProbeHandlerRespectsProxySettings()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-netwatch-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var directSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(dir, "direct.json"));
+                directSettings.Set("network.proxy", "direct");
+                using (var directHandler = NetWatch.CreateProbeHandler(directSettings))
+                {
+                    Assert.False(directHandler.UseProxy);
+                }
+
+                var customSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(dir, "custom.json"));
+                customSettings.Set("network.proxy", "http://127.0.0.1:7890");
+                using (var customHandler = NetWatch.CreateProbeHandler(customSettings))
+                {
+                    Assert.True(customHandler.UseProxy);
+                    Assert.NotNull(customHandler.Proxy);
+                    Assert.Equal("http://127.0.0.1:7890/", customHandler.Proxy.GetProxy(new Uri("https://www.microsoft.com")).ToString());
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

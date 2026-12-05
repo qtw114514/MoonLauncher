@@ -14,7 +14,6 @@ namespace MoonLauncher.Core.Http
             UseMirror = true;
         }
 
-        // 主地址在前，备用地址在后
         public IList<string> Urls { get; private set; }
 
         public string LocalPath { get; set; }
@@ -23,7 +22,6 @@ namespace MoonLauncher.Core.Http
 
         public string Sha512 { get; set; }
 
-        // -1 表示未知
         public long Size { get; set; }
 
         public bool UseMirror { get; set; }
@@ -53,7 +51,8 @@ namespace MoonLauncher.Core.Http
                     return false;
                 }
 
-                if (quick)
+                bool hasHash = !string.IsNullOrEmpty(Sha1) || !string.IsNullOrEmpty(Sha512);
+                if (quick && !hasHash)
                 {
                     return true;
                 }

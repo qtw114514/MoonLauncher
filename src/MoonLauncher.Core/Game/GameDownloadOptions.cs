@@ -4,7 +4,6 @@ using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Game
 {
-    // 游戏域下载的统一接线：镜像展开、断网等待恢复、限速（download.speedLimitKbps）
     internal static class GameDownloadOptions
     {
         internal static DownloadOptions Create(SettingsStore settings)
@@ -12,14 +11,13 @@ namespace MoonLauncher.Core.Game
             return Create(settings, "download.gameSource");
         }
 
-        // sourceModeKey 决定镜像展开读哪个来源模式：游戏 download.gameSource，资源 download.modSource
         internal static DownloadOptions Create(SettingsStore settings, string sourceModeKey)
         {
             var rules = new MirrorRules(settings);
             return new DownloadOptions
             {
                 CandidateExpander = url => rules.Expand(url, ReadSourceMode(settings, sourceModeKey)),
-                OfflineWait = NetWatch.WaitOnlineAsync,
+                OfflineWait = NetWatch.CreateOfflineWait(settings),
                 SpeedLimitBytesPerSecond = settings == null
                     ? (Func<int>)null
                     : () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024,

@@ -733,6 +733,63 @@ namespace MoonLauncher.Tests.Http
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
+        [Fact]
+        public async Task SameLengthWrongHashFileIsRedownloadedInBatchRun()
+        {
+            byte[] expected = RandomBytes(512, 99);
+            byte[] corrupt = RandomBytes(512, 100);
+            Assert.Equal(expected.Length, corrupt.Length);
+
+            string dest = Path.Combine(_dir, "corrupt-same-size.bin");
+            File.WriteAllBytes(dest, corrupt);
+
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route route = fake.Add("https://good.example/f", expected);
+            DownloadItem item = Item(dest, "https://good.example/f", expected);
+            Assert.False(item.IsValid(true));
+
+            var downloader = new Downloader(fake, null);
+            await downloader.RunAsync(new[] { item }, null, CancellationToken.None);
+
+            Assert.Equal(1, route.Requests);
+            Assert.Equal(expected, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
+        public async Task OfflineWaitTimeoutFallsBackToNextSourceAndNotifiesState()
+        {
+            byte[] content = RandomBytes(256, 77);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route bad = fake.Add("https://dead.example/f", content);
+            bad.Errors.Enqueue(new TimeoutException());
+            FakeRangeHttp.Route good = fake.Add("https://good.example/f", content);
+
+            var states = new List<bool>();
+            var options = new DownloadOptions
+            {
+                OfflineWait = (error, ct) => Task.FromException(new TimeoutException("probe timeout")),
+                OnOfflineWaitChanged = waiting => states.Add(waiting),
+            };
+
+            string dest = Path.Combine(_dir, "fallback.bin");
+            var item = new DownloadItem
+            {
+                LocalPath = dest,
+                Sha1 = MoonLauncher.Core.Game.FileHash.Sha1Hex(content),
+                Size = content.Length,
+            };
+            item.Urls.Add("https://dead.example/f");
+            item.Urls.Add("https://good.example/f");
+
+            var downloader = new Downloader(fake, null);
+            string used = await downloader.DownloadFileAsync(item, options, CancellationToken.None);
+
+            Assert.Equal("https://good.example/f", used);
+            Assert.Equal(1, good.Requests);
+            Assert.Equal(new[] { true, false }, states);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
         private sealed class BlockingStream : Stream
         {
             private readonly byte[] _data;

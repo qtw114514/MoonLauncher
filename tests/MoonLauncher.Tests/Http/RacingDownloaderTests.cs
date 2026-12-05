@@ -161,6 +161,49 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task StalledResponseBodyFallsBackToNextCandidate()
+        {
+            byte[] goodBytes = { 10, 20, 30, 40 };
+            var downloader = new RacingDownloader((url, ct) =>
+            {
+                if (url == "stalled")
+                {
+                    return Task.FromResult<Stream>(new HangingBodyStream());
+                }
+
+                return Task.FromResult<Stream>(new MemoryStream(goodBytes));
+            })
+            {
+                StallTimeout = TimeSpan.FromMilliseconds(150),
+            };
+
+            string dest = Path.Combine(_dir, "manifest.json");
+            await downloader.DownloadAsync(new[] { "stalled", "healthy" }, dest, null, CancellationToken.None);
+
+            Assert.Equal(goodBytes, File.ReadAllBytes(dest));
+        }
+
+        private sealed class HangingBodyStream : Stream
+        {
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { throw new NotSupportedException(); } }
+            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override int Read(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+
+            public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                await Task.Delay(30000, cancellationToken).ConfigureAwait(false);
+                return 0;
+            }
+        }
+
+        [Fact]
         public async Task EmptySourceListIsRejected()
         {
             var downloader = new RacingDownloader((url, ct) => Task.FromResult<Stream>(new MemoryStream()));

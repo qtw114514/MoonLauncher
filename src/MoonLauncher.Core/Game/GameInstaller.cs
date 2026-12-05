@@ -270,19 +270,21 @@ namespace MoonLauncher.Core.Game
                 items.Add(item);
             }
 
-            // 逐文件计数进度换成字节进度：RunAsync 不回报单文件完成，字节比例单调不倒退
+            double lastRatio = from;
             Action<DownloadProgress> onProgress = p =>
             {
                 double ratio = p.TotalBytes > 0
                     ? from + (to - from) * Math.Min(1.0, (double)p.ReceivedBytes / p.TotalBytes)
                     : from;
+                lastRatio = ratio;
                 Report(progress, stage, ratio, 0, files.Count, p);
             };
+            DownloadOptions stagedOptions = WithOfflineStage(options, progress, stage, () => lastRatio, files.Count);
             Downloader downloader = _downloader.CreateIsolated();
             downloader.ProgressChanged += onProgress;
             try
             {
-                await downloader.RunAsync(items, options, cancellationToken).ConfigureAwait(false);
+                await downloader.RunAsync(items, stagedOptions, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -387,7 +389,6 @@ namespace MoonLauncher.Core.Game
             throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
-        // IsValid(false) 与旧跳过语义等价：无 sha 且 size<0 时按「存在即有效」，安装器落盘文件不重复下载
         private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double from, double to, DownloadOptions options, CancellationToken cancellationToken)
         {
             DownloadItem item = GameDownloadOptions.ToItem(file);
@@ -402,18 +403,21 @@ namespace MoonLauncher.Core.Game
                 throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(file.LocalPath) + ")");
             }
 
+            double lastRatio = from;
             Downloader downloader = _downloader.CreateIsolated();
             Action<DownloadProgress> forward = p =>
             {
                 double ratio = p.TotalBytes > 0
                     ? from + (to - from) * Math.Min(1.0, p.ReceivedBytes / (double)p.TotalBytes)
                     : from;
+                lastRatio = ratio;
                 Report(progress, stage, ratio, 0, 1, p);
             };
+            DownloadOptions stagedOptions = WithOfflineStage(options, progress, stage, () => lastRatio, 1);
             downloader.ProgressChanged += forward;
             try
             {
-                await downloader.DownloadFileAsync(item, options, cancellationToken).ConfigureAwait(false);
+                await downloader.DownloadFileAsync(item, stagedOptions, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -421,6 +425,37 @@ namespace MoonLauncher.Core.Game
             }
 
             Report(progress, stage, to, 1, 1);
+        }
+
+        private static DownloadOptions WithOfflineStage(
+            DownloadOptions options,
+            IProgress<InstallProgress> progress,
+            string activeStage,
+            Func<double> ratioProvider,
+            int totalItems)
+        {
+            if (options == null || progress == null)
+            {
+                return options;
+            }
+
+            Action<bool> existing = options.OnOfflineWaitChanged;
+            return new DownloadOptions
+            {
+                Checkpoint = options.Checkpoint,
+                SpeedLimitBytesPerSecond = options.SpeedLimitBytesPerSecond,
+                CandidateExpander = options.CandidateExpander,
+                OfflineWait = options.OfflineWait,
+                OnOfflineWaitChanged = waiting =>
+                {
+                    if (existing != null)
+                    {
+                        existing(waiting);
+                    }
+
+                    Report(progress, waiting ? L.Game.StageWaitingNetwork : activeStage, ratioProvider(), 0, totalItems);
+                },
+            };
         }
 
         private static void Report(

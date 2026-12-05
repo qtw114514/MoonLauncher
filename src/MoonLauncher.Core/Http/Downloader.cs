@@ -306,9 +306,34 @@ namespace MoonLauncher.Core.Http
                         {
                             if (options != null && options.OfflineWait != null)
                             {
-                                await options.OfflineWait(ex, ct).ConfigureAwait(false);
-                                // 等待恢复不限次数，但恢复后的重试要收敛：探测通而源本身死了
-                                // （DNS 之外的失败形态，如 TLS 被 RST）时，不计数会永远卡在这个候选
+                                bool waitTimedOut = false;
+                                Action<bool> notify = options.OnOfflineWaitChanged;
+                                if (notify != null)
+                                {
+                                    notify(true);
+                                }
+
+                                try
+                                {
+                                    await options.OfflineWait(ex, ct).ConfigureAwait(false);
+                                }
+                                catch (TimeoutException) when (!ct.IsCancellationRequested)
+                                {
+                                    waitTimedOut = true;
+                                }
+                                finally
+                                {
+                                    if (notify != null)
+                                    {
+                                        notify(false);
+                                    }
+                                }
+
+                                if (waitTimedOut)
+                                {
+                                    break;
+                                }
+
                                 attempts++;
                                 if (attempts >= MaxAttemptsPerUrl)
                                 {

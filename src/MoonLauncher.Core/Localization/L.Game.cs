@@ -39,6 +39,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.install.stageAssets"); }
             }
 
+            public static string StageWaitingNetwork
+            {
+                get { return Localizer.Get(_culture, "game.install.stageWaitingNetwork"); }
+            }
+
             public static string VersionNotFound
             {
                 get { return Localizer.Get(_culture, "game.install.versionNotFound"); }

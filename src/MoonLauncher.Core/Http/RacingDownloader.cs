@@ -8,11 +8,10 @@ using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.Core.Http
 {
-    // 多路竞速：前一个源 StaggerMilliseconds 内没开始传输就并发下一个，谁先开流用谁
     public sealed class RacingDownloader
     {
-        // 2.5s 竞速间隔来自产品需求
         public const int StaggerMilliseconds = 2500;
+        public static readonly TimeSpan DefaultStallTimeout = TimeSpan.FromSeconds(10);
 
         public delegate Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken);
 
@@ -33,11 +32,53 @@ namespace MoonLauncher.Core.Http
         {
             _openStream = openStream ?? DefaultOpenStream;
             _speedLimit = speedLimitBytesPerSecond;
+            StallTimeout = DefaultStallTimeout;
         }
 
-        public Task DownloadAsync(IList<string> urls, string destinationPath, IProgress<long> progress, CancellationToken cancellationToken)
+        public TimeSpan StallTimeout { get; set; }
+
+        public async Task DownloadAsync(IList<string> urls, string destinationPath, IProgress<long> progress, CancellationToken cancellationToken)
         {
-            return DownloadOnceAsync(urls, destinationPath, progress, cancellationToken);
+            if (urls == null || urls.Count == 0)
+            {
+                throw new ArgumentException("at least one source url is required", "urls");
+            }
+
+            var remaining = new List<string>(urls);
+            Exception lastError = null;
+            while (remaining.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    await DownloadOnceAsync(remaining, destinationPath, progress, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (WinningSourceFailedException ex)
+                {
+                    lastError = ex.InnerException ?? ex;
+                    if (!remaining.Remove(ex.Url) && remaining.Count > 0)
+                    {
+                        remaining.RemoveAt(0);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    break;
+                }
+            }
+
+            if (lastError is IOException)
+            {
+                throw lastError;
+            }
+
+            throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
         public async Task DownloadAsync(IList<string> urls, string destinationPath, string sha1, long size, IProgress<long> progress, CancellationToken cancellationToken)
@@ -67,6 +108,14 @@ namespace MoonLauncher.Core.Http
                 catch (OperationCanceledException)
                 {
                     throw;
+                }
+                catch (WinningSourceFailedException ex)
+                {
+                    lastError = ex.InnerException ?? ex;
+                    if (!remaining.Remove(ex.Url) && remaining.Count > 0)
+                    {
+                        remaining.RemoveAt(0);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -212,10 +261,15 @@ namespace MoonLauncher.Core.Http
                     MoveIntoPlace(tempPath, fullPath);
                     return winnerUrl;
                 }
-                catch
+                catch (OperationCanceledException)
                 {
                     TryDelete(tempPath);
                     throw;
+                }
+                catch (Exception ex)
+                {
+                    TryDelete(tempPath);
+                    throw new WinningSourceFailedException(winnerUrl, ex);
                 }
             }
         }
@@ -285,22 +339,7 @@ namespace MoonLauncher.Core.Http
             {
                 while (true)
                 {
-                    int read;
-                    try
-                    {
-                        read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (IOException)
-                    {
-                        // .NET Framework 的响应流读取不理会取消令牌，取消时表现为 IOException
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            throw new OperationCanceledException(cancellationToken);
-                        }
-
-                        throw;
-                    }
-
+                    int read = await ReadWithStallGuardAsync(source, buffer, cancellationToken).ConfigureAwait(false);
                     if (cancellationToken.IsCancellationRequested)
                     {
                         throw new OperationCanceledException(cancellationToken);
@@ -331,6 +370,39 @@ namespace MoonLauncher.Core.Http
                     }
                 }
             }
+        }
+
+        private async Task<int> ReadWithStallGuardAsync(Stream source, byte[] buffer, CancellationToken cancellationToken)
+        {
+            Task<int> readTask = source.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+            TimeSpan timeout = StallTimeout > TimeSpan.Zero ? StallTimeout : DefaultStallTimeout;
+            Task done = await Task.WhenAny(readTask, Task.Delay(timeout, cancellationToken)).ConfigureAwait(false);
+            if (done != readTask)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var ignored = readTask.ContinueWith(ObserveFault, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                throw new IOException(L.Http.Stalled);
+            }
+
+            try
+            {
+                return await readTask.ConfigureAwait(false);
+            }
+            catch (IOException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+        }
+
+        private sealed class WinningSourceFailedException : Exception
+        {
+            public WinningSourceFailedException(string url, Exception inner)
+                : base(inner == null ? L.Http.AllSourcesFailed : inner.Message, inner)
+            {
+                Url = url;
+            }
+
+            public string Url { get; private set; }
         }
 
         private static void MoveIntoPlace(string tempPath, string fullPath)
