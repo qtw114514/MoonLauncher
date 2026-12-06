@@ -20,6 +20,8 @@ using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
+using MoonLauncher.ViewModels.Ui.Widgets;
+using MoonLauncher.Plugins.L0;
 using MoonLauncher.Wpf.Services;
 using Settings = MoonLauncher.Core.Settings.Settings;
 
@@ -99,6 +101,7 @@ namespace MoonLauncher.Wpf
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
+            var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -115,7 +118,8 @@ namespace MoonLauncher.Wpf
                 installService,
                 avatarService,
                 imageDecoder,
-                taskService);
+                taskService,
+                widgetManager);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
             home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
@@ -186,10 +190,13 @@ namespace MoonLauncher.Wpf
                     dialogs,
                     notifications,
                     shell,
-                    clipboard);
+                    clipboard,
+                    navigation);
                 mainViewModel.AttachMore(more);
                 return more;
             });
+            var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
+            mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
             navigation.NavigateTo(PageKeys.Home);
 
             var window = new MainWindow();

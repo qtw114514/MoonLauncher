@@ -78,6 +78,29 @@
           <StackPanel>
             <Border Classes="st-card-head">
               <StackPanel Spacing="10">
+                <TextBlock Classes="card-head-title" Text="{Binding WidgetsEntryTitle}" />
+                <Border Classes="card-head-rule" />
+              </StackPanel>
+            </Border>
+            <Border Classes="st-card-body">
+              <Border Classes="mr-tool first">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding WidgetsEntryTitle}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding WidgetsEntryDescription}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding WidgetsEntryButtonText}"
+                          Command="{Binding OpenWidgetsCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="st-card">
+          <StackPanel>
+            <Border Classes="st-card-head">
+              <StackPanel Spacing="10">
                 <TextBlock Classes="card-head-title" Text="{Binding AboutSectionTitle}" />
                 <Border Classes="card-head-rule" />
               </StackPanel>

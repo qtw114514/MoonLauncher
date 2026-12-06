@@ -7,6 +7,8 @@
         xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
         xmlns:vms="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
         xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
+        xmlns:vmwidgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
+        xmlns:widgetviews="clr-namespace:MoonLauncher.Wpf.Views.Ui.Widgets"
         xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
         xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
         xmlns:accounts="clr-namespace:MoonLauncher.Wpf.Views.Accounts"
@@ -40,6 +42,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vmmore:MoreViewModel}">
             <more:MoreView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmwidgets:WidgetsViewModel}">
+            <widgetviews:WidgetsView />
         </DataTemplate>
     </Window.Resources>
     <Window.InputBindings>

@@ -72,6 +72,19 @@
                 </Border>
                 <Border Style="{DynamicResource Style.Card}" Padding="16" Margin="0,0,0,16">
                     <StackPanel>
+                        <TextBlock Text="{Binding WidgetsEntryTitle}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding WidgetsEntryTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                <TextBlock Text="{Binding WidgetsEntryDescription}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="{Binding WidgetsEntryButtonText}" Command="{Binding OpenWidgetsCommand}" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{DynamicResource Style.Card}" Padding="16" Margin="0,0,0,16">
+                    <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Border Width="64" Height="64" CornerRadius="16" Background="{DynamicResource Brush.AccentSoft}"
