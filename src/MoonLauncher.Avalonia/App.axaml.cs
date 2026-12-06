@@ -25,6 +25,8 @@ using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
+using MoonLauncher.ViewModels.Ui.Widgets;
+using MoonLauncher.Plugins.L0;
 using Settings = MoonLauncher.Core.Settings.Settings;
 using System;
 using System.Threading;
@@ -220,6 +222,7 @@ namespace MoonLauncher.Avalonia
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             accounts.NotifyRecoveryIfNeeded();
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
+            var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -236,7 +239,8 @@ namespace MoonLauncher.Avalonia
                 installService,
                 avatarService,
                 imageDecoder,
-                taskService);
+                taskService,
+                widgetManager);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
@@ -303,10 +307,14 @@ namespace MoonLauncher.Avalonia
                     dialogs,
                     notifications,
                     shell,
-                    clipboard);
+                    clipboard,
+                    navigation);
                 mainViewModel.AttachMore(more);
                 return more;
             });
+
+            var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
+            mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
 
             var multiplayerBackends = new MultiplayerBackendSelector(
                 account => null,

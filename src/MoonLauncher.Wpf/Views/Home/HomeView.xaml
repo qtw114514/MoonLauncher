@@ -272,6 +272,20 @@
         </Grid>
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
             <StackPanel>
+                <ItemsControl ItemsSource="{Binding PluginWidgets}"
+                              Visibility="{Binding HasPluginWidgets, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{DynamicResource Style.Card}" Margin="0,0,0,16" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <Border Style="{DynamicResource Style.Card}" Margin="0,0,0,16" Padding="16"
                         Visibility="{Binding IsPreparing, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>

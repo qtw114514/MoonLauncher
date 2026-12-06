@@ -138,6 +138,20 @@
 
     <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
       <StackPanel>
+        <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasPluginWidgets}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="widget-card">
+                <StackPanel>
+                  <TextBlock Classes="card-head-title" Text="{Binding Title}" />
+                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"
+                             Foreground="{DynamicResource Brush.TextDim}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <Border Classes="widget-card" IsVisible="{Binding IsPreparing}">
           <StackPanel>
             <Grid>
