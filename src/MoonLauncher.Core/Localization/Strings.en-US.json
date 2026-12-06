@@ -730,6 +730,25 @@
     "applyFailed": "The update failed",
     "failedWithDetail": "{0}: {1}"
   },
+  "widgets": {
+    "title": "Widgets",
+    "subtitle": "Install and manage widget plugins",
+    "install": "Install widget…",
+    "empty": "No widgets installed yet. Use \"Install widget\" to pick a plugin file, or drop a JSON file onto this page.",
+    "back": "Back",
+    "uninstall": "Uninstall",
+    "confirmTitle": "Uninstall plugin",
+    "confirmMessageFormat": "Plugin {0} and all of its widgets will be removed. Continue?",
+    "installSuccessFormat": "Plugin {0} installed. Widgets are disabled by default.",
+    "errorTitle": "Widget operation failed",
+    "errorInvalid": "The plugin file is invalid. Check its JSON content.",
+    "errorDuplicate": "This plugin is already installed.",
+    "errorFailed": "Operation failed. See the log for details.",
+    "pickerFilter": "Widget plugin|*.json",
+    "entryTitle": "Widgets",
+    "entryDescription": "Install, enable or uninstall widget plugins.",
+    "entryButton": "Manage"
+  },
   "more": {
     "about": {
       "checkUpdate": "Check for updates",

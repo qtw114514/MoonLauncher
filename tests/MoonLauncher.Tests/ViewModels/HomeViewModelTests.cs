@@ -48,6 +48,35 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task HomeShowsOnlyEnabledPluginWidgets()
+        {
+            var manager = new MoonLauncher.Plugins.L0.WidgetManager(
+                Path.Combine(_dir, "widgets"),
+                new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "widget-settings.json")));
+            string source = Path.Combine(_dir, "widgets-plugin.json");
+            File.WriteAllText(source,
+                "{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[" +
+                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\"}]}");
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false, widgetManager: manager);
+
+            await manager.InstallAsync(source, CancellationToken.None);
+
+            Assert.Empty(viewModel.PluginWidgets);
+            Assert.False(viewModel.HasPluginWidgets);
+
+            await manager.SetEnabledAsync("sample", "b", true, CancellationToken.None);
+
+            var shown = Assert.Single(viewModel.PluginWidgets);
+            Assert.Equal("b", shown.WidgetId);
+            Assert.True(viewModel.HasPluginWidgets);
+
+            await manager.UninstallAsync("sample", CancellationToken.None);
+
+            Assert.Empty(viewModel.PluginWidgets);
+            Assert.False(viewModel.HasPluginWidgets);
+        }
+
+        [Fact]
         public async Task LaunchWithoutVersionShowsEntry()
         {
             var dialogs = new FakeDialogService();
@@ -461,7 +490,7 @@ namespace MoonLauncher.Tests.ViewModels
         private HomeViewModel CreateViewModel(FakeDialogService dialogs, FakeFilePickerService picker, bool installVersion,
             bool addAccount = false, IInstallService installService = null, IShellService shell = null, IUiDispatcher dispatcher = null,
             bool addSecondAccount = false, INavigationService navigation = null, IImageDecoder imageDecoder = null,
-            JavaManager java = null, ITaskService tasks = null)
+            JavaManager java = null, ITaskService tasks = null, MoonLauncher.Abstractions.Plugins.IWidgetManager widgetManager = null)
         {
             string gameDir = Path.Combine(_dir, "game");
             Directory.CreateDirectory(gameDir);
@@ -502,7 +531,8 @@ namespace MoonLauncher.Tests.ViewModels
                 installService,
                 new FakeAvatarService(),
                 imageDecoder ?? new FakeImageDecoder(),
-                tasks);
+                tasks,
+                widgetManager);
             return viewModel;
         }
 

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
@@ -11,6 +13,7 @@ using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Ui.Widgets;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Game
@@ -84,7 +87,8 @@ namespace MoonLauncher.ViewModels.Game
             IInstallService installService = null,
             IAvatarService avatarService = null,
             IImageDecoder imageDecoder = null,
-            ITaskService tasks = null)
+            ITaskService tasks = null,
+            IWidgetManager widgetManager = null)
             : base(dispatcher)
         {
             if (repo == null)
@@ -139,6 +143,8 @@ namespace MoonLauncher.ViewModels.Game
             _installService = installService;
             _avatarService = avatarService;
             _imageDecoder = imageDecoder;
+            _widgetManager = widgetManager;
+            PluginWidgets = new ObservableCollection<WidgetRowViewModel>();
 
             _statusText = string.Empty;
 
@@ -173,6 +179,44 @@ namespace MoonLauncher.ViewModels.Game
             {
                 _avatarService.Changed += OnAvatarChanged;
             }
+
+            if (_widgetManager != null)
+            {
+                _widgetManager.Changed += OnWidgetManagerChanged;
+                Task ignored = ReloadPluginWidgetsAsync();
+            }
+        }
+
+        private readonly IWidgetManager _widgetManager;
+
+        public ObservableCollection<WidgetRowViewModel> PluginWidgets { get; private set; }
+
+        public bool HasPluginWidgets
+        {
+            get { return PluginWidgets.Count > 0; }
+        }
+
+        private void OnWidgetManagerChanged(object sender, EventArgs args)
+        {
+            RunOnUi(() => { Task ignored = ReloadPluginWidgetsAsync(); });
+        }
+
+        private async Task ReloadPluginWidgetsAsync()
+        {
+            IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(CancellationToken.None).ConfigureAwait(false);
+            RunOnUi(() =>
+            {
+                PluginWidgets.Clear();
+                foreach (InstalledWidget widget in snapshot)
+                {
+                    if (widget.IsEnabled)
+                    {
+                        PluginWidgets.Add(new WidgetRowViewModel(widget));
+                    }
+                }
+
+                RaisePropertyChanged("HasPluginWidgets");
+            });
         }
 
         public AsyncRelayCommand LaunchCommand { get; private set; }
