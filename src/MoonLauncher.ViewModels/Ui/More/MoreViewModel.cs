@@ -20,6 +20,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         private readonly INotificationService _notifications;
         private readonly IShellService _shell;
         private readonly IClipboardService _clipboard;
+        private readonly INavigationService _navigation;
 
         private string _selectedSection = "maintenance";
         private string _launcherLogText = string.Empty;
@@ -43,7 +44,8 @@ namespace MoonLauncher.ViewModels.Ui.More
             IDialogService dialogs,
             INotificationService notifications,
             IShellService shell,
-            IClipboardService clipboard = null)
+            IClipboardService clipboard = null,
+            INavigationService navigation = null)
             : base(dispatcher)
         {
             if (maintenance == null)
@@ -83,6 +85,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             _notifications = notifications;
             _shell = shell;
             _clipboard = clipboard;
+            _navigation = navigation;
 
             AnalyzeCrashCommand = new AsyncRelayCommand(AnalyzeCrashAsync, null);
             CloseCrashDialogCommand = new RelayCommand(CloseCrashDialog, null);
@@ -100,6 +103,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             CloseSourcesDialogCommand = new RelayCommand(CloseSourcesDialog, null);
             ShowTasksCommand = new RelayCommand(() => SelectSection("tasks"), null);
             BackToMoreCommand = new RelayCommand(() => SelectSection("maintenance"), null);
+            OpenWidgetsCommand = new RelayCommand(OpenWidgets, () => _navigation != null);
             InitializeDesign();
         }
 
@@ -107,6 +111,15 @@ namespace MoonLauncher.ViewModels.Ui.More
         public RelayCommand CloseCrashDialogCommand { get; private set; }
         public AsyncRelayCommand ConfirmCrashAnalysisCommand { get; private set; }
         public AsyncRelayCommand PickCrashFileCommand { get; private set; }
+        public RelayCommand OpenWidgetsCommand { get; private set; }
+
+        private void OpenWidgets()
+        {
+            if (_navigation != null)
+            {
+                _navigation.NavigateTo(PageKeys.Widgets);
+            }
+        }
 
         public bool IsCrashDialogOpen
         {
@@ -181,7 +194,6 @@ namespace MoonLauncher.ViewModels.Ui.More
         public RelayCommand CloseLogDialogCommand { get; private set; }
 
         public RelayCommand CloseSourcesDialogCommand { get; private set; }
-
         public RelayCommand CopyLogCommand { get; private set; }
 
         public RelayCommand ShowTasksCommand { get; private set; }
@@ -269,6 +281,9 @@ namespace MoonLauncher.ViewModels.Ui.More
         public string TasksTitle { get { return L.Ui.TasksTitle; } }
         public string TasksDescription { get { return L.More.TasksDescription; } }
         public string BackToMoreButtonText { get { return L.More.BackToMore; } }
+        public string WidgetsEntryTitle { get { return L.Widgets.EntryTitle; } }
+        public string WidgetsEntryDescription { get { return L.Widgets.EntryDescription; } }
+        public string WidgetsEntryButtonText { get { return L.Widgets.EntryButton; } }
 
         public string VersionText
         {
@@ -648,6 +663,9 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("TasksTitle");
             RaisePropertyChanged("TasksDescription");
             RaisePropertyChanged("BackToMoreButtonText");
+            RaisePropertyChanged("WidgetsEntryTitle");
+            RaisePropertyChanged("WidgetsEntryDescription");
+            RaisePropertyChanged("WidgetsEntryButtonText");
             RefreshDesignLabels();
             RaisePropertyChanged("StatusText");
         }

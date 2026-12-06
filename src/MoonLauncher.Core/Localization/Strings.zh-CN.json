@@ -730,6 +730,25 @@
     "applyFailed": "更新失败",
     "failedWithDetail": "{0}：{1}"
   },
+  "widgets": {
+    "title": "小组件",
+    "subtitle": "安装并管理小组件插件",
+    "install": "安装小组件…",
+    "empty": "尚未安装小组件。点击「安装小组件」选择插件文件，或将 JSON 文件拖入本页。",
+    "back": "返回",
+    "uninstall": "卸载",
+    "confirmTitle": "卸载插件",
+    "confirmMessageFormat": "将卸载插件 {0} 及其全部小组件，是否继续？",
+    "installSuccessFormat": "插件 {0} 安装完成，小组件默认关闭。",
+    "errorTitle": "小组件操作失败",
+    "errorInvalid": "插件文件无效，请检查 JSON 内容。",
+    "errorDuplicate": "该插件已安装。",
+    "errorFailed": "操作失败，详情请查看日志。",
+    "pickerFilter": "小组件插件|*.json",
+    "entryTitle": "小组件",
+    "entryDescription": "安装、启用或卸载小组件插件。",
+    "entryButton": "管理"
+  },
   "more": {
     "about": {
       "checkUpdate": "检查更新",
