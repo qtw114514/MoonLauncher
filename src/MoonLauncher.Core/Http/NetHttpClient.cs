@@ -13,10 +13,9 @@ namespace MoonLauncher.Core.Http
 {
     public sealed class NetHttpClient : IHttpClient
     {
-        public const string UserAgent = "MoonLauncher/0.1.0";
+        public const string UserAgent = "MoonLauncher/0.1.1";
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-        // 境外 CDN 间歇性 TLS 切断实测存在，一次抖动就失败，幂等请求重试
         private const int MaxAttempts = 3;
         private static readonly TimeSpan[] RetryDelays =
         {
@@ -51,14 +50,12 @@ namespace MoonLauncher.Core.Http
             _client.Timeout = timeout;
             _client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
-            // net48 默认跟随系统 TLS；老系统可能只剩 SSL3，兜底打开 1.2
             if ((ServicePointManager.SecurityProtocol & SecurityProtocolType.Tls12) != SecurityProtocolType.Tls12)
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             }
         }
 
-        // network.proxy：system（默认，跟随系统）/ direct（直连）/ 其余值视为自定义代理地址
         internal static void ApplyProxyMode(HttpClientHandler handler, MoonLauncher.Core.Settings.Settings settings)
         {
             string mode = settings == null ? "system" : settings.GetString("network.proxy", "system");
@@ -80,8 +77,6 @@ namespace MoonLauncher.Core.Http
                 handler.Proxy = new WebProxy(address);
                 handler.UseProxy = true;
             }
-
-            // 非法地址按跟随系统处理，不因此断网
         }
 
         public Task<JNode> GetJsonAsync(string url)
@@ -212,14 +207,12 @@ namespace MoonLauncher.Core.Http
                 }
                 catch
                 {
-                    // 重试整文件重下，半成品不留
                     TryDelete(tempPath);
                     throw;
                 }
             }, cancellationToken);
         }
 
-        // 竞速下载器默认的"开流"入口：拿到响应流即算这个源开始传输
         public Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
         {
             return WithRetryAsync(async () =>
@@ -236,7 +229,6 @@ namespace MoonLauncher.Core.Http
             }, cancellationToken);
         }
 
-        // Range 请求是幂等 GET，瞬时故障同样走重试
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
             return OpenRangeStreamCoreAsync(url, from, to, cancellationToken);
@@ -313,7 +305,6 @@ namespace MoonLauncher.Core.Http
             return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
         }
 
-        // detailedErrors=false 不读响应体；状态码错误统一抛 HttpStatusException，它是 HttpRequestException 子类，老调用方的 catch 不受影响
         private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken)
         {
             string url = request.RequestUri.ToString();
@@ -358,7 +349,6 @@ namespace MoonLauncher.Core.Http
             }, cancellationToken).ConfigureAwait(false);
         }
 
-        // HttpStatusException 说明服务器已应答，换源逻辑在调用方；用户取消直接抛
         private static bool IsTransient(Exception ex, CancellationToken cancellationToken)
         {
             if (ex is HttpStatusException)
@@ -427,7 +417,6 @@ namespace MoonLauncher.Core.Http
             }
         }
 
-        // 流释放时连带释放响应与请求，连接才能归还池
         private sealed class ResponseOwnedStream : Stream
         {
             private readonly Stream _inner;
