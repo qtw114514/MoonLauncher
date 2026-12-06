@@ -91,6 +91,26 @@ namespace MoonLauncher.Plugins.Manifests
         public Uri TargetPrefix { get; private set; }
     }
 
+    public sealed class L0WidgetPrimitive : L0Primitive
+    {
+        internal L0WidgetPrimitive(string id, string title, string description, string icon)
+            : base("widget")
+        {
+            Id = id;
+            Title = title;
+            Description = description;
+            Icon = icon;
+        }
+
+        public string Id { get; private set; }
+
+        public string Title { get; private set; }
+
+        public string Description { get; private set; }
+
+        public string Icon { get; private set; }
+    }
+
     public sealed class L0LocalePrimitive : L0Primitive
     {
         internal L0LocalePrimitive(string culture, IDictionary<string, string> entries)

@@ -58,12 +58,35 @@ namespace MoonLauncher.Tests.Plugins
             await Assert.ThrowsAsync<InvalidOperationException>(() => plugins.InvokeCommandAsync("sample", "open.news"));
         }
 
+        [Fact]
+        public void ParsesWidgetPrimitivesWithOptionalFields()
+        {
+            L0PluginManifest manifest = L0ManifestParser.Parse(
+                "{\"schema\":1,\"id\":\"sample-widgets\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[" +
+                "{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"description\":\"Latest news\",\"icon\":\"news\"}," +
+                "{\"type\":\"widget\",\"id\":\"mods\",\"title\":\"Mods\"}]}");
+
+            Assert.Equal(2, manifest.Primitives.Count);
+            var news = Assert.IsType<L0WidgetPrimitive>(manifest.Primitives[0]);
+            Assert.Equal("news", news.Id);
+            Assert.Equal("News", news.Title);
+            Assert.Equal("Latest news", news.Description);
+            Assert.Equal("news", news.Icon);
+            var mods = Assert.IsType<L0WidgetPrimitive>(manifest.Primitives[1]);
+            Assert.Equal(string.Empty, mods.Description);
+            Assert.Equal(string.Empty, mods.Icon);
+        }
+
         [Theory]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[],\"script\":\"process.start\"}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"id\":\"other\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[]}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"process\",\"id\":\"x\"}]}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"setting\",\"key\":\"x\",\"title\":\"X\",\"valueType\":\"integer\",\"default\":1.5}]}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"mirror\",\"id\":\"x\",\"sourcePrefix\":\"file:///tmp/\",\"targetPrefix\":\"https://example.com/\"}]}")]
+        [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"data\":{}}]}")]
+        [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"News\",\"title\":\"News\"}]}")]
+        [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"news\",\"title\":\"B\"}]}")]
+        [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\"}]}")]
         public void RejectsUnknownDuplicateExecutableAndMistypedData(string json)
         {
             Assert.Throws<PluginManifestException>(() => L0ManifestParser.Parse(json));

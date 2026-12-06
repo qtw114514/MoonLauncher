@@ -52,6 +52,7 @@ namespace MoonLauncher.Plugins.Manifests
                 case "setting": return ParseSetting(node, path);
                 case "mirror": return ParseMirror(node, path);
                 case "locale": return ParseLocale(node, path);
+                case "widget": return ParseWidget(node, path);
                 default: throw new PluginManifestException(path + " has an unsupported primitive type");
             }
         }
@@ -92,6 +93,20 @@ namespace MoonLauncher.Plugins.Manifests
             Uri source = ManifestValidation.MirrorUri(ManifestJson.String(node["sourcePrefix"], path + ".sourcePrefix", 2048), path + ".sourcePrefix");
             Uri target = ManifestValidation.MirrorUri(ManifestJson.String(node["targetPrefix"], path + ".targetPrefix", 2048), path + ".targetPrefix");
             return new L0MirrorPrimitive(id, source, target);
+        }
+
+        private static L0Primitive ParseWidget(JNode node, string path)
+        {
+            ManifestJson.Fields(node, path, new[] { "type", "id", "title" }, new[] { "description", "icon" });
+            string id = ManifestValidation.Id(ManifestJson.String(node["id"], path + ".id", 64), path + ".id");
+            string title = ManifestJson.String(node["title"], path + ".title", 256);
+            string description = node["description"] == null
+                ? string.Empty
+                : ManifestJson.String(node["description"], path + ".description", 1024);
+            string icon = node["icon"] == null
+                ? string.Empty
+                : ManifestValidation.KeyName(ManifestJson.String(node["icon"], path + ".icon", 128), path + ".icon");
+            return new L0WidgetPrimitive(id, title, description, icon);
         }
 
         private static L0Primitive ParseLocale(JNode node, string path)
@@ -179,6 +194,12 @@ namespace MoonLauncher.Plugins.Manifests
             if (command != null)
             {
                 return "command:" + command.Id;
+            }
+
+            L0WidgetPrimitive widget = primitive as L0WidgetPrimitive;
+            if (widget != null)
+            {
+                return "widget:" + widget.Id;
             }
 
             return "mirror:" + ((L0MirrorPrimitive)primitive).Id;
