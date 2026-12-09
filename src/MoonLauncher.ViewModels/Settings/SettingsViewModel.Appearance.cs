@@ -10,6 +10,7 @@ namespace MoonLauncher.ViewModels.Settings
     {
         private IList<SettingOption> _accentOptions;
         private string _accent;
+        private string _customAccentInput;
         private string _backgroundImagePath;
         private string _homeUrl;
         private bool _operationFailed;
@@ -37,9 +38,32 @@ namespace MoonLauncher.ViewModels.Settings
 
                 ThemeTokens.SetAccent(normalized);
                 _accent = normalized;
+                _customAccentInput = normalized;
+                SyncAccentSelection();
                 RaisePropertyChanged("Accent");
                 RaisePropertyChanged("ThemeAccent");
+                RaisePropertyChanged("CustomAccentInput");
                 _settings.Set("ui.accent", normalized);
+            }
+        }
+
+        public string CustomAccentInput
+        {
+            get { return _customAccentInput; }
+            set
+            {
+                string text = value ?? string.Empty;
+                if (string.Equals(_customAccentInput, text, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _customAccentInput = text;
+                RaisePropertyChanged("CustomAccentInput");
+                if (ThemeTokens.IsValidAccent(text))
+                {
+                    Accent = text;
+                }
             }
         }
 
@@ -155,7 +179,9 @@ namespace MoonLauncher.ViewModels.Settings
             _accent = ThemeTokens.IsValidAccent(savedAccent)
                 ? savedAccent.Trim().ToUpperInvariant()
                 : ToHex(ThemeTokens.AccentMoonlight);
+            _customAccentInput = _accent;
             ThemeTokens.TrySetAccent(_accent);
+            SyncAccentSelection();
             _backgroundImagePath = _settings.GetString("ui.backgroundImage", string.Empty);
             _homeUrl = _settings.GetString("ui.homeUrl", string.Empty);
 
@@ -177,6 +203,19 @@ namespace MoonLauncher.ViewModels.Settings
         private static string ToHex(string argb)
         {
             return argb.Length == 9 ? "#" + argb.Substring(3) : argb;
+        }
+
+        private void SyncAccentSelection()
+        {
+            if (_accentOptions == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _accentOptions.Count; i++)
+            {
+                _accentOptions[i].IsSelected = string.Equals(_accentOptions[i].Value, _accent, StringComparison.OrdinalIgnoreCase);
+            }
         }
 
         private void SetOperationFailed(bool failed)

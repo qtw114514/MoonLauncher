@@ -376,11 +376,17 @@ namespace MoonLauncher.ViewModels.Ui.More
             {
                 _updateResult = value;
                 RaisePropertyChanged("UpdateResult");
+                RaisePropertyChanged("HasAvailableUpdate");
                 if (ApplyUpdateCommand != null)
                 {
                     ApplyUpdateCommand.RaiseCanExecuteChanged();
                 }
             }
+        }
+
+        public bool HasAvailableUpdate
+        {
+            get { return _updateResult != null && _updateResult.HasUpdate; }
         }
 
         public string StatusText

@@ -1,184 +1,154 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.MoreView">
-  <Grid Margin="0,0,54,0">
-    <ScrollViewer Classes="more-scroll" VerticalScrollBarVisibility="Auto">
-      <StackPanel Classes="more-body">
-        <Grid ColumnDefinitions="*,Auto" Margin="3,2,3,2" VerticalAlignment="Bottom">
-          <StackPanel VerticalAlignment="Bottom">
-            <TextBlock Classes="more-title" Text="{Binding Title}" />
-            <TextBlock Classes="more-sub" Text="{Binding Subtitle}" />
-          </StackPanel>
-          <Button Grid.Column="1" Classes="dl-tasks" Classes.open="{Binding $parent[Window].DataContext.IsTaskDrawerOpen}"
-                  VerticalAlignment="Bottom"
-                  Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />
-              <TextBlock Text="{Binding TasksTitle}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </Grid>
+  <ScrollViewer Classes="more-scroll" VerticalScrollBarVisibility="Auto">
+    <StackPanel Classes="more-body">
+      <StackPanel Spacing="3" Margin="2,0,2,2">
+        <TextBlock Classes="more-title" Text="{Binding Title}" />
+        <TextBlock Classes="more-sub" Text="{Binding Subtitle}" />
+      </StackPanel>
 
-        <Border Classes="st-card">
-          <StackPanel>
-            <Border Classes="st-card-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding MaintenanceTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Classes="st-card-body">
-              <StackPanel>
-                <Border Classes="mr-tool first">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
-                      <TextBlock Classes="mr-tool-title" Text="{Binding AnalyzeCrashTitle}" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding AnalyzeCrashDescription}" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="dl-btn" Content="{Binding AnalyzeCrashButtonText}"
-                            Command="{Binding AnalyzeCrashCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
-                </Border>
-                <Border Classes="mr-tool">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
-                      <TextBlock Classes="mr-tool-title" Text="{Binding LauncherLogTitle}" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding LauncherLogDescription}" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="dl-btn" Content="{Binding ViewLogButtonText}"
-                            Command="{Binding ViewLauncherLogCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
-                </Border>
-                <Border Classes="mr-tool">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
-                      <TextBlock Classes="mr-tool-title" Text="{Binding CacheTitle}" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding CacheDescription}" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="dl-btn" Content="{Binding CleanCacheButtonText}"
-                            Command="{Binding CleanCacheCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
-                </Border>
-                <Border Classes="mr-tool">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
-                      <TextBlock Classes="mr-tool-title" Text="{Binding SourcesTitle}" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding SourcesDescription}" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="dl-btn" Content="{Binding TestSourcesButtonText}"
-                            Command="{Binding TestSourcesCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
-                </Border>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Border>
-
-        <Border Classes="st-card">
-          <StackPanel>
-            <Border Classes="st-card-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding WidgetsEntryTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Classes="st-card-body">
+      <Border Classes="st-card">
+        <StackPanel>
+          <Border Classes="st-card-head">
+            <TextBlock Classes="card-head-title" Text="{Binding MaintenanceTitle}" />
+          </Border>
+          <Border Classes="st-card-body">
+            <StackPanel>
               <Border Classes="mr-tool first">
                 <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="2">
-                    <TextBlock Classes="mr-tool-title" Text="{Binding WidgetsEntryTitle}" />
-                    <TextBlock Classes="mr-tool-desc" Text="{Binding WidgetsEntryDescription}" />
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding AnalyzeCrashTitle}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding AnalyzeCrashDescription}" />
                   </StackPanel>
-                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding WidgetsEntryButtonText}"
-                          Command="{Binding OpenWidgetsCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding AnalyzeCrashButtonText}"
+                          Command="{Binding AnalyzeCrashCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
                 </Grid>
               </Border>
-            </Border>
-          </StackPanel>
-        </Border>
+              <Border Classes="mr-tool">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding LauncherLogTitle}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding LauncherLogDescription}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding ViewLogButtonText}"
+                          Command="{Binding ViewLauncherLogCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <Border Classes="mr-tool">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding CacheTitle}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding CacheDescription}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding CleanCacheButtonText}"
+                          Command="{Binding CleanCacheCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <Border Classes="mr-tool">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding SourcesTitle}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding SourcesDescription}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding TestSourcesButtonText}"
+                          Command="{Binding TestSourcesCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
 
-        <Border Classes="st-card">
-          <StackPanel>
-            <Border Classes="st-card-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding AboutSectionTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Classes="st-card-body">
-              <StackPanel>
-                <Grid Classes="mr-about" ColumnDefinitions="64,*">
-                  <Border Classes="mr-about-icon">
-                    <Path Data="{DynamicResource Icon.Moon}" />
+      <Border Classes="st-card">
+        <StackPanel>
+          <Border Classes="st-card-head">
+            <TextBlock Classes="card-head-title" Text="{Binding WidgetsEntryTitle}" />
+          </Border>
+          <Border Classes="st-card-body">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="mr-tool-desc" Text="{Binding WidgetsEntryDescription}" VerticalAlignment="Center" Margin="0" />
+              <Button Grid.Column="1" Classes="dl-btn" Content="{Binding WidgetsEntryButtonText}"
+                      Command="{Binding OpenWidgetsCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="st-card">
+        <StackPanel>
+          <Border Classes="st-card-head">
+            <TextBlock Classes="card-head-title" Text="{Binding AboutSectionTitle}" />
+          </Border>
+          <Border Classes="st-card-body">
+            <StackPanel>
+              <Grid Classes="mr-about" ColumnDefinitions="56,*">
+                <Border Classes="mr-about-icon">
+                  <Path Data="{DynamicResource Icon.Moon}" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Classes="mr-about-name" Text="{Binding AboutName}" />
+                  <TextBlock Classes="mr-about-meta" Text="{Binding AboutMeta}" />
+                  <TextBlock Classes="mr-about-desc" Text="{Binding AboutIntro}" />
+                </StackPanel>
+              </Grid>
+              <WrapPanel Classes="mr-actions">
+                <Button Classes="dl-btn" Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
+                <Button Classes="dl-btn dl-btn-primary" Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" />
+                <Button Classes="dl-btn" Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}"
+                        IsVisible="{Binding IsCheckingUpdate}" />
+                <Button Classes="dl-btn" Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}"
+                        IsVisible="{Binding HasAvailableUpdate}" />
+                <Button Classes="dl-btn" Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
+                <TextBlock Classes="mr-update-status" Text="{Binding UpdateStatusText}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="st-card">
+        <StackPanel>
+          <Border Classes="st-card-head">
+            <TextBlock Classes="card-head-title" Text="{Binding FaqTitle}" />
+          </Border>
+          <Border Classes="st-card-body">
+            <ItemsControl ItemsSource="{Binding FaqItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="mr-faq-item">
+                    <StackPanel>
+                      <Button Classes="mr-faq-q" Classes.open="{Binding IsOpen}"
+                              Command="{Binding $parent[UserControl].DataContext.ToggleFaqCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Question}" VerticalAlignment="Center" />
+                          <Path Grid.Column="1" Classes="mr-faq-icon" Data="{DynamicResource Icon.Plus}" />
+                        </Grid>
+                      </Button>
+                      <TextBlock Classes="mr-faq-a" Text="{Binding Answer}" IsVisible="{Binding IsOpen}" />
+                    </StackPanel>
                   </Border>
-                  <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                    <TextBlock Classes="mr-about-name" Text="{Binding AboutName}" />
-                    <TextBlock Classes="mr-about-meta" Text="{Binding AboutMeta}" />
-                    <TextBlock Classes="mr-about-desc" Text="{Binding AboutIntro}" />
-                  </StackPanel>
-                </Grid>
-                <WrapPanel Classes="mr-actions">
-                  <Button Classes="dl-btn" Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" />
-                  <Button Classes="dl-btn dl-btn-primary" Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" />
-                  <Button Classes="dl-btn" Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" IsVisible="{Binding IsCheckingUpdate}" />
-                  <Button Classes="dl-btn" Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}" />
-                  <Button Classes="dl-btn" Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
-                  <TextBlock Classes="mr-update-status" Text="{Binding UpdateStatusText}" />
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </Border>
 
-        <Border Classes="st-card">
-          <StackPanel>
-            <Border Classes="st-card-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding FaqTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Classes="st-card-body">
-              <Border Classes="mr-faq">
-                <ItemsControl ItemsSource="{Binding FaqItems}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Border Classes="mr-faq-item">
-                        <StackPanel>
-                          <Button Classes="mr-faq-q" Classes.open="{Binding IsOpen}" Click="OnFaqClick">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <TextBlock Text="{Binding Question}" VerticalAlignment="Center" />
-                              <Path Grid.Column="1" Classes="mr-faq-icon" Data="{DynamicResource Icon.Plus}" />
-                            </Grid>
-                          </Button>
-                          <TextBlock Classes="mr-faq-a" Text="{Binding Answer}" IsVisible="{Binding IsOpen}" />
-                        </StackPanel>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </Border>
-            </Border>
-          </StackPanel>
-        </Border>
-
-        <Border Classes="st-card">
-          <StackPanel>
-            <Border Classes="st-card-head">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="card-head-title" Text="{Binding AcknowledgementsTitle}" />
-                <Border Classes="card-head-rule" />
-              </StackPanel>
-            </Border>
-            <Border Classes="st-card-body">
-              <StackPanel>
-                <TextBlock Classes="mr-ack" Text="{Binding AcknowledgementsProjects}" />
-                <TextBlock Classes="mr-legal" Text="{Binding LegalText}" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-    </ScrollViewer>
-  </Grid>
+      <Border Classes="st-card">
+        <StackPanel>
+          <Border Classes="st-card-head">
+            <TextBlock Classes="card-head-title" Text="{Binding AcknowledgementsTitle}" />
+          </Border>
+          <Border Classes="st-card-body">
+            <StackPanel>
+              <TextBlock Classes="mr-ack" Text="{Binding AcknowledgementsProjects}" />
+              <TextBlock Classes="mr-legal" Text="{Binding LegalText}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

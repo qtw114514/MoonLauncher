@@ -28,11 +28,12 @@
     <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
     <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
     <conv:NetPillTransformConverter x:Key="NetPillTransformConverter" />
+    <conv:HexToBrushConverter x:Key="HexToBrushConverter" />
     <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
       <Setter Property="Padding" Value="10,7" />
       <Setter Property="Margin" Value="4,1" />
       <Setter Property="MinHeight" Value="30" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -62,10 +63,10 @@
     </ControlTheme>
 
     <ControlTheme x:Key="VersionItemTheme" TargetType="ListBoxItem">
-      <Setter Property="Padding" Value="8,7" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Margin" Value="0,0,0,3" />
-      <Setter Property="MinHeight" Value="46" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="MinHeight" Value="44" />
       <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
       <Setter Property="BorderThickness" Value="1" />

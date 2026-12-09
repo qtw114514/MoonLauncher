@@ -1,49 +1,52 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.WidgetsView">
-  <Grid Margin="0,0,54,0">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-      <StackPanel Classes="more-body">
-        <Grid ColumnDefinitions="*,Auto" Margin="3,2,3,2" VerticalAlignment="Bottom">
-          <StackPanel VerticalAlignment="Bottom">
-            <TextBlock Classes="more-title" Text="{Binding Title}" />
-            <TextBlock Classes="more-sub" Text="{Binding Subtitle}" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-            <Button Classes="dl-btn" Content="{Binding BackButtonText}" Command="{Binding BackCommand}" />
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding InstallButtonText}" Command="{Binding InstallCommand}" />
-          </StackPanel>
-        </Grid>
+  <ScrollViewer Classes="more-scroll" VerticalScrollBarVisibility="Auto">
+    <StackPanel Classes="more-body">
+      <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,2" VerticalAlignment="Bottom">
+        <StackPanel VerticalAlignment="Bottom" Spacing="3">
+          <TextBlock Classes="more-title" Text="{Binding Title}" />
+          <TextBlock Classes="more-sub" Text="{Binding Subtitle}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+          <Button Classes="dl-btn" Content="{Binding BackButtonText}" Command="{Binding BackCommand}" />
+          <Button Classes="dl-btn dl-btn-primary" Content="{Binding InstallButtonText}" Command="{Binding InstallCommand}" />
+        </StackPanel>
+      </Grid>
 
+      <Border Classes="st-card" Padding="24,28" IsVisible="{Binding IsEmpty}">
         <TextBlock Classes="mr-tool-desc" Text="{Binding EmptyText}" TextWrapping="Wrap"
-                   Margin="3,16,3,0" IsVisible="{Binding IsEmpty}" />
+                   HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="460" Margin="0" />
+      </Border>
 
-        <ItemsControl ItemsSource="{Binding Widgets}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Classes="st-card">
-                <Border Classes="st-card-body">
-                  <Grid ColumnDefinitions="*,Auto,Auto">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                      <TextBlock Classes="mr-tool-title" Text="{Binding Title}" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding Description}" TextWrapping="Wrap" />
-                      <TextBlock Classes="mr-tool-desc" Text="{Binding Version}" />
-                    </StackPanel>
-                    <ToggleButton Grid.Column="1" Classes="dl-switch" VerticalAlignment="Center" Margin="18,0,0,0"
-                                  IsChecked="{Binding IsEnabled, Mode=OneWay}"
-                                  Command="{Binding $parent[UserControl].DataContext.ToggleCommand}"
-                                  CommandParameter="{Binding}" />
-                    <Button Grid.Column="2" Classes="dl-btn" VerticalAlignment="Center" Margin="8,0,0,0"
-                            Content="{Binding $parent[UserControl].DataContext.UninstallButtonText}"
-                            Command="{Binding $parent[UserControl].DataContext.UninstallCommand}"
-                            CommandParameter="{Binding}" />
-                  </Grid>
-                </Border>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
-  </Grid>
+      <ItemsControl ItemsSource="{Binding Widgets}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="st-card" Padding="20,16">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Classes="mr-tool-title" Text="{Binding Title}" />
+                  <TextBlock Classes="mr-tool-desc" Text="{Binding Description}" TextWrapping="Wrap" />
+                  <TextBlock Classes="mr-widget-ver" Text="{Binding Version}" />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Classes="dl-switch" VerticalAlignment="Center" Margin="18,0,0,0"
+                              IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                              Command="{Binding $parent[UserControl].DataContext.ToggleCommand}"
+                              CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Classes="dl-btn" VerticalAlignment="Center" Margin="10,0,0,0"
+                        Content="{Binding $parent[UserControl].DataContext.UninstallButtonText}"
+                        Command="{Binding $parent[UserControl].DataContext.UninstallCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

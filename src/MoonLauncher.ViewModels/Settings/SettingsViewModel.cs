@@ -24,6 +24,7 @@ namespace MoonLauncher.ViewModels.Settings
         private readonly IJavaSettingsFacade _java;
         private readonly INavigationService _navigation;
         private readonly IList<string> _languages;
+        private readonly IList<SettingOption> _languageOptions;
         private readonly IList<IsolationOption> _isolationOptions;
 
         private string _language;
@@ -74,6 +75,11 @@ namespace MoonLauncher.ViewModels.Settings
             _navigation = navigation;
 
             _languages = new List<string> { L.FallbackCulture, "en-US" };
+            _languageOptions = new List<SettingOption>
+            {
+                new SettingOption(L.FallbackCulture, () => "简体中文"),
+                new SettingOption("en-US", () => "English"),
+            };
             _isolationOptions = new List<IsolationOption>
             {
                 new IsolationOption("none", () => L.Ui.IsolationNone),
@@ -120,6 +126,16 @@ namespace MoonLauncher.ViewModels.Settings
         public IList<string> Languages
         {
             get { return _languages; }
+        }
+
+        public IList<SettingOption> LanguageOptions
+        {
+            get { return _languageOptions; }
+        }
+
+        public bool IsWindowSizeEditable
+        {
+            get { return !_fullscreen; }
         }
 
         public IList<IsolationOption> IsolationOptions
@@ -323,6 +339,7 @@ namespace MoonLauncher.ViewModels.Settings
 
                 _fullscreen = value;
                 RaisePropertyChanged("Fullscreen");
+                RaisePropertyChanged("IsWindowSizeEditable");
                 _settings.Set("launch.fullscreen", value);
             }
         }

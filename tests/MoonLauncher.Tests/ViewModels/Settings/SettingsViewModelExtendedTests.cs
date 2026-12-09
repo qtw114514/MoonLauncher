@@ -122,9 +122,51 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("#63B850", viewModel.Accent);
             Assert.Equal("#FF63B850", ThemeTokens.ColorAccent);
             Assert.Equal("#63B850", settings.GetString("ui.accent", string.Empty));
+            Assert.Equal("#63B850", viewModel.CustomAccentInput);
 
             viewModel.Accent = "not-a-color";
             Assert.Equal("#63B850", viewModel.Accent);
+
+            viewModel.CustomAccentInput = "#1E9";
+            Assert.Equal("#1E9", viewModel.CustomAccentInput);
+            Assert.Equal("#63B850", viewModel.Accent);
+
+            viewModel.CustomAccentInput = "#228E4C";
+            Assert.Equal("#228E4C", viewModel.Accent);
+            Assert.Contains(viewModel.AccentOptions, o => o.Value == "#228E4C" && o.IsSelected);
+        }
+
+        [Fact]
+        public void LanguageOptionsExposeReadableLabelsAndFullscreenDisablesWindowSize()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            SettingsViewModel viewModel = CreateViewModel(settings);
+
+            Assert.Contains(viewModel.LanguageOptions, o => o.Value == "zh-CN" && o.Label == "简体中文");
+            Assert.Contains(viewModel.LanguageOptions, o => o.Value == "en-US" && o.Label == "English");
+            Assert.True(viewModel.IsWindowSizeEditable);
+
+            viewModel.Fullscreen = true;
+            Assert.False(viewModel.IsWindowSizeEditable);
+        }
+
+        [Fact]
+        public async Task HasAvailableUpdateTracksUpdateResult()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var updates = new FakeUpdateFacade
+            {
+                Result = new UpdateCheckResult
+                {
+                    CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                    Artifact = new UpdateArtifact { Version = "0.2.0" },
+                },
+            };
+            SettingsViewModel viewModel = CreateViewModel(settings, updates: updates);
+            Assert.False(viewModel.HasAvailableUpdate);
+
+            await viewModel.CheckUpdateAsync();
+            Assert.True(viewModel.HasAvailableUpdate);
         }
 
         [Fact]

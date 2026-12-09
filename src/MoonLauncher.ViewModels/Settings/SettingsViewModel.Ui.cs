@@ -703,6 +703,10 @@ namespace MoonLauncher.ViewModels.Settings
             GlowEnabled = false;
             BlurEnabled = false;
             Accent = ToHex(ThemeTokens.AccentMoonlight);
+            if (ToastRequested != null)
+            {
+                ToastRequested(L.SettingsUi.AppearanceResetDone);
+            }
         }
 
         private void GoToMore()

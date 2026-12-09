@@ -1,77 +1,68 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style Selector="ScrollViewer.more-scroll">
-    <Setter Property="Padding" Value="0,0,4,0" />
+    <Setter Property="Padding" Value="24,18,24,24" />
   </Style>
   <Style Selector="StackPanel.more-body">
-    <Setter Property="Spacing" Value="12" />
-    <Setter Property="MaxWidth" Value="1000" />
+    <Setter Property="Spacing" Value="14" />
+    <Setter Property="MaxWidth" Value="920" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Margin" Value="0,0,0,8" />
   </Style>
   <Style Selector="TextBlock.more-title">
     <Setter Property="FontSize" Value="20" />
-    <Setter Property="LineHeight" Value="25" />
+    <Setter Property="LineHeight" Value="26" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.more-sub">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="LineHeight" Value="18.4" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="Margin" Value="0,5,0,0" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
 
-  <!-- 维护工具行 -->
   <Style Selector="Border.mr-tool">
-    <Setter Property="Padding" Value="0,12,0,12" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+    <Setter Property="Padding" Value="0,12" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
   <Style Selector="Border.mr-tool.first">
-    <Setter Property="Padding" Value="0,2,0,12" />
+    <Setter Property="Padding" Value="0,4,0,12" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="TextBlock.mr-tool-title">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="LineHeight" Value="15.6" />
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="LineHeight" Value="19" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlRowName}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.mr-tool-desc">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="20.4" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="LineHeight" Value="19" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
-  <Style Selector="Border.mr-tool Button.dl-btn">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="13,0" />
+  <Style Selector="TextBlock.mr-widget-ver">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
     <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
 
-  <!-- 关于 -->
   <Style Selector="Grid.mr-about">
-    <Setter Property="Margin" Value="0,2,0,14" />
+    <Setter Property="Margin" Value="0,4,0,16" />
   </Style>
   <Style Selector="Border.mr-about-icon">
-    <Setter Property="Width" Value="64" />
-    <Setter Property="Height" Value="64" />
-    <Setter Property="CornerRadius" Value="16" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlBadgeBorder}" />
+    <Setter Property="Width" Value="56" />
+    <Setter Property="Height" Value="56" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlBadge}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.VersionActive}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Border.mr-about-icon Path">
-    <Setter Property="Width" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
@@ -79,23 +70,20 @@
   <Style Selector="TextBlock.mr-about-name">
     <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.mr-about-meta">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="16.5" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="Margin" Value="0,3,0,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
   <Style Selector="TextBlock.mr-about-desc">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="22.2" />
-    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="21" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="560" />
+    <Setter Property="MaxWidth" Value="620" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Margin" Value="0,8,0,0" />
   </Style>
@@ -103,36 +91,28 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
   <Style Selector="WrapPanel.mr-actions Button.dl-btn">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="13,0" />
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="Margin" Value="0,0,7,0" />
+    <Setter Property="Margin" Value="0,0,8,6" />
   </Style>
   <Style Selector="TextBlock.mr-update-status">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="16.5" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="4,0,0,0" />
+    <Setter Property="Margin" Value="4,0,0,6" />
   </Style>
 
-  <!-- 常见问题 -->
-  <Style Selector="Border.mr-faq">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-  </Style>
   <Style Selector="Border.mr-faq-item">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="Button.mr-faq-q">
-    <Setter Property="Padding" Value="2,13" />
+    <Setter Property="Padding" Value="2,12" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -148,51 +128,47 @@
     </Setter>
   </Style>
   <Style Selector="Button.mr-faq-q:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Path.mr-faq-icon">
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
       </Transitions>
     </Setter>
   </Style>
   <Style Selector="Button.mr-faq-q.open Path.mr-faq-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="RenderTransform" Value="rotate(45deg)" />
   </Style>
   <Style Selector="TextBlock.mr-faq-a">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="22.2" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="21" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="2,0,36,13" />
+    <Setter Property="Margin" Value="2,0,36,12" />
   </Style>
 
-  <!-- 致谢 -->
   <Style Selector="TextBlock.mr-ack">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="22.2" />
-    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="21" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.mr-legal">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="18.7" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="LineHeight" Value="19" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,10,0,0" />
   </Style>
@@ -202,35 +178,33 @@
   </Style>
   <Style Selector="Border.mr-log">
     <Setter Property="Padding" Value="12" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.MrLogBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.LogBackground}" />
   </Style>
   <Style Selector="Border.mr-log SelectableTextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="19.8" />
-    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="LineHeight" Value="19" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.LogText}" />
   </Style>
   <Style Selector="Border.mr-src">
     <Setter Property="Padding" Value="2,10" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
   </Style>
   <Style Selector="TextBlock.mr-src-name">
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.mr-src-status">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="16.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Ellipse.mr-src-dot">

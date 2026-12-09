@@ -109,4 +109,27 @@ namespace MoonLauncher.Avalonia.Converters
             return loader.Length == 0 ? id : id + " · " + loader;
         }
     }
+
+    public sealed class HexToBrushConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            string text = value as string;
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                Color color;
+                if (Color.TryParse(text.Trim(), out color))
+                {
+                    return new SolidColorBrush(color);
+                }
+            }
+
+            return Brushes.Transparent;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
 }

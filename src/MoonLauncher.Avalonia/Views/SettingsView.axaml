@@ -1,38 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.SettingsView">
-  <Grid ColumnDefinitions="196,18,*">
+  <Grid ColumnDefinitions="204,*">
     <Border Grid.Column="0" Classes="st-rail">
-      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-        <StackPanel Margin="8,2,8,0">
+      <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <StackPanel Margin="10,2,10,0" Spacing="3">
           <TextBlock Classes="st-rail-title" Text="{Binding SettingsTitle}" />
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <Ellipse Classes="st-save-dot" />
-            <TextBlock Classes="st-save" Text="{Binding SaveHint}" />
-          </StackPanel>
+          <TextBlock Classes="st-save" Text="{Binding SaveHint}" />
         </StackPanel>
 
         <Border Grid.Row="1" Classes="st-mode">
           <Grid ColumnDefinitions="*,*">
-            <Canvas IsHitTestVisible="False">
-              <Border x:Name="ModePill" Classes="st-mode-pill" Width="0" Height="0" />
-            </Canvas>
-            <Button x:Name="CommonModeButton" Classes="st-mode-btn" Classes.active="{Binding IsCommonMode}"
+            <Button Classes="st-mode-btn" Classes.active="{Binding IsCommonMode}"
                     Content="{Binding CommonModeLabel}" Command="{Binding ShowCommonModeCommand}" />
-            <Button x:Name="AdvancedModeButton" Grid.Column="1" Classes="st-mode-btn" Classes.active="{Binding IsAdvancedMode}"
+            <Button Grid.Column="1" Classes="st-mode-btn" Classes.active="{Binding IsAdvancedMode}"
                     Content="{Binding AdvancedModeLabel}" Command="{Binding ShowAdvancedModeCommand}" />
           </Grid>
         </Border>
 
         <Border Grid.Row="2" Classes="st-divider" />
 
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <Grid>
-            <Grid IsVisible="{Binding IsCommonMode}">
-              <Canvas IsHitTestVisible="False">
-                <Border x:Name="CommonNavPill" Classes="st-nav-pill" Width="0" Height="0" />
-              </Canvas>
-              <StackPanel x:Name="CommonNavStack" Spacing="2">
+            <StackPanel IsVisible="{Binding IsCommonMode}" Spacing="2">
               <Button Classes="st-nav-item" Classes.active="{Binding IsLaunchSection}"
                       Command="{Binding SelectSectionCommand}" CommandParameter="sec-launch" Tag="sec-launch">
                 <StackPanel Orientation="Horizontal" Spacing="9">
@@ -68,14 +58,9 @@
                   <TextBlock Text="{Binding UpdateSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-              </StackPanel>
-            </Grid>
+            </StackPanel>
 
-            <Grid IsVisible="{Binding IsAdvancedMode}">
-              <Canvas IsHitTestVisible="False">
-                <Border x:Name="AdvancedNavPill" Classes="st-nav-pill" Width="0" Height="0" />
-              </Canvas>
-              <StackPanel x:Name="AdvancedNavStack" Spacing="2">
+            <StackPanel IsVisible="{Binding IsAdvancedMode}" Spacing="2">
               <Button Classes="st-nav-item" Classes.active="{Binding IsJavaSection}"
                       Command="{Binding SelectSectionCommand}" CommandParameter="sec-java" Tag="sec-java">
                 <StackPanel Orientation="Horizontal" Spacing="9">
@@ -105,255 +90,235 @@
                 </StackPanel>
               </Button>
             </StackPanel>
-            </Grid>
           </Grid>
         </ScrollViewer>
-
-        <Grid Grid.Row="4" RowDefinitions="Auto,Auto">
-          <Border Height="1" Background="{DynamicResource Brush.LineSoft}" Margin="0,10,0,10" />
-          <Button Grid.Row="1" Classes="st-rail-back" Command="{Binding BackToMoreCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Path Data="{DynamicResource Icon.ArrowLeft}" />
-              <TextBlock Text="{Binding BackToMore}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </Grid>
       </Grid>
     </Border>
 
-    <Grid Grid.Column="2" RowDefinitions="Auto,*" Margin="0,0,54,0">
-      <StackPanel Margin="3,2,3,14">
-        <TextBlock Classes="st-head-title" Text="{Binding HeadTitle}" />
-        <TextBlock Classes="st-head-sub" Text="{Binding HeadSubtitle}" />
-      </StackPanel>
+    <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" Classes="st-scroll" VerticalScrollBarVisibility="Auto">
+      <StackPanel Classes="st-content" Spacing="14">
+        <StackPanel Spacing="3" Margin="2,0,2,2">
+          <TextBlock Classes="st-head-title" Text="{Binding HeadTitle}" />
+          <TextBlock Classes="st-head-sub" Text="{Binding HeadSubtitle}" />
+        </StackPanel>
 
-      <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" Classes="st-scroll" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12" Margin="0,0,0,8">
-          <StackPanel IsVisible="{Binding IsCommonMode}" Spacing="12">
-            <Border Classes="st-card" Tag="sec-launch">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding BasicLaunchTitle}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+        <StackPanel IsVisible="{Binding IsCommonMode}" Spacing="14">
+          <Border Classes="st-card" Tag="sec-launch">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding BasicLaunchTitle}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <Border Classes="st-row first">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding IsolationLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding IsolationHint}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
                                 ItemsSource="{Binding IsolationOptions}" SelectedValue="{Binding Isolation, Mode=TwoWay}"
                                 SelectedValueBinding="{Binding Value}">
                         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
                       </ComboBox>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding AfterLaunchLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding AfterLaunchHint}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
                                 ItemsSource="{Binding AfterLaunchOptions}" SelectedValue="{Binding AfterLaunch, Mode=TwoWay}"
                                 SelectedValueBinding="{Binding Value}">
                         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
                       </ComboBox>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding AutoMemoryLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding AutoMemoryHint}" />
                       </StackPanel>
                       <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding AutoMemory, Mode=TwoWay}" />
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-range-block">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="st-range-label" Text="{Binding MemoryLabel}" />
-                          <TextBlock Grid.Column="1" Classes="st-range-value" Text="{Binding MemoryText}" />
-                        </Grid>
-                        <Grid Height="18" Opacity="{Binding IsMemoryManual, Converter={StaticResource BoolToOpacityConverter}}">
-                          <ProgressBar Classes="st-range-bar" Minimum="1024" Maximum="16384" Value="{Binding MemoryMb}" />
-                          <Slider Classes="st-range" Minimum="1024" Maximum="16384" TickFrequency="256"
-                                  Value="{Binding MemoryMb, Mode=TwoWay}" IsEnabled="{Binding IsMemoryManual}" />
-                        </Grid>
-                      </StackPanel>
-                    </Border>
-                    <Border Classes="st-row">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-range-block">
+                    <StackPanel Spacing="8">
                       <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                        <TextBlock Classes="st-range-label" Text="{Binding MemoryLabel}" />
+                        <TextBlock Grid.Column="1" Classes="st-range-value" Text="{Binding MemoryText}" />
+                      </Grid>
+                      <Grid Height="18" Opacity="{Binding IsMemoryManual, Converter={StaticResource BoolToOpacityConverter}}">
+                        <ProgressBar Classes="st-range-bar" Minimum="1024" Maximum="16384" Value="{Binding MemoryMb}" />
+                        <Slider Classes="st-range" Minimum="1024" Maximum="16384" TickFrequency="256"
+                                Value="{Binding MemoryMb, Mode=TwoWay}" IsEnabled="{Binding IsMemoryManual}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding WindowSizeLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding WindowSizeHint}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
-                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowWidth, Mode=TwoWay}" /></Border>
-                        <TextBlock Classes="st-inline-x" Text="×" />
-                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="78" Text="{Binding WindowHeight, Mode=TwoWay}" /></Border>
-                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                    IsEnabled="{Binding IsWindowSizeEditable}"
+                                    Opacity="{Binding IsWindowSizeEditable, Converter={StaticResource BoolToOpacityConverter}}">
+                          <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="76" Text="{Binding WindowWidth, Mode=TwoWay}" /></Border>
+                          <TextBlock Classes="st-inline-x" Text="×" />
+                          <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="76" Text="{Binding WindowHeight, Mode=TwoWay}" /></Border>
+                        </StackPanel>
+                        <ToggleButton Classes="dl-switch" Margin="6,0,0,0" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding FullscreenLabel}" VerticalAlignment="Center" />
                       </StackPanel>
-                      </Grid>
-                    </Border>
-                    <StackPanel Classes="st-field">
-                      <TextBlock Classes="st-field-label" Text="{Binding WindowTitleLabel}" />
-                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding WindowTitle, Mode=TwoWay}" Watermark="{Binding WindowTitleHint}" /></Border>
-                      <TextBlock Classes="st-field-hint" Text="{Binding WindowTitleNote}" />
-                    </StackPanel>
+                    </Grid>
+                  </Border>
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding WindowTitleLabel}" />
+                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding WindowTitle, Mode=TwoWay}" Watermark="{Binding WindowTitleHint}" /></Border>
+                    <TextBlock Classes="st-field-hint" Text="{Binding WindowTitleNote}" />
                   </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <Border Classes="st-card" Tag="sec-download">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding DownloadSectionLabel}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+          <Border Classes="st-card" Tag="sec-download">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding DownloadSectionLabel}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <Border Classes="st-row first">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding GameSourceLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding GameSourceHint}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
                                 ItemsSource="{Binding DownloadSourceOptions}" SelectedValue="{Binding GameSource, Mode=TwoWay}"
                                 SelectedValueBinding="{Binding Value}">
                         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
                       </ComboBox>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding ModSourceLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding ModSourceHint}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
                                 ItemsSource="{Binding DownloadSourceOptions}" SelectedValue="{Binding ModSource, Mode=TwoWay}"
                                 SelectedValueBinding="{Binding Value}">
                         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
                       </ComboBox>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-range-block">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="st-range-label" Text="{Binding ThreadsLabel}" />
-                          <TextBlock Grid.Column="1" Classes="st-range-value" Text="{Binding DownloadThreads}" />
-                        </Grid>
-                        <Grid Height="18">
-                          <ProgressBar Classes="st-range-bar" Minimum="1" Maximum="16" Value="{Binding DownloadThreads}" />
-                          <Slider Classes="st-range" Minimum="1" Maximum="16"
-                                  Value="{Binding DownloadThreads, Mode=TwoWay}" />
-                        </Grid>
-                      </StackPanel>
-                    </Border>
-                    <Border Classes="st-row">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-range-block">
+                    <StackPanel Spacing="8">
                       <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                        <TextBlock Classes="st-range-label" Text="{Binding ThreadsLabel}" />
+                        <TextBlock Grid.Column="1" Classes="st-range-value" Text="{Binding DownloadThreads}" />
+                      </Grid>
+                      <Grid Height="18">
+                        <ProgressBar Classes="st-range-bar" Minimum="1" Maximum="16" Value="{Binding DownloadThreads}" />
+                        <Slider Classes="st-range" Minimum="1" Maximum="16"
+                                Value="{Binding DownloadThreads, Mode=TwoWay}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding SpeedLimitLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding SpeedLimitHint}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
-                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-short" Width="112" Text="{Binding SpeedLimit, Mode=TwoWay}" /></Border>
+                        <Border Classes="input-wrap"><TextBox Classes="dl-input st-input-num" Width="108" Text="{Binding SpeedLimit, Mode=TwoWay}" /></Border>
                         <TextBlock Classes="st-unit" Text="KB/s" />
                       </StackPanel>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding ProxyLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding ProxyHint}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
                         <Border Classes="input-wrap" IsVisible="{Binding ShowProxyAddress}"><TextBox Classes="dl-input" Width="190" Text="{Binding ProxyAddress, Mode=TwoWay}" Watermark="http://127.0.0.1:7890" /></Border>
-                        <ComboBox Classes="dl-select" Width="150"
+                        <ComboBox Classes="dl-select" Width="156"
                                   ItemsSource="{Binding ProxyModeOptions}" SelectedValue="{Binding ProxyMode, Mode=TwoWay}"
                                   SelectedValueBinding="{Binding Value}">
                           <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
                         </ComboBox>
                       </StackPanel>
-                      </Grid>
-                    </Border>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <Border Classes="st-card" Tag="sec-account">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding AccountTitle}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <Border Classes="st-account">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="st-account-skin" ClipToBounds="True">
-                          <Panel>
-                            <Path Data="{DynamicResource Icon.User}" Width="20" Height="20" Stretch="Uniform"
-                                  Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.Accent}"
-                                  StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  IsVisible="{Binding HasAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
-                            <Image Source="{Binding AccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
-                                   IsVisible="{Binding HasAccountAvatar}" Stretch="UniformToFill" />
-                          </Panel>
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
-                          <TextBlock Classes="st-account-name" Text="{Binding AccountName}" />
-                          <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasAccount}">
-                            <Ellipse Width="4" Height="4" Fill="{DynamicResource Brush.AccountDot}" VerticalAlignment="Center" />
-                            <TextBlock Classes="st-account-type" Text="{Binding AccountTypeLabel}" />
-                          </StackPanel>
+          <Border Classes="st-card" Tag="sec-account">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding AccountTitle}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <Border Classes="st-account" Margin="0,4,0,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Classes="st-account-skin" ClipToBounds="True">
+                        <Panel>
+                          <Path Data="{DynamicResource Icon.User}" Width="18" Height="18" Stretch="Uniform"
+                                Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.AccentText}"
+                                StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsVisible="{Binding HasAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
+                          <Image Source="{Binding AccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
+                                 IsVisible="{Binding HasAccountAvatar}" Stretch="UniformToFill" />
+                        </Panel>
+                      </Border>
+                      <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="st-account-name" Text="{Binding AccountName}" />
+                        <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasAccount}">
+                          <Ellipse Width="5" Height="5" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
+                          <TextBlock Classes="st-account-type" Text="{Binding AccountTypeLabel}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <Button Classes="dl-btn" Content="{Binding ChangeAvatarLabel}"
-                                  Command="{Binding ChangeAccountAvatarCommand}" />
-                          <Button Classes="dl-btn" Content="{Binding ResetAvatarLabel}"
-                                  Command="{Binding ResetAccountAvatarCommand}" IsEnabled="{Binding HasCustomAvatar}" />
-                          <Button Classes="dl-btn" Content="{Binding AccountManage}"
-                                  Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}" />
-                        </StackPanel>
-                      </Grid>
-                    </Border>
-                    <TextBlock Classes="st-card-lead" Text="{Binding AccountLead}" Margin="0,10,0,0" />
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button Classes="dl-btn" Content="{Binding ChangeAvatarLabel}"
+                                Command="{Binding ChangeAccountAvatarCommand}" />
+                        <Button Classes="dl-btn" Content="{Binding ResetAvatarLabel}"
+                                Command="{Binding ResetAccountAvatarCommand}" IsEnabled="{Binding HasCustomAvatar}" />
+                        <Button Classes="dl-btn" Content="{Binding AccountManage}"
+                                Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <TextBlock Classes="st-card-lead" Text="{Binding AccountLead}" Margin="0,12,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <Border Classes="st-card" Tag="sec-ui">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding AppearanceSectionLabel}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <TextBlock Classes="st-card-lead" Text="{Binding AppearanceLead}" />
-                    <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+          <Border Classes="st-card" Tag="sec-ui">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding AppearanceSectionLabel}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <TextBlock Classes="st-card-lead" Text="{Binding AppearanceLead}" Margin="0,2,0,10" />
+                  <Border Classes="st-row first">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding ThemeLabel}" />
                       </StackPanel>
                       <Border Grid.Column="1" Classes="st-seg" Margin="18,0,0,0">
@@ -364,20 +329,68 @@
                                   Content="{Binding ThemeDark}" Command="{Binding SelectDarkThemeCommand}" />
                         </StackPanel>
                       </Border>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="st-row-label" Text="{Binding ThemeColorLabel}" />
+                      </StackPanel>
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding AccentOptions}" Margin="18,0,0,0" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Button Classes="st-swatch" Classes.active="{Binding IsSelected}"
+                                    Background="{Binding Value, Converter={StaticResource HexToBrushConverter}}"
+                                    ToolTip.Tip="{Binding Label}"
+                                    Command="{Binding $parent[UserControl].DataContext.SelectAccentCommand}"
+                                    CommandParameter="{Binding}">
+                              <Path Classes="st-swatch-check" Data="{DynamicResource Icon.Check}"
+                                    IsVisible="{Binding IsSelected}" />
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="st-row-label" Text="{Binding CustomAccentLabel}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="18,0,0,0" VerticalAlignment="Center">
+                        <Border Classes="st-swatch-preview" Background="{DynamicResource Brush.Accent}" />
+                        <Border Classes="input-wrap">
+                          <TextBox Classes="dl-input st-input-num" Width="108"
+                                   Text="{Binding CustomAccentInput, Mode=TwoWay}" Watermark="#3B6CE3" />
+                        </Border>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding LanguageLabel}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
-                                ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
+                                ItemsSource="{Binding LanguageOptions}"
+                                SelectedValue="{Binding Language, Mode=TwoWay}"
+                                SelectedValueBinding="{Binding Value}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding MotionLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding MotionHint}" />
                       </StackPanel>
@@ -389,47 +402,26 @@
                                   Content="{Binding MotionReduced}" Command="{Binding SelectReducedMotionCommand}" />
                         </StackPanel>
                       </Border>
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
-                        <TextBlock Classes="st-row-label" Text="{Binding GlowLabel}" />
-                        <TextBlock Classes="st-row-hint" Text="{Binding GlowHint}" />
-                      </StackPanel>
-                      <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding GlowEnabled, Mode=TwoWay}" />
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row" IsVisible="{Binding IsLightTheme}">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
-                        <TextBlock Classes="st-row-label" Text="{Binding BlurLabel}" />
-                        <TextBlock Classes="st-row-hint" Text="{Binding BlurHint}" />
-                      </StackPanel>
-                      <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding BlurEnabled, Mode=TwoWay}" />
-                      </Grid>
-                    </Border>
-                    <StackPanel Classes="st-actions" Margin="0,6,0,0">
-                      <Button Classes="dl-btn" Content="{Binding AppearanceReset}" Command="{Binding ResetAppearanceCommand}" />
-                    </StackPanel>
+                    </Grid>
+                  </Border>
+                  <StackPanel Classes="st-actions" Margin="0,10,0,0">
+                    <Button Classes="dl-btn" Content="{Binding AppearanceReset}" Command="{Binding ResetAppearanceCommand}" />
                   </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <Border Classes="st-card" Tag="sec-update">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding UpdateSectionLabel}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                      <StackPanel Spacing="2">
+          <Border Classes="st-card" Tag="sec-update">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding UpdateSectionLabel}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <Border Classes="st-row first">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding UpdateStatusLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding UpdateStatusText}" />
                       </StackPanel>
@@ -438,213 +430,193 @@
                       <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0" IsVisible="{Binding IsCheckingUpdate}"
                               Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" />
                       <Button Grid.Column="3" Classes="dl-btn" Margin="8,0,0,0"
-                              Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" />
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                              Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}"
+                              IsVisible="{Binding HasAvailableUpdate}" />
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding AutoCheckUpdatesLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding UpdateAutoCheckHint}" />
                       </StackPanel>
                       <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
-                      </Grid>
-                    </Border>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
-          </StackPanel>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
-          <StackPanel IsVisible="{Binding IsAdvancedMode}" Spacing="12">
-            <Border Classes="st-card" Tag="sec-java">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding JavaSectionLabel}" />
-                    <Border Classes="card-head-rule" />
+        <StackPanel IsVisible="{Binding IsAdvancedMode}" Spacing="14">
+          <Border Classes="st-card" Tag="sec-java">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding JavaSectionLabel}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <TextBlock Classes="st-card-lead" Text="{Binding JavaLead}" Margin="0,2,0,10" />
+                  <StackPanel Classes="st-actions" Margin="0,0,0,10">
+                    <Button Classes="dl-btn" Content="{Binding RestoreAutomaticJavaText}" Command="{Binding RestoreAutomaticJavaCommand}" />
+                    <Button Classes="dl-btn" Content="{Binding ScanJavaText}" Command="{Binding ScanJavaCommand}" />
+                    <Button Classes="dl-btn" Content="{Binding AddJavaText}" Command="{Binding AddJavaCommand}" />
+                    <Button Classes="dl-btn dl-btn-primary" Content="{Binding DownloadJavaText}" Command="{Binding DownloadJavaCommand}" />
                   </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <TextBlock Classes="st-card-lead" Text="{Binding JavaLead}" />
-                    <StackPanel Classes="st-actions" Margin="0,0,0,4">
-                      <Button Classes="dl-btn" Content="{Binding RestoreAutomaticJavaText}" Command="{Binding RestoreAutomaticJavaCommand}" />
-                      <Button Classes="dl-btn" Content="{Binding ScanJavaText}" Command="{Binding ScanJavaCommand}" />
-                      <Button Classes="dl-btn" Content="{Binding AddJavaText}" Command="{Binding AddJavaCommand}" />
-                      <Button Classes="dl-btn dl-btn-primary" Content="{Binding DownloadJavaText}" Command="{Binding DownloadJavaCommand}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding OperationStatusText}" TextWrapping="Wrap" Margin="0,0,0,4"
-                               Foreground="{DynamicResource Brush.Danger}"
-                               IsVisible="{Binding OperationStatusText, Converter={StaticResource StringNotEmptyConverter}}" />
-                    <Border Classes="st-row">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding OperationStatusText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                             FontSize="12" Foreground="{DynamicResource Brush.Danger}"
+                             IsVisible="{Binding OperationStatusText, Converter={StaticResource StringNotEmptyConverter}}" />
+                  <Border Classes="st-row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="st-row-label" Text="{Binding GlobalJavaLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding JavaGlobalHint}" />
                       </StackPanel>
-                      <ComboBox Grid.Column="1" Classes="dl-select" Width="260" Margin="18,0,0,0"
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="256" Margin="18,0,0,0"
                                 ItemsSource="{Binding JavaRuntimes}" SelectedItem="{Binding SelectedJavaRuntime, Mode=TwoWay}">
                         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                       </ComboBox>
-                      </Grid>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding JavaRuntimeItems}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border Classes="st-java">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                  <TextBlock Classes="st-java-name" Text="{Binding Name}" />
-                                  <TextBlock Classes="st-java-bits" Text="{Binding $parent[UserControl].DataContext.JavaBits64}" />
-                                </StackPanel>
-                                <TextBlock Classes="st-java-path" Text="{Binding Path}" />
-                              </StackPanel>
-                              <Border Grid.Column="1" Classes="st-java-tag" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding $parent[UserControl].DataContext.JavaSourceScan}" />
-                              </Border>
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
-
-            <Border Classes="st-card" Tag="sec-args">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding ArgumentsTitle}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <TextBlock Classes="st-card-lead" Text="{Binding ArgumentsLead}" />
-                    <StackPanel Classes="st-actions">
-                      <Button Classes="dl-btn" Content="{Binding ResetArgumentsText}" Command="{Binding ResetArgumentsCommand}" />
-                    </StackPanel>
-                    <StackPanel Classes="st-field">
-                      <TextBlock Classes="st-field-label" Text="{Binding JvmArgumentsLabel}" />
-                      <TextBox Classes="dl-input st-textarea" AcceptsReturn="True" TextWrapping="Wrap"
-                               Text="{Binding JvmArguments, Mode=TwoWay}" Watermark="{Binding JvmPlaceholder}" />
-                    </StackPanel>
-                    <StackPanel Classes="st-field">
-                      <TextBlock Classes="st-field-label" Text="{Binding GameArgumentsLabel}" />
-                      <TextBox Classes="dl-input st-textarea" AcceptsReturn="True" TextWrapping="Wrap"
-                               Text="{Binding GameArguments, Mode=TwoWay}" Watermark="{Binding GamePlaceholder}" />
-                    </StackPanel>
-                    <Border Classes="st-note st-note-warn">
-                      <Grid ColumnDefinitions="Auto,*">
-                        <Path Data="{DynamicResource Icon.Info}" />
-                        <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding ArgumentsWarning}" Margin="7,0,0,0" />
-                      </Grid>
-                    </Border>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
-
-            <Border Classes="st-card" Tag="sec-mirrors">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding MirrorsTitle}" />
-                    <Border Classes="card-head-rule" />
-                  </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <TextBlock Classes="st-card-lead" Text="{Binding MirrorsLead}" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,2">
-                      <TextBlock Classes="st-row-hint" Text="{Binding MirrorsHint}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="dl-btn" Content="{Binding MirrorsAdd}" Margin="18,0,0,0"
-                              Command="{Binding OpenMirrorDialogCommand}" />
                     </Grid>
-                    <Border Classes="st-mirror">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                          <TextBlock Classes="st-mirror-name" Text="{Binding BmclapiLabel}" />
-                          <TextBlock Classes="st-mirror-sub" Text="{Binding MirrorsBmclapiDesc}" />
-                        </StackPanel>
-                        <ToggleButton Grid.Column="1" Classes="dl-switch" IsChecked="{Binding BmclapiEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
-                      </Grid>
-                    </Border>
-                    <Border Classes="st-mirror">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                          <TextBlock Classes="st-mirror-name" Text="{Binding McimLabel}" />
-                          <TextBlock Classes="st-mirror-sub" Text="{Binding MirrorsMcimDesc}" />
-                        </StackPanel>
-                        <ToggleButton Grid.Column="1" Classes="dl-switch" IsChecked="{Binding McimEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
-                      </Grid>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding CustomMirrors}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border Classes="st-mirror">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <StackPanel Spacing="2">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                  <TextBlock Classes="st-mirror-name" Text="{Binding Name}" />
-                                  <Border Classes="st-mirror-tag" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Tag}" />
-                                  </Border>
-                                </StackPanel>
-                                <TextBlock Classes="st-mirror-sub" Text="{Binding Host}" />
-                              </StackPanel>
-                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <ToggleButton Classes="dl-switch"
-                                              IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" />
-                                <Button Classes="acct-opt-del"
-                                        Command="{Binding $parent[UserControl].DataContext.DeleteMirrorCommand}"
-                                        CommandParameter="{Binding}">
-                                  <Path Data="{DynamicResource Icon.Trash}" />
-                                </Button>
-                              </StackPanel>
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding JavaRuntimeItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="st-java">
+                          <StackPanel Spacing="2">
+                            <TextBlock Classes="st-java-name" Text="{Binding Name}" />
+                            <TextBlock Classes="st-java-path" Text="{Binding Path}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <Border Classes="st-card" Tag="sec-api">
-              <StackPanel>
-                <Border Classes="st-card-head">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="card-head-title" Text="{Binding ApiSectionLabel}" />
-                    <Border Classes="card-head-rule" />
+          <Border Classes="st-card" Tag="sec-args">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding ArgumentsTitle}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <TextBlock Classes="st-card-lead" Text="{Binding ArgumentsLead}" Margin="0,2,0,10" />
+                  <StackPanel Classes="st-actions" Margin="0,0,0,6">
+                    <Button Classes="dl-btn" Content="{Binding ResetArgumentsText}" Command="{Binding ResetArgumentsCommand}" />
                   </StackPanel>
-                </Border>
-                <Border Classes="st-card-body">
-                  <StackPanel>
-                    <StackPanel Classes="st-field">
-                      <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
-                      <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"
-                               Watermark="{Binding ApiCurseforgeKeyPlaceholder}" PasswordChar="●" /></Border>
-                      <TextBlock Classes="st-field-hint" Text="{Binding ApiCurseforgeKeyHint}" />
-                    </StackPanel>
-                    <Border Classes="st-note">
-                      <Grid ColumnDefinitions="Auto,*">
-                        <Path Data="{DynamicResource Icon.Info}" />
-                        <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding ApiPrivacyNote}" Margin="7,0,0,0" />
-                      </Grid>
-                    </Border>
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding JvmArgumentsLabel}" />
+                    <TextBox Classes="dl-input st-textarea" AcceptsReturn="True" TextWrapping="Wrap"
+                             Text="{Binding JvmArguments, Mode=TwoWay}" Watermark="{Binding JvmPlaceholder}" />
                   </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
-          </StackPanel>
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding GameArgumentsLabel}" />
+                    <TextBox Classes="dl-input st-textarea" AcceptsReturn="True" TextWrapping="Wrap"
+                             Text="{Binding GameArguments, Mode=TwoWay}" Watermark="{Binding GamePlaceholder}" />
+                  </StackPanel>
+                  <Border Classes="st-note st-note-warn">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Data="{DynamicResource Icon.Info}" />
+                      <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding ArgumentsWarning}" Margin="8,0,0,0" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="st-card" Tag="sec-mirrors">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding MirrorsTitle}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <TextBlock Classes="st-card-lead" Text="{Binding MirrorsLead}" Margin="0,2,0,8" />
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <TextBlock Classes="st-row-hint" Text="{Binding MirrorsHint}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="dl-btn" Content="{Binding MirrorsAdd}" Margin="18,0,0,0"
+                            Command="{Binding OpenMirrorDialogCommand}" />
+                  </Grid>
+                  <Border Classes="st-mirror">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="st-mirror-name" Text="{Binding BmclapiLabel}" />
+                        <TextBlock Classes="st-mirror-sub" Text="{Binding MirrorsBmclapiDesc}" />
+                      </StackPanel>
+                      <ToggleButton Grid.Column="1" Classes="dl-switch" IsChecked="{Binding BmclapiEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-mirror">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="st-mirror-name" Text="{Binding McimLabel}" />
+                        <TextBlock Classes="st-mirror-sub" Text="{Binding MirrorsMcimDesc}" />
+                      </StackPanel>
+                      <ToggleButton Grid.Column="1" Classes="dl-switch" IsChecked="{Binding McimEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding CustomMirrors}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="st-mirror">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal" Spacing="7">
+                                <TextBlock Classes="st-mirror-name" Text="{Binding Name}" />
+                                <Border Classes="st-mirror-tag" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding Tag}" />
+                                </Border>
+                              </StackPanel>
+                              <TextBlock Classes="st-mirror-sub" Text="{Binding Host}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                              <ToggleButton Classes="dl-switch"
+                                            IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                              <Button Classes="acct-opt-del"
+                                      Command="{Binding $parent[UserControl].DataContext.DeleteMirrorCommand}"
+                                      CommandParameter="{Binding}">
+                                <Path Data="{DynamicResource Icon.Trash}" />
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="st-card" Tag="sec-api">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding ApiSectionLabel}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <StackPanel Classes="st-field" Margin="0,2,0,0">
+                    <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
+                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"
+                             Watermark="{Binding ApiCurseforgeKeyPlaceholder}" PasswordChar="●" /></Border>
+                    <TextBlock Classes="st-field-hint" Text="{Binding ApiCurseforgeKeyHint}" />
+                  </StackPanel>
+                  <Border Classes="st-note">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Data="{DynamicResource Icon.Info}" />
+                      <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding ApiPrivacyNote}" Margin="8,0,0,0" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
         </StackPanel>
-      </ScrollViewer>
-    </Grid>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </UserControl>

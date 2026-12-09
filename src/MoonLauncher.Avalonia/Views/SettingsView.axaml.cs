@@ -14,7 +14,8 @@ namespace MoonLauncher.Avalonia.Views
 {
     public partial class SettingsView : UserControl
     {
-        private readonly PillMover _pillMover = new PillMover();
+        private const double ScrollAnimationMilliseconds = 160;
+
         private SettingsViewModel _viewModel;
         private ScrollViewer _settingsScroll;
         private bool _syncingScroll;
@@ -25,10 +26,9 @@ namespace MoonLauncher.Avalonia.Views
         {
             AvaloniaXamlLoader.Load(this);
             DataContextChanged += OnDataContextChanged;
-            LayoutUpdated += OnLayoutUpdated;
         }
 
-        // 纯视觉：模式与分类导航的滑动胶囊跟随选中项
+        // AGENTS 5.2 例外：设置页左侧分类导航与右侧滚动位置联动属于纯视觉状态
         private void OnDataContextChanged(object sender, EventArgs args)
         {
             if (_viewModel != null)
@@ -43,7 +43,6 @@ namespace MoonLauncher.Avalonia.Views
             }
 
             HookScroll();
-            Dispatcher.UIThread.Post(() => UpdatePills(false), DispatcherPriority.Loaded);
         }
 
         private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs args)
@@ -51,18 +50,12 @@ namespace MoonLauncher.Avalonia.Views
             if (args.PropertyName == "SelectedMode" || args.PropertyName == "IsCommonMode"
                 || args.PropertyName == "IsAdvancedMode")
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    UpdateModePill(true);
-                    UpdateNavPill(false);
-                    JumpToTop();
-                }, DispatcherPriority.Loaded);
+                Dispatcher.UIThread.Post(JumpToTop, DispatcherPriority.Loaded);
             }
             else if (args.PropertyName == "SelectedSection")
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    UpdateNavPill(true);
                     if (_suppressSectionScroll)
                     {
                         _suppressSectionScroll = false;
@@ -77,67 +70,6 @@ namespace MoonLauncher.Avalonia.Views
             }
         }
 
-        private void OnLayoutUpdated(object sender, EventArgs args)
-        {
-            if (_pillMover.IsAnimating)
-            {
-                return;
-            }
-
-            UpdatePills(false);
-        }
-
-        private void UpdatePills(bool animate)
-        {
-            UpdateModePill(animate);
-            UpdateNavPill(animate);
-        }
-
-        private void UpdateModePill(bool animate)
-        {
-            Border pill = this.FindControl<Border>("ModePill");
-            Button target = this.FindControl<Button>(_viewModel != null && _viewModel.IsCommonMode
-                ? "CommonModeButton"
-                : "AdvancedModeButton");
-            if (pill == null || target == null || _viewModel == null)
-            {
-                return;
-            }
-
-            _pillMover.Move(pill, pill.Parent as Canvas, target, animate);
-        }
-
-        private void UpdateNavPill(bool animate)
-        {
-            if (_viewModel == null)
-            {
-                return;
-            }
-
-            Border commonPill = this.FindControl<Border>("CommonNavPill");
-            Border advancedPill = this.FindControl<Border>("AdvancedNavPill");
-            StackPanel commonStack = this.FindControl<StackPanel>("CommonNavStack");
-            StackPanel advancedStack = this.FindControl<StackPanel>("AdvancedNavStack");
-            if (commonPill == null || advancedPill == null)
-            {
-                return;
-            }
-
-            if (_viewModel.IsCommonMode)
-            {
-                advancedPill.Opacity = 0;
-                Button target = FindNavButton(commonStack, _viewModel.SelectedSection);
-                _pillMover.Move(commonPill, commonPill.Parent as Canvas, target, animate);
-            }
-            else
-            {
-                commonPill.Opacity = 0;
-                Button target = FindNavButton(advancedStack, _viewModel.SelectedSection);
-                _pillMover.Move(advancedPill, advancedPill.Parent as Canvas, target, animate);
-            }
-        }
-
-        // 纯视觉：设置页左侧导航与右侧滚动区互相跟随
         private void HookScroll()
         {
             if (_settingsScroll != null)
@@ -180,7 +112,7 @@ namespace MoonLauncher.Avalonia.Views
             for (int i = 0; i < cards.Count; i++)
             {
                 Point? top = cards[i].TranslatePoint(new Point(0, 0), _settingsScroll);
-                if (top != null && top.Value.Y <= 30)
+                if (top != null && top.Value.Y <= 36)
                 {
                     active = cards[i].Tag as string;
                 }
@@ -227,7 +159,7 @@ namespace MoonLauncher.Avalonia.Views
                 return;
             }
 
-            double target = _settingsScroll.Offset.Y + top.Value.Y - 16;
+            double target = _settingsScroll.Offset.Y + top.Value.Y - 18;
             AnimateScroll(target, !_viewModel.IsMotionReduced);
         }
 
@@ -272,7 +204,7 @@ namespace MoonLauncher.Avalonia.Views
                     return;
                 }
 
-                double progress = Math.Min(1, watch.Elapsed.TotalMilliseconds / 220);
+                double progress = Math.Min(1, watch.Elapsed.TotalMilliseconds / ScrollAnimationMilliseconds);
                 double eased = 1 - Math.Pow(1 - progress, 3);
                 _settingsScroll.Offset = new Vector(0, start + (target - start) * eased);
                 if (progress >= 1)
@@ -298,25 +230,6 @@ namespace MoonLauncher.Avalonia.Views
             }
 
             return cards;
-        }
-
-        private static Button FindNavButton(StackPanel stack, string section)
-        {
-            if (stack == null)
-            {
-                return null;
-            }
-
-            for (int i = 0; i < stack.Children.Count; i++)
-            {
-                Button button = stack.Children[i] as Button;
-                if (button != null && string.Equals(button.Tag as string, section, StringComparison.Ordinal))
-                {
-                    return button;
-                }
-            }
-
-            return null;
         }
     }
 }

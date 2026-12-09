@@ -147,6 +147,7 @@ namespace MoonLauncher.Tests.ViewModels.More
 
             Assert.Equal(1, harness.Updates.CallCount);
             Assert.Same(result, harness.ViewModel.UpdateResult);
+            Assert.True(harness.ViewModel.HasAvailableUpdate);
             Assert.Single(harness.Notifications.Messages);
             Assert.NotEqual(string.Empty, harness.ViewModel.UpdateStatusText);
         }
