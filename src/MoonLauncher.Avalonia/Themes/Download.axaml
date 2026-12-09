@@ -49,6 +49,12 @@
   </Style>
   <Style Selector="Button.dl-nav-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.dl-nav-item:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-nav-item.active">
@@ -59,6 +65,12 @@
   </Style>
   <Style Selector="Button.dl-nav-item.active:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="Button.dl-nav-item.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Button.dl-nav-item Path.dl-nav-icon">
@@ -261,6 +273,12 @@
   <Style Selector="Button.dl-get:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="Button.dl-get:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Button.dl-get:disabled">
     <Setter Property="Opacity" Value="0.4" />
@@ -404,6 +422,12 @@
   <Style Selector="Button.dl-searchbtn:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+  </Style>
+  <Style Selector="Button.dl-searchbtn:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentPressed}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
   <Style Selector="TextBlock.dl-select-label">
     <Setter Property="FontSize" Value="12" />
@@ -428,6 +452,11 @@
   </Style>
   <Style Selector="Button.dl-group-head:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.dl-group-head:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Path.dl-group-chevron">
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
@@ -526,6 +555,11 @@
   </Style>
   <Style Selector="Button.dl-res:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.dl-res:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
 
   <Style Selector="Border.dl-res-icon">
@@ -839,6 +873,7 @@
   </Style>
   <Style Selector="Button.dl-loader:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-loader.active">
@@ -846,6 +881,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.dl-loader.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="Button.dl-loader.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="TextBlock.dl-field-label">
     <Setter Property="FontSize" Value="12" />

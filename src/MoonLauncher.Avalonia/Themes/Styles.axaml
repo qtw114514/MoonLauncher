@@ -6,7 +6,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
   </Style>
   <Style Selector="TextBlock.h1">
@@ -115,7 +114,12 @@
   </Style>
   <Style Selector="Button.ghost:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.ghost:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.danger">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
@@ -141,7 +145,12 @@
   </Style>
   <Style Selector="Button.icon:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.icon:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
 
   <Style Selector="ToggleButton">

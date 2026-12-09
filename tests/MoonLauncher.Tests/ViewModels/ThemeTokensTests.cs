@@ -215,6 +215,41 @@ namespace MoonLauncher.Tests.ViewModels
             }
         }
 
+        [Fact]
+        public void InteractiveHoverAndPressedRemainDistinctFromAllSurfaces()
+        {
+            string before = ThemeTokens.CurrentTheme;
+            try
+            {
+                string[] themes = { ThemeTokens.ThemeLightValue, ThemeTokens.ThemeDarkValue };
+                for (int i = 0; i < themes.Length; i++)
+                {
+                    ThemeTokens.SetTheme(themes[i]);
+                    Assert.True(ColorDistance(ThemeTokens.ColorControlHover, ThemeTokens.ColorSidebar) >= 12);
+                    Assert.True(ColorDistance(ThemeTokens.ColorControlHover, ThemeTokens.ColorSurface) >= 12);
+                    Assert.True(ColorDistance(ThemeTokens.ColorControlHover, ThemeTokens.ColorSurfaceSubtle) >= 12);
+                    Assert.True(ColorDistance(ThemeTokens.ColorControlPressed, ThemeTokens.ColorControlHover) >= 10);
+                }
+            }
+            finally
+            {
+                ThemeTokens.SetTheme(before);
+            }
+        }
+
+        private static double ColorDistance(string hexA, string hexB)
+        {
+            int offsetA = hexA.Length == 9 ? 3 : 1;
+            int offsetB = hexB.Length == 9 ? 3 : 1;
+            int dr = int.Parse(hexA.Substring(offsetA, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                - int.Parse(hexB.Substring(offsetB, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int dg = int.Parse(hexA.Substring(offsetA + 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                - int.Parse(hexB.Substring(offsetB + 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int db = int.Parse(hexA.Substring(offsetA + 4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                - int.Parse(hexB.Substring(offsetB + 4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return Math.Sqrt(dr * dr + dg * dg + db * db);
+        }
+
         private static double ContrastRatio(string fgHex, string bgHex)
         {
             double l1 = Luminance(fgHex);

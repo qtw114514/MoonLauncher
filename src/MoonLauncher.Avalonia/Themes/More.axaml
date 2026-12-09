@@ -106,7 +106,7 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="Button.mr-faq-q">
-    <Setter Property="Padding" Value="2,12" />
+    <Setter Property="Padding" Value="8,12" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
@@ -128,7 +128,14 @@
     </Setter>
   </Style>
   <Style Selector="Button.mr-faq-q:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.mr-faq-q:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Path.mr-faq-icon">
     <Setter Property="Width" Value="14" />

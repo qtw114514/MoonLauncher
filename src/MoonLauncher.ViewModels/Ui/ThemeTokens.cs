@@ -8,12 +8,12 @@ namespace MoonLauncher.ViewModels.Ui
     public static class ThemeTokens
     {
         public static string ColorTransparent { get; private set; } = "#00000000";
-        public static string ColorBackground { get; private set; } = "#FFF3F5F8";
-        public static string ColorSidebar { get; private set; } = "#FFEAEEF4";
+        public static string ColorBackground { get; private set; } = "#FFF6F7FA";
+        public static string ColorSidebar { get; private set; } = "#FFEDF0F5";
         public static string ColorSurface { get; private set; } = "#FFFFFFFF";
-        public static string ColorSurfaceSubtle { get; private set; } = "#FFF6F8FB";
-        public static string ColorControlHover { get; private set; } = "#FFE9EEF5";
-        public static string ColorControlPressed { get; private set; } = "#FFDDE5F0";
+        public static string ColorSurfaceSubtle { get; private set; } = "#FFF3F5F9";
+        public static string ColorControlHover { get; private set; } = "#FFDFE5EF";
+        public static string ColorControlPressed { get; private set; } = "#FFD0D9E8";
         public static string ColorElevated { get; private set; } = "#FFFFFFFF";
         public static string ColorDialog { get; private set; } = "#FFFFFFFF";
         public static string ColorScrim { get; private set; } = "#520F172A";

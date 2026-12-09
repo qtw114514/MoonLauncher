@@ -1,7 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style Selector="TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
   </Style>
 
@@ -82,6 +81,12 @@
   </Style>
   <Style Selector="Button.tab:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.tab:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.tab.active">
@@ -92,6 +97,12 @@
   </Style>
   <Style Selector="Button.tab.active:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="Button.tab.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
 
@@ -120,6 +131,10 @@
   </Style>
   <Style Selector="Button.cmd-trigger:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+  </Style>
+  <Style Selector="Button.cmd-trigger:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Path.cmd-trigger-icon">
@@ -173,9 +188,22 @@
   </Style>
   <Style Selector="Button.topbar-icon:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.topbar-icon:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.topbar-icon.active">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+  </Style>
+  <Style Selector="Button.topbar-icon.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+  </Style>
+  <Style Selector="Button.topbar-icon.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
   </Style>
   <Style Selector="Path.topbar-icon-path">
@@ -244,15 +272,22 @@
   </Style>
   <Style Selector="Button.win-btn:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.win-btn:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.win-btn:pointerover Path.win-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.win-btn.win-close:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.win-btn.win-close:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.win-btn.win-close:pointerover Path.win-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.AccentForeground}" />
@@ -364,6 +399,14 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <Style Selector="Button.cmd-item:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.cmd-item:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="TextBlock.cmd-item-name">
     <Setter Property="FontSize" Value="13" />

@@ -49,6 +49,13 @@
     </Setter>
   </Style>
   <Style Selector="Button.st-mode-btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.st-mode-btn:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.st-mode-btn.active">
@@ -56,6 +63,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.st-mode-btn.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.st-mode-btn.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <Style Selector="Border.st-divider">
@@ -92,6 +109,12 @@
   </Style>
   <Style Selector="Button.st-nav-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.st-nav-item:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.st-nav-item.active">
@@ -102,6 +125,13 @@
   </Style>
   <Style Selector="Button.st-nav-item.active:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="Button.st-nav-item.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Path.st-nav-icon">
     <Setter Property="Width" Value="15" />
@@ -313,6 +343,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
+  <Style Selector="Button.dl-btn:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+  </Style>
   <Style Selector="Button.dl-btn-primary">
     <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="16,0" />
@@ -324,6 +358,11 @@
   <Style Selector="Button.dl-btn-primary:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+  </Style>
+  <Style Selector="Button.dl-btn-primary:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentPressed}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
   <Style Selector="Button.dl-btn:disabled">
@@ -389,6 +428,13 @@
     </Setter>
   </Style>
   <Style Selector="Button.st-seg-btn:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.st-seg-btn:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.st-seg-btn.active">
@@ -396,6 +442,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.st-seg-btn.active:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.st-seg-btn.active:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <Style Selector="Border.st-range-block">
@@ -670,6 +726,11 @@
   </Style>
   <Style Selector="Button.acct-opt-del:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.DangerHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.acct-opt-del:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.DangerHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.acct-opt-del Path">
     <Setter Property="Width" Value="14" />

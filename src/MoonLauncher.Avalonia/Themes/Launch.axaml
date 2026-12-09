@@ -60,6 +60,11 @@
   </Style>
   <Style Selector="Button.acct-more:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.acct-more:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.acct-more.open">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
@@ -113,6 +118,14 @@
       </ControlTemplate>
     </Setter>
   </Style>
+  <Style Selector="Button.acct-dismiss:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.acct-dismiss:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
   <Style Selector="Button.acct-menu-item">
     <Setter Property="Padding" Value="9,8" />
     <Setter Property="MinHeight" Value="0" />
@@ -137,6 +150,12 @@
   </Style>
   <Style Selector="Button.acct-menu-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.acct-menu-item:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.acct-menu-item Path.menu-icon">
@@ -441,6 +460,12 @@
   <Style Selector="Button.ver-gear:pointerover">
     <Setter Property="Opacity" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.ver-gear:pressed">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.ver-gear Path.gear-icon">
     <Setter Property="Width" Value="13" />

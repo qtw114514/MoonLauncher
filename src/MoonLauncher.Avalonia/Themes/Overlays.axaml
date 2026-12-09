@@ -96,6 +96,11 @@
   </Style>
   <Style Selector="Button.dl-x:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.dl-x:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.dl-x Path">
     <Setter Property="Width" Value="13" />
@@ -180,6 +185,11 @@
   </Style>
   <Style Selector="Button.dl-tact:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Button.dl-tact:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="Button.dl-tact Path">
     <Setter Property="Width" Value="12.5" />
