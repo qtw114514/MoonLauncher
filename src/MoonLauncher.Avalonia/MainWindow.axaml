@@ -14,17 +14,11 @@
         Width="1360" Height="800"
         MinWidth="960" MinHeight="640"
         WindowStartupLocation="Manual"
-        SystemDecorations="None"
         CanResize="True"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaChromeHints="NoChrome"
-        ExtendClientAreaTitleBarHeightHint="-1"
-        TransparencyLevelHint="Transparent"
-        Background="Transparent"
-        Classes.no-blur="{Binding Settings.BlurEnabled, Converter={StaticResource BoolNotConverter}}"
+        Background="{DynamicResource Brush.Canvas}"
         Classes.reduced-motion="{Binding Settings.IsMotionReduced}">
   <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+K" Command="{Binding OpenSearchCommand}" />
+    <KeyBinding Gesture="Ctrl+K" Command="{Binding ToggleSearchCommand}" />
     <KeyBinding Gesture="Escape" Command="{Binding CloseOverlaysCommand}" />
   </Window.KeyBindings>
   <Window.DataTemplates>
@@ -39,142 +33,101 @@
 
   <Grid>
     <Border Classes="window-bg" />
-    <Border Background="{DynamicResource Brush.BackgroundWash}" IsHitTestVisible="False" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowTop}" IsHitTestVisible="False"
-            IsVisible="{Binding Settings.GlowEnabled}" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowLeft}" IsHitTestVisible="False"
-            IsVisible="{Binding Settings.GlowEnabled}" />
-    <Border Background="{DynamicResource Brush.BackgroundGlowRight}" IsHitTestVisible="False"
-            IsVisible="{Binding Settings.GlowEnabled}" />
 
-    <Grid RowDefinitions="60,*">
+    <Grid RowDefinitions="52,*">
       <Border Grid.Row="0" Classes="topbar" PointerPressed="OnTitleBarPressed">
-        <Grid>
         <Grid ColumnDefinitions="*,Auto,*">
-          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+          <StackPanel Classes="brand-group" Classes.mac="{Binding IsMacPlatform}"
+                      Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                       HorizontalAlignment="Left">
             <Path Classes="brand-mark" Data="{DynamicResource Icon.Moon}" />
             <TextBlock Classes="brand-name" Text="{Binding Title}" />
-            <TextBlock Classes="brand-sep" Text="·" />
             <Border Classes="brand-version">
               <TextBlock Classes="brand-version-text" Text="{Binding VersionText}" />
             </Border>
           </StackPanel>
 
-          <Border Grid.Column="1" Classes="tabs">
-            <Grid>
-              <Canvas IsHitTestVisible="False">
-                <Border x:Name="TabPill" Classes="tab-pill" Width="0" Height="30" />
-              </Canvas>
-              <ItemsControl x:Name="NavList" ItemsSource="{Binding NavItems}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="2" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Classes="tab" Classes.active="{Binding IsSelected}"
-                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding Key}"
-                            Content="{Binding Label}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Grid>
-          </Border>
+          <ItemsControl Grid.Column="1" x:Name="NavList" ItemsSource="{Binding NavItems}"
+                        VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="tab" Classes.active="{Binding IsSelected}"
+                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding Key}"
+                        Content="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
 
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                       HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Border x:Name="SearchBox" Classes="search" Classes.filled="{Binding HasSearchText}">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Viewbox Width="15" Height="15" VerticalAlignment="Center">
-                  <Path Classes="search-icon" Width="24" Height="24" Stretch="None"
+            <Button Classes="cmd-trigger" Command="{Binding ToggleSearchCommand}"
+                    ToolTip.Tip="{Binding SearchTooltip}">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Viewbox Width="13" Height="13" VerticalAlignment="Center">
+                  <Path Classes="cmd-trigger-icon" Width="24" Height="24" Stretch="None"
                         Data="{DynamicResource Icon.Search}" />
                 </Viewbox>
-                <TextBox Grid.Column="1" Classes="search-input"
-                         Text="{Binding GlobalSearchText, Mode=TwoWay}"
-                         Watermark="{Binding SearchHint}" />
-                <Border Grid.Column="2" Classes="search-kbd">
+                <TextBlock Classes="cmd-trigger-label" Text="{Binding SearchTriggerLabel}" />
+                <Border Classes="search-kbd">
                   <TextBlock Text="{Binding SearchShortcutLabel}" />
                 </Border>
-              </Grid>
-            </Border>
-            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-              <Button Classes="win-btn" Click="OnMinimizeClick">
+              </StackPanel>
+            </Button>
+
+            <Button Classes="topbar-icon" Classes.active="{Binding IsTaskDrawerOpen}"
+                    Command="{Binding ToggleTasksCommand}"
+                    ToolTip.Tip="{Binding TasksTooltip}">
+              <Panel>
+                <Path Classes="topbar-icon-path" Data="{DynamicResource Icon.Tasks}" />
+                <Border Classes="topbar-badge" IsVisible="{Binding HasActiveTasks}">
+                  <TextBlock Text="{Binding Tasks.ActiveTasks.Count}" />
+                </Border>
+              </Panel>
+            </Button>
+
+            <Button Classes="topbar-icon" Command="{Binding ToggleThemeCommand}"
+                    ToolTip.Tip="{Binding ToggleThemeTooltip}">
+              <Panel>
+                <Path Classes="topbar-icon-path" Data="{DynamicResource Icon.Sun}"
+                      IsVisible="{Binding IsDarkTheme}" />
+                <Path Classes="topbar-icon-path" Data="{DynamicResource Icon.MoonOutline}"
+                      IsVisible="{Binding IsDarkTheme, Converter={StaticResource BoolNotConverter}}" />
+              </Panel>
+            </Button>
+
+            <Border Classes="topbar-sep" IsVisible="{Binding ShowCustomWindowControls}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
+                        IsVisible="{Binding ShowCustomWindowControls}">
+              <Button Classes="win-btn" Click="OnMinimizeClick" ToolTip.Tip="{Binding MinimizeTooltip}">
                 <Rectangle Width="10" Height="1.5" RadiusX="0.75" RadiusY="0.75"
-                           Fill="{DynamicResource Brush.TextDim}" />
+                           Fill="{DynamicResource Brush.TextSecondary}" />
               </Button>
-              <Button Classes="win-btn" Click="OnMaximizeClick">
+              <Button Classes="win-btn" Click="OnMaximizeClick" ToolTip.Tip="{Binding MaximizeTooltip}">
                 <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />
               </Button>
-              <Button Classes="win-btn" Click="OnCloseClick">
+              <Button Classes="win-btn win-close" Click="OnCloseClick" ToolTip.Tip="{Binding CloseTooltip}">
                 <Path Classes="win-icon" Data="{DynamicResource Icon.Close}" />
               </Button>
             </StackPanel>
           </StackPanel>
         </Grid>
-        <Border Classes="topbar-line" />
-        </Grid>
       </Border>
 
       <Grid Grid.Row="1">
-        <Border Padding="22,18,22,22" ClipToBounds="True">
+        <Border Padding="0" ClipToBounds="True">
           <TransitioningContentControl x:Name="PageHost" Content="{Binding CurrentView}">
             <TransitioningContentControl.PageTransition>
               <themes:PanelPageTransition />
             </TransitioningContentControl.PageTransition>
           </TransitioningContentControl>
         </Border>
-
-        <Popup IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding #SearchBox}"
-               Placement="Bottom" IsLightDismissEnabled="True">
-          <Border Width="330" MaxHeight="330" Padding="5" CornerRadius="12"
-                  BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
-                  Background="{DynamicResource Brush.Dialog}">
-            <Grid>
-              <ListBox ItemsSource="{Binding SearchResults}" Background="Transparent" BorderThickness="0">
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <Button Classes="ghost" HorizontalContentAlignment="Left"
-                            Command="{Binding $parent[ListBox].DataContext.ExecuteSearchResultCommand}"
-                            CommandParameter="{Binding}">
-                      <StackPanel>
-                        <TextBlock Text="{Binding Name}" />
-                        <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                      </StackPanel>
-                    </Button>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
-                         IsVisible="{Binding IsSearchEmpty}" Foreground="{DynamicResource Brush.TextTertiary}" />
-            </Grid>
-          </Border>
-        </Popup>
-
-        <StackPanel Grid.RowSpan="1" Orientation="Vertical" Spacing="8"
-                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,22">
-          <Button Classes="dock-btn" Command="{Binding NavigateCommand}" CommandParameter="settings">
-            <Path Classes="dock-icon" Data="{DynamicResource Icon.Gear}" />
-          </Button>
-          <Button Classes="dock-btn" Command="{Binding ToggleThemeCommand}">
-            <Viewbox Width="16" Height="16">
-              <Canvas Width="24" Height="24">
-                <Path Classes="dock-icon" Width="24" Height="24" Stretch="None"
-                      Data="{DynamicResource Icon.Ring}" />
-                <Path Data="{DynamicResource Icon.Contrast}" Fill="{DynamicResource Brush.TextDim}"
-                      Stroke="{DynamicResource Brush.Transparent}" Stretch="None" Width="24" Height="24" />
-              </Canvas>
-            </Viewbox>
-          </Button>
-          <Button Classes="dock-btn" Command="{Binding ShowTasksCommand}">
-            <Path Classes="dock-icon" Data="{DynamicResource Icon.Terminal}" />
-          </Button>
-          <Button Classes="dock-btn" Command="{Binding NavigateCommand}" CommandParameter="more">
-            <Path Classes="dock-icon" Data="{DynamicResource Icon.Help}" />
-          </Button>
-        </StackPanel>
 
         <Grid Classes="dl-drawer-layer" Classes.open="{Binding IsTaskDrawerOpen}" IsHitTestVisible="{Binding IsTaskDrawerOpen}">
           <Border Classes="dl-drawer-scrim" PointerPressed="OnTaskDrawerScrimPressed" />
@@ -804,6 +757,53 @@
             <Button Classes="dl-btn dl-btn-primary" Content="{Binding Content.LocalCloseLabel}"
                     Command="{Binding Content.CloseLocalDialogCommand}" />
           </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="CommandPaletteLayer" Classes="dl-layer" Classes.open="{Binding IsSearchOpen}">
+      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="cmd-palette">
+        <Grid RowDefinitions="Auto,1,*">
+          <Grid Classes="cmd-head" ColumnDefinitions="Auto,*,Auto">
+            <Viewbox Width="15" Height="15" VerticalAlignment="Center">
+              <Path Classes="cmd-head-icon" Width="24" Height="24" Stretch="None"
+                    Data="{DynamicResource Icon.Search}" />
+            </Viewbox>
+            <TextBox x:Name="CommandSearchInput" Grid.Column="1" Classes="cmd-input"
+                     Text="{Binding GlobalSearchText, Mode=TwoWay}"
+                     Watermark="{Binding SearchPlaceholder}"
+                     KeyDown="OnCommandSearchKeyDown" />
+            <Border Grid.Column="2" Classes="search-kbd">
+              <TextBlock Text="Esc" />
+            </Border>
+          </Grid>
+          <Border Grid.Row="1" Background="{DynamicResource Brush.Line}" />
+          <Grid Grid.Row="2" Classes="cmd-body">
+            <ListBox x:Name="CommandResultsList" Classes="cmd-list"
+                     ItemsSource="{Binding SearchResults}"
+                     SelectedItem="{Binding SelectedSearchResult, Mode=TwoWay}">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="cmd-item"
+                          Command="{Binding $parent[Window].DataContext.ExecuteSearchResultCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="cmd-item-name" Text="{Binding Name}" />
+                        <TextBlock Classes="cmd-item-hint" Text="{Binding Hint}" />
+                      </StackPanel>
+                      <Border Grid.Column="1" Classes="cmd-item-cat" IsVisible="{Binding HasCategory}">
+                        <TextBlock Text="{Binding Category}" />
+                      </Border>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="cmd-empty" Text="{Binding SearchEmptyText}"
+                       IsVisible="{Binding IsSearchEmpty}" />
+          </Grid>
         </Grid>
       </Border>
     </Grid>

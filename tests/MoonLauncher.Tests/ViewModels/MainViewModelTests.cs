@@ -198,6 +198,46 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Matches(@"^v\d+\.\d+\.\d+$", viewModel.VersionText);
         }
 
+        [Fact]
+        public void ToggleSearchOpensClosesAndSupportsKeyboardSelection()
+        {
+            var navigation = new FakeNavigation();
+            var viewModel = new MainViewModel(new InlineDispatcher(), navigation);
+            var settings = new SectionViewModel();
+            viewModel.RegisterPage(PageKeys.Settings, () => settings);
+
+            viewModel.ToggleSearchCommand.Execute(null);
+            Assert.True(viewModel.IsSearchOpen);
+            Assert.NotEmpty(viewModel.SearchResults);
+            Assert.Same(viewModel.SearchResults[0], viewModel.SelectedSearchResult);
+
+            viewModel.MoveSearchSelection(1);
+            Assert.Same(viewModel.SearchResults[1], viewModel.SelectedSearchResult);
+            viewModel.MoveSearchSelection(-2);
+            Assert.Same(viewModel.SearchResults[viewModel.SearchResults.Count - 1], viewModel.SelectedSearchResult);
+
+            viewModel.GlobalSearchText = "Java";
+            Assert.NotEmpty(viewModel.SearchResults);
+            viewModel.ConfirmSearchCommand.Execute(null);
+
+            Assert.Equal(PageKeys.Settings, navigation.CurrentPageKey);
+            Assert.Equal("sec-java", settings.SelectedSection);
+            Assert.False(viewModel.IsSearchOpen);
+            Assert.Equal(string.Empty, viewModel.GlobalSearchText);
+        }
+
+        [Fact]
+        public void ToggleTasksCommandOpensAndClosesDrawer()
+        {
+            var viewModel = new MainViewModel(new InlineDispatcher(), new FakeNavigation());
+
+            viewModel.ToggleTasksCommand.Execute(null);
+            Assert.True(viewModel.IsTaskDrawerOpen);
+
+            viewModel.ToggleTasksCommand.Execute(null);
+            Assert.False(viewModel.IsTaskDrawerOpen);
+        }
+
         private sealed class PropertyChangedTracker
         {
             public readonly System.Collections.Generic.List<string> Changed =

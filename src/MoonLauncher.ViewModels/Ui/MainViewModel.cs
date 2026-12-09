@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Reflection;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Content;
@@ -25,6 +27,7 @@ namespace MoonLauncher.ViewModels.Ui
         private ViewModelBase _currentView;
         private string _globalSearchText = string.Empty;
         private List<GlobalSearchEntry> _searchResults = new List<GlobalSearchEntry>();
+        private GlobalSearchEntry _selectedSearchResult;
         private bool _isSearchOpen;
         private bool _isTaskDrawerOpen;
         private bool _hasActiveTasks;
@@ -60,9 +63,12 @@ namespace MoonLauncher.ViewModels.Ui
             NavigateCommand = new RelayCommand(parameter => NavigateFromEntry((string)parameter), null);
             BackCommand = new RelayCommand(() => _navigation.Back(), () => _navigation.CanGoBack);
             OpenSearchCommand = new RelayCommand(OpenSearch, null);
+            ToggleSearchCommand = new RelayCommand(ToggleSearch, null);
             CloseSearchCommand = new RelayCommand(CloseSearch, null);
             ExecuteSearchResultCommand = new RelayCommand(parameter => ExecuteSearchResult(parameter as GlobalSearchEntry), null);
+            ConfirmSearchCommand = new RelayCommand(ConfirmSearchSelection, null);
             ShowTasksCommand = new RelayCommand(() => IsTaskDrawerOpen = true, null);
+            ToggleTasksCommand = new RelayCommand(() => IsTaskDrawerOpen = !IsTaskDrawerOpen, null);
             ViewAllTasksCommand = new RelayCommand(ShowAllTasks, null);
             CloseTasksCommand = new RelayCommand(() => IsTaskDrawerOpen = false, null);
             CloseOverlaysCommand = new RelayCommand(CloseOverlays, null);
@@ -73,13 +79,13 @@ namespace MoonLauncher.ViewModels.Ui
             {
                 new NavigationEntry(PageKeys.Home, () => L.Ui.NavHome, NavigateFromEntry),
                 new NavigationEntry(PageKeys.Download, () => L.Ui.NavDownload, NavigateFromEntry),
-                // 联机功能未就绪，先不挂导航
                 new NavigationEntry(PageKeys.Settings, () => L.Ui.NavSettings, NavigateFromEntry),
                 new NavigationEntry(PageKeys.More, () => L.Ui.NavMore, NavigateFromEntry),
             };
 
             _searchEntries = BuildSearchEntries();
             L.Changed += OnCultureChanged;
+            ThemeTokens.ThemeChanged += OnThemeTokensChanged;
         }
 
         public IList<NavigationEntry> NavItems { get; private set; }
@@ -90,11 +96,17 @@ namespace MoonLauncher.ViewModels.Ui
 
         public RelayCommand OpenSearchCommand { get; private set; }
 
+        public RelayCommand ToggleSearchCommand { get; private set; }
+
         public RelayCommand CloseSearchCommand { get; private set; }
 
         public RelayCommand ExecuteSearchResultCommand { get; private set; }
 
+        public RelayCommand ConfirmSearchCommand { get; private set; }
+
         public RelayCommand ShowTasksCommand { get; private set; }
+
+        public RelayCommand ToggleTasksCommand { get; private set; }
 
         public RelayCommand ViewAllTasksCommand { get; private set; }
 
@@ -125,6 +137,16 @@ namespace MoonLauncher.ViewModels.Ui
             get { return L.Ui.GlobalSearchHint; }
         }
 
+        public string SearchTriggerLabel
+        {
+            get { return L.Ui.SearchTrigger; }
+        }
+
+        public string SearchPlaceholder
+        {
+            get { return L.Ui.SearchPlaceholder; }
+        }
+
         public string SearchEmptyText
         {
             get { return L.Ui.GlobalSearchEmpty; }
@@ -133,6 +155,56 @@ namespace MoonLauncher.ViewModels.Ui
         public string TasksTitle
         {
             get { return L.Ui.TasksTitle; }
+        }
+
+        public string SearchTooltip
+        {
+            get { return L.Ui.TopbarSearch; }
+        }
+
+        public string TasksTooltip
+        {
+            get { return L.Ui.TopbarTasks; }
+        }
+
+        public string ToggleThemeTooltip
+        {
+            get { return L.Ui.TopbarToggleTheme; }
+        }
+
+        public string MinimizeTooltip
+        {
+            get { return L.Ui.TopbarMinimize; }
+        }
+
+        public string MaximizeTooltip
+        {
+            get { return L.Ui.TopbarMaximize; }
+        }
+
+        public string CloseTooltip
+        {
+            get { return L.Ui.TopbarClose; }
+        }
+
+        public bool IsMacPlatform
+        {
+            get { return MoonLauncher.Core.Platform.PlatformInfo.IsMac; }
+        }
+
+        public bool ShowCustomWindowControls
+        {
+            get { return !IsMacPlatform; }
+        }
+
+        public bool IsDarkTheme
+        {
+            get
+            {
+                return Settings != null
+                    ? Settings.IsDarkTheme
+                    : ThemeTokens.CurrentTheme == ThemeTokens.ThemeDarkValue;
+            }
         }
 
         public ViewModelBase CurrentView
@@ -192,6 +264,22 @@ namespace MoonLauncher.ViewModels.Ui
                 RaisePropertyChanged("SearchResults");
                 RaisePropertyChanged("HasSearchResults");
                 RaisePropertyChanged("IsSearchEmpty");
+                SelectedSearchResult = _searchResults.Count > 0 ? _searchResults[0] : null;
+            }
+        }
+
+        public GlobalSearchEntry SelectedSearchResult
+        {
+            get { return _selectedSearchResult; }
+            set
+            {
+                if (ReferenceEquals(_selectedSearchResult, value))
+                {
+                    return;
+                }
+
+                _selectedSearchResult = value;
+                RaisePropertyChanged("SelectedSearchResult");
             }
         }
 
@@ -356,15 +444,22 @@ namespace MoonLauncher.ViewModels.Ui
 
         public void AttachSettings(SettingsViewModel settings)
         {
+            if (_settings != null)
+            {
+                _settings.PropertyChanged -= OnSettingsPropertyChanged;
+            }
+
             if (settings != null)
             {
                 settings.ToastRequested = message =>
                 {
                     var ignored = ShowToastAsync(message);
                 };
+                settings.PropertyChanged += OnSettingsPropertyChanged;
             }
 
             Settings = settings;
+            RaisePropertyChanged("IsDarkTheme");
         }
 
         public void AttachTasks(TasksViewModel tasks)
@@ -458,21 +553,49 @@ namespace MoonLauncher.ViewModels.Ui
             });
         }
 
-        private static List<GlobalSearchEntry> BuildSearchEntries()
+        public void MoveSearchSelection(int delta)
+        {
+            if (_searchResults.Count == 0)
+            {
+                SelectedSearchResult = null;
+                return;
+            }
+
+            int index = _selectedSearchResult == null ? -1 : _searchResults.IndexOf(_selectedSearchResult);
+            if (index < 0)
+            {
+                SelectedSearchResult = delta >= 0 ? _searchResults[0] : _searchResults[_searchResults.Count - 1];
+                return;
+            }
+
+            int next = (index + delta) % _searchResults.Count;
+            if (next < 0)
+            {
+                next += _searchResults.Count;
+            }
+
+            SelectedSearchResult = _searchResults[next];
+        }
+
+        private List<GlobalSearchEntry> BuildSearchEntries()
         {
             return new List<GlobalSearchEntry>
             {
-                new GlobalSearchEntry(PageKeys.Home, null, () => L.Ui.HomeLaunch, () => L.Ui.SearchLaunchHint),
-                new GlobalSearchEntry(PageKeys.Download, "game", () => L.Ui.NavDownload, () => L.Ui.SearchDownloadHint),
-                new GlobalSearchEntry(PageKeys.Download, "mod", () => L.Ui.NavContent, () => L.Ui.SearchDownloadHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-launch", () => L.Ui.SettingsLaunch, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-download", () => L.Ui.SettingsDownload, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-account", () => L.Ui.SettingsAccounts, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-ui", () => L.Ui.SettingsGeneral, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-java", () => L.Ui.SettingsJavaPath, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-update-advanced", () => L.Ui.SettingsVersion, () => L.Ui.SearchSettingsHint),
-                new GlobalSearchEntry(PageKeys.More, "tasks", () => L.Ui.TasksTitle, () => L.Ui.TasksTitle),
-                new GlobalSearchEntry(PageKeys.More, "maintenance", () => L.Ui.NavMore, () => L.Ui.SearchMoreHint),
+                new GlobalSearchEntry(PageKeys.Home, null, () => L.Ui.HomeLaunch, () => L.Ui.SearchLaunchHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "game", () => L.Ui.NavDownload, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "mod", () => L.Ui.NavContent, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Widgets, null, () => L.Widgets.Title, () => L.Widgets.Subtitle, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.More, "maintenance", () => L.Ui.NavMore, () => L.Ui.SearchMoreHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(null, null, () => L.Ui.TasksTitle, () => L.Ui.TopbarTasks, () => L.Ui.SearchGroupPages, () => IsTaskDrawerOpen = true),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-launch", () => L.SettingsUi.BasicLaunchTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-download", () => L.Ui.SettingsDownload, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-account", () => L.SettingsUi.AccountTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-ui", () => L.SettingsUi.AppearanceSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-update", () => L.SettingsUi.UpdateSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-java", () => L.SettingsUi.JavaSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-args", () => L.SettingsUi.ArgumentsTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-mirrors", () => L.SettingsUi.MirrorsTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
+                new GlobalSearchEntry(PageKeys.Settings, "sec-api", () => L.SettingsUi.ApiSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
             };
         }
 
@@ -490,9 +613,33 @@ namespace MoonLauncher.ViewModels.Ui
             RefreshSearchResults();
         }
 
+        private void ToggleSearch()
+        {
+            if (IsSearchOpen)
+            {
+                CloseSearch();
+            }
+            else
+            {
+                OpenSearch();
+            }
+        }
+
         private void CloseSearch()
         {
             IsSearchOpen = false;
+            if (!string.IsNullOrEmpty(_globalSearchText))
+            {
+                _globalSearchText = string.Empty;
+                RaisePropertyChanged("GlobalSearchText");
+                RaisePropertyChanged("HasSearchText");
+            }
+        }
+
+        private void ConfirmSearchSelection()
+        {
+            GlobalSearchEntry target = _selectedSearchResult ?? (_searchResults.Count > 0 ? _searchResults[0] : null);
+            ExecuteSearchResult(target);
         }
 
         private void OpenAccountDialog()
@@ -572,16 +719,77 @@ namespace MoonLauncher.ViewModels.Ui
 
         private void RefreshSearchResults()
         {
+            string query = _globalSearchText.Trim();
             var results = new List<GlobalSearchEntry>();
-            for (int i = 0; i < _searchEntries.Count && results.Count < 8; i++)
+            const int maxResults = 12;
+
+            if (Home != null && Home.Versions != null)
             {
-                if (_searchEntries[i].Matches(_globalSearchText.Trim()))
+                int versionLimit = string.IsNullOrEmpty(query) ? 3 : 6;
+                int addedVersions = 0;
+                for (int i = 0; i < Home.Versions.Count && addedVersions < versionLimit && results.Count < maxResults; i++)
+                {
+                    InstalledVersion version = Home.Versions[i];
+                    if (version == null)
+                    {
+                        continue;
+                    }
+
+                    string versionId = version.Id ?? string.Empty;
+                    string loader = FormatLoader(version.Loader);
+                    var entry = new GlobalSearchEntry(
+                        PageKeys.Home,
+                        null,
+                        () => versionId,
+                        () => string.IsNullOrEmpty(loader) ? L.Ui.SearchVersionHint : loader + " · " + L.Ui.SearchVersionHint,
+                        () => L.Ui.SearchGroupVersions,
+                        () => SelectVersionFromSearch(version));
+                    if (entry.Matches(query))
+                    {
+                        results.Add(entry);
+                        addedVersions++;
+                    }
+                }
+            }
+
+            for (int i = 0; i < _searchEntries.Count && results.Count < maxResults; i++)
+            {
+                if (_searchEntries[i].Matches(query))
                 {
                     results.Add(_searchEntries[i]);
                 }
             }
 
             SearchResults = results;
+        }
+
+        private void SelectVersionFromSearch(InstalledVersion version)
+        {
+            if (Home != null && version != null)
+            {
+                Home.SelectedVersion = version;
+            }
+
+            NavigateFromEntry(PageKeys.Home);
+        }
+
+        private static string FormatLoader(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Forge:
+                    return L.Versions.LoaderForge;
+                case VersionLoader.NeoForge:
+                    return L.Versions.LoaderNeoForge;
+                case VersionLoader.Fabric:
+                    return L.Versions.LoaderFabric;
+                case VersionLoader.Quilt:
+                    return L.Versions.LoaderQuilt;
+                case VersionLoader.OptiFine:
+                    return L.Versions.LoaderOptiFine;
+                default:
+                    return L.Versions.VanillaLabel;
+            }
         }
 
         private void ExecuteSearchResult(GlobalSearchEntry entry)
@@ -591,9 +799,18 @@ namespace MoonLauncher.ViewModels.Ui
                 return;
             }
 
-            GlobalSearchText = string.Empty;
+            _globalSearchText = string.Empty;
+            RaisePropertyChanged("GlobalSearchText");
+            RaisePropertyChanged("HasSearchText");
             IsSearchOpen = false;
-            if (!_pageFactories.ContainsKey(entry.PageKey))
+
+            if (entry.ExecuteAction != null)
+            {
+                entry.ExecuteAction();
+                return;
+            }
+
+            if (string.IsNullOrEmpty(entry.PageKey) || !_pageFactories.ContainsKey(entry.PageKey))
             {
                 return;
             }
@@ -673,13 +890,41 @@ namespace MoonLauncher.ViewModels.Ui
             }
         }
 
+        private void OnSettingsPropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == "IsDarkTheme" || args.PropertyName == "ThemeMode")
+            {
+                RaisePropertyChanged("IsDarkTheme");
+            }
+        }
+
+        private void OnThemeTokensChanged(object sender, EventArgs args)
+        {
+            if (_dispatcher.IsUiThread)
+            {
+                RaisePropertyChanged("IsDarkTheme");
+            }
+            else
+            {
+                _dispatcher.Post(() => RaisePropertyChanged("IsDarkTheme"));
+            }
+        }
+
         private void ApplyCultureChange()
         {
             RaisePropertyChanged("Title");
             RaisePropertyChanged("Status");
             RaisePropertyChanged("SearchHint");
+            RaisePropertyChanged("SearchTriggerLabel");
+            RaisePropertyChanged("SearchPlaceholder");
             RaisePropertyChanged("SearchEmptyText");
             RaisePropertyChanged("TasksTitle");
+            RaisePropertyChanged("SearchTooltip");
+            RaisePropertyChanged("TasksTooltip");
+            RaisePropertyChanged("ToggleThemeTooltip");
+            RaisePropertyChanged("MinimizeTooltip");
+            RaisePropertyChanged("MaximizeTooltip");
+            RaisePropertyChanged("CloseTooltip");
             for (int i = 0; i < NavItems.Count; i++)
             {
                 NavItems[i].RefreshLabel();

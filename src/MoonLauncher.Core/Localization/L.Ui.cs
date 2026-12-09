@@ -54,9 +54,39 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.search.hint"); }
             }
 
+            public static string SearchTrigger
+            {
+                get { return Localizer.Get(_culture, "ui.search.trigger"); }
+            }
+
+            public static string SearchPlaceholder
+            {
+                get { return Localizer.Get(_culture, "ui.search.placeholder"); }
+            }
+
             public static string GlobalSearchEmpty
             {
                 get { return Localizer.Get(_culture, "ui.search.empty"); }
+            }
+
+            public static string SearchVersionHint
+            {
+                get { return Localizer.Get(_culture, "ui.search.versionHint"); }
+            }
+
+            public static string SearchGroupVersions
+            {
+                get { return Localizer.Get(_culture, "ui.search.groupVersions"); }
+            }
+
+            public static string SearchGroupPages
+            {
+                get { return Localizer.Get(_culture, "ui.search.groupPages"); }
+            }
+
+            public static string SearchGroupSettings
+            {
+                get { return Localizer.Get(_culture, "ui.search.groupSettings"); }
             }
 
             public static string SearchLaunchHint
@@ -77,6 +107,36 @@ namespace MoonLauncher.Core.Localization
             public static string SearchMoreHint
             {
                 get { return Localizer.Get(_culture, "ui.search.moreHint"); }
+            }
+
+            public static string TopbarSearch
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.search"); }
+            }
+
+            public static string TopbarTasks
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.tasks"); }
+            }
+
+            public static string TopbarToggleTheme
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.toggleTheme"); }
+            }
+
+            public static string TopbarMinimize
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.minimize"); }
+            }
+
+            public static string TopbarMaximize
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.maximize"); }
+            }
+
+            public static string TopbarClose
+            {
+                get { return Localizer.Get(_culture, "ui.topbar.close"); }
             }
 
             public static string TasksTitle

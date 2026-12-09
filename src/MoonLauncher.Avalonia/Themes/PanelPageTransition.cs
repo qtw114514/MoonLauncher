@@ -4,17 +4,16 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
-using Avalonia.Media;
+using Avalonia.Controls;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Themes
 {
-    // 面板切入：下移 7px 淡入
     public sealed class PanelPageTransition : IPageTransition
     {
-        private readonly TimeSpan _duration =
-            TimeSpan.FromSeconds(ThemeTokens.DurationPanelSeconds);
+        private readonly TimeSpan _duration = TimeSpan.FromSeconds(ThemeTokens.DurationPanelSeconds);
 
         public async Task Start(Visual from, Visual to, bool forward, CancellationToken cancellationToken)
         {
@@ -30,25 +29,22 @@ namespace MoonLauncher.Avalonia.Themes
             }
 
             to.IsVisible = true;
-
-            var translate = to.RenderTransform as TranslateTransform;
-            if (translate == null)
+            Window window = to.FindAncestorOfType<Window>();
+            if (window != null && window.Classes.Contains("reduced-motion"))
             {
-                translate = new TranslateTransform();
-                to.RenderTransform = translate;
-                to.RenderTransformOrigin = RelativePoint.TopLeft;
+                to.Opacity = 1;
+                return;
             }
 
-            translate.Y = 7;
             to.Opacity = 0;
-
-            var easing = new SplineEasing(ThemeTokens.EaseControlX1, ThemeTokens.EaseControlY1,
-                ThemeTokens.EaseControlX2, ThemeTokens.EaseControlY2);
-
             var fade = new Animation
             {
                 Duration = _duration,
-                Easing = easing,
+                Easing = new SplineEasing(
+                    ThemeTokens.EaseControlX1,
+                    ThemeTokens.EaseControlY1,
+                    ThemeTokens.EaseControlX2,
+                    ThemeTokens.EaseControlY2),
                 FillMode = FillMode.Forward,
                 Children =
                 {
@@ -65,36 +61,13 @@ namespace MoonLauncher.Avalonia.Themes
                 },
             };
 
-            var slide = new Animation
-            {
-                Duration = _duration,
-                Easing = easing,
-                FillMode = FillMode.Forward,
-                Children =
-                {
-                    new KeyFrame
-                    {
-                        Cue = new Cue(0),
-                        Setters = { new Setter(TranslateTransform.YProperty, 7.0) },
-                    },
-                    new KeyFrame
-                    {
-                        Cue = new Cue(1),
-                        Setters = { new Setter(TranslateTransform.YProperty, 0.0) },
-                    },
-                },
-            };
-
             try
             {
-                await Task.WhenAll(
-                    fade.RunAsync(to, cancellationToken),
-                    slide.RunAsync(to, cancellationToken));
+                await fade.RunAsync(to, cancellationToken);
             }
             finally
             {
                 to.Opacity = 1;
-                translate.Y = 0;
             }
         }
     }

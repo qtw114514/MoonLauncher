@@ -597,11 +597,25 @@
     },
     "search": {
       "hint": "全局搜索功能……",
-      "empty": "没有找到匹配的功能",
+      "trigger": "搜索",
+      "placeholder": "搜索已安装版本、页面或设置…",
+      "empty": "没有找到匹配项",
+      "versionHint": "已安装版本 · 回车切换",
+      "groupVersions": "版本",
+      "groupPages": "页面",
+      "groupSettings": "设置",
       "launchHint": "启动 · 当前实例",
       "downloadHint": "下载 · 游戏与社区资源",
       "settingsHint": "设置 · 自动保存",
       "moreHint": "更多 · 维护工具"
+    },
+    "topbar": {
+      "search": "快速搜索与跳转",
+      "tasks": "下载任务",
+      "toggleTheme": "切换浅色 / 深色主题",
+      "minimize": "最小化",
+      "maximize": "最大化 / 还原",
+      "close": "关闭"
     },
     "tasks": {
       "title": "下载任务"

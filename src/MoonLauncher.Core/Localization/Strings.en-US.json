@@ -597,11 +597,25 @@
     },
     "search": {
       "hint": "Search features…",
-      "empty": "No matching features",
+      "trigger": "Search",
+      "placeholder": "Search installed versions, pages, or settings…",
+      "empty": "No matching items",
+      "versionHint": "Installed version · Enter to select",
+      "groupVersions": "Version",
+      "groupPages": "Page",
+      "groupSettings": "Settings",
       "launchHint": "Launch · Current instance",
       "downloadHint": "Download · Games and community resources",
       "settingsHint": "Settings · Saved automatically",
       "moreHint": "More · Maintenance tools"
+    },
+    "topbar": {
+      "search": "Quick command palette",
+      "tasks": "Download tasks",
+      "toggleTheme": "Toggle light / dark theme",
+      "minimize": "Minimize",
+      "maximize": "Maximize / Restore",
+      "close": "Close"
     },
     "tasks": {
       "title": "Download tasks"
