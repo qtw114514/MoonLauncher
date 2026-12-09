@@ -44,7 +44,7 @@ namespace MoonLauncher.Avalonia
             AvaloniaXamlLoader.Load(this);
             var bootSettings = new MoonLauncher.Core.Settings.Settings();
             MoonLauncher.ViewModels.Ui.ThemeTokens.SetTheme(
-                bootSettings.GetString("ui.theme", MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeDarkValue));
+                bootSettings.GetString("ui.theme", MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeLightValue));
             string savedAccent = bootSettings.GetString("ui.accent", string.Empty);
             if (!string.IsNullOrEmpty(savedAccent))
             {

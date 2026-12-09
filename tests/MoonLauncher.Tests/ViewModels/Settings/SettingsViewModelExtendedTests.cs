@@ -37,6 +37,33 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         }
 
         [Fact]
+        public void ThemeDefaultsToLightAndResetAppearanceRestoresLight()
+        {
+            string beforeTheme = ThemeTokens.CurrentTheme;
+            try
+            {
+                ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue);
+                var settings = new CoreSettings(NewSettingsPath());
+                SettingsViewModel viewModel = CreateViewModel(settings);
+
+                Assert.True(viewModel.IsLightTheme);
+                Assert.False(viewModel.IsDarkTheme);
+
+                viewModel.SelectDarkThemeCommand.Execute(null);
+                Assert.True(viewModel.IsDarkTheme);
+
+                viewModel.ResetAppearanceCommand.Execute(null);
+                Assert.True(viewModel.IsLightTheme);
+                Assert.Equal(ThemeTokens.ThemeLightValue, ThemeTokens.CurrentTheme);
+                Assert.Equal(ThemeTokens.ThemeLightValue, settings.GetString("ui.theme", string.Empty));
+            }
+            finally
+            {
+                ThemeTokens.SetTheme(beforeTheme);
+            }
+        }
+
+        [Fact]
         public void DefaultsMatchSettingsPage()
         {
             SettingsViewModel viewModel = CreateViewModel(new CoreSettings(NewSettingsPath()));

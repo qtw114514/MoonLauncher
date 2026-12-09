@@ -26,7 +26,7 @@ namespace MoonLauncher.ViewModels.Settings
         private string _mirrorUrl = string.Empty;
         private bool _hasMirrorUrlError;
         private string _motionMode = MotionFullValue;
-        private string _themeMode = ThemeTokens.ThemeDarkValue;
+        private string _themeMode = ThemeTokens.ThemeLightValue;
         private bool _glowEnabled = true;
         private bool _blurEnabled = true;
 
@@ -512,10 +512,10 @@ namespace MoonLauncher.ViewModels.Settings
 
             RefreshCustomMirrors();
             _motionMode = _settings.GetString("ui.motion", MotionFullValue);
-            _themeMode = _settings.GetString("ui.theme", ThemeTokens.ThemeDarkValue);
+            _themeMode = _settings.GetString("ui.theme", ThemeTokens.ThemeLightValue);
             if (_themeMode != ThemeTokens.ThemeLightValue && _themeMode != ThemeTokens.ThemeDarkValue)
             {
-                _themeMode = ThemeTokens.ThemeDarkValue;
+                _themeMode = ThemeTokens.ThemeLightValue;
             }
 
             _glowEnabled = _settings.GetBool("ui.glow", true);
@@ -698,7 +698,7 @@ namespace MoonLauncher.ViewModels.Settings
 
         private void ResetAppearance()
         {
-            SetTheme(ThemeTokens.ThemeDarkValue);
+            SetTheme(ThemeTokens.ThemeLightValue);
             SetMotion(MotionFullValue);
             GlowEnabled = false;
             BlurEnabled = false;
