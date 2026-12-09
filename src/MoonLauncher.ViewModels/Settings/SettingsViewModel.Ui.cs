@@ -700,9 +700,9 @@ namespace MoonLauncher.ViewModels.Settings
         {
             SetTheme(ThemeTokens.ThemeDarkValue);
             SetMotion(MotionFullValue);
-            GlowEnabled = true;
-            BlurEnabled = true;
-            Accent = ThemeTokens.AccentMoonlight;
+            GlowEnabled = false;
+            BlurEnabled = false;
+            Accent = ToHex(ThemeTokens.AccentMoonlight);
         }
 
         private void GoToMore()

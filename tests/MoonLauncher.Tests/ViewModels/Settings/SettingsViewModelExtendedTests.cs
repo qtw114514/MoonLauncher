@@ -21,12 +21,12 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         {
             _directory = Path.Combine(Path.GetTempPath(), "ml-settings-vm-extended-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_directory);
-            ThemeTokens.TrySetAccent("#93A7FF");
+            ThemeTokens.TrySetAccent("#3B6CE3");
         }
 
         public void Dispose()
         {
-            ThemeTokens.TrySetAccent("#93A7FF");
+            ThemeTokens.TrySetAccent("#3B6CE3");
             try
             {
                 Directory.Delete(_directory, true);

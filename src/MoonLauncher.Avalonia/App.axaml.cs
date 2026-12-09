@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Avalonia.Services;
@@ -44,6 +45,13 @@ namespace MoonLauncher.Avalonia
             var bootSettings = new MoonLauncher.Core.Settings.Settings();
             MoonLauncher.ViewModels.Ui.ThemeTokens.SetTheme(
                 bootSettings.GetString("ui.theme", MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeDarkValue));
+            string savedAccent = bootSettings.GetString("ui.accent", string.Empty);
+            if (!string.IsNullOrEmpty(savedAccent))
+            {
+                MoonLauncher.ViewModels.Ui.ThemeTokens.TrySetAccent(savedAccent);
+            }
+
+            SyncThemeVariant();
             foreach (var pair in ThemeResources.Create())
             {
                 Resources[pair.Key] = pair.Value;
@@ -52,12 +60,25 @@ namespace MoonLauncher.Avalonia
             MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeChanged += OnThemeChanged;
         }
 
+        private static void SyncThemeVariant()
+        {
+            if (Current == null)
+            {
+                return;
+            }
+
+            Current.RequestedThemeVariant = ThemeTokens.CurrentTheme == ThemeTokens.ThemeLightValue
+                ? ThemeVariant.Light
+                : ThemeVariant.Dark;
+        }
+
         private static void OnThemeChanged(object sender, System.EventArgs e)
         {
             Dispatcher.UIThread.Post(() =>
             {
                 if (Current != null)
                 {
+                    SyncThemeVariant();
                     foreach (var pair in ThemeResources.Create())
                     {
                         Current.Resources[pair.Key] = pair.Value;

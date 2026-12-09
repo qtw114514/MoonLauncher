@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using MoonLauncher.ViewModels.Ui;
 using Xunit;
 
@@ -6,21 +7,47 @@ namespace MoonLauncher.Tests.ViewModels
 {
     public class ThemeTokensTests
     {
-        private const string DefaultAccent = "#93A7FF";
+        private const string DefaultAccent = "#3B6CE3";
 
         [Fact]
-        public void AccentChangeDerivesCssColors()
+        public void AccentChangeDerivesSemanticColorsForCurrentTheme()
+        {
+            string beforeTheme = ThemeTokens.CurrentTheme;
+            try
+            {
+                ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue);
+                ThemeTokens.SetAccent("#228E4C");
+                ThemeTokens.SetAccent("#3b6ce3");
+
+                Assert.Equal("#FF3B6CE3", ThemeTokens.ColorAccent);
+                Assert.Equal("#FF2E54B1", ThemeTokens.ColorAccentPressed);
+                Assert.Equal("#FFFFFFFF", ThemeTokens.ColorOnAccent);
+                Assert.NotEqual(ThemeTokens.ColorAccent, ThemeTokens.ColorAccentHover);
+                Assert.NotEqual(ThemeTokens.ColorAccent, ThemeTokens.ColorAccentSoft);
+                Assert.NotEqual(ThemeTokens.ColorAccent, ThemeTokens.ColorAccentText);
+                Assert.True(ContrastRatio(ThemeTokens.ColorAccentText, ThemeTokens.ColorAccentSoft) >= 4.5);
+
+                ThemeTokens.SetTheme(ThemeTokens.ThemeDarkValue);
+                Assert.True(ContrastRatio(ThemeTokens.ColorAccentText, ThemeTokens.ColorAccentSoft) >= 4.5);
+                Assert.True(ContrastRatio(ThemeTokens.ColorTextPrimary, ThemeTokens.ColorSurface) >= 7.0);
+            }
+            finally
+            {
+                ThemeTokens.SetTheme(beforeTheme);
+                ThemeTokens.SetAccent(DefaultAccent);
+            }
+        }
+
+        [Fact]
+        public void BrightAccentSwitchesOnAccentToDarkInk()
         {
             try
             {
-                ThemeTokens.SetAccent("#63B850");
-                ThemeTokens.SetAccent("#93a7ff");
+                ThemeTokens.SetAccent("#F5E663");
+                Assert.Equal("#FF11151E", ThemeTokens.ColorOnAccent);
 
-                Assert.Equal("#FF93A7FF", ThemeTokens.ColorAccent);
-                Assert.Equal("#E093A7FF", ThemeTokens.ColorAccentHover);
-                Assert.Equal("#FF7382C7", ThemeTokens.ColorAccentPressed);
-                Assert.Equal("#2493A7FF", ThemeTokens.ColorAccentSoft);
-                Assert.Equal("#3893A7FF", ThemeTokens.ColorAccentSoft2);
+                ThemeTokens.SetAccent("#3B6CE3");
+                Assert.Equal("#FFFFFFFF", ThemeTokens.ColorOnAccent);
             }
             finally
             {
@@ -29,7 +56,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void AccentPressedUsesJavaScriptRounding()
+        public void AccentPressedUsesExpectedRounding()
         {
             try
             {
@@ -44,21 +71,29 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void EightPresetsCanBeApplied()
+        public void EightPresetsCanBeAppliedWithReadableContainersInBothThemes()
         {
+            string beforeTheme = ThemeTokens.CurrentTheme;
             try
             {
                 Assert.Equal(8, ThemeTokens.AccentPresets.Length);
 
-                foreach (string preset in ThemeTokens.AccentPresets)
+                string[] themes = { ThemeTokens.ThemeLightValue, ThemeTokens.ThemeDarkValue };
+                for (int t = 0; t < themes.Length; t++)
                 {
-                    string accent = "#" + preset.Substring(3);
-                    Assert.True(ThemeTokens.TrySetAccent(accent));
-                    Assert.Equal(preset, ThemeTokens.ColorAccent);
+                    ThemeTokens.SetTheme(themes[t]);
+                    foreach (string preset in ThemeTokens.AccentPresets)
+                    {
+                        string accent = "#" + preset.Substring(3);
+                        Assert.True(ThemeTokens.TrySetAccent(accent));
+                        Assert.Equal(preset, ThemeTokens.ColorAccent);
+                        Assert.True(ContrastRatio(ThemeTokens.ColorAccentText, ThemeTokens.ColorAccentSoft) >= 4.0);
+                    }
                 }
             }
             finally
             {
+                ThemeTokens.SetTheme(beforeTheme);
                 ThemeTokens.SetAccent(DefaultAccent);
             }
         }
@@ -66,10 +101,10 @@ namespace MoonLauncher.Tests.ViewModels
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        [InlineData("93A7FF")]
+        [InlineData("3B6CE3")]
         [InlineData("#123")]
         [InlineData("#GG0000")]
-        [InlineData("#FF93A7FF")]
+        [InlineData("#FF3B6CE3")]
         public void InvalidAccentIsRejectedWithoutChangingTheme(string accent)
         {
             try
@@ -84,7 +119,7 @@ namespace MoonLauncher.Tests.ViewModels
                     Assert.False(ThemeTokens.IsValidAccent(accent));
                     Assert.False(ThemeTokens.TrySetAccent(accent));
                     Assert.Throws<ArgumentException>(() => ThemeTokens.SetAccent(accent));
-                    Assert.Equal("#FF93A7FF", ThemeTokens.ColorAccent);
+                    Assert.Equal("#FF3B6CE3", ThemeTokens.ColorAccent);
                     Assert.Equal(0, changes);
                 }
                 finally
@@ -110,11 +145,11 @@ namespace MoonLauncher.Tests.ViewModels
 
                 try
                 {
-                    Assert.True(ThemeTokens.TrySetAccent(" #63b850 "));
+                    Assert.True(ThemeTokens.TrySetAccent(" #228e4c "));
                     Assert.Equal(1, changes);
-                    Assert.Equal("#FF63B850", ThemeTokens.ColorAccent);
+                    Assert.Equal("#FF228E4C", ThemeTokens.ColorAccent);
 
-                    Assert.True(ThemeTokens.TrySetAccent("#63B850"));
+                    Assert.True(ThemeTokens.TrySetAccent("#228E4C"));
                     Assert.Equal(1, changes);
                 }
                 finally
@@ -138,7 +173,9 @@ namespace MoonLauncher.Tests.ViewModels
         [Fact]
         public void ThemeSwitchAppliesDarkSnapshotAndRestoresLight()
         {
+            ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue);
             string lightBackground = ThemeTokens.ColorBackground;
+            string lightAccentSoft = ThemeTokens.ColorAccentSoft;
             int changes = 0;
             EventHandler handler = delegate { changes++; };
             ThemeTokens.ThemeChanged += handler;
@@ -149,10 +186,12 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Equal(ThemeTokens.ThemeDarkValue, ThemeTokens.CurrentTheme);
                 Assert.Equal(ClassicDarkTokens.ColorBackground, ThemeTokens.ColorBackground);
                 Assert.Equal(ClassicDarkTokens.ColorTextPrimary, ThemeTokens.ColorTextPrimary);
+                Assert.NotEqual(lightAccentSoft, ThemeTokens.ColorAccentSoft);
                 Assert.True(changes >= 1);
 
                 Assert.True(ThemeTokens.SetTheme(ThemeTokens.ThemeLightValue));
                 Assert.Equal(lightBackground, ThemeTokens.ColorBackground);
+                Assert.Equal(lightAccentSoft, ThemeTokens.ColorAccentSoft);
             }
             finally
             {
@@ -174,6 +213,30 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 ThemeTokens.SetTheme(before);
             }
+        }
+
+        private static double ContrastRatio(string fgHex, string bgHex)
+        {
+            double l1 = Luminance(fgHex);
+            double l2 = Luminance(bgHex);
+            double bright = Math.Max(l1, l2);
+            double dark = Math.Min(l1, l2);
+            return (bright + 0.05) / (dark + 0.05);
+        }
+
+        private static double Luminance(string argb)
+        {
+            int offset = argb.Length == 9 ? 3 : 1;
+            int r = int.Parse(argb.Substring(offset, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int g = int.Parse(argb.Substring(offset + 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int b = int.Parse(argb.Substring(offset + 4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
+        }
+
+        private static double Linear(int value)
+        {
+            double s = value / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
         }
     }
 }
