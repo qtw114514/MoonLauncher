@@ -2,21 +2,22 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style Selector="Window:not(.reduced-motion) Button.dl-btn,
                    Window:not(.reduced-motion) Button.dl-get,
-                   Window:not(.reduced-motion) Button.dl-pill,
-                   Window:not(.reduced-motion) Button.dl-tasks,
                    Window:not(.reduced-motion) Button.dl-mini,
                    Window:not(.reduced-motion) Button.dl-searchbtn,
                    Window:not(.reduced-motion) Button.st-mode-btn,
                    Window:not(.reduced-motion) Button.st-seg-btn,
                    Window:not(.reduced-motion) Button.st-nav-item,
+                   Window:not(.reduced-motion) Button.st-swatch,
                    Window:not(.reduced-motion) Button.dl-nav-item,
                    Window:not(.reduced-motion) Button.dl-import,
                    Window:not(.reduced-motion) Button.tab,
                    Window:not(.reduced-motion) Button.topbar-icon,
                    Window:not(.reduced-motion) Button.cmd-trigger,
+                   Window:not(.reduced-motion) Button.cmd-item,
                    Window:not(.reduced-motion) Button.win-btn,
                    Window:not(.reduced-motion) Button.btn-ghost,
                    Window:not(.reduced-motion) Button.play-primary,
+                   Window:not(.reduced-motion) Button.play-action,
                    Window:not(.reduced-motion) Button.mr-faq-q,
                    Window:not(.reduced-motion) Button.dl-tact,
                    Window:not(.reduced-motion) Button.acct-menu-item,
@@ -46,16 +47,6 @@
     </Setter>
   </Style>
 
-  <Style Selector="Button.dl-tasks.open">
-    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
-  </Style>
-  <Style Selector="Button.dl-tasks.open Path.dl-tasks-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-
   <Style Selector="ToggleButton.dl-switch /template/ Border#thumb">
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="RenderTransform" Value="translateX(0px)" />
@@ -76,12 +67,11 @@
   <Style Selector="Button.dl-btn:focus-visible /template/ Border,
                    Button.dl-get:focus-visible /template/ Border,
                    Button.dl-import:focus-visible /template/ Border,
-                   Button.dl-tasks:focus-visible /template/ Border,
                    Button.dl-searchbtn:focus-visible /template/ Border,
                    Button.dl-mini:focus-visible /template/ Border,
-                   Button.dl-pill:focus-visible /template/ Border,
                    Button.btn-ghost:focus-visible /template/ Border,
                    Button.play-primary:focus-visible /template/ Border,
+                   Button.play-action:focus-visible /template/ Border,
                    Button.tab:focus-visible /template/ Border,
                    Button.topbar-icon:focus-visible /template/ Border,
                    Button.cmd-trigger:focus-visible /template/ Border,
@@ -89,6 +79,7 @@
                    Button.st-nav-item:focus-visible /template/ Border,
                    Button.st-mode-btn:focus-visible /template/ Border,
                    Button.st-seg-btn:focus-visible /template/ Border,
+                   Button.st-swatch:focus-visible /template/ Border,
                    Button.mr-faq-q:focus-visible /template/ Border,
                    Button.dl-tact:focus-visible /template/ Border,
                    Button.dl-x:focus-visible /template/ Border,

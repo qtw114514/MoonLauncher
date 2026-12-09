@@ -173,48 +173,6 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button.dl-tasks">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="FontSize" Value="12.5" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button.dl-tasks:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-  </Style>
-  <Style Selector="Button.dl-tasks Path.dl-tasks-icon">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-  </Style>
-
   <Style Selector="TextBlock.dl-count">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
     <Setter Property="FontSize" Value="12" />

@@ -1,21 +1,19 @@
+using System;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
-using Avalonia.Controls;
-using System;
 using Avalonia.Animation;
-using Avalonia.Threading;
-using Avalonia.Input;
 using Avalonia.Animation.Easings;
-using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Styling;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
-using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Services
 {
@@ -38,7 +36,6 @@ namespace MoonLauncher.Avalonia.Services
 
         public async Task ShowCrashAsync(CrashReport report)
         {
-            // 启动游戏后启动器常被最小化，弹崩溃报告前必须还原激活，否则玩家看不到
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 Window owner = App.MainWindow;
@@ -112,16 +109,17 @@ namespace MoonLauncher.Avalonia.Services
                 return false;
             }
 
+            bool reducedMotion = owner.Classes.Contains("reduced-motion");
             var result = new TaskCompletionSource<bool>();
             var dialog = new Border
             {
                 Classes = { "dl-dialog" },
-                Width = 560,
+                Width = 520,
                 MaxHeight = Math.Max(320, owner.Bounds.Height - 120),
-                Background = Brush("Brush.DrawerBackground"),
-                BorderBrush = Brush("Brush.ToastBorder"),
+                Background = Brush("Brush.Dialog"),
+                BorderBrush = Brush("Brush.LineStrong"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(18),
+                CornerRadius = new CornerRadius(12),
                 BoxShadow = Shadows("Shadow.Dialog"),
                 ClipToBounds = true,
             };
@@ -132,15 +130,15 @@ namespace MoonLauncher.Avalonia.Services
 
             var head = new Grid
             {
-                Margin = new Thickness(20, 18, 20, 0),
+                Margin = new Thickness(20, 16, 16, 0),
                 ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             };
             var titleText = new TextBlock
             {
                 Text = title ?? string.Empty,
-                FontSize = 16.5,
+                FontSize = 15.5,
                 FontWeight = FontWeight.SemiBold,
-                Foreground = Brush("Brush.DlTitle"),
+                Foreground = Brush("Brush.TextPrimary"),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
@@ -155,13 +153,13 @@ namespace MoonLauncher.Avalonia.Services
                 Data = Geometry("Icon.Close"),
                 Stretch = Stretch.Uniform,
                 Fill = Brushes.Transparent,
-                Stroke = Brush("Brush.TextFaint"),
+                Stroke = Brush("Brush.TextTertiary"),
                 StrokeThickness = 1.8,
                 StrokeLineCap = PenLineCap.Round,
                 Width = 13,
                 Height = 13,
             };
-            close.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
+            close.Click += (sender, args) => CloseDialog(host, layer, dialog, result, false);
             Grid.SetColumn(close, 1);
             head.Children.Add(titleText);
             head.Children.Add(close);
@@ -170,15 +168,15 @@ namespace MoonLauncher.Avalonia.Services
             {
                 Text = message ?? string.Empty,
                 TextWrapping = TextWrapping.Wrap,
-                FontSize = 12,
-                LineHeight = 21,
+                FontSize = 13,
+                LineHeight = 20,
                 Foreground = Brush("Brush.TextSecondary"),
             };
             body.MaxHeight = 380;
             var bodyScroll = new Border
             {
                 Child = body,
-                Padding = new Thickness(20, 16, 20, 20),
+                Padding = new Thickness(20, 14, 20, 18),
             };
             Grid.SetRow(bodyScroll, 1);
 
@@ -187,26 +185,25 @@ namespace MoonLauncher.Avalonia.Services
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Spacing = 8,
-                Margin = new Thickness(20, 0, 20, 20),
+                Margin = new Thickness(20, 0, 20, 18),
             };
             Grid.SetRow(buttons, 2);
 
             if (confirm)
             {
                 Button cancel = FooterButton(L.Ui.CommonCancel, false);
-                cancel.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
+                cancel.Click += (sender, args) => CloseDialog(host, layer, dialog, result, false);
                 buttons.Children.Add(cancel);
             }
             else if (retryText != null)
             {
                 Button closeButton = FooterButton(L.Ui.CommonClose, false);
-                closeButton.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
+                closeButton.Click += (sender, args) => CloseDialog(host, layer, dialog, result, false);
                 buttons.Children.Add(closeButton);
             }
 
-            // 重试模式：关闭返回 false，重试按钮返回 true
             Button ok = FooterButton(retryText != null ? retryText : (confirm ? L.Ui.CommonOk : L.Ui.CommonClose), true);
-            ok.Click += (sender, args) => CloseDialog(host, layer, dialog, translate, result, true);
+            ok.Click += (sender, args) => CloseDialog(host, layer, dialog, result, true);
             buttons.Children.Add(ok);
 
             root.Children.Add(head);
@@ -215,30 +212,34 @@ namespace MoonLauncher.Avalonia.Services
             dialog.Child = root;
             layer = new Grid
             {
-                Background = Brush("Brush.DialogScrim"),
+                Background = Brush("Brush.Scrim"),
                 Children = { dialog },
             };
             dialog.HorizontalAlignment = HorizontalAlignment.Center;
             dialog.VerticalAlignment = VerticalAlignment.Center;
             dialog.RenderTransform = translate;
-            dialog.Opacity = 0;
+            dialog.Opacity = reducedMotion ? 1 : 0;
             dialog.KeyDown += (sender, args) =>
             {
                 if (args.Key == Key.Escape)
                 {
                     args.Handled = true;
-                    CloseDialog(host, layer, dialog, translate, result, false);
+                    CloseDialog(host, layer, dialog, result, false);
                 }
             };
 
-            EventHandler ownerClosed = (sender, args) => CloseDialog(host, layer, dialog, translate, result, false);
+            EventHandler ownerClosed = (sender, args) => CloseDialog(host, layer, dialog, result, false);
             owner.Closed += ownerClosed;
             host.Children.Add(layer);
             host.IsHitTestVisible = true;
 
             Dispatcher.UIThread.Post(() =>
             {
-                PlayOpenAnimation(layer, dialog, translate);
+                if (!reducedMotion)
+                {
+                    PlayOpenAnimation(layer, dialog, translate);
+                }
+
                 ok.Focus();
             }, DispatcherPriority.Loaded);
 
@@ -249,11 +250,11 @@ namespace MoonLauncher.Avalonia.Services
 
         private static async void PlayOpenAnimation(Grid layer, Border dialog, TranslateTransform translate)
         {
-            var easing = new SplineEasing(0.32, 0.94, 0.36, 1);
+            var easing = new SplineEasing(0.2, 0, 0, 1);
             layer.Opacity = 0;
             var scrimFade = new Animation
             {
-                Duration = TimeSpan.FromSeconds(0.2),
+                Duration = TimeSpan.FromSeconds(0.14),
                 Easing = easing,
                 FillMode = FillMode.Forward,
                 Children =
@@ -264,7 +265,7 @@ namespace MoonLauncher.Avalonia.Services
             };
             var fade = new Animation
             {
-                Duration = TimeSpan.FromSeconds(0.22),
+                Duration = TimeSpan.FromSeconds(0.15),
                 Easing = easing,
                 FillMode = FillMode.Forward,
                 Children =
@@ -275,9 +276,9 @@ namespace MoonLauncher.Avalonia.Services
             };
             translate.Transitions = new Transitions
             {
-                new DoubleTransition { Property = TranslateTransform.YProperty, Duration = TimeSpan.FromSeconds(0.26), Easing = easing },
+                new DoubleTransition { Property = TranslateTransform.YProperty, Duration = TimeSpan.FromSeconds(0.15), Easing = easing },
             };
-            translate.Y = 10;
+            translate.Y = 6;
             translate.Y = 0;
             try
             {
@@ -288,8 +289,7 @@ namespace MoonLauncher.Avalonia.Services
             }
         }
 
-        private static void CloseDialog(Grid host, Grid layer, Border dialog, TranslateTransform translate,
-            TaskCompletionSource<bool> result, bool value)
+        private static void CloseDialog(Grid host, Grid layer, Border dialog, TaskCompletionSource<bool> result, bool value)
         {
             result.TrySetResult(value);
             if (layer == null && dialog != null)
@@ -310,21 +310,17 @@ namespace MoonLauncher.Avalonia.Services
             var button = new Button
             {
                 Content = text,
-                Height = 36,
+                Height = 32,
                 MinHeight = 0,
                 Padding = new Thickness(16, 0, 16, 0),
-                CornerRadius = new CornerRadius(9),
-                FontSize = 12,
+                CornerRadius = new CornerRadius(6),
+                FontSize = 12.5,
                 FontWeight = FontWeight.Medium,
             };
+            button.Classes.Add("dl-btn");
             if (primary)
             {
-                button.Classes.Add("dl-btn");
                 button.Classes.Add("dl-btn-primary");
-            }
-            else
-            {
-                button.Classes.Add("dl-btn");
             }
 
             return button;

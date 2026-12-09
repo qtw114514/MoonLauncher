@@ -3,8 +3,9 @@
              x:Class="MoonLauncher.Avalonia.Views.MultiplayerView">
   <Grid>
     <Grid Classes="mp-page" Classes.leaving="{Binding IsTaowareSection, Converter={StaticResource BoolNotConverter}}"
-          IsVisible="{Binding IsTaowareSection}" ColumnDefinitions="336,18,*">
-      <Grid Grid.Column="0" RowDefinitions="Auto,11,Auto,11,27,11,*,11,36">
+          IsVisible="{Binding IsTaowareSection}" ColumnDefinitions="320,*">
+      <Border Grid.Column="0" Classes="home-rail">
+        <Grid RowDefinitions="Auto,12,Auto,12,28,10,*,12,34">
         <TextBlock Grid.Row="0" Classes="mp-title" Text="{Binding TaowareSectionLabel}" />
 
         <Border Grid.Row="2" Classes="mp-core-card">
@@ -87,15 +88,13 @@
           </StackPanel>
         </Button>
       </Grid>
+      </Border>
 
-      <Grid Grid.Column="2" Margin="0,0,62,0" RowDefinitions="*,11,*">
+      <Grid Grid.Column="1" Margin="24,18,64,20" RowDefinitions="*,12,*">
         <Border Grid.Row="0" Classes="mp-card">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
-              <StackPanel>
-                <TextBlock Classes="mp-cardhead-title" Text="{Binding CreateRoomLabel}" />
-                <Border Classes="mp-cardhead-rule" />
-              </StackPanel>
+              <TextBlock Classes="mp-cardhead-title" Text="{Binding CreateRoomLabel}" />
             </Border>
             <Border Grid.Row="1" Classes="mp-card-body-form">
               <Grid RowDefinitions="*,Auto">
@@ -136,10 +135,7 @@
         <Border Grid.Row="2" Classes="mp-card">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
-              <StackPanel>
-                <TextBlock Classes="mp-cardhead-title" Text="{Binding JoinRoomLabel}" />
-                <Border Classes="mp-cardhead-rule" />
-              </StackPanel>
+              <TextBlock Classes="mp-cardhead-title" Text="{Binding JoinRoomLabel}" />
             </Border>
             <Border Grid.Row="1" Classes="mp-card-body-form">
               <Grid RowDefinitions="*,Auto,Auto">

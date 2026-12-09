@@ -132,7 +132,7 @@
         <Grid Classes="dl-drawer-layer" Classes.open="{Binding IsTaskDrawerOpen}" IsHitTestVisible="{Binding IsTaskDrawerOpen}">
           <Border Classes="dl-drawer-scrim" PointerPressed="OnTaskDrawerScrimPressed" />
           <Border Classes="dl-drawer">
-            <Grid RowDefinitions="58,*">
+            <Grid RowDefinitions="54,*">
               <Border Classes="dl-drawer-head">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <TextBlock Classes="dl-drawer-title" Text="{Binding TasksTitle}" VerticalAlignment="Center" />

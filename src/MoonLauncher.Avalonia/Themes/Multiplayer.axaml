@@ -348,28 +348,21 @@
 
   <!-- 卡片 -->
   <Style Selector="Border.mp-card">
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.MpCard}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpCard}" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.mp-cardhead">
-    <Setter Property="Padding" Value="22,15,22,13" />
+    <Setter Property="Padding" Value="20,14" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="TextBlock.mp-cardhead-title">
-    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.5" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.MpCardHeadTitle}" />
-  </Style>
-  <Style Selector="Border.mp-cardhead-rule">
-    <Setter Property="Width" Value="172" />
-    <Setter Property="Height" Value="1" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Margin" Value="0,10,0,0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.MpCardRule}" />
   </Style>
   <Style Selector="Border.mp-card-body-form">
     <Setter Property="Padding" Value="22,2,22,20" />
@@ -720,15 +713,14 @@
   <!-- 空状态 -->
   <Style Selector="Border.mp-empty-card">
     <Setter Property="MaxWidth" Value="386" />
-    <Setter Property="Padding" Value="32,34,32,30" />
-    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="32,32,32,28" />
+    <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyCard}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpEmptyCard}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0,0,0,32" />
+    <Setter Property="Margin" Value="0,0,0,24" />
   </Style>
   <Style Selector="Border.mp-empty-icon">
     <Setter Property="Width" Value="52" />
