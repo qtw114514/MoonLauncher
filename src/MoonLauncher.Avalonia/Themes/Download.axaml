@@ -706,6 +706,7 @@
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:selected">
@@ -713,6 +714,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="ListBox.dl-pills ListBoxItem:selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="ListBox.dl-pills-sm ListBoxItem">
     <Setter Property="Height" Value="28" />
@@ -722,11 +728,25 @@
   </Style>
 
   <Style Selector="Border.dl-detail-surface">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(12px)" />
     <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Border.dl-detail-surface">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.dl-detail-surface.open">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="none" />
   </Style>
   <Style Selector="TextBlock.dl-detail-name">
     <Setter Property="FontSize" Value="16" />

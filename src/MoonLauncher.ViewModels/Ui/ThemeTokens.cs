@@ -470,7 +470,7 @@ namespace MoonLauncher.ViewModels.Ui
         public const double DurationColorSeconds = 0.15;
         public const double DurationDrawerSeconds = 0.18;
         public const double DurationTransitionSeconds = 0.16;
-        public const double DurationPanelSeconds = 0.14;
+        public const double DurationPanelSeconds = 0.22;
         public const double DurationTabPillSeconds = 0.18;
         public const double DurationSearchWidthSeconds = 0.16;
         public const double DurationMenuSeconds = 0.14;
