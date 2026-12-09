@@ -1,21 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.Views.DownloadView">
-  <Grid ColumnDefinitions="190,18,*">
+  <Grid ColumnDefinitions="204,*">
     <Border Grid.Column="0" Classes="dl-rail">
       <Grid RowDefinitions="Auto,*,Auto">
-        <StackPanel Margin="8,2,8,12">
-          <TextBlock Classes="dl-rail-title" Text="{Binding DownloadPageTitle}" />
-          <Border Classes="dl-rail-rule" />
-        </StackPanel>
+        <TextBlock Classes="dl-rail-title" Text="{Binding DownloadPageTitle}" Margin="10,2,10,12" />
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-          <Grid>
-            <Canvas IsHitTestVisible="False">
-              <Border x:Name="RailPill" Classes="dl-nav-pill" Width="0" Height="0" />
-            </Canvas>
-            <StackPanel x:Name="RailStack">
-            <TextBlock Classes="dl-nav-label" Text="{Binding DownloadGroupGame}" Margin="10,4,10,5" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="dl-nav-label" Text="{Binding DownloadGroupGame}" Margin="10,4,10,4" />
             <Button Classes="dl-nav-item" Classes.active="{Binding Content.GameSection.IsSelected}" Tag="game"
                     Command="{Binding SelectDownloadSectionCommand}"
                     CommandParameter="{Binding Content.GameSection.Value}">
@@ -40,13 +33,11 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            </StackPanel>
-          </Grid>
+          </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" Margin="0,10,0,0">
-          <Border Height="1" Background="{DynamicResource Brush.Line}" Margin="0,0,0,10"
-                  VerticalAlignment="Top" />
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" Margin="0,12,0,0">
+          <Border Height="1" Background="{DynamicResource Brush.Line}" Margin="0,0,0,12" />
           <Button Grid.Row="1" Classes="dl-import" Command="{Binding Content.OpenImportDialogCommand}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <Path Classes="dl-import-icon" Data="{DynamicResource Icon.Import}" />
@@ -63,40 +54,28 @@
       </Grid>
     </Border>
 
-    <Border Grid.Column="2" Padding="0,0,54,0">
+    <Border Grid.Column="1" Padding="24,18,24,20">
       <Grid RowDefinitions="Auto,*">
-        <Grid ColumnDefinitions="*,Auto" Margin="3,2,3,14" VerticalAlignment="Bottom">
-          <StackPanel VerticalAlignment="Bottom">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14" VerticalAlignment="Bottom">
+          <StackPanel VerticalAlignment="Bottom" Spacing="3">
             <TextBlock Classes="dl-head-title" Text="{Binding DownloadTitle}" />
             <TextBlock Classes="dl-head-sub" Text="{Binding DownloadSubtitle}" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-            <Border Classes="dl-search" IsVisible="{Binding IsGameDownload}">
-              <Grid ColumnDefinitions="Auto,*">
-                <Viewbox Width="13" Height="13" VerticalAlignment="Center">
-                  <Path Classes="dl-search-icon" Width="24" Height="24" Stretch="None"
-                        Data="{DynamicResource Icon.Search}" />
-                </Viewbox>
-                <TextBox Grid.Column="1" Text="{Binding SearchText, Mode=TwoWay}"
-                         Watermark="{Binding DownloadSearchHint}" />
-              </Grid>
-            </Border>
-            <Button Classes="dl-tasks" Classes.open="{Binding $parent[Window].DataContext.IsTaskDrawerOpen}"
-                    Command="{Binding $parent[Window].DataContext.ShowTasksCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <Path Classes="dl-tasks-icon" Data="{DynamicResource Icon.Tasks}" />
-                <TextBlock Text="{Binding $parent[Window].DataContext.TasksTitle}" VerticalAlignment="Center" />
-                <Border Classes="dl-task-badge" IsVisible="{Binding $parent[Window].DataContext.HasActiveTasks}">
-                  <TextBlock Text="{Binding $parent[Window].DataContext.Tasks.ActiveTasks.Count}" />
-                </Border>
-              </StackPanel>
-            </Button>
-          </StackPanel>
+          <Border Grid.Column="1" Classes="dl-search" IsVisible="{Binding IsGameDownload}" VerticalAlignment="Bottom">
+            <Grid ColumnDefinitions="Auto,*">
+              <Viewbox Width="13" Height="13" VerticalAlignment="Center">
+                <Path Classes="dl-search-icon" Width="24" Height="24" Stretch="None"
+                      Data="{DynamicResource Icon.Search}" />
+              </Viewbox>
+              <TextBox Grid.Column="1" Text="{Binding SearchText, Mode=TwoWay}"
+                       Watermark="{Binding DownloadSearchHint}" />
+            </Grid>
+          </Border>
         </Grid>
 
         <Grid Grid.Row="1" IsVisible="{Binding IsGameDownload}">
           <Grid RowDefinitions="Auto,*,Auto">
-            <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,12">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
               <ListBox Classes="dl-pills" ItemsSource="{Binding TypeFilters}"
                        SelectedItem="{Binding SelectedFilter, Mode=TwoWay}">
                 <ListBox.ItemsPanel>
@@ -120,18 +99,18 @@
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <Border Classes="dl-game">
-                        <Grid ColumnDefinitions="38,*,Auto">
+                        <Grid ColumnDefinitions="36,*,Auto">
                           <Border Classes="dl-game-badge">
                             <Panel>
                               <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
                                     IsVisible="{Binding HasVectorIcon}" />
                               <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
-                                     IsVisible="{Binding HasDefaultIcon}" Width="30" Height="30" Stretch="Uniform" />
+                                     IsVisible="{Binding HasDefaultIcon}" Width="26" Height="26" Stretch="Uniform" />
                               <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
-                                     IsVisible="{Binding HasIcon}" Width="30" Height="30" Stretch="UniformToFill" />
+                                     IsVisible="{Binding HasIcon}" Width="26" Height="26" Stretch="UniformToFill" />
                             </Panel>
                           </Border>
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="11,0,0,0">
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="12,0,0,0">
                             <TextBlock Classes="dl-game-name" Text="{Binding Id}" />
                             <TextBlock Classes="dl-game-sub">
                               <TextBlock.Text>
@@ -142,7 +121,7 @@
                               </TextBlock.Text>
                             </TextBlock>
                           </StackPanel>
-                          <Button Grid.Column="2" Classes="dl-get" Margin="11,0,0,0"
+                          <Button Grid.Column="2" Classes="dl-get" Margin="12,0,0,0"
                                   Command="{Binding $parent[UserControl].DataContext.OpenInstallDialogCommand}"
                                   CommandParameter="{Binding}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -174,12 +153,12 @@
               </Grid>
             </Border>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12"
-                        Margin="0,10,0,0">
-              <Button Content="{Binding PagerPrevLabel}" Command="{Binding PrevPageCommand}"
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10"
+                        Margin="0,12,0,0">
+              <Button Classes="dl-mini" Content="{Binding PagerPrevLabel}" Command="{Binding PrevPageCommand}"
                       IsEnabled="{Binding HasPrevPage}" />
-              <TextBlock Text="{Binding PageText}" VerticalAlignment="Center" />
-              <Button Content="{Binding PagerNextLabel}" Command="{Binding NextPageCommand}"
+              <TextBlock Classes="dl-count" Text="{Binding PageText}" VerticalAlignment="Center" />
+              <Button Classes="dl-mini" Content="{Binding PagerNextLabel}" Command="{Binding NextPageCommand}"
                       IsEnabled="{Binding HasNextPage}" />
             </StackPanel>
           </Grid>
@@ -193,7 +172,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                               IsVisible="{Binding Content.ShowTargetPicker}">
                     <TextBlock Classes="dl-target-label" Text="{Binding Content.InstallToLabel}" VerticalAlignment="Center" />
-                    <ComboBox Classes="dl-select" Width="160"
+                    <ComboBox Classes="dl-select" Width="180"
                               ItemsSource="{Binding Content.Targets}"
                               SelectedItem="{Binding Content.SelectedTarget, Mode=TwoWay}">
                       <ComboBox.ItemTemplate>
@@ -219,16 +198,18 @@
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
-                  <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding Content.SearchText, Mode=TwoWay}"
-                           Watermark="{Binding Content.SearchPlaceholder}" /></Border>
+                  <Border Classes="input-wrap">
+                    <TextBox Classes="dl-input" Text="{Binding Content.SearchText, Mode=TwoWay}"
+                             Watermark="{Binding Content.SearchPlaceholder}" />
+                  </Border>
                   <Button Grid.Column="1" Classes="dl-searchbtn" Margin="8,0,0,0"
                           Content="{Binding Content.SearchLabel}" Command="{Binding Content.SearchCommand}" />
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,9,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,10,0,0">
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Classes="dl-select-label" Text="{Binding Content.GameVersionLabel}" />
-                    <ComboBox Classes="dl-select" Width="118" Height="30" MinHeight="30"
+                    <ComboBox Classes="dl-select" Width="120" Height="30" MinHeight="30"
                               ItemsSource="{Binding Content.GameVersions}"
                               SelectedItem="{Binding Content.SelectedGameVersion, Mode=TwoWay}">
                       <ComboBox.ItemTemplate>
@@ -241,7 +222,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                               IsVisible="{Binding Content.ShowLoaderFilter}">
                     <TextBlock Classes="dl-select-label" Text="{Binding Content.LoaderLabel}" />
-                    <ComboBox Classes="dl-select" Width="118" Height="30" MinHeight="30"
+                    <ComboBox Classes="dl-select" Width="120" Height="30" MinHeight="30"
                               ItemsSource="{Binding Content.Loaders}"
                               SelectedItem="{Binding Content.SelectedLoader, Mode=TwoWay}">
                       <ComboBox.ItemTemplate>
@@ -254,7 +235,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                               IsVisible="{Binding Content.IsDataPackSection}">
                     <TextBlock Classes="dl-select-label" Text="{Binding Content.SelectWorldLabel}" />
-                    <ComboBox Classes="dl-select" Width="140" Height="30" MinHeight="30"
+                    <ComboBox Classes="dl-select" Width="144" Height="30" MinHeight="30"
                               ItemsSource="{Binding Content.Worlds}"
                               SelectedItem="{Binding Content.SelectedWorld, Mode=TwoWay}">
                       <ComboBox.ItemTemplate>
@@ -269,7 +250,7 @@
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Classes="dl-select-label" Text="{Binding Content.SortLabel}" />
-                    <ComboBox Classes="dl-select" Width="118" Height="30" MinHeight="30"
+                    <ComboBox Classes="dl-select" Width="120" Height="30" MinHeight="30"
                               ItemsSource="{Binding Content.Sorts}"
                               SelectedItem="{Binding Content.SelectedSort, Mode=TwoWay}">
                       <ComboBox.ItemTemplate>
@@ -281,12 +262,12 @@
                   </StackPanel>
                 </StackPanel>
 
-                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
-                  <TextBlock Classes="dl-hint" Text="{Binding Content.TargetHint}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,10,0,0">
+                  <TextBlock Classes="dl-hint" Text="{Binding Content.TargetHint}" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Classes="dl-mini" Margin="12,0,0,0"
                           Content="{Binding Content.LocalContentLabel}"
                           Command="{Binding Content.OpenLocalDialogCommand}" />
-                  <TextBlock Grid.Column="2" Classes="dl-count" Text="{Binding ResourceCountText}" Margin="14,0,0,0" />
+                  <TextBlock Grid.Column="2" Classes="dl-count" Text="{Binding ResourceCountText}" Margin="12,0,0,0" />
                 </Grid>
               </StackPanel>
             </Border>
@@ -301,7 +282,7 @@
                               Command="{Binding $parent[UserControl].DataContext.Content.OpenDetailsCommand}"
                               CommandParameter="{Binding}">
                         <Grid ColumnDefinitions="44,*">
-                          <Border Classes="dl-res-icon">
+                          <Border Classes="dl-res-icon" ClipToBounds="True">
                             <Panel>
                               <Path Data="{Binding $parent[UserControl].DataContext.Content.SelectedSection, Converter={StaticResource SectionIconConverter}}"
                                     IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
@@ -309,18 +290,25 @@
                                      IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
                             </Panel>
                           </Border>
-                          <StackPanel Grid.Column="1" Spacing="1" Margin="12,0,0,0">
-                            <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
-                            <TextBlock Classes="dl-res-by" Text="{Binding Author}" />
-                            <TextBlock Classes="dl-res-desc" MinHeight="38" Text="{Binding Description}" />
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3,0,0">
-                              <TextBlock Classes="dl-tag-text" Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
-                              <TextBlock Classes="dl-tag-text" Text="{Binding Downloads, Converter={StaticResource DownloadsTextConverter}}" />
-                              <TextBlock Classes="dl-tag-text" Text="{Binding UpdatedText}"
-                                         IsVisible="{Binding UpdatedText, Converter={StaticResource StringNotEmptyConverter}}" />
-                              <Border Classes="dl-tag dl-tag-source">
+                          <StackPanel Grid.Column="1" Spacing="2" Margin="12,0,0,0">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
+                                <TextBlock Classes="dl-res-by" Text="{Binding Author}" VerticalAlignment="Center" />
+                              </StackPanel>
+                              <Border Grid.Column="1" Classes="dl-tag dl-tag-source">
                                 <TextBlock Text="{Binding Source, Converter={StaticResource ContentSourceLabelConverter}}" />
                               </Border>
+                            </Grid>
+                            <TextBlock Classes="dl-res-desc" Text="{Binding Description}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                              <TextBlock Classes="dl-tag-text" Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                              <TextBlock Classes="dl-tag-sep" Text="·" />
+                              <TextBlock Classes="dl-tag-text" Text="{Binding Downloads, Converter={StaticResource DownloadsTextConverter}}" />
+                              <TextBlock Classes="dl-tag-sep" Text="·"
+                                         IsVisible="{Binding UpdatedText, Converter={StaticResource StringNotEmptyConverter}}" />
+                              <TextBlock Classes="dl-tag-text" Text="{Binding UpdatedText}"
+                                         IsVisible="{Binding UpdatedText, Converter={StaticResource StringNotEmptyConverter}}" />
                             </StackPanel>
                           </StackPanel>
                         </Grid>
@@ -350,11 +338,18 @@
               </Grid>
             </Border>
 
-            <Border Grid.RowSpan="2" Classes="dl-listbox" Background="{DynamicResource Brush.Background}"
+            <Border Grid.RowSpan="2" Classes="dl-detail-surface"
                     IsVisible="{Binding Content.IsDetailsOpen}">
-              <Grid RowDefinitions="Auto,*" Margin="10,8">
-                <Grid ColumnDefinitions="44,Auto,Auto,*">
-                  <Border Classes="dl-res-icon">
+              <Grid RowDefinitions="Auto,1,*">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="16,14">
+                  <Button Classes="dl-mini" VerticalAlignment="Center"
+                          Command="{Binding Content.CloseDetailsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Classes="dl-back-icon" Data="{DynamicResource Icon.ArrowLeft}" />
+                      <TextBlock Text="{Binding Content.DetailBackLabel}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Border Grid.Column="1" Classes="dl-res-icon" Margin="14,0,0,0" ClipToBounds="True">
                     <Panel>
                       <Path Data="{Binding $parent[UserControl].DataContext.Content.SelectedSection, Converter={StaticResource SectionIconConverter}}"
                             IsVisible="{Binding Content.HasDetailsIcon, Converter={StaticResource BoolNotConverter}}" />
@@ -362,37 +357,57 @@
                              IsVisible="{Binding Content.HasDetailsIcon}" Stretch="UniformToFill" />
                     </Panel>
                   </Border>
-                  <Button Grid.Column="1" Classes="dl-mini" Margin="12,0,0,0" VerticalAlignment="Center"
-                          Content="{Binding Content.DetailBackLabel}"
-                          Command="{Binding Content.CloseDetailsCommand}" />
-                  <TextBlock Grid.Column="2" Classes="dl-detail-name" Margin="12,0,0,0"
-                             VerticalAlignment="Center" Text="{Binding Content.SelectedResult.Name}" />
-                  <TextBlock Grid.Column="3" Classes="dl-res-by" Margin="10,0,0,0"
-                             VerticalAlignment="Center" Text="{Binding Content.SelectedResult.Author}" />
+                  <StackPanel Grid.Column="2" Margin="12,0,12,0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="dl-detail-name" Text="{Binding Content.SelectedResult.Name}" />
+                    <TextBlock Classes="dl-detail-by">
+                      <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DetailByLineConverter}">
+                          <Binding Path="Content.SelectedResult.Author" />
+                          <Binding Path="Content.SelectedResult.Source" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </StackPanel>
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="dl-mini" Command="{Binding Content.LoadMcmodIntroCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="dl-back-icon" Data="{DynamicResource Icon.Book}" />
+                        <TextBlock Text="{Binding Content.McmodIntroLabel}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dl-mini" Command="{Binding Content.OpenProjectWebsiteCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="dl-back-icon" Data="{DynamicResource Icon.ExternalLink}" />
+                        <TextBlock Text="{Binding Content.OpenWebsiteLabel}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
                 </Grid>
 
-                <ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
-                  <StackPanel Spacing="10">
+                <Border Grid.Row="1" Background="{DynamicResource Brush.Line}" />
+
+                <ScrollViewer Grid.Row="2" Padding="18,14,18,18" VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="14">
                     <TextBlock Classes="dl-detail-desc" Text="{Binding Content.SelectedResult.Description}" />
 
                     <Border Classes="dl-detail-facts">
-                      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
-                        <Border Classes="dl-fact" Margin="0,0,1,1">
-                          <StackPanel>
+                      <Grid ColumnDefinitions="*,*,*,*">
+                        <Border Classes="dl-fact">
+                          <StackPanel Spacing="2">
                             <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailDownloadsLabel}" />
                             <TextBlock Classes="dl-fact-value"
                                        Text="{Binding Content.SelectedResult.Downloads, Converter={StaticResource DownloadsTextConverter}}" />
                           </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Classes="dl-fact" Margin="0,0,0,1">
-                          <StackPanel>
+                        <Border Grid.Column="1" Classes="dl-fact dl-fact-div">
+                          <StackPanel Spacing="2">
                             <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailVersionsLabel}" />
                             <TextBlock Classes="dl-fact-value"
                                        Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
                           </StackPanel>
                         </Border>
-                        <Border Grid.Row="1" Classes="dl-fact" Margin="0,0,1,0">
-                          <StackPanel>
+                        <Border Grid.Column="2" Classes="dl-fact dl-fact-div">
+                          <StackPanel Spacing="2">
                             <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailLoaderLabel}" />
                             <TextBlock Classes="dl-fact-value">
                               <TextBlock.Text>
@@ -404,14 +419,21 @@
                             </TextBlock>
                           </StackPanel>
                         </Border>
-                        <Border Grid.Row="1" Grid.Column="1" Classes="dl-fact">
-                          <StackPanel>
+                        <Border Grid.Column="3" Classes="dl-fact dl-fact-div">
+                          <StackPanel Spacing="2">
                             <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailUpdatedLabel}" />
-                            <TextBlock Classes="dl-fact-value"
-                                       Text="{Binding Content.SelectedResult.UpdatedAtUtc, StringFormat={}{0:yyyy-MM-dd}}" />
+                            <TextBlock Classes="dl-fact-value" Text="{Binding Content.SelectedResult.UpdatedText}" />
                           </StackPanel>
                         </Border>
                       </Grid>
+                    </Border>
+
+                    <Border Classes="dl-note" IsVisible="{Binding Content.HasMcmodIntro}">
+                      <TextBlock Classes="dl-detail-body" Text="{Binding Content.McmodIntro.Text}" />
+                    </Border>
+
+                    <Border Classes="dl-detail-body-card" IsVisible="{Binding Content.HasDetailsBody}">
+                      <TextBlock Classes="dl-detail-body" Text="{Binding Content.Details.Body}" />
                     </Border>
 
                     <StackPanel Classes="dl-empty" IsVisible="{Binding Content.IsLoadingDetails}">
@@ -432,13 +454,13 @@
                       </ItemsControl.Styles>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <StackPanel Spacing="4" Margin="0,0,0,6">
+                          <StackPanel Spacing="4" Margin="0,0,0,8">
                             <Button Classes="dl-group-head" Command="{Binding ToggleCommand}">
                               <Grid ColumnDefinitions="Auto,*">
                                 <Path Classes="dl-group-chevron" Classes.open="{Binding IsExpanded}"
-                                      Data="{DynamicResource Icon.CaretDown}" Width="10" Height="7" VerticalAlignment="Center"
-                                      Fill="{DynamicResource Brush.TextDim}" />
-                                <TextBlock Grid.Column="1" Classes="dl-section-title" Text="{Binding Title}" Margin="6,0,0,0" />
+                                      Data="{DynamicResource Icon.CaretDown}" Width="9" Height="6" VerticalAlignment="Center"
+                                      Fill="{DynamicResource Brush.TextSecondary}" />
+                                <TextBlock Grid.Column="1" Classes="dl-section-title" Text="{Binding Title}" Margin="8,0,0,0" />
                               </Grid>
                             </Button>
                             <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
@@ -449,14 +471,14 @@
                               </ItemsControl.Styles>
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                  <Border Classes="dl-res" Height="64">
+                                  <Border Classes="dl-res">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
-                                      <Border Classes="dl-type-badge" Classes.release="{Binding IsRelease}" Classes.beta="{Binding IsBeta}" Classes.alpha="{Binding IsAlpha}" VerticalAlignment="Center" Margin="0,0,8,0">
+                                      <Border Classes="dl-type-badge" Classes.release="{Binding IsRelease}" Classes.beta="{Binding IsBeta}" Classes.alpha="{Binding IsAlpha}" VerticalAlignment="Center" Margin="0,0,10,0">
                                         <TextBlock Text="{Binding TypeLabel}" />
                                       </Border>
-                                      <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
-                                        <TextBlock Classes="dl-res-desc" Text="{Binding MetaText}" />
+                                        <TextBlock Classes="dl-res-by" Text="{Binding MetaText}" />
                                       </StackPanel>
                                       <Button Grid.Column="2" Classes="dl-get" Margin="12,0,0,0" VerticalAlignment="Center"
                                               Command="{Binding $parent[UserControl].DataContext.Content.InstallVersionItemCommand}"

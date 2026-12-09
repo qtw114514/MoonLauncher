@@ -1,60 +1,46 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- 分类栏 -->
   <Style Selector="Border.dl-rail">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlRail}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="16" />
-    <Setter Property="Padding" Value="10,14,10,10" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlRail}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="12,16,12,14" />
   </Style>
   <Style Selector="TextBlock.dl-rail-title">
-    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.4" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
-  </Style>
-  <Style Selector="Border.dl-rail-rule">
-    <Setter Property="Width" Value="64" />
-    <Setter Property="Height" Value="1" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Margin" Value="0,9,0,0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.NewsRule}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.dl-nav-label">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="11.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.7" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSub}" />
-    <Setter Property="Margin" Value="10,12,10,5" />
-  </Style>
-  <Style Selector="Border.dl-nav-pill">
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="Margin" Value="10,14,10,4" />
   </Style>
   <Style Selector="Button.dl-nav-item">
     <Setter Property="Height" Value="34" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalContentAlignment="Center" />
         </Border>
@@ -62,59 +48,60 @@
     </Setter>
   </Style>
   <Style Selector="Button.dl-nav-item:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlPillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-nav-item.active">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TabTextActive}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.dl-nav-item.active:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-  </Style>
-  <Style Selector="Border.dl-nav-pill">
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.TabPill}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Button.dl-nav-item Path.dl-nav-icon">
     <Setter Property="Width" Value="15" />
     <Setter Property="Height" Value="15" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="StrokeJoin" Value="Round" />
-    <Setter Property="Opacity" Value="0.82" />
+  </Style>
+  <Style Selector="Button.dl-nav-item:pointerover Path.dl-nav-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-nav-item.active Path.dl-nav-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
   </Style>
+
   <Style Selector="Button.dl-import">
-    <Setter Property="Height" Value="34" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalContentAlignment="Center" />
         </Border>
@@ -122,8 +109,8 @@
     </Setter>
   </Style>
   <Style Selector="Button.dl-import:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GhostBorderHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-import Path.dl-import-icon">
@@ -134,60 +121,47 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="Opacity" Value="0.8" />
   </Style>
 
-  <!-- 内容区头部 -->
   <Style Selector="TextBlock.dl-head-title">
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.dl-head-sub">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="Margin" Value="0,5,0,0" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+
   <Style Selector="Border.dl-search">
-    <Setter Property="Width" Value="230" />
-    <Setter Property="Height" Value="34" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="Background" Value="{DynamicResource Brush.SearchBackground}" />
+    <Setter Property="Width" Value="240" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Search}" />
     <Setter Property="Cursor" Value="Ibeam" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Width" Duration="0:0:0.3" />
-      </Transitions>
-    </Setter>
   </Style>
   <Style Selector="Border.dl-search:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.SearchHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Border.dl-search:focus-within">
-    <Setter Property="Width" Value="266" />
-    <Setter Property="Background" Value="{DynamicResource Brush.SearchFocus}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SearchFocusBorder}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.SearchFocus}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Focus}" />
   </Style>
   <Style Selector="Border.dl-search Path.dl-search-icon">
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
     <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
-    <Setter Property="StrokeThickness" Value="1.9" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="StrokeThickness" Value="2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.dl-search:focus-within Path.dl-search-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Border.dl-search TextBox">
     <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -195,35 +169,40 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="8,0" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+
   <Style Selector="Button.dl-tasks">
-    <Setter Property="Height" Value="34" />
+    <Setter Property="Height" Value="32" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
   <Style Selector="Button.dl-tasks:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GhostBorderHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-tasks Path.dl-tasks-icon">
@@ -234,225 +213,156 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="Opacity" Value="0.8" />
-  </Style>
-  <Style Selector="Border.dl-task-badge">
-    <Setter Property="MinWidth" Value="16" />
-    <Setter Property="Height" Value="16" />
-    <Setter Property="Padding" Value="4,0" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlBadgePop}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlBadgePopBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Border.dl-task-badge TextBlock">
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlBadgePopText}" />
   </Style>
 
-  <!-- 筛选 pill -->
-  <Style Selector="Button.dl-pill">
-    <Setter Property="Height" Value="30" />
-    <Setter Property="Padding" Value="13,0" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button.dl-pill:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlPillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-  </Style>
-  <Style Selector="Button.dl-pill.active">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlPillActive}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlPillActiveBorder}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlPillActiveText}" />
-  </Style>
-  <Style Selector="Button.dl-pill Path.dl-pill-icon">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="12" />
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.DlGetText}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-  </Style>
   <Style Selector="TextBlock.dl-count">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.15" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSub}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- 列表容器 -->
   <Style Selector="Border.dl-listbox">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlListbox}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="6" />
   </Style>
 
-  <!-- 版本行 -->
   <Style Selector="Border.dl-game">
-    <Setter Property="Padding" Value="10,9" />
-    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Margin" Value="0,0,0,2" />
   </Style>
   <Style Selector="Border.dl-game:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlRowHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
   </Style>
   <Style Selector="Border.dl-game-badge">
-    <Setter Property="Width" Value="38" />
-    <Setter Property="Height" Value="38" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlBadge}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlBadgeBorder}" />
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlBadge}" />
   </Style>
   <Style Selector="Border.dl-game-badge Path">
-    <Setter Property="Width" Value="18" />
-    <Setter Property="Height" Value="18" />
+    <Setter Property="Width" Value="17" />
+    <Setter Property="Height" Value="17" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.DlBadgeText}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
-  <Style Selector="Border.dl-game:pointerover Border.dl-game-badge">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlBadgeBorderHover}" />
-  </Style>
-  <Style Selector="Border.dl-game:pointerover Border.dl-game-badge Path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.DlBadgeTextHover}" />
-  </Style>
   <Style Selector="TextBlock.dl-game-name">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlRowName}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
   <Style Selector="TextBlock.dl-game-sub">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.15" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSub}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
+
   <Style Selector="Button.dl-get">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="13,0" />
-    <Setter Property="CornerRadius" Value="9" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGet}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorder}" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetText}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
   <Style Selector="Button.dl-get:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGetBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetTextHover}" />
-  </Style>
-  <Style Selector="Button.dl-get:pressed">
-    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
   </Style>
   <Style Selector="Button.dl-get:disabled">
-    <Setter Property="Opacity" Value="0.35" />
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
   <Style Selector="Button.dl-get Path.dl-get-icon">
     <Setter Property="Width" Value="12" />
     <Setter Property="Height" Value="12" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.DlGetText}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
 
-  <!-- 空状态 -->
   <Style Selector="StackPanel.dl-empty">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Spacing" Value="7" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,44" />
   </Style>
   <Style Selector="Border.dl-empty-icon">
     <Setter Property="Width" Value="42" />
     <Setter Property="Height" Value="42" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlEmptyIconBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlEmptyIconBorder}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.dl-empty-icon Path">
-    <Setter Property="Width" Value="19" />
-    <Setter Property="Height" Value="19" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="StrokeThickness" Value="1.8" />
   </Style>
   <Style Selector="TextBlock.dl-empty-title">
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.dl-empty-desc">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSub}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="270" />
+    <Setter Property="MaxWidth" Value="300" />
   </Style>
-  <!-- 初始加载转圈：270 度圆弧旋转 -->
   <Style Selector="Path.dl-spinner">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="28" />
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="StrokeThickness" Value="3" />
+    <Setter Property="StrokeThickness" Value="2.6" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Style.Animations>
@@ -467,96 +377,99 @@
     </Style.Animations>
   </Style>
 
-  <!-- 资源筛选卡 -->
   <Style Selector="Border.dl-resfilters">
-    <Setter Property="Padding" Value="14,13,14,12" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Background" Value="{DynamicResource Brush.AccountCard}" />
+    <Setter Property="Padding" Value="14" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlFilter}" />
     <Setter Property="Margin" Value="0,0,0,12" />
   </Style>
   <Style Selector="TextBlock.dl-target-label">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ComboBox.dl-select">
     <Setter Property="Height" Value="32" />
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="CornerRadius" Value="9" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlFilterBackground}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSelectText}" />
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
   </Style>
   <Style Selector="ComboBox.dl-select:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GhostBorderHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="TextBox.dl-input">
     <Setter Property="Height" Value="34" />
     <Setter Property="MinHeight" Value="34" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="9" />
-    <Setter Property="Background" Value="{DynamicResource Brush.SearchBackground}" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.dl-searchbtn">
     <Setter Property="Height" Value="34" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="16,0" />
-    <Setter Property="CornerRadius" Value="9" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGet}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorder}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetText}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center"
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
   <Style Selector="Button.dl-searchbtn:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlGetBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlGetBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlGetTextHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentHover}" />
   </Style>
   <Style Selector="TextBlock.dl-select-label">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.dl-hint">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlHint}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- 详情折叠组 -->
   <Style Selector="Button.dl-group-head">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.dl-group-head:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.CardHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
   </Style>
   <Style Selector="Path.dl-group-chevron">
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
@@ -566,12 +479,12 @@
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
   </Style>
   <Style Selector="Border.dl-type-badge">
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Badge}" />
-    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="7,2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.dl-type-badge TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource FontSize.Micro}" />
+    <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Border.dl-type-badge.release">
@@ -593,148 +506,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
   </Style>
 
-  <!-- 资源行 -->
-  <Style Selector="ListBox.dl-list ListBoxItem">
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-  </Style>
-  <Style Selector="Border.dl-res">
-    <Setter Property="Padding" Value="11,11,12,12" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-  </Style>
-  <Style Selector="Border.dl-res:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlRowHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-  </Style>
-  <!-- 整行可点的资源行：与 Border.dl-res 同外观 -->
-  <Style Selector="Button.dl-res">
-    <Setter Property="Padding" Value="11,11,12,12" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate>
-          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                  Padding="{TemplateBinding Padding}">
-            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
-          </Border>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-  <Style Selector="Button.dl-res:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlRowHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-  </Style>
-  <Style Selector="Border.dl-res-icon">
-    <Setter Property="Width" Value="44" />
-    <Setter Property="Height" Value="44" />
-    <Setter Property="CornerRadius" Value="11" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlResIcon}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlBadgeBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.DlBadge}" />
-    <Setter Property="Margin" Value="0,1,0,0" />
-  </Style>
-  <Style Selector="Border.dl-res-icon Path">
-    <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="20" />
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.DlBadgeText}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-  </Style>
-  <Style Selector="TextBlock.dl-res-name">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlRowName}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="MaxLines" Value="1" />
-  </Style>
-  <Style Selector="TextBlock.dl-res-by">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlSub}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="MaxLines" Value="1" />
-  </Style>
-  <Style Selector="TextBlock.dl-res-desc">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="LineHeight" Value="19" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxLines" Value="2" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="Margin" Value="0,2,0,0" />
-  </Style>
-  <Style Selector="Border.dl-tag">
-    <Setter Property="Padding" Value="5,1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlTagBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlTagBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Border.dl-tag-source">
-    <Setter Property="Padding" Value="5,1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlTagSourceBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlTagSourceBorder}" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Border.dl-tag TextBlock">
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTagText}" />
-  </Style>
-  <Style Selector="TextBlock.dl-tag-text">
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTagText}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.dl-tag-source TextBlock">
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlTagSourceText}" />
-  </Style>
-  <Style Selector="Button.dl-mini">
-    <Setter Property="Height" Value="30" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center" />
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button.dl-mini:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.GhostBackgroundHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GhostBorderHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-  </Style>
-
-  <!-- 列表容器内的行 -->
   <Style Selector="ListBox.dl-list">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
@@ -744,11 +515,14 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Template">
       <ControlTemplate>
-        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        <ContentPresenter Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          HorizontalContentAlignment="Stretch" />
       </ControlTemplate>
     </Setter>
   </Style>
@@ -756,7 +530,155 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
   </Style>
 
-  <!-- 视图内 pill 组 -->
+  <Style Selector="Border.dl-res">
+    <Setter Property="Padding" Value="10,10" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="Border.dl-res:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+  </Style>
+  <Style Selector="Button.dl-res">
+    <Setter Property="Padding" Value="10,10" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-res:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+  </Style>
+
+  <Style Selector="Border.dl-res-icon">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.dl-res-icon Path">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+  </Style>
+  <Style Selector="TextBlock.dl-res-name">
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.dl-res-by">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.dl-res-desc">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="19" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.dl-tag-source">
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.dl-tag-source TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
+  <Style Selector="TextBlock.dl-tag-text">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.dl-tag-sep">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDisabled}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.dl-mini">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="11,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dl-mini:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Button.dl-mini:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Path.dl-back-icon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+
   <Style Selector="ListBox.dl-pills">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
@@ -765,50 +687,115 @@
   <Style Selector="ListBox.dl-pills ListBoxItem">
     <Setter Property="Height" Value="30" />
     <Setter Property="MinHeight" Value="30" />
-    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="Padding" Value="12,0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlPillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlPillActive}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlPillActiveBorder}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.DlPillActiveText}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="ListBox.dl-pills-sm ListBoxItem">
     <Setter Property="Height" Value="28" />
     <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Padding" Value="11,0" />
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="FontSize" Value="12" />
   </Style>
 
-  <!-- 安装弹窗 -->
+  <Style Selector="Border.dl-detail-surface">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="TextBlock.dl-detail-name">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.dl-detail-by">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+  </Style>
+  <Style Selector="TextBlock.dl-detail-desc">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="LineHeight" Value="21" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Border.dl-detail-body-card">
+    <Setter Property="Padding" Value="14" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.dl-detail-body">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="Border.dl-detail-facts">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.dl-fact">
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.dl-fact-div">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+  </Style>
+  <Style Selector="TextBlock.dl-fact-term">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+  </Style>
+  <Style Selector="TextBlock.dl-fact-value">
+    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+  </Style>
+
   <Style Selector="Grid.dl-layer">
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
       </Transitions>
     </Setter>
   </Style>
@@ -819,11 +806,11 @@
   <Style Selector="Border.dl-dialog">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Width" Value="560" />
-    <Setter Property="RenderTransform" Value="translateY(10px) scale(0.985)" />
+    <Setter Property="Width" Value="540" />
+    <Setter Property="RenderTransform" Value="translateY(6px)" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
       </Transitions>
     </Setter>
   </Style>
@@ -837,9 +824,8 @@
     <Setter Property="Margin" Value="20,18,20,0" />
   </Style>
   <Style Selector="TextBlock.dl-dialog-title">
-    <Setter Property="FontSize" Value="16.5" />
+    <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -859,8 +845,8 @@
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="MaxHeight" Duration="0:0:0.3" />
-        <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+        <DoubleTransition Property="MaxHeight" Duration="0:0:0.18" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
       </Transitions>
     </Setter>
   </Style>
@@ -871,78 +857,75 @@
     <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
   <Style Selector="StackPanel.dl-section">
-    <Setter Property="Margin" Value="0,0,0,15" />
+    <Setter Property="Margin" Value="0,0,0,14" />
     <Setter Property="Spacing" Value="8" />
   </Style>
   <Style Selector="TextBlock.dl-section-title">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.7" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.dl-loader">
-    <Setter Property="Height" Value="32" />
+    <Setter Property="Height" Value="30" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="14,0" />
-    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlLoaderBackground}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Margin" Value="0,0,6,6" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.dl-loader:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlLoaderBackgroundHover}" />
-  </Style>
-  <Style Selector="Button.dl-loader.active">
-    <Setter Property="Background" Value="{DynamicResource Brush.DlLoaderActive}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlLoaderActiveBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
-  <Style Selector="Button.dl-loader:focus-visible /template/ Border">
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusOuter}" />
+  <Style Selector="Button.dl-loader.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="TextBlock.dl-field-label">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="TextBlock.dl-field-hint">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="17" />
-    <Setter Property="LetterSpacing" Value="0.1" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
   <Style Selector="TextBlock.dl-code">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
     <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.dl-switch-label">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.dl-targetbox">
     <Setter Property="Padding" Value="12,9" />
-    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlTargetBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
   </Style>
   <Style Selector="Border.dl-targetbox Path.dl-target-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="StrokeThickness" Value="1.6" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="Margin" Value="0,0,8,0" />
@@ -950,9 +933,8 @@
   </Style>
   <Style Selector="Border.dl-targetbox TextBlock.dl-target-path">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="StackPanel.dl-dialog-foot">
@@ -964,107 +946,21 @@
   <Style Selector="StackPanel.dl-dialog-foot Button.dl-btn">
     <Setter Property="Height" Value="34" />
     <Setter Property="Padding" Value="16,0" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13" />
   </Style>
-
   <Style Selector="Border.dl-dialog-sm">
     <Setter Property="Width" Value="440" />
   </Style>
   <Style Selector="TextBlock.dl-field-error">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
   </Style>
-
-  <Style Selector="Border.dl-dialog-detail">
-    <Setter Property="Width" Value="520" />
-  </Style>
-  <Style Selector="Border.dl-detail-icon">
-    <Setter Property="Width" Value="52" />
-    <Setter Property="Height" Value="52" />
-    <Setter Property="CornerRadius" Value="13" />
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="Border.dl-detail-icon Path">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-  </Style>
-  <Style Selector="TextBlock.dl-detail-name">
-    <Setter Property="FontSize" Value="15" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-  <Style Selector="TextBlock.dl-detail-by">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
-  </Style>
-  <Style Selector="TextBlock.dl-detail-desc">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="21.5" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="0,13,0,0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-  </Style>
-  <Style Selector="Border.dl-detail-facts">
-    <Setter Property="Margin" Value="0,13,0,0" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineSoft}" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.LineSoft}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-  <Style Selector="Border.dl-fact">
-    <Setter Property="Padding" Value="9,11" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlFactBackground}" />
-  </Style>
-  <Style Selector="TextBlock.dl-fact-term">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="15.4" />
-    <Setter Property="LetterSpacing" Value="0.3" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
-  </Style>
-  <Style Selector="TextBlock.dl-fact-value">
-    <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
-  </Style>
   <Style Selector="Border.dl-note">
-    <Setter Property="Margin" Value="0,12,0,0" />
-    <Setter Property="Padding" Value="11,9" />
-    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.DlNoteBorder}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.DlNoteBackground}" />
-  </Style>
-  <Style Selector="Border.dl-note Path.dl-note-icon">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="12" />
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="StrokeThickness" Value="1.6" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="Margin" Value="0,1,7,0" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
-  <Style Selector="TextBlock.dl-note-strong">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.NoteStrong}" />
-  </Style>
-  <Style Selector="TextBlock.dl-note-text">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="LineHeight" Value="18" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
-  </Style>
-  <Style Selector="Window.no-blur Border.dl-dialog">
-    <Setter Property="Background" Value="{DynamicResource Brush.NoBlurDialog}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
   </Style>
 </Styles>

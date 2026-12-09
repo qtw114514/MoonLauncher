@@ -1,45 +1,51 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Border.home-rail">
+    <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="16" />
+  </Style>
+
   <Style Selector="Border.acct">
     <Setter Property="Padding" Value="10" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Account}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.AccountCard}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.AccountCard}" />
   </Style>
   <Style Selector="Border.acct-skin">
-    <Setter Property="Width" Value="38" />
-    <Setter Property="Height" Value="38" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.AccountSkin}" />
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.AvatarBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccountSkinFrame}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.AccountSkin}" />
   </Style>
   <Style Selector="TextBlock.acct-name">
     <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.AccountName}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
   <Style Selector="TextBlock.acct-type">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Ellipse.acct-dot">
-    <Setter Property="Width" Value="4" />
-    <Setter Property="Height" Value="4" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.AccountDot}" />
+    <Setter Property="Width" Value="5" />
+    <Setter Property="Height" Value="5" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.acct-more">
-    <Setter Property="Width" Value="27" />
-    <Setter Property="Height" Value="27" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
@@ -53,44 +59,43 @@
     </Setter>
   </Style>
   <Style Selector="Button.acct-more:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.MenuItemHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
   </Style>
   <Style Selector="Button.acct-more.open">
-    <Setter Property="Background" Value="{DynamicResource Brush.AccountMenuBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
   </Style>
   <Style Selector="Path.acct-caret">
     <Setter Property="Width" Value="9" />
     <Setter Property="Height" Value="6" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.TextDim}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
       </Transitions>
     </Setter>
   </Style>
   <Style Selector="Button.acct-more.open Path.acct-caret">
     <Setter Property="RenderTransform" Value="rotate(180deg)" />
   </Style>
+
   <Style Selector="Border.acct-menu">
-    <Setter Property="Width" Value="178" />
     <Setter Property="Opacity" Value="0" />
-    <Setter Property="RenderTransform" Value="translateY(-5px) scale(0.975)" />
-    <Setter Property="RenderTransformOrigin" Value="100%,0%" />
+    <Setter Property="RenderTransform" Value="translateY(-4px)" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.13" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
       </Transitions>
     </Setter>
-    <Setter Property="Padding" Value="5" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Menu}" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccountMenuBorder}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.AccountMenu}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Popup}" />
   </Style>
   <Style Selector="Border.acct-menu.open">
     <Setter Property="Opacity" Value="1" />
@@ -110,13 +115,14 @@
   </Style>
   <Style Selector="Button.acct-menu-item">
     <Setter Property="Padding" Value="9,8" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.MenuText}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -130,7 +136,7 @@
     </Setter>
   </Style>
   <Style Selector="Button.acct-menu-item:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.MenuItemHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.acct-menu-item Path.menu-icon">
@@ -138,160 +144,214 @@
     <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
-
   <Style Selector="Button.acct-menu-account">
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="MinHeight" Value="50" />
+    <Setter Property="MinHeight" Value="46" />
   </Style>
   <Style Selector="Border.acct-menu-avatar">
-    <Setter Property="Width" Value="32" />
-    <Setter Property="Height" Value="32" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.AvatarBackground}" />
   </Style>
-  <Style Selector="Button.acct-menu-new">
-    <Setter Property="Margin" Value="0,5,0,0" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-  </Style>
+
   <Style Selector="Button.current-version">
     <Setter Property="Padding" Value="10" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Account}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.AccountCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.current-version:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Border.current-version-icon">
-    <Setter Property="Width" Value="42" />
-    <Setter Property="Height" Value="42" />
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="TextBlock.current-version-label">
-    <Setter Property="FontSize" Value="10.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
   <Style Selector="TextBlock.current-version-name">
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
   </Style>
   <Style Selector="Border.current-version-loader">
-    <Setter Property="Padding" Value="7,3" />
-    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="7,2" />
+    <Setter Property="CornerRadius" Value="5" />
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
   <Style Selector="TextBlock.current-version-loader-text">
-    <Setter Property="FontSize" Value="10.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
-  <Style Selector="Border.ver-current">
-    <Setter Property="Padding" Value="6,2" />
-    <Setter Property="Margin" Value="0,0,5,0" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-  </Style>
-  <Style Selector="TextBlock.ver-current-text">
-    <Setter Property="FontSize" Value="9.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+  <Style Selector="Path.current-version-chevron">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
   </Style>
 
   <Style Selector="Button.play-primary">
-    <Setter Property="Height" Value="44" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Play}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.PlayButton}" />
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="playShadow" Background="{TemplateBinding Background}"
-                CornerRadius="{TemplateBinding CornerRadius}"
-                BoxShadow="{DynamicResource Shadow.Play}">
-          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center"
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
   <Style Selector="Button.play-primary:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.PlayButtonHover}" />
-  </Style>
-  <Style Selector="Button.play-primary:pointerover /template/ Border#playShadow">
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.PlayHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentHover}" />
   </Style>
   <Style Selector="Button.play-primary:pressed">
-    <Setter Property="RenderTransform" Value="translateY(1px)" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentPressed}" />
+  </Style>
+
+  <Style Selector="Button.play-action">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.play-action:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+  </Style>
+  <Style Selector="Path.play-action-icon">
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+  <Style Selector="Button.play-action:pointerover Path.play-action-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <Style Selector="TextBlock.listhead-title">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.7" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.listhead-search">
-    <Setter Property="Height" Value="27" />
+    <Setter Property="Height" Value="30" />
     <Setter Property="Padding" Value="9,0" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadBackground}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Ibeam" />
   </Style>
   <Style Selector="Border.listhead-search:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Border.listhead-search:focus-within">
-    <Setter Property="Background" Value="{DynamicResource Brush.ListHeadFocus}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ListHeadFocusBorder}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FieldFocus}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Focus}" />
   </Style>
   <Style Selector="Border.listhead-search Path.listhead-icon">
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
     <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
-    <Setter Property="StrokeThickness" Value="2.1" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="StrokeThickness" Value="2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.listhead-search:focus-within Path.listhead-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Border.listhead-search TextBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="6,0" />
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Border.verbox">
     <Setter Property="Padding" Value="6" />
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.VersionBox}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.VersionCardBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionCardBorder}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
   <Style Selector="ListBox.versions">
@@ -300,20 +360,21 @@
     <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="ListBoxItem:selected TextBlock.ver-name">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerNameActive}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="ListBoxItem:selected TextBlock.ver-sub">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerSubActive}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="ListBoxItem:pointerover Button.ver-gear">
-    <Setter Property="Opacity" Value="0.72" />
+    <Setter Property="Opacity" Value="0.85" />
   </Style>
   <Style Selector="ListBoxItem:selected Button.ver-gear">
-    <Setter Property="Opacity" Value="0.72" />
+    <Setter Property="Opacity" Value="0.85" />
   </Style>
   <Style Selector="Border.ver-icon">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="30" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
@@ -329,24 +390,38 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.ver-name">
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="LetterSpacing" Value="0.1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerName}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
   <Style Selector="TextBlock.ver-sub">
-    <Setter Property="FontSize" Value="10.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.VerSub}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
+  <Style Selector="Border.ver-current">
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.ver-current-text">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+  </Style>
   <Style Selector="Button.ver-gear">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Opacity" Value="0" />
@@ -361,47 +436,38 @@
     </Setter>
   </Style>
   <Style Selector="Button.ver-gear.selected">
-    <Setter Property="Opacity" Value="0.72" />
+    <Setter Property="Opacity" Value="0.85" />
   </Style>
   <Style Selector="Button.ver-gear:pointerover">
     <Setter Property="Opacity" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
   </Style>
   <Style Selector="Button.ver-gear Path.gear-icon">
     <Setter Property="Width" Value="13" />
     <Setter Property="Height" Value="13" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
-    <Setter Property="StrokeThickness" Value="1.9" />
+    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
     <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="RenderTransform" Value="rotate(0deg)" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" />
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Button.ver-gear:pointerover Path.gear-icon">
-    <Setter Property="RenderTransform" Value="rotate(35deg)" />
   </Style>
   <Style Selector="Button.ver-gear:pointerover Path.gear-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.verbox-empty">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Padding" Value="8,22,8,24" />
+    <Setter Property="Padding" Value="12,24" />
   </Style>
 
   <Style Selector="Border.widget-card">
-    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.NewsCard}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.WidgetBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.WidgetBorder}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="20,16,20,18" />
-    <Setter Property="Margin" Value="0,0,0,16" />
+    <Setter Property="Padding" Value="18,16" />
+    <Setter Property="Margin" Value="0,0,0,14" />
   </Style>
 </Styles>

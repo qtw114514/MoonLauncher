@@ -806,9 +806,15 @@ namespace MoonLauncher.ViewModels.Content
             {
                 _details = value;
                 RaisePropertyChanged("Details");
+                RaisePropertyChanged("HasDetailsBody");
                 LoadMcmodIntroCommand.RaiseCanExecuteChanged();
                 OpenProjectWebsiteCommand.RaiseCanExecuteChanged();
             }
+        }
+
+        public bool HasDetailsBody
+        {
+            get { return _details != null && !string.IsNullOrEmpty(_details.Body); }
         }
 
         public byte[] DetailsIcon

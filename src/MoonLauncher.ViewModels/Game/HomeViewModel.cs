@@ -161,6 +161,7 @@ namespace MoonLauncher.ViewModels.Game
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
             ToggleVersionMenuCommand = new RelayCommand(() => IsVersionMenuOpen = !IsVersionMenuOpen, null);
             OpenCurrentVersionCommand = new RelayCommand(OpenCurrentVersion, null);
+            OpenSelectedInstanceOrDownloadCommand = new RelayCommand(OpenSelectedInstanceOrDownload, null);
             SelectAccountCommand = new RelayCommand(SelectAccount, null);
             OpenAccountManagerCommand = new RelayCommand(OpenAccountManager, null);
             OpenNewAccountDialogCommand = new RelayCommand(OpenNewAccountDialog, null);
@@ -248,6 +249,8 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand ToggleVersionMenuCommand { get; private set; }
 
         public RelayCommand OpenCurrentVersionCommand { get; private set; }
+
+        public RelayCommand OpenSelectedInstanceOrDownloadCommand { get; private set; }
 
         public RelayCommand SelectAccountCommand { get; private set; }
 
@@ -382,6 +385,16 @@ namespace MoonLauncher.ViewModels.Game
         public string VersionSettingsLabel
         {
             get { return L.Ui.HomeVersionSettings; }
+        }
+
+        public string InstallNewVersionLabel
+        {
+            get { return L.Versions.AvailableSection; }
+        }
+
+        public string ManageAccountsLabel
+        {
+            get { return L.SettingsUi.AccountManage; }
         }
 
         public string NewAccountLabel
@@ -860,6 +873,8 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("SelectedVersionLoaderLabel");
             RaisePropertyChanged("VersionSearchHint");
             RaisePropertyChanged("VersionSettingsLabel");
+            RaisePropertyChanged("InstallNewVersionLabel");
+            RaisePropertyChanged("ManageAccountsLabel");
             RaisePropertyChanged("NewAccountLabel");
             RaisePropertyChanged("OpenGameFolderLabel");
             RaisePropertyChanged("KillGameLabel");
@@ -1286,6 +1301,17 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             IsVersionMenuOpen = !IsVersionMenuOpen;
+        }
+
+        private void OpenSelectedInstanceOrDownload()
+        {
+            if (SelectedVersion == null)
+            {
+                NavigateTo(PageKeys.Download);
+                return;
+            }
+
+            OpenInstanceDialog(SelectedVersion);
         }
 
         private void NavigateTo(string pageKey)

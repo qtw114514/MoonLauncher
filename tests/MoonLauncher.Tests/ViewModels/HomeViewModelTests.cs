@@ -340,6 +340,32 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void OpenSelectedInstanceOrDownloadOpensDialogWhenSelected()
+        {
+            var navigation = new FakeNavigationService();
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: true, navigation: navigation);
+
+            viewModel.OpenSelectedInstanceOrDownloadCommand.Execute(null);
+
+            Assert.True(viewModel.IsInstanceDialogOpen);
+            Assert.Null(navigation.CurrentPageKey);
+        }
+
+        [Fact]
+        public void OpenSelectedInstanceOrDownloadNavigatesWhenEmpty()
+        {
+            var navigation = new FakeNavigationService();
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(),
+                installVersion: false, navigation: navigation);
+
+            viewModel.OpenSelectedInstanceOrDownloadCommand.Execute(null);
+
+            Assert.False(viewModel.IsInstanceDialogOpen);
+            Assert.Equal(MoonLauncher.ViewModels.Ui.PageKeys.Download, navigation.CurrentPageKey);
+        }
+
+        [Fact]
         public void RefreshKeepsSelectedVersion()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
