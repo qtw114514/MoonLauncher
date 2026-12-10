@@ -1051,6 +1051,46 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task LoaderInstallRepairsExistingVanillaJsonWithoutClientJar()
+        {
+            string versionDir = Path.Combine(_gameDir, "versions", McVersion);
+            Directory.CreateDirectory(versionDir);
+            File.WriteAllText(Path.Combine(versionDir, McVersion + ".json"), _http.Texts[VersionJsonOfficial]);
+            File.WriteAllText(Path.Combine(versionDir, GameRepo.InstallingMarker), string.Empty);
+            _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.26.0\"}}]";
+            _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion + "/0.26.0/profile/json"] =
+                "{\"id\":\"quilt-loader\",\"inheritsFrom\":\"" + McVersion + "\",\"mainClass\":\"org.quiltmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[]}";
+
+            await new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir).InstallAsync(
+                VersionLoader.Quilt, McVersion, null, null, CancellationToken.None);
+
+            Assert.Equal("vanilla-client-jar", File.ReadAllText(Path.Combine(versionDir, McVersion + ".jar")));
+            Assert.False(File.Exists(Path.Combine(versionDir, GameRepo.InstallingMarker)));
+        }
+
+        [Fact]
+        public async Task LoaderContextRejectsExistingExplicitCustomTarget()
+        {
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(McVersion));
+            File.WriteAllText(repo.VersionJsonPath(McVersion), _http.Texts[VersionJsonOfficial]);
+            Directory.CreateDirectory(repo.VersionDir("Existing"));
+            File.WriteAllText(repo.VersionJsonPath("Existing"), "{\"id\":\"Existing\"}");
+            var context = new LoaderInstallContext(
+                _http, _downloader, _fileDownloader, null, repo, McVersion, null, null, CancellationToken.None)
+            {
+                CustomVersionId = "Existing",
+                NewVersionId = "automatic-name",
+            };
+
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                context.WriteVersionJsonAsync(MoonLauncher.Core.Json.JNode.CreateObject()));
+
+            Assert.Equal(string.Format(L.Game.VersionAlreadyExists, "Existing"), error.Message);
+            Assert.Equal("{\"id\":\"Existing\"}", File.ReadAllText(repo.VersionJsonPath("Existing")));
+        }
+
+        [Fact]
         public async Task VanillaLoaderIsRejected()
         {
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);

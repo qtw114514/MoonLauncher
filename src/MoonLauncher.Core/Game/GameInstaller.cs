@@ -114,22 +114,18 @@ namespace MoonLauncher.Core.Game
             DownloadOptions options = OptionsFor(null);
 
             string jarId = info.Chain != null && info.Chain.Count > 0 ? info.Chain[info.Chain.Count - 1] : info.Id;
-            if (!File.Exists(repo.VersionJarPath(info.Id)) && !File.Exists(repo.VersionJarPath(jarId)))
-            {
-                await InstallClientJar(repo, info.Json, jarId, progress, options, cancellationToken).ConfigureAwait(false);
-            }
-            else if (File.Exists(repo.VersionJarPath(jarId)))
-            {
-                await InstallClientJar(repo, info.Json, jarId, progress, options, cancellationToken).ConfigureAwait(false);
-            }
-
+            await InstallClientJar(repo, info.Json, jarId, progress, options, cancellationToken).ConfigureAwait(false);
             await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
-            ExtractNatives(repo, info);
+            ExtractNatives(repo, info, false);
             JNode assetIndex = await InstallAssetIndex(repo, info.Json, progress, options, cancellationToken).ConfigureAwait(false);
             if (assetIndex != null)
             {
                 await InstallAssets(repo, assetIndex, progress, options, cancellationToken).ConfigureAwait(false);
             }
+
+            string versionDir = repo.VersionDir(info.Id);
+            File.WriteAllText(Path.Combine(versionDir, GameRepo.CompletionMarker), string.Empty);
+            TryDelete(Path.Combine(versionDir, GameRepo.InstallingMarker));
         }
 
         private async Task InstallCoreAsync(string versionId, string targetId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint)

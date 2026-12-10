@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
@@ -69,10 +70,20 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             var repo = new GameRepo(_gameDir);
+            var vanillaInstaller = new GameInstaller(_http, _racingDownloader, _downloader, _gameDir, _settings);
             if (!repo.IsInstalled(mcVersion))
             {
-                var vanillaInstaller = new GameInstaller(_http, _racingDownloader, _downloader, _gameDir, _settings);
                 await vanillaInstaller.InstallAsync(mcVersion, progress, cancellationToken, checkpoint).ConfigureAwait(false);
+            }
+            else
+            {
+                VersionInfo vanilla = VersionInfo.Load(repo.VersionsDir, mcVersion);
+                string jarId = vanilla.Chain[vanilla.Chain.Count - 1];
+                if (File.Exists(Path.Combine(repo.VersionDir(mcVersion), GameRepo.InstallingMarker))
+                    || !File.Exists(repo.VersionJarPath(jarId)))
+                {
+                    await vanillaInstaller.EnsureVersionFilesAsync(vanilla, progress, cancellationToken).ConfigureAwait(false);
+                }
             }
 
             ILoaderInstaller installer = CreateInstaller(loader);

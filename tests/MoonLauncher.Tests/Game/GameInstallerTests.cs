@@ -256,6 +256,75 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task RepairRestoresMissingBaseClientJarWhenChildJarExists()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string childDir = Path.Combine(_gameDir, "versions", "child");
+            Directory.CreateDirectory(childDir);
+            File.WriteAllText(Path.Combine(childDir, "child.json"), "{\"id\":\"child\",\"inheritsFrom\":\"" + VersionId + "\"}");
+            File.WriteAllText(Path.Combine(childDir, "child.jar"), "child-jar");
+            string baseJar = Path.Combine(_gameDir, "versions", VersionId, VersionId + ".jar");
+            File.Delete(baseJar);
+
+            await installer.EnsureVersionFilesAsync(VersionInfo.Load(Path.Combine(_gameDir, "versions"), "child"), null, CancellationToken.None);
+
+            Assert.Equal("client-jar", File.ReadAllText(baseJar));
+        }
+
+        [Fact]
+        public async Task RepairKeepsNativesWhenCurrentPlatformMarkerMatches()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string nativesDir = Path.Combine(_gameDir, "versions", VersionId, "natives-" + LaunchRules.CurrentOsName);
+            string sentinel = Path.Combine(nativesDir, "keep-me.txt");
+            File.WriteAllText(sentinel, "keep");
+
+            await installer.EnsureVersionFilesAsync(VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None);
+
+            Assert.Equal("keep", File.ReadAllText(sentinel));
+        }
+
+        [Fact]
+        public async Task SuccessfulRepairWritesCompletionAndClearsInstallingMarker()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string versionDir = Path.Combine(_gameDir, "versions", VersionId);
+            string completion = Path.Combine(versionDir, GameRepo.CompletionMarker);
+            string installing = Path.Combine(versionDir, GameRepo.InstallingMarker);
+            File.Delete(completion);
+            File.WriteAllText(installing, string.Empty);
+
+            await installer.EnsureVersionFilesAsync(VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None);
+
+            Assert.True(File.Exists(completion));
+            Assert.False(File.Exists(installing));
+        }
+
+        [Fact]
+        public async Task FailedRepairKeepsInstallingMarkerAndDoesNotComplete()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string versionDir = Path.Combine(_gameDir, "versions", VersionId);
+            string completion = Path.Combine(versionDir, GameRepo.CompletionMarker);
+            string installing = Path.Combine(versionDir, GameRepo.InstallingMarker);
+            File.Delete(completion);
+            File.WriteAllText(installing, string.Empty);
+            File.Delete(Path.Combine(versionDir, VersionId + ".jar"));
+            _http.Blobs.Remove(ClientOfficial);
+            _http.Blobs.Remove(Mirror(ClientOfficial));
+
+            await Assert.ThrowsAnyAsync<IOException>(() => installer.EnsureVersionFilesAsync(
+                VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None));
+
+            Assert.True(File.Exists(installing));
+            Assert.False(File.Exists(completion));
+        }
+
+        [Fact]
         public async Task CustomVersionIdCreatesVersionDirectoryWithMatchingId()
         {
             var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
@@ -305,6 +374,55 @@ namespace MoonLauncher.Tests.Game
                 () => installer.InstallAsync("9.9.9-not-exist", null, CancellationToken.None));
 
             Assert.Equal(L.Game.VersionNotFound + " (9.9.9-not-exist)", error.Message);
+        }
+
+        [Fact]
+        public async Task CustomVanillaVersionKeepsRealMinecraftVersion()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            await installer.InstallAsync(VersionId, "MySurvival", null, CancellationToken.None);
+
+            var json = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(Path.Combine(_gameDir, "versions", "MySurvival", "MySurvival.json")));
+            Assert.Equal(VersionId, json["moonlauncher:mcVersion"].AsString());
+            Assert.Equal(VersionId, new GameRepo(_gameDir).ListInstalled().Find(v => v.Id == "MySurvival").McVersion);
+        }
+
+        [Fact]
+        public async Task InstallServiceRejectsLoaderTargetMatchingVanilla()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                VersionLoader.Fabric, VersionId, null, VersionId, null, CancellationToken.None));
+
+            Assert.False(Directory.Exists(Path.Combine(_gameDir, "versions", VersionId)));
+        }
+
+        [Fact]
+        public async Task InstallServiceRejectsExistingExplicitCustomTarget()
+        {
+            string customDir = Path.Combine(_gameDir, "versions", "Existing");
+            Directory.CreateDirectory(customDir);
+            File.WriteAllText(Path.Combine(customDir, "Existing.json"), "{\"id\":\"Existing\"}");
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                VersionLoader.Vanilla, VersionId, null, "Existing", null, CancellationToken.None));
+
+            Assert.Equal("{\"id\":\"Existing\"}", File.ReadAllText(Path.Combine(customDir, "Existing.json")));
+        }
+
+        [Theory]
+        [InlineData("foo<>:\"/\\|?*bar", "foo---------bar")]
+        [InlineData("a\u0001b", "a-b")]
+        [InlineData("foo .", "foo")]
+        [InlineData("CON", "_CON")]
+        [InlineData("nul.txt", "_nul.txt")]
+        [InlineData("COM1", "_COM1")]
+        public void CustomVersionIdSanitizesPortableFileNames(string raw, string expected)
+        {
+            Assert.Equal(expected, InstallService.SanitizeCustomVersionId(raw));
         }
 
         [Fact]
