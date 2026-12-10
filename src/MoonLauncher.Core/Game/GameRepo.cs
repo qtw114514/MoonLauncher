@@ -171,6 +171,12 @@ namespace MoonLauncher.Core.Game
         // 沿 inheritsFrom 走到链底；读不到父级时返回已确认的最后一级
         internal static string ResolveBaseId(JNode json, string versionsDir, string id)
         {
+            string mcVersion = JsonFields.String(json, "moonlauncher:mcVersion");
+            if (!string.IsNullOrEmpty(mcVersion))
+            {
+                return mcVersion;
+            }
+
             string baseId = id;
             string current = JsonFields.String(json, "inheritsFrom");
             var seen = new HashSet<string>(StringComparer.Ordinal);

@@ -50,7 +50,7 @@ namespace MoonLauncher.ViewModels.Game
         private LoaderVersionOption _selectedLoaderVersion;
         private bool _isInstalling;
         private readonly object _installGate = new object();
-        private readonly HashSet<string> _installTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _installTargets = new HashSet<string>(MoonLauncher.Core.Platform.PlatformInfo.PathComparer);
         private bool _isLoadingManifest;
         private bool _isLoadingLoaderVersions;
         private bool _manifestFailed;
@@ -333,7 +333,13 @@ namespace MoonLauncher.ViewModels.Game
                     return;
                 }
 
+                bool hasAutomaticName = string.Equals(_installDialogVersionName, BuildInstallDialogName(), StringComparison.Ordinal);
                 _withOptiFine = value;
+                if (_isInstallDialogOpen && hasAutomaticName)
+                {
+                    InstallDialogVersionName = BuildInstallDialogName();
+                }
+
                 RaisePropertyChanged("WithOptiFine");
             }
         }
@@ -1020,7 +1026,7 @@ namespace MoonLauncher.ViewModels.Game
             string version = _selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id;
             if (_selectedLoader == null || _selectedLoader.Loader == VersionLoader.Vanilla)
             {
-                return version;
+                return _withOptiFine ? version + " " + L.Versions.LoaderOptiFine : version;
             }
 
             return version + " " + _selectedLoader.Label;
@@ -1047,10 +1053,15 @@ namespace MoonLauncher.ViewModels.Game
                 OpenTaskDrawerRequested();
             }
 
-            await InstallAsync().ConfigureAwait(false);
+            await InstallAsync(name).ConfigureAwait(false);
         }
 
-        public async Task InstallAsync()
+        public Task InstallAsync()
+        {
+            return InstallAsync(null);
+        }
+
+        private async Task InstallAsync(string customVersionId)
         {
             if (_selectedAvailableVersion == null || _selectedLoader == null)
             {
@@ -1060,14 +1071,13 @@ namespace MoonLauncher.ViewModels.Game
 
             VersionLoader loader = EffectiveLoader();
             string mcVersion = _selectedAvailableVersion.Id;
-            string targetKey = mcVersion + "\n" + loader;
+            string targetKey = InstallService.SanitizeCustomVersionId(customVersionId) ?? mcVersion;
             if (!TryBeginInstall(targetKey))
             {
                 await ShowError(L.Tasks.DuplicateTarget).ConfigureAwait(false);
                 return;
             }
 
-            string customVersionId = string.IsNullOrWhiteSpace(_installDialogVersionName) ? null : _installDialogVersionName.Trim();
             if (_tasks != null)
             {
                 StartInstallTask(targetKey, customVersionId);

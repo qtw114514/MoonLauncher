@@ -138,13 +138,13 @@ namespace MoonLauncher.Core.Game
             }
 
             var chain = new List<string> { id };
-            JNode merged = childJson;
+            JNode merged = JNode.Parse(childJson.Serialize());
             string current = JsonFields.String(childJson, "inheritsFrom");
             for (int depth = 1; current != null && depth < MaxInheritDepth; depth++)
             {
                 if (chain.Contains(current))
                 {
-                    break;
+                    throw new FormatException(string.Format(L.Game.InheritanceCycle, current));
                 }
 
                 string path = Path.Combine(versionsDir, current, current + ".json");

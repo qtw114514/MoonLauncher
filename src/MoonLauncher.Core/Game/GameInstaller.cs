@@ -36,7 +36,7 @@ namespace MoonLauncher.Core.Game
         private readonly DownloadOptions _options;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private static readonly object InstallGatesSync = new object();
-        private static readonly Dictionary<string, SemaphoreSlim> InstallGates = new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, SemaphoreSlim> InstallGates = new Dictionary<string, SemaphoreSlim>(Platform.PlatformInfo.PathComparer);
         private readonly string _gameDir;
         private readonly VersionList _versionList;
 
@@ -87,7 +87,7 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("versionId");
             }
 
-            string targetId = string.IsNullOrWhiteSpace(customVersionId) ? versionId : customVersionId.Trim();
+            string targetId = InstallService.SanitizeCustomVersionId(customVersionId) ?? versionId;
             SemaphoreSlim gate = InstallGate(_gameDir, targetId);
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -157,6 +157,7 @@ namespace MoonLauncher.Core.Game
             if (!string.Equals(targetId, versionId, StringComparison.Ordinal))
             {
                 json["id"] = JNode.CreateString(targetId);
+                json["moonlauncher:mcVersion"] = JNode.CreateString(versionId);
                 jsonText = json.Serialize();
             }
 
@@ -349,9 +350,9 @@ namespace MoonLauncher.Core.Game
             return url != null && url.Length == 0 && File.Exists(artifact.LocalPath);
         }
 
-        private void ExtractNatives(GameRepo repo, VersionInfo info)
+        private void ExtractNatives(GameRepo repo, VersionInfo info, bool force = true)
         {
-            NativesExtractor.EnsureCurrentPlatform(repo, info, true);
+            NativesExtractor.EnsureCurrentPlatform(repo, info, force);
         }
 
         private async Task<JNode> InstallAssetIndex(GameRepo repo, JNode json, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)

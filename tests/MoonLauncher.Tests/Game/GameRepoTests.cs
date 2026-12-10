@@ -87,6 +87,19 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void ExplicitMinecraftVersionTakesPriorityOverInheritance()
+        {
+            WriteVersion(
+                "custom",
+                "{\"id\":\"custom\",\"moonlauncher:mcVersion\":\"1.20.1\",\"inheritsFrom\":\"unrelated\"}",
+                withJar: true);
+
+            var installed = Assert.Single(new GameRepo(_gameDir).ListInstalled());
+
+            Assert.Equal("1.20.1", installed.McVersion);
+        }
+
+        [Fact]
         public void ForgeAndNeoForgeLoadersAreDetected()
         {
             WriteVersion(

@@ -55,6 +55,19 @@ namespace MoonLauncher.Core.Game
             Action checkpoint = null)
         {
             string safeCustomId = SanitizeCustomVersionId(customVersionId);
+            if (loader != VersionLoader.Vanilla
+                && string.Equals(safeCustomId, mcVersion, Platform.PlatformInfo.PathComparison))
+            {
+                throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);
+            }
+
+            if (!string.IsNullOrEmpty(customVersionId)
+                && safeCustomId != null
+                && Directory.Exists(_repo.VersionDir(safeCustomId)))
+            {
+                throw new InvalidOperationException(string.Format(L.Game.VersionAlreadyExists, safeCustomId));
+            }
+
             IProgress<InstallProgress> coreProgress = ToCoreProgress(progress);
             if (loader == VersionLoader.Vanilla)
             {
@@ -116,7 +129,7 @@ namespace MoonLauncher.Core.Game
             return Task.CompletedTask;
         }
 
-        internal static string SanitizeCustomVersionId(string raw)
+        public static string SanitizeCustomVersionId(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw))
             {
@@ -124,29 +137,35 @@ namespace MoonLauncher.Core.Game
             }
 
             string trimmed = raw.Trim();
-            char[] invalid = Path.GetInvalidFileNameChars();
             var chars = new char[trimmed.Length];
             int count = 0;
             for (int i = 0; i < trimmed.Length; i++)
             {
                 char c = trimmed[i];
-                if (c == '/' || c == '\\' || Array.IndexOf(invalid, c) >= 0)
-                {
-                    chars[count++] = '-';
-                }
-                else
-                {
-                    chars[count++] = c;
-                }
+                chars[count++] = char.IsControl(c) || "<>:\"/\\|?*".IndexOf(c) >= 0 ? '-' : c;
             }
 
-            string cleaned = new string(chars, 0, count).Trim().Trim('.');
-            if (cleaned.Length == 0 || cleaned == "." || cleaned == "..")
+            string cleaned = new string(chars, 0, count).TrimEnd(' ', '.');
+            if (cleaned.Length == 0)
             {
                 return null;
             }
 
-            return cleaned;
+            return IsReservedFileName(cleaned) ? "_" + cleaned : cleaned;
+        }
+
+        private static bool IsReservedFileName(string value)
+        {
+            int dot = value.IndexOf('.');
+            string baseName = (dot < 0 ? value : value.Substring(0, dot)).ToUpperInvariant();
+            if (baseName == "CON" || baseName == "PRN" || baseName == "AUX" || baseName == "NUL")
+            {
+                return true;
+            }
+
+            return baseName.Length == 4
+                && (baseName.StartsWith("COM", StringComparison.Ordinal) || baseName.StartsWith("LPT", StringComparison.Ordinal))
+                && baseName[3] >= '1' && baseName[3] <= '9';
         }
 
         private static IProgress<InstallProgress> ToCoreProgress(IProgress<InstallProgressInfo> progress)

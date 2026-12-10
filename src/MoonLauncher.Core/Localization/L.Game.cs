@@ -59,6 +59,21 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.install.parentVersionMissing"); }
             }
 
+            public static string InheritanceCycle
+            {
+                get { return Localizer.Get(_culture, "game.install.inheritanceCycle"); }
+            }
+
+            public static string LoaderTargetMatchesVanilla
+            {
+                get { return Localizer.Get(_culture, "game.install.loaderTargetMatchesVanilla"); }
+            }
+
+            public static string VersionAlreadyExists
+            {
+                get { return Localizer.Get(_culture, "game.install.versionAlreadyExists"); }
+            }
+
             public static string ChecksumMismatch
             {
                 get { return Localizer.Get(_culture, "game.install.checksumMismatch"); }

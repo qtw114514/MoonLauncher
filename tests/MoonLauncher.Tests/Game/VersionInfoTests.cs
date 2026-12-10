@@ -152,6 +152,30 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void CyclicInheritanceThrowsWithoutMutatingChildJson()
+        {
+            var child = MoonLauncher.Core.Json.JNode.Parse("{\"id\":\"child\",\"inheritsFrom\":\"child\",\"mainClass\":\"child.Main\"}");
+
+            Assert.Throws<FormatException>(() => VersionInfo.LoadWithChild(_dir, "child", child));
+
+            Assert.Equal("child", child["inheritsFrom"].AsString());
+            Assert.Equal("child.Main", child["mainClass"].AsString());
+        }
+
+        [Fact]
+        public void InheritedLoadDoesNotMutateChildJson()
+        {
+            JNodeBuild("parent", "{\"id\":\"parent\",\"mainClass\":\"parent.Main\"}");
+            var child = MoonLauncher.Core.Json.JNode.Parse("{\"id\":\"child\",\"inheritsFrom\":\"parent\"}");
+
+            VersionInfo info = VersionInfo.LoadWithChild(_dir, "child", child);
+
+            Assert.Equal("parent.Main", info.MainClass);
+            Assert.Equal("parent", child["inheritsFrom"].AsString());
+            Assert.Null(info.Json["inheritsFrom"]);
+        }
+
+        [Fact]
         public void MissingOwnJsonThrows()
         {
             var error = Assert.Throws<FileNotFoundException>(() => VersionInfo.Load(_dir, "no-such"));

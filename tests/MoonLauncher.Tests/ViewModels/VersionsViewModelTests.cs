@@ -510,6 +510,78 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void OptiFineToggleUpdatesOnlyAutomaticDialogName()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+
+            viewModel.WithOptiFine = true;
+            Assert.Equal(McVersion + " OptiFine", viewModel.InstallDialogVersionName);
+            viewModel.WithOptiFine = false;
+            Assert.Equal(McVersion, viewModel.InstallDialogVersionName);
+
+            viewModel.InstallDialogVersionName = "My instance";
+            viewModel.WithOptiFine = true;
+            Assert.Equal("My instance", viewModel.InstallDialogVersionName);
+        }
+
+        [Fact]
+        public async Task DirectInstallIgnoresClosedDialogName()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            viewModel.InstallDialogVersionName = "Stale name";
+            viewModel.CloseInstallDialog();
+
+            await viewModel.InstallAsync();
+
+            Assert.Null(installService.LastCustomVersionId);
+        }
+
+        [Fact]
+        public void DialogInstallPassesCapturedCustomName()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            viewModel.InstallDialogVersionName = "Dialog name";
+
+            viewModel.StartInstallCommand.Execute(null);
+
+            Assert.Equal("Dialog name", installService.LastCustomVersionId);
+        }
+
+        [Fact]
+        public async Task SanitizedInstallTargetsShareDuplicateLock()
+        {
+            var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mcVersion, loaderVersion, progress, ct) => gate.Task,
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService, null, tasks);
+            try
+            {
+                viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+                viewModel.InstallDialogVersionName = "same/name";
+                viewModel.StartInstallCommand.Execute(null);
+                await WaitUntilAsync(() => installService.InstallCalls.Count == 1);
+                viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+                viewModel.InstallDialogVersionName = "same\\name";
+
+                viewModel.StartInstallCommand.Execute(null);
+
+                Assert.Single(installService.InstallCalls);
+            }
+            finally
+            {
+                gate.TrySetResult(true);
+            }
+        }
+
+        [Fact]
         public async Task PagerSplitsFortyFiveVersionsIntoThreePages()
         {
             VersionsViewModel viewModel = CreateViewModel(

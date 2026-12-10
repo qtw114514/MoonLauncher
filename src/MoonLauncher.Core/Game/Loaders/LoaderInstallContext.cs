@@ -143,6 +143,16 @@ namespace MoonLauncher.Core.Game.Loaders
                 NewVersionId = CustomVersionId.Trim();
             }
 
+            if (string.Equals(NewVersionId, McVersion, Platform.PlatformInfo.PathComparison))
+            {
+                throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);
+            }
+
+            if (!string.IsNullOrWhiteSpace(CustomVersionId) && Directory.Exists(Repo.VersionDir(NewVersionId)))
+            {
+                throw new InvalidOperationException(string.Format(L.Game.VersionAlreadyExists, NewVersionId));
+            }
+
             json["id"] = JNode.CreateString(NewVersionId);
             json["inheritsFrom"] = JNode.CreateString(McVersion);
             if (!string.IsNullOrEmpty(ResolvedLoaderVersion))
