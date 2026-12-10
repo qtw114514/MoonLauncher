@@ -110,7 +110,7 @@ namespace MoonLauncher.Core.Http
             ProgressReporter reporter = null;
             try
             {
-                reporter = new ProgressReporter(this, new List<DownloadItem> { item });
+                reporter = new ProgressReporter(this, new List<DownloadItem> { item }, options == null ? null : options.OnOfflineWaitChanged);
                 var limiter = new SpeedLimiter(options == null ? null : options.SpeedLimitBytesPerSecond);
                 return await DownloadOneAsync(item, options, reporter, limiter, ct).ConfigureAwait(false);
             }
@@ -168,16 +168,17 @@ namespace MoonLauncher.Core.Http
                 return;
             }
 
-            var reporter = new ProgressReporter(this, pending);
+            var reporter = new ProgressReporter(this, pending, options == null ? null : options.OnOfflineWaitChanged);
             var limiter = new SpeedLimiter(options == null ? null : options.SpeedLimitBytesPerSecond);
             var errors = new List<Exception>();
             var errorGate = new object();
+            var batchCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
             try
             {
                 var tasks = new List<Task>();
                 foreach (DownloadItem item in pending)
                 {
-                    tasks.Add(RunOneAsync(item, options, reporter, limiter, errorGate, errors, ct));
+                    tasks.Add(RunOneAsync(item, options, reporter, limiter, errorGate, errors, batchCancellation, ct));
                 }
 
                 await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -185,6 +186,7 @@ namespace MoonLauncher.Core.Http
             finally
             {
                 reporter.Dispose();
+                batchCancellation.Dispose();
             }
 
             ct.ThrowIfCancellationRequested();
@@ -213,24 +215,28 @@ namespace MoonLauncher.Core.Http
             SpeedLimiter limiter,
             object errorGate,
             List<Exception> errors,
-            CancellationToken ct)
+            CancellationTokenSource batchCancellation,
+            CancellationToken externalToken)
         {
             bool acquired = false;
+            CancellationToken ct = batchCancellation.Token;
             try
             {
                 await AcquireGlobalSlotAsync(ct).ConfigureAwait(false);
                 acquired = true;
                 await DownloadOneAsync(item, options, reporter, limiter, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested || externalToken.IsCancellationRequested)
             {
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!externalToken.IsCancellationRequested)
             {
                 lock (errorGate)
                 {
                     errors.Add(ex);
                 }
+
+                batchCancellation.Cancel();
             }
             finally
             {
@@ -307,12 +313,7 @@ namespace MoonLauncher.Core.Http
                             if (options != null && options.OfflineWait != null)
                             {
                                 bool waitTimedOut = false;
-                                Action<bool> notify = options.OnOfflineWaitChanged;
-                                if (notify != null)
-                                {
-                                    notify(true);
-                                }
-
+                                reporter.BeginOfflineWait();
                                 try
                                 {
                                     await options.OfflineWait(ex, ct).ConfigureAwait(false);
@@ -323,10 +324,7 @@ namespace MoonLauncher.Core.Http
                                 }
                                 finally
                                 {
-                                    if (notify != null)
-                                    {
-                                        notify(false);
-                                    }
+                                    reporter.EndOfflineWait();
                                 }
 
                                 if (waitTimedOut)
@@ -706,13 +704,16 @@ namespace MoonLauncher.Core.Http
             private readonly Timer _timer;
             private readonly object _gate = new object();
             private readonly Dictionary<string, long> _itemBytes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            private readonly Action<bool> _offlineWaitChanged;
             private long _received;
             private long _lastReceived;
             private string _currentSource = string.Empty;
+            private int _offlineWaitCount;
 
-            public ProgressReporter(Downloader owner, IList<DownloadItem> items)
+            public ProgressReporter(Downloader owner, IList<DownloadItem> items, Action<bool> offlineWaitChanged = null)
             {
                 _owner = owner;
+                _offlineWaitChanged = offlineWaitChanged;
                 long known = 0;
                 long received = 0;
                 int unknown = 0;
@@ -779,6 +780,47 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
+            public void BeginOfflineWait()
+            {
+                Action<bool> notify = null;
+                lock (_gate)
+                {
+                    _offlineWaitCount++;
+                    if (_offlineWaitCount == 1)
+                    {
+                        notify = _offlineWaitChanged;
+                    }
+                }
+
+                if (notify != null)
+                {
+                    notify(true);
+                }
+            }
+
+            public void EndOfflineWait()
+            {
+                Action<bool> notify = null;
+                lock (_gate)
+                {
+                    if (_offlineWaitCount == 0)
+                    {
+                        return;
+                    }
+
+                    _offlineWaitCount--;
+                    if (_offlineWaitCount == 0)
+                    {
+                        notify = _offlineWaitChanged;
+                    }
+                }
+
+                if (notify != null)
+                {
+                    notify(false);
+                }
+            }
+
             private static string TempPath(DownloadItem item)
             {
                 return Path.GetFullPath(item.LocalPath) + ".mltmp";
@@ -820,15 +862,21 @@ namespace MoonLauncher.Core.Http
             private void Tick(object state)
             {
                 long received = Interlocked.Read(ref _received);
-                long last = Interlocked.Exchange(ref _lastReceived, received);
-                double speed = Math.Max(0, received - last) * 1000.0 / IntervalMilliseconds;
-                long total = _unknownCount == 0 ? _knownBytes : -1;
                 string source;
                 lock (_gate)
                 {
+                    if (_offlineWaitCount > 0)
+                    {
+                        Interlocked.Exchange(ref _lastReceived, received);
+                        return;
+                    }
+
                     source = _currentSource;
                 }
 
+                long last = Interlocked.Exchange(ref _lastReceived, received);
+                double speed = Math.Max(0, received - last) * 1000.0 / IntervalMilliseconds;
+                long total = _unknownCount == 0 ? _knownBytes : -1;
                 Action<DownloadProgress> handler = _owner.ProgressChanged;
                 if (handler != null)
                 {

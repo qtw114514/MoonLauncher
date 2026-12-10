@@ -790,6 +790,138 @@ namespace MoonLauncher.Tests.Http
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
+        [Fact]
+        public async Task FirstBatchFailureSkipsQueuedItemsAndReleasesSlot()
+        {
+            byte[] content = RandomBytes(1000, 302);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route failing = fake.Add("batch-failure", content);
+            failing.Errors.Enqueue(new HttpRequestException("first failure"));
+            failing.Errors.Enqueue(new HttpRequestException("first failure"));
+            FakeRangeHttp.Route queued = fake.Add("batch-queued", content);
+            FakeRangeHttp.Route followUp = fake.Add("batch-follow-up", content);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "batch-failure-threads.json"));
+            settings.Set("download.threads", 1);
+            var downloader = new Downloader(fake, settings);
+
+            IOException error = await Assert.ThrowsAsync<IOException>(() => downloader.RunAsync(new[]
+            {
+                Item(Path.Combine(_dir, "batch-failure.bin"), "batch-failure", content),
+                Item(Path.Combine(_dir, "batch-queued.bin"), "batch-queued", content),
+            }, null, CancellationToken.None));
+
+            Assert.StartsWith(L.Http.AllSourcesFailed, error.Message);
+            Assert.Equal(0, queued.Requests);
+            await downloader.DownloadFileAsync(
+                Item(Path.Combine(_dir, "batch-follow-up.bin"), "batch-follow-up", content), null, CancellationToken.None);
+            Assert.Equal(1, followUp.Requests);
+        }
+
+        [Fact]
+        public async Task ExternalBatchCancellationRemainsOperationCanceled()
+        {
+            byte[] content = RandomBytes(1000, 303);
+            var fake = new FakeRangeHttp();
+            var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            fake.Add("batch-cancel-active", content).StreamFactory = bytes => new BlockingStream(bytes, started, release);
+            FakeRangeHttp.Route queued = fake.Add("batch-cancel-queued", content);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "batch-cancel-threads.json"));
+            settings.Set("download.threads", 1);
+            var downloader = new Downloader(fake, settings);
+            using (var cancellation = new CancellationTokenSource())
+            {
+                Task batch = downloader.RunAsync(new[]
+                {
+                    Item(Path.Combine(_dir, "batch-cancel-active.bin"), "batch-cancel-active", content),
+                    Item(Path.Combine(_dir, "batch-cancel-queued.bin"), "batch-cancel-queued", content),
+                }, null, cancellation.Token);
+                await started.Task;
+
+                cancellation.Cancel();
+                release.TrySetResult(true);
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => batch);
+            }
+
+            Assert.Equal(0, queued.Requests);
+        }
+
+        [Fact]
+        public async Task ConcurrentOfflineWaitsNotifyOnceAndSuppressTimerProgress()
+        {
+            byte[] content = RandomBytes(1000, 301);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route first = fake.Add("offline-first", content);
+            first.Errors.Enqueue(new TimeoutException());
+            FakeRangeHttp.Route second = fake.Add("offline-second", content);
+            second.Errors.Enqueue(new TimeoutException());
+            var bothWaiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releases = new[]
+            {
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously),
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously),
+            };
+            int waiters = 0;
+            var states = new List<bool>();
+            int progressEvents = 0;
+            var options = new DownloadOptions
+            {
+                OfflineWait = (error, ct) =>
+                {
+                    int index = Interlocked.Increment(ref waiters) - 1;
+                    if (waiters == 2)
+                    {
+                        bothWaiting.TrySetResult(true);
+                    }
+
+                    return releases[index].Task;
+                },
+                OnOfflineWaitChanged = waiting =>
+                {
+                    lock (states)
+                    {
+                        states.Add(waiting);
+                    }
+                },
+            };
+            var downloader = new Downloader(fake, null);
+            downloader.ProgressChanged += p => Interlocked.Increment(ref progressEvents);
+
+            Task batch = downloader.RunAsync(new[]
+            {
+                Item(Path.Combine(_dir, "offline-first.bin"), "offline-first", content),
+                Item(Path.Combine(_dir, "offline-second.bin"), "offline-second", content),
+            }, options, CancellationToken.None);
+            await bothWaiting.Task;
+            await Task.Delay(850);
+
+            Assert.Equal(0, Volatile.Read(ref progressEvents));
+            lock (states)
+            {
+                Assert.Equal(new[] { true }, states);
+            }
+
+            releases[0].TrySetResult(true);
+            for (int i = 0; i < 100 && first.Requests < 2; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(2, first.Requests);
+            lock (states)
+            {
+                Assert.Equal(new[] { true }, states);
+            }
+
+            releases[1].TrySetResult(true);
+            await batch;
+            lock (states)
+            {
+                Assert.Equal(new[] { true, false }, states);
+            }
+        }
+
         private sealed class BlockingStream : Stream
         {
             private readonly byte[] _data;
