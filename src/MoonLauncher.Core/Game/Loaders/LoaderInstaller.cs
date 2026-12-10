@@ -62,7 +62,7 @@ namespace MoonLauncher.Core.Game.Loaders
             return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
         }
 
-        public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null)
+        public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
         {
             if (string.IsNullOrEmpty(mcVersion))
             {
@@ -78,12 +78,7 @@ namespace MoonLauncher.Core.Game.Loaders
             else
             {
                 VersionInfo vanilla = VersionInfo.Load(repo.VersionsDir, mcVersion);
-                string jarId = vanilla.Chain[vanilla.Chain.Count - 1];
-                if (File.Exists(Path.Combine(repo.VersionDir(mcVersion), GameRepo.InstallingMarker))
-                    || !File.Exists(repo.VersionJarPath(jarId)))
-                {
-                    await vanillaInstaller.EnsureVersionFilesAsync(vanilla, progress, cancellationToken).ConfigureAwait(false);
-                }
+                await vanillaInstaller.EnsureVersionFilesAsync(vanilla, progress, cancellationToken, verifyExistingContent: true).ConfigureAwait(false);
             }
 
             ILoaderInstaller installer = CreateInstaller(loader);
@@ -97,6 +92,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 loaderVersion,
                 progress,
                 cancellationToken);
+            context.AllowExisting = allowExisting;
             if (!string.IsNullOrWhiteSpace(customVersionId))
             {
                 context.CustomVersionId = customVersionId.Trim();

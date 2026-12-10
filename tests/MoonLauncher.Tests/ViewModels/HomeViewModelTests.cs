@@ -177,6 +177,78 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void IsVersionRunningUsesPlatformPathComparison()
+        {
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
+            typeof(HomeViewModel).GetField("_runningVersionId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(viewModel, "Fabric-1.20");
+            typeof(HomeViewModel).GetField("_isGameRunning", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(viewModel, true);
+
+            Assert.True(viewModel.IsVersionRunning("Fabric-1.20"));
+            Assert.Equal(
+                MoonLauncher.Core.Platform.PlatformInfo.PathComparison == StringComparison.OrdinalIgnoreCase,
+                viewModel.IsVersionRunning("fabric-1.20"));
+
+            typeof(HomeViewModel).GetField("_isGameRunning", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(viewModel, false);
+            Assert.False(viewModel.IsVersionRunning("Fabric-1.20"));
+        }
+
+        [Fact]
+        public async Task LaunchRepairForwardsWaitingNetworkToStatus()
+        {
+            bool repairStatusObserved = false;
+            HomeViewModel viewModel = null;
+            var installService = new FakeInstallService
+            {
+                RepairHandler = async (versionId, progress, cancellationToken) =>
+                {
+                    if (progress != null)
+                    {
+                        progress.Report(new InstallProgressInfo { Stage = L.Game.StageWaitingNetwork });
+                        for (int i = 0; i < 200; i++)
+                        {
+                            if (viewModel != null && viewModel.StatusText == L.Game.StageWaitingNetwork)
+                            {
+                                repairStatusObserved = true;
+                                return;
+                            }
+
+                            await Task.Delay(10);
+                        }
+                    }
+                },
+            };
+            var http = new FakeHttpClient();
+            var java = new JavaManager(
+                http,
+                new Downloader(http, null),
+                Path.Combine(_dir, "java"),
+                null,
+                () => Task.FromResult("java"));
+            viewModel = CreateViewModel(
+                new FakeDialogService(),
+                new FakeFilePickerService(),
+                installVersion: true,
+                addAccount: true,
+                installService: installService,
+                java: java);
+            File.WriteAllText(
+                Path.Combine(_dir, "game", "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"libraries\":[]}");
+            System.Reflection.MethodInfo prepare = typeof(HomeViewModel).GetMethod(
+                "PrepareLaunchAsync",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            Task preparation = (Task)prepare.Invoke(viewModel, new object[] { CancellationToken.None, true });
+            await preparation;
+
+            Assert.Equal(1, installService.RepairCalls);
+            Assert.True(repairStatusObserved);
+        }
+
+        [Fact]
         public void AccountManagerCommandClosesMenuAndRequestsDialog()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
@@ -718,6 +790,7 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public readonly List<string> DeleteCalls = new List<string>();
             public int RepairCalls;
+            public Func<string, IProgress<InstallProgressInfo>, CancellationToken, Task> RepairHandler;
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
                 IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
@@ -726,7 +799,7 @@ namespace MoonLauncher.Tests.ViewModels
             }
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
-                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
             {
                 return Task.FromResult<string>(null);
             }
@@ -734,7 +807,7 @@ namespace MoonLauncher.Tests.ViewModels
             public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
             {
                 RepairCalls++;
-                return Task.CompletedTask;
+                return RepairHandler == null ? Task.CompletedTask : RepairHandler(versionId, progress, cancellationToken);
             }
 
             public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion,

@@ -504,6 +504,8 @@ namespace MoonLauncher.Core.Game.Loaders
                 Checkpoint = context.Options.Checkpoint,
                 OfflineWait = context.Options.OfflineWait,
                 SpeedLimitBytesPerSecond = context.Options.SpeedLimitBytesPerSecond,
+                VerifyExistingContent = context.Options.VerifyExistingContent,
+                OnOfflineWaitChanged = context.Options.OnOfflineWaitChanged,
             };
             var downloaded = new List<string>();
             Exception lastError = null;

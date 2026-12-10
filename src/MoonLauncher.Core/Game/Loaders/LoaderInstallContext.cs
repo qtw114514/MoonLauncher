@@ -13,6 +13,10 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         internal const string LoaderVersionField = "moonlauncher:loaderVersion";
 
+        private readonly object _progressSync = new object();
+        private string _lastStage;
+        private double _lastRatio;
+
         public LoaderInstallContext(
             IHttpClient http,
             RacingDownloader racingDownloader,
@@ -35,6 +39,29 @@ namespace MoonLauncher.Core.Game.Loaders
             CancellationToken = cancellationToken;
             ProcessorRunner = new JavaProcessorRunner();
             Options = GameDownloadOptions.Create(settings);
+            Action<bool> existingOfflineWaitChanged = Options.OnOfflineWaitChanged;
+            Options.OnOfflineWaitChanged = waiting =>
+            {
+                if (existingOfflineWaitChanged != null)
+                {
+                    existingOfflineWaitChanged(waiting);
+                }
+
+                string stage;
+                double ratio;
+                lock (_progressSync)
+                {
+                    if (!waiting && _lastStage == null)
+                    {
+                        return;
+                    }
+
+                    stage = waiting ? L.Game.StageWaitingNetwork : _lastStage;
+                    ratio = _lastRatio;
+                }
+
+                ReportProgress(stage, ratio);
+            };
         }
 
         internal IProcessorRunner ProcessorRunner { get; set; }
@@ -56,6 +83,8 @@ namespace MoonLauncher.Core.Game.Loaders
         public string LoaderVersion { get; set; }
 
         public string CustomVersionId { get; set; }
+
+        public bool AllowExisting { get; set; }
 
         public string NewVersionId { get; set; }
 
@@ -88,7 +117,7 @@ namespace MoonLauncher.Core.Game.Loaders
             throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
-        public async Task<JNode> GetJsonFirstWorkingAsync(IList<string> urls)
+        public async Task<JNode> GetJsonFirstWorkingAsync(IList<string> urls, Func<JNode, bool> validator = null)
         {
             Exception lastError = null;
             foreach (string url in urls)
@@ -97,7 +126,13 @@ namespace MoonLauncher.Core.Game.Loaders
                 try
                 {
                     string text = await Http.GetStringAsync(url, CancellationToken).ConfigureAwait(false);
-                    return JNode.Parse(text);
+                    JNode root = JNode.Parse(text);
+                    if (validator != null && !validator(root))
+                    {
+                        throw new FormatException(L.Loaders.ProfileMissing);
+                    }
+
+                    return root;
                 }
                 catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
                 {
@@ -113,6 +148,17 @@ namespace MoonLauncher.Core.Game.Loaders
         }
 
         public void Report(string stage, double ratio)
+        {
+            lock (_progressSync)
+            {
+                _lastStage = stage;
+                _lastRatio = ratio;
+            }
+
+            ReportProgress(stage, ratio);
+        }
+
+        private void ReportProgress(string stage, double ratio)
         {
             if (Progress != null)
             {
@@ -148,7 +194,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);
             }
 
-            if (!string.IsNullOrWhiteSpace(CustomVersionId) && Directory.Exists(Repo.VersionDir(NewVersionId)))
+            if (!AllowExisting && !string.IsNullOrWhiteSpace(CustomVersionId) && Directory.Exists(Repo.VersionDir(NewVersionId)))
             {
                 throw new InvalidOperationException(string.Format(L.Game.VersionAlreadyExists, NewVersionId));
             }

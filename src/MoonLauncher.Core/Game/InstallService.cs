@@ -52,7 +52,8 @@ namespace MoonLauncher.Core.Game
             string customVersionId,
             IProgress<InstallProgressInfo> progress,
             CancellationToken cancellationToken,
-            Action checkpoint = null)
+            Action checkpoint = null,
+            bool allowExisting = false)
         {
             string safeCustomId = SanitizeCustomVersionId(customVersionId);
             if (loader != VersionLoader.Vanilla
@@ -61,7 +62,8 @@ namespace MoonLauncher.Core.Game
                 throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);
             }
 
-            if (!string.IsNullOrEmpty(customVersionId)
+            if (!allowExisting
+                && !string.IsNullOrEmpty(customVersionId)
                 && safeCustomId != null
                 && Directory.Exists(_repo.VersionDir(safeCustomId)))
             {
@@ -76,7 +78,7 @@ namespace MoonLauncher.Core.Game
                 return targetId;
             }
 
-            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint).ConfigureAwait(false);
+            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint, allowExisting).ConfigureAwait(false);
         }
 
         public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
@@ -87,7 +89,24 @@ namespace MoonLauncher.Core.Game
             }
 
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, versionId);
-            return _gameInstaller.EnsureVersionFilesAsync(info, ToCoreProgress(progress), cancellationToken);
+            string versionDir = _repo.VersionDir(versionId);
+            bool verifyExistingContent = File.Exists(Path.Combine(versionDir, GameRepo.InstallingMarker))
+                || !File.Exists(Path.Combine(versionDir, GameRepo.CompletionMarker));
+            if (!verifyExistingContent && info.Chain != null)
+            {
+                for (int i = 1; i < info.Chain.Count; i++)
+                {
+                    string ancestorDir = _repo.VersionDir(info.Chain[i]);
+                    if (File.Exists(Path.Combine(ancestorDir, GameRepo.InstallingMarker))
+                        || !File.Exists(Path.Combine(ancestorDir, GameRepo.CompletionMarker)))
+                    {
+                        verifyExistingContent = true;
+                        break;
+                    }
+                }
+            }
+
+            return _gameInstaller.EnsureVersionFilesAsync(info, ToCoreProgress(progress), cancellationToken, verifyExistingContent);
         }
 
         public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)

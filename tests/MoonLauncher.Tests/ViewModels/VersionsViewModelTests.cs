@@ -79,6 +79,8 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(TaskState.Completed, snapshot.State);
             Assert.Contains(McVersion, snapshot.Title);
             Assert.Single(installService.InstallCalls);
+            Assert.Equal(McVersion, installService.LastCustomVersionId);
+            Assert.True(installService.LastAllowExisting);
         }
 
         [Fact]
@@ -569,7 +571,8 @@ namespace MoonLauncher.Tests.ViewModels
 
             await viewModel.InstallAsync();
 
-            Assert.Null(installService.LastCustomVersionId);
+            Assert.Equal(McVersion, installService.LastCustomVersionId);
+            Assert.True(installService.LastAllowExisting);
         }
 
         [Fact]
@@ -583,6 +586,72 @@ namespace MoonLauncher.Tests.ViewModels
             viewModel.StartInstallCommand.Execute(null);
 
             Assert.Equal("Dialog name", installService.LastCustomVersionId);
+            Assert.False(installService.LastAllowExisting);
+        }
+
+        [Fact]
+        public async Task DefaultDialogInstallPassesDisplayedNameAndAllowsExisting()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            string displayedName = viewModel.InstallDialogVersionName;
+            string installDialogTarget = viewModel.InstallDialogTarget;
+
+            viewModel.StartInstallCommand.Execute(null);
+            await WaitUntilAsync(() => installService.InstallCalls.Count == 1);
+
+            Assert.Equal(McVersion, displayedName);
+            Assert.Equal(displayedName, installService.LastCustomVersionId);
+            Assert.EndsWith("/versions/" + displayedName, installDialogTarget, StringComparison.Ordinal);
+            Assert.True(installService.LastAllowExisting);
+        }
+
+        [Fact]
+        public async Task LoaderDefaultDialogInstallPassesDisplayedNameAndAllowsExisting()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Fabric);
+            await WaitForLoaderVersions(viewModel);
+            string displayedName = viewModel.InstallDialogVersionName;
+            string installDialogTarget = viewModel.InstallDialogTarget;
+
+            viewModel.StartInstallCommand.Execute(null);
+            await WaitUntilAsync(() => installService.InstallCalls.Count == 1);
+
+            Assert.Equal(McVersion + " " + L.Versions.LoaderFabric, displayedName);
+            Assert.Equal(displayedName, installService.LastCustomVersionId);
+            Assert.EndsWith("/versions/" + displayedName, installDialogTarget, StringComparison.Ordinal);
+            Assert.True(installService.LastAllowExisting);
+        }
+
+        [Fact]
+        public async Task ExplicitDefaultDialogNamePassesCustomName()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            viewModel.InstallDialogVersionName = McVersion;
+
+            viewModel.StartInstallCommand.Execute(null);
+            await WaitUntilAsync(() => installService.InstallCalls.Count == 1);
+
+            Assert.Equal(McVersion, installService.LastCustomVersionId);
+            Assert.False(installService.LastAllowExisting);
+        }
+
+        [Fact]
+        public void OptiFineToggleKeepsExplicitDefaultDialogName()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            viewModel.InstallDialogVersionName = McVersion;
+
+            viewModel.WithOptiFine = true;
+
+            Assert.Equal(McVersion, viewModel.InstallDialogVersionName);
         }
 
         [Fact]
@@ -723,7 +792,7 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(VersionLoader.Fabric, Assert.Single(installService.InstallCalls).Item1);
             var apiCall = Assert.Single(installService.FabricApiCalls);
             Assert.Equal(McVersion, apiCall.Item1);
-            Assert.Equal(McVersion, apiCall.Item2);
+            Assert.Equal(McVersion + " " + L.Versions.LoaderFabric, apiCall.Item2);
         }
 
         [Fact]
@@ -760,7 +829,7 @@ namespace MoonLauncher.Tests.ViewModels
             var shown = Assert.Single(dialogs.Messages);
             Assert.Contains("api boom", shown.Item2);
             Assert.False(viewModel.IsInstalling);
-            Assert.Equal(string.Format(L.Versions.InstallDone, McVersion), viewModel.StatusText);
+            Assert.Equal(string.Format(L.Versions.InstallDone, McVersion + " " + L.Versions.LoaderFabric), viewModel.StatusText);
         }
 
         [Fact]
@@ -1126,16 +1195,18 @@ namespace MoonLauncher.Tests.ViewModels
             public Action LastCheckpoint;
 
             public string LastCustomVersionId;
+            public bool LastAllowExisting;
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
             }
 
-            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
             {
                 InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
                 LastCustomVersionId = customVersionId;
+                LastAllowExisting = allowExisting;
                 LastCheckpoint = checkpoint;
                 if (InstallHandler != null)
                 {

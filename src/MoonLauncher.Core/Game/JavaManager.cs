@@ -23,11 +23,11 @@ namespace MoonLauncher.Core.Game
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly ProbeSystemJavaAsync _systemProbe;
         private readonly Downloader _downloader;
-        private readonly DownloadOptions _options;
         private readonly object _runtimeGateSync = new object();
         private readonly Dictionary<string, SemaphoreSlim> _runtimeGates = new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private readonly bool _validatesSystemMajor;
         private const string CompletionMarker = ".moonlauncher-complete";
+        private const string RuntimeManifestFile = ".moonlauncher-manifest.json";
 
         public JavaManager(IHttpClient http, Downloader downloader, string javaRoot)
             : this(http, downloader, javaRoot, null, null)
@@ -57,7 +57,6 @@ namespace MoonLauncher.Core.Game
             _validatesSystemMajor = systemProbe == null;
             _systemProbe = systemProbe;
             _downloader = downloader;
-            _options = GameDownloadOptions.Create(settings);
         }
 
         internal Func<string, Task<string>> ProbeVersionOverride { get; set; }
@@ -68,7 +67,8 @@ namespace MoonLauncher.Core.Game
             CancellationToken cancellationToken,
             IProgress<DownloadProgress> downloadProgress = null,
             Action checkpoint = null,
-            bool respectForcedPath = true)
+            bool respectForcedPath = true,
+            bool verifyRuntimeContent = false)
         {
             if (version == null)
             {
@@ -115,8 +115,8 @@ namespace MoonLauncher.Core.Game
             }
 
             string runtimeDir = Path.Combine(_javaRoot, component);
-            string existing = JavaRuntime.FindExecutable(runtimeDir);
-            if (existing != null && File.Exists(Path.Combine(runtimeDir, CompletionMarker)))
+            string existing = await FindReusableRuntimeAsync(runtimeDir, version.JavaMajor, verifyRuntimeContent).ConfigureAwait(false);
+            if (existing != null)
             {
                 return existing;
             }
@@ -124,7 +124,7 @@ namespace MoonLauncher.Core.Game
             Exception downloadError = null;
             try
             {
-                return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
+                return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, stageProgress, cancellationToken, downloadProgress, checkpoint, verifyRuntimeContent).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -153,7 +153,8 @@ namespace MoonLauncher.Core.Game
             IProgress<string> stageProgress,
             CancellationToken cancellationToken,
             IProgress<DownloadProgress> downloadProgress,
-            Action checkpoint)
+            Action checkpoint,
+            bool verifyRuntimeContent)
         {
             SemaphoreSlim gate;
             lock (_runtimeGateSync)
@@ -169,8 +170,8 @@ namespace MoonLauncher.Core.Game
             try
             {
                 string runtimeDir = Path.Combine(_javaRoot, component);
-                string existing = JavaRuntime.FindExecutable(runtimeDir);
-                if (existing != null && File.Exists(Path.Combine(runtimeDir, CompletionMarker)))
+                string existing = await FindReusableRuntimeAsync(runtimeDir, major, verifyRuntimeContent).ConfigureAwait(false);
+                if (existing != null)
                 {
                     return existing;
                 }
@@ -180,6 +181,110 @@ namespace MoonLauncher.Core.Game
             finally
             {
                 gate.Release();
+            }
+        }
+
+        private async Task<string> FindReusableRuntimeAsync(string runtimeDir, int major, bool verifyRuntimeContent)
+        {
+            string executable = FindValidCachedExecutable(runtimeDir, verifyRuntimeContent);
+            if (executable == null)
+            {
+                return null;
+            }
+
+            string probed;
+            try
+            {
+                probed = await ProbeForcedJavaAsync(executable).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("probe cached java failed " + executable + ": " + ex.Message);
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(probed) || !IsCompatibleVersion(probed, major))
+            {
+                Log.Warn("ignore incompatible cached java " + executable + ": " + probed);
+                return null;
+            }
+
+            return executable;
+        }
+
+        private static string FindValidCachedExecutable(string runtimeDir, bool verifyRuntimeContent)
+        {
+            try
+            {
+                if (!File.Exists(Path.Combine(runtimeDir, CompletionMarker)))
+                {
+                    return null;
+                }
+
+                string manifestPath = Path.Combine(runtimeDir, RuntimeManifestFile);
+                if (!File.Exists(manifestPath))
+                {
+                    return null;
+                }
+
+                JNode files = JsonFields.Nav(JNode.Parse(File.ReadAllText(manifestPath)), "files");
+                if (files == null || files.Type != JNodeType.Object)
+                {
+                    return null;
+                }
+
+                foreach (var pair in files.Properties())
+                {
+                    string relative = pair.Key;
+                    string target = SafeRuntimePath(runtimeDir, relative);
+                    JNode item = pair.Value;
+                    string type = JsonFields.String(item, "type");
+                    if (type == "directory")
+                    {
+                        if (!Directory.Exists(target))
+                        {
+                            return null;
+                        }
+
+                        continue;
+                    }
+
+                    if (type == "link")
+                    {
+                        string linkTarget = JsonFields.String(item, "target");
+                        string parent = Path.GetDirectoryName(relative.Replace('/', Path.DirectorySeparatorChar)) ?? string.Empty;
+                        string source = SafeRuntimePath(runtimeDir, Path.Combine(parent, linkTarget ?? string.Empty));
+                        if (!File.Exists(source) || !File.Exists(target))
+                        {
+                            return null;
+                        }
+
+                        continue;
+                    }
+
+                    if (type != "file")
+                    {
+                        continue;
+                    }
+
+                    JNode raw = JsonFields.Nav(JsonFields.Nav(item, "downloads"), "raw");
+                    var download = new DownloadItem
+                    {
+                        LocalPath = target,
+                        Sha1 = JsonFields.String(raw, "sha1"),
+                        Size = JsonFields.Long(raw, "size", -1),
+                    };
+                    if (!download.IsValid(true, verifyRuntimeContent))
+                    {
+                        return null;
+                    }
+                }
+
+                return JavaRuntime.FindExecutable(runtimeDir);
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -285,7 +390,7 @@ namespace MoonLauncher.Core.Game
                     });
                 }
 
-                await DownloadRuntimeFiles(downloads, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
+                await DownloadRuntimeFiles(downloads, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
                 MaterializeLinks(links);
                 string executable = JavaRuntime.FindExecutable(stagingDir);
                 if (executable == null)
@@ -293,6 +398,7 @@ namespace MoonLauncher.Core.Game
                     throw new InvalidDataException("java runtime manifest has no executable");
                 }
 
+                File.WriteAllText(Path.Combine(stagingDir, RuntimeManifestFile), manifest.Serialize());
                 File.WriteAllText(Path.Combine(stagingDir, CompletionMarker), "ok");
                 TryDeleteDirectory(runtimeDir);
                 Directory.Move(stagingDir, runtimeDir);
@@ -309,6 +415,7 @@ namespace MoonLauncher.Core.Game
 
         private async Task DownloadRuntimeFiles(
             List<RuntimeDownload> downloads,
+            IProgress<string> stageProgress,
             CancellationToken cancellationToken,
             IProgress<DownloadProgress> downloadProgress,
             Action checkpoint)
@@ -320,6 +427,13 @@ namespace MoonLauncher.Core.Game
             }
 
             DownloadOptions options = OptionsFor(checkpoint);
+            options.OnOfflineWaitChanged = waiting =>
+            {
+                if (stageProgress != null)
+                {
+                    stageProgress.Report(waiting ? L.Game.StageWaitingNetwork : L.Game.JavaStageDownload);
+                }
+            };
             Downloader downloader = _downloader.CreateIsolated();
             Action<DownloadProgress> forward = downloadProgress == null
                 ? (Action<DownloadProgress>)null
@@ -352,11 +466,6 @@ namespace MoonLauncher.Core.Game
 
         private DownloadOptions OptionsFor(Action checkpoint)
         {
-            if (checkpoint == null)
-            {
-                return _options;
-            }
-
             DownloadOptions options = GameDownloadOptions.Create(_settings);
             options.Checkpoint = checkpoint;
             return options;

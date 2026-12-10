@@ -502,6 +502,11 @@ namespace MoonLauncher.ViewModels.Game
             get { return _runningVersionId; }
         }
 
+        public bool IsVersionRunning(string versionId)
+        {
+            return IsGameRunning && string.Equals(RunningVersionId, versionId, MoonLauncher.Core.Platform.PlatformInfo.PathComparison);
+        }
+
         public bool IsGameRunning
         {
             get { return _isGameRunning; }
@@ -1010,7 +1015,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             // 运行中的实例文件被进程占用，删除会抛 IOException
-            if (IsGameRunning && string.Equals(_runningVersionId, version.Id, StringComparison.Ordinal))
+            if (IsVersionRunning(version.Id))
             {
                 await ShowError(L.Launch.InstanceRunning).ConfigureAwait(true);
                 return;
@@ -1502,7 +1507,9 @@ namespace MoonLauncher.ViewModels.Game
         {
             if (repair && _installService != null && SelectedVersion != null)
             {
-                await _installService.RepairVersionAsync(SelectedVersion.Id, null, cancellationToken).ConfigureAwait(false);
+                var repairProgress = new Progress<InstallProgressInfo>(p =>
+                    _dispatcher.Post(() => StatusText = p.Stage ?? string.Empty));
+                await _installService.RepairVersionAsync(SelectedVersion.Id, repairProgress, cancellationToken).ConfigureAwait(false);
             }
 
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);

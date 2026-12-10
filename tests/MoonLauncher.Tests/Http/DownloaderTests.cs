@@ -756,6 +756,45 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task BatchSkipsSameLengthHashMismatchWhenVerificationDisabled()
+        {
+            byte[] expected = RandomBytes(512, 101);
+            byte[] corrupt = RandomBytes(512, 102);
+            string dest = Path.Combine(_dir, "quick-existing.bin");
+            File.WriteAllBytes(dest, corrupt);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route route = fake.Add("https://good.example/quick", expected);
+            var options = new DownloadOptions { VerifyExistingContent = false };
+
+            await new Downloader(fake, null).RunAsync(new[]
+            {
+                Item(dest, "https://good.example/quick", expected),
+            }, options, CancellationToken.None);
+
+            Assert.Equal(0, route.Requests);
+            Assert.Equal(corrupt, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
+        public async Task DownloadedContentStillVerifiesHashWhenExistingVerificationDisabled()
+        {
+            byte[] correct = RandomBytes(1000, 103);
+            byte[] corrupted = RandomBytes(1000, 104);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route bad = fake.Add("bad-quick-download", corrupted);
+            fake.Add("good-quick-download", correct);
+            string dest = Path.Combine(_dir, "quick-download.bin");
+            var options = new DownloadOptions { VerifyExistingContent = false };
+
+            string used = await new Downloader(fake, null).DownloadFileAsync(
+                Item(dest, "bad-quick-download", "good-quick-download", correct), options, CancellationToken.None);
+
+            Assert.Equal("good-quick-download", used);
+            Assert.Equal(2, bad.Requests);
+            Assert.Equal(correct, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
         public async Task OfflineWaitTimeoutFallsBackToNextSourceAndNotifiesState()
         {
             byte[] content = RandomBytes(256, 77);

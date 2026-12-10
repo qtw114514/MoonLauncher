@@ -103,7 +103,7 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        public async Task EnsureVersionFilesAsync(VersionInfo info, IProgress<InstallProgress> progress, CancellationToken cancellationToken)
+        public async Task EnsureVersionFilesAsync(VersionInfo info, IProgress<InstallProgress> progress, CancellationToken cancellationToken, bool verifyExistingContent = true)
         {
             if (info == null)
             {
@@ -111,21 +111,30 @@ namespace MoonLauncher.Core.Game
             }
 
             var repo = new GameRepo(_gameDir);
-            DownloadOptions options = OptionsFor(null);
+            DownloadOptions options = OptionsFor(null, verifyExistingContent);
 
             string jarId = info.Chain != null && info.Chain.Count > 0 ? info.Chain[info.Chain.Count - 1] : info.Id;
             await InstallClientJar(repo, info.Json, jarId, progress, options, cancellationToken).ConfigureAwait(false);
             await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
-            ExtractNatives(repo, info, false);
+            ExtractNatives(repo, info, verifyExistingContent);
             JNode assetIndex = await InstallAssetIndex(repo, info.Json, progress, options, cancellationToken).ConfigureAwait(false);
             if (assetIndex != null)
             {
                 await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
             }
 
-            string versionDir = repo.VersionDir(info.Id);
-            File.WriteAllText(Path.Combine(versionDir, GameRepo.CompletionMarker), string.Empty);
-            TryDelete(Path.Combine(versionDir, GameRepo.InstallingMarker));
+            IList<string> repairedVersions = info.Chain;
+            if (repairedVersions == null || repairedVersions.Count == 0)
+            {
+                repairedVersions = new List<string> { info.Id };
+            }
+
+            for (int i = 0; i < repairedVersions.Count; i++)
+            {
+                string versionDir = repo.VersionDir(repairedVersions[i]);
+                File.WriteAllText(Path.Combine(versionDir, GameRepo.CompletionMarker), string.Empty);
+                TryDelete(Path.Combine(versionDir, GameRepo.InstallingMarker));
+            }
         }
 
         private async Task InstallCoreAsync(string versionId, string targetId, IProgress<InstallProgress> progress, CancellationToken cancellationToken, Action checkpoint)
@@ -248,15 +257,16 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private DownloadOptions OptionsFor(Action checkpoint)
+        private DownloadOptions OptionsFor(Action checkpoint, bool verifyExistingContent = true)
         {
-            if (checkpoint == null)
+            if (checkpoint == null && verifyExistingContent)
             {
                 return _options;
             }
 
             DownloadOptions options = GameDownloadOptions.Create(_settings);
             options.Checkpoint = checkpoint;
+            options.VerifyExistingContent = verifyExistingContent;
             return options;
         }
 
@@ -308,7 +318,7 @@ namespace MoonLauncher.Core.Game
             foreach (RemoteFile file in files)
             {
                 DownloadItem item = GameDownloadOptions.ToItem(file);
-                if (item.Urls.Count == 0 && !item.IsValid(true))
+                if (item.Urls.Count == 0 && !item.IsValid(true, options == null || options.VerifyExistingContent))
                 {
                     throw new IOException(L.Game.NoDownloadSource + " (" + Path.GetFileName(item.LocalPath) + ")");
                 }
@@ -497,7 +507,7 @@ namespace MoonLauncher.Core.Game
         private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double from, double to, DownloadOptions options, CancellationToken cancellationToken)
         {
             DownloadItem item = GameDownloadOptions.ToItem(file);
-            if (item.IsValid(false))
+            if (item.IsValid(true, options == null || options.VerifyExistingContent))
             {
                 Report(progress, stage, to, 1, 1);
                 return;
@@ -551,6 +561,7 @@ namespace MoonLauncher.Core.Game
                 SpeedLimitBytesPerSecond = options.SpeedLimitBytesPerSecond,
                 CandidateExpander = options.CandidateExpander,
                 OfflineWait = options.OfflineWait,
+                VerifyExistingContent = options.VerifyExistingContent,
                 OnOfflineWaitChanged = waiting =>
                 {
                     if (existing != null)

@@ -779,7 +779,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             }
         }
 
-        private sealed class StatusFailHttpClient : IHttpClient
+        private class StatusFailHttpClient : IHttpClient
         {
             private readonly IHttpClient _inner;
             private readonly string _failUrl;
@@ -859,7 +859,7 @@ namespace MoonLauncher.Tests.Game.Loaders
                 return _inner.PostFormAsync(url, form, headers, cancellationToken);
             }
 
-            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            public virtual Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
             {
                 return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken);
             }
@@ -1096,6 +1096,171 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             Assert.Equal("vanilla-client-jar", File.ReadAllText(Path.Combine(versionDir, McVersion + ".jar")));
             Assert.False(File.Exists(Path.Combine(versionDir, GameRepo.InstallingMarker)));
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{\"error\":\"mirror unavailable\"}")]
+        [InlineData("not json")]
+        [InlineData("{\"id\":\"quilt-loader\"}")]
+        public async Task QuiltInvalidMirrorProfileFallsBackToOfficial(string mirrorPayload)
+        {
+            string mirrorProfileUrl = "https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion + "/0.26.0/profile/json";
+            string officialProfileUrl = "https://meta.quiltmc.org/v3/versions/loader/" + McVersion + "/0.26.0/profile/json";
+            _http.Texts["https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.26.0\"}}]";
+            _http.Texts[mirrorProfileUrl] = mirrorPayload;
+            _http.Texts[officialProfileUrl] = "{\"id\":\"quilt-loader\",\"inheritsFrom\":\"" + McVersion + "\",\"mainClass\":\"org.quiltmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[]}";
+
+            await new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir).InstallAsync(
+                VersionLoader.Quilt, McVersion, null, null, CancellationToken.None);
+
+            Assert.Contains(mirrorProfileUrl, _http.RequestedUrls);
+            Assert.Contains(officialProfileUrl, _http.RequestedUrls);
+            Assert.True(File.Exists(Path.Combine(_gameDir, "versions", McVersion + "-quilt-0.26.0", McVersion + "-quilt-0.26.0.json")));
+        }
+
+        [Fact]
+        public async Task LoaderInstallRepairsSameLengthWrongHashVanillaClientJar()
+        {
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(McVersion));
+            File.WriteAllText(repo.VersionJsonPath(McVersion), _http.Texts[VersionJsonOfficial]);
+            byte[] expected = _http.Blobs[ClientOfficial];
+            File.WriteAllBytes(repo.VersionJarPath(McVersion), new byte[expected.Length]);
+            File.WriteAllText(Path.Combine(repo.VersionDir(McVersion), GameRepo.CompletionMarker), string.Empty);
+            _http.Texts["https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.26.0\"}}]";
+            _http.Texts["https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion + "/0.26.0/profile/json"] =
+                "{\"id\":\"quilt-loader\",\"inheritsFrom\":\"" + McVersion + "\",\"mainClass\":\"org.quiltmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[]}";
+
+            await new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir).InstallAsync(
+                VersionLoader.Quilt, McVersion, null, null, CancellationToken.None);
+
+            Assert.Equal(expected, File.ReadAllBytes(repo.VersionJarPath(McVersion)));
+        }
+
+        [Fact]
+        public void LoaderDownloadWaitRestoresLatestInstallerStage()
+        {
+            var reports = new List<InstallProgress>();
+            var context = new LoaderInstallContext(
+                _http, _downloader, _fileDownloader, null, new GameRepo(_gameDir), McVersion, null,
+                new InstallProgressRecorder(reports), CancellationToken.None);
+            context.Report(L.Loaders.StageInstaller, 0.2);
+
+            context.Options.OnOfflineWaitChanged(true);
+            context.Options.OnOfflineWaitChanged(false);
+
+            Assert.Equal(3, reports.Count);
+            Assert.Equal(L.Loaders.StageInstaller, reports[0].Stage);
+            Assert.Equal(L.Game.StageWaitingNetwork, reports[1].Stage);
+            Assert.Equal(L.Loaders.StageInstaller, reports[2].Stage);
+            Assert.Equal(0.2, reports[2].Ratio);
+        }
+
+        [Fact]
+        public async Task ConsensusDownloadPreservesOfflineWaitCallback()
+        {
+            string full = "1.20.1-47.2.0";
+            string metadataUrl = "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json";
+            _http.Texts[metadataUrl] = "{\"1.20.1\":[\"" + full + "\"]}";
+            byte[] installerJar = MinimalForgeInstallerJar("cpw.mods.modlauncher.Launcher");
+            string rel = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            string mirrorJarUrl = "https://bmclapi2.bangbang93.com/maven/" + rel;
+            _http.Blobs[mirrorJarUrl] = installerJar;
+            _http.Blobs["https://maven.minecraftforge.net/" + rel] = installerJar;
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(McVersion));
+            File.WriteAllText(repo.VersionJsonPath(McVersion), _http.Texts[VersionJsonOfficial]);
+            var http = new TimeoutOnceHttpClient(_http, mirrorJarUrl);
+            var waits = new List<bool>();
+            var context = new LoaderInstallContext(
+                http, _downloader, new Downloader(http, null), null, repo, McVersion, "47.2.0", null, CancellationToken.None);
+            context.Options.OfflineWait = (error, cancellationToken) => Task.CompletedTask;
+            context.Options.OnOfflineWaitChanged = waits.Add;
+
+            await new ForgeInstaller().InstallAsync(context);
+
+            Assert.Equal(new[] { true, false }, waits);
+            Assert.True(File.Exists(repo.VersionJsonPath(McVersion + "-forge-47.2.0")));
+        }
+
+        private sealed class InstallProgressRecorder : IProgress<InstallProgress>
+        {
+            private readonly List<InstallProgress> _reports;
+
+            public InstallProgressRecorder(List<InstallProgress> reports)
+            {
+                _reports = reports;
+            }
+
+            public void Report(InstallProgress value)
+            {
+                _reports.Add(value);
+            }
+        }
+
+        private sealed class TimeoutOnceHttpClient : StatusFailHttpClient
+        {
+            private readonly string _timeoutUrl;
+            private int _remainingTimeouts = 1;
+
+            public TimeoutOnceHttpClient(IHttpClient inner, string timeoutUrl)
+                : base(inner, null)
+            {
+                _timeoutUrl = timeoutUrl;
+            }
+
+            public override Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                if (string.Equals(url, _timeoutUrl, StringComparison.OrdinalIgnoreCase)
+                    && Interlocked.Exchange(ref _remainingTimeouts, 0) == 1)
+                {
+                    throw new TimeoutException();
+                }
+
+                return base.OpenRangeStreamAsync(url, from, to, cancellationToken);
+            }
+        }
+
+        [Fact]
+        public async Task InstallServiceAllowExistingRepairsCustomLoaderTarget()
+        {
+            string customId = McVersion + " Fabric";
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(McVersion));
+            File.WriteAllText(repo.VersionJsonPath(McVersion), _http.Texts[VersionJsonOfficial]);
+            File.WriteAllText(repo.VersionJarPath(McVersion), "VANILLA-CLIENT-JAR");
+            File.WriteAllText(Path.Combine(repo.VersionDir(McVersion), GameRepo.CompletionMarker), string.Empty);
+            Directory.CreateDirectory(repo.VersionDir(customId));
+            File.WriteAllText(repo.VersionJsonPath(customId), "{\"id\":\"" + customId + "\",\"inheritsFrom\":\"" + McVersion + "\"}");
+            _http.Texts["https://meta.fabricmc.net/v2/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.16.0\"}}]";
+            byte[] loaderJar = Encoding.UTF8.GetBytes("fabric-loader-jar");
+            string libPath = "net/fabricmc/fabric-loader/0.16.0/fabric-loader-0.16.0.jar";
+            string profile = "{\"id\":\"fabric-loader-0.16.0-1.20.1\",\"inheritsFrom\":\"" + McVersion + "\","
+                + "\"mainClass\":\"net.fabricmc.loader.impl.launch.knot.KnotClient\","
+                + "\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\",\"downloads\":{\"artifact\":{\"path\":\"" + libPath + "\",\"url\":\"https://maven.fabricmc.net/" + libPath + "\",\"sha1\":\"" + FileHash.Sha1Hex(loaderJar) + "\",\"size\":" + loaderJar.Length + "}}}],"
+                + "\"arguments\":{\"jvm\":[],\"game\":[]}}";
+            _http.Texts["https://meta.fabricmc.net/v2/versions/loader/" + McVersion + "/0.16.0/profile/json"] = profile;
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + libPath] = loaderJar;
+            _http.Blobs["https://maven.fabricmc.net/" + libPath] = loaderJar;
+            string localLib = Path.Combine(_gameDir, "libraries", libPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(localLib));
+            File.WriteAllText(localLib, "FABRIC-LOADER-JAR");
+            Assert.Equal(loaderJar.Length, new FileInfo(localLib).Length);
+            Assert.Equal("vanilla-client-jar".Length, new FileInfo(repo.VersionJarPath(McVersion)).Length);
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(
+                VersionLoader.Fabric, McVersion, "0.16.0", customId, null, CancellationToken.None));
+            string installedId = await service.InstallAsync(
+                VersionLoader.Fabric, McVersion, "0.16.0", customId, null, CancellationToken.None, null, true);
+
+            Assert.Equal(customId, installedId);
+            Assert.Equal("vanilla-client-jar", File.ReadAllText(repo.VersionJarPath(McVersion)));
+            Assert.Equal("fabric-loader-jar", File.ReadAllText(localLib));
+            Assert.Equal(customId, MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(repo.VersionJsonPath(customId)))["id"].AsString());
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir(customId), GameRepo.CompletionMarker)));
+            Assert.False(File.Exists(Path.Combine(repo.VersionDir(customId), GameRepo.InstallingMarker)));
         }
 
         [Fact]

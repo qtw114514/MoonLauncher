@@ -147,12 +147,13 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
+            bool verifyExistingContent = options == null || options.VerifyExistingContent;
             var skip = new bool[unique.Count];
             Parallel.For(
                 0,
                 unique.Count,
                 new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = ct },
-                i => skip[i] = unique[i].IsValid(true));
+                i => skip[i] = unique[i].IsValid(true, verifyExistingContent));
 
             var pending = new List<DownloadItem>();
             for (int i = 0; i < unique.Count; i++)

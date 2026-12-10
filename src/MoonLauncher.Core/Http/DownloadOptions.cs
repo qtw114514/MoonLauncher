@@ -16,5 +16,7 @@ namespace MoonLauncher.Core.Http
         public Func<Exception, CancellationToken, Task> OfflineWait { get; set; }
 
         public Action<bool> OnOfflineWaitChanged { get; set; }
+
+        public bool VerifyExistingContent { get; set; } = true;
     }
 }

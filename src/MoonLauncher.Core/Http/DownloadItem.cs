@@ -28,10 +28,20 @@ namespace MoonLauncher.Core.Http
 
         public bool IsValid(bool quick)
         {
-            return MatchesFile(LocalPath, quick);
+            return IsValid(quick, true);
+        }
+
+        public bool IsValid(bool quick, bool verifyExistingContent)
+        {
+            return MatchesFile(LocalPath, quick, verifyExistingContent);
         }
 
         internal bool MatchesFile(string path, bool quick)
+        {
+            return MatchesFile(path, quick, true);
+        }
+
+        internal bool MatchesFile(string path, bool quick, bool verifyExistingContent)
         {
             try
             {
@@ -52,7 +62,7 @@ namespace MoonLauncher.Core.Http
                 }
 
                 bool hasHash = !string.IsNullOrEmpty(Sha1) || !string.IsNullOrEmpty(Sha512);
-                if (quick && !hasHash)
+                if (quick && (!verifyExistingContent || !hasHash))
                 {
                     return true;
                 }

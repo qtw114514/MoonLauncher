@@ -44,6 +44,7 @@ namespace MoonLauncher.ViewModels.Game
         private LoaderOption _selectedLoader;
         private bool _isInstallDialogOpen;
         private string _installDialogVersionName = string.Empty;
+        private bool _installDialogVersionNameCustomized;
         private bool _withFabricApi = true;
         private bool _withOptiFine;
         private List<LoaderVersionOption> _loaderVersions = new List<LoaderVersionOption>();
@@ -213,15 +214,30 @@ namespace MoonLauncher.ViewModels.Game
             get { return _installDialogVersionName; }
             set
             {
-                if (string.Equals(_installDialogVersionName, value, StringComparison.Ordinal))
+                if (_isInstallDialogOpen)
                 {
-                    return;
+                    _installDialogVersionNameCustomized = true;
                 }
 
-                _installDialogVersionName = value ?? string.Empty;
-                RaisePropertyChanged("InstallDialogVersionName");
-                RaisePropertyChanged("InstallDialogTarget");
+                SetInstallDialogVersionName(value);
             }
+        }
+
+        private void SetAutomaticInstallDialogVersionName()
+        {
+            SetInstallDialogVersionName(BuildInstallDialogName());
+        }
+
+        private void SetInstallDialogVersionName(string value)
+        {
+            if (string.Equals(_installDialogVersionName, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _installDialogVersionName = value ?? string.Empty;
+            RaisePropertyChanged("InstallDialogVersionName");
+            RaisePropertyChanged("InstallDialogTarget");
         }
 
         public string InstallDialogTarget
@@ -333,11 +349,10 @@ namespace MoonLauncher.ViewModels.Game
                     return;
                 }
 
-                bool hasAutomaticName = string.Equals(_installDialogVersionName, BuildInstallDialogName(), StringComparison.Ordinal);
                 _withOptiFine = value;
-                if (_isInstallDialogOpen && hasAutomaticName)
+                if (_isInstallDialogOpen && !_installDialogVersionNameCustomized)
                 {
-                    InstallDialogVersionName = BuildInstallDialogName();
+                    SetAutomaticInstallDialogVersionName();
                 }
 
                 RaisePropertyChanged("WithOptiFine");
@@ -763,9 +778,9 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("ShowLoaderVersion");
                 RaisePropertyChanged("ShowFabricApi");
                 RaisePropertyChanged("ShowOptifine");
-                if (_isInstallDialogOpen && _selectedAvailableVersion != null)
+                if (_isInstallDialogOpen && !_installDialogVersionNameCustomized && _selectedAvailableVersion != null)
                 {
-                    InstallDialogVersionName = BuildInstallDialogName();
+                    SetAutomaticInstallDialogVersionName();
                 }
 
                 RefreshLoaderBadges();
@@ -1013,11 +1028,12 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            _installDialogVersionNameCustomized = false;
             SelectedAvailableVersion = version;
             SelectedLoader = _loaderChoices[0];
             WithFabricApi = true;
             WithOptiFine = false;
-            InstallDialogVersionName = BuildInstallDialogName();
+            SetAutomaticInstallDialogVersionName();
             IsInstallDialogOpen = true;
         }
 
@@ -1042,6 +1058,7 @@ namespace MoonLauncher.ViewModels.Game
             string name = string.IsNullOrEmpty(_installDialogVersionName)
                 ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
                 : _installDialogVersionName;
+            bool allowExisting = !_installDialogVersionNameCustomized;
             IsInstallDialogOpen = false;
             if (ToastRequested != null)
             {
@@ -1053,15 +1070,15 @@ namespace MoonLauncher.ViewModels.Game
                 OpenTaskDrawerRequested();
             }
 
-            await InstallAsync(name).ConfigureAwait(false);
+            await InstallAsync(name, allowExisting).ConfigureAwait(false);
         }
 
         public Task InstallAsync()
         {
-            return InstallAsync(null);
+            return InstallAsync(BuildInstallDialogName(), true);
         }
 
-        private async Task InstallAsync(string customVersionId)
+        private async Task InstallAsync(string customVersionId, bool allowExisting)
         {
             if (_selectedAvailableVersion == null || _selectedLoader == null)
             {
@@ -1080,7 +1097,7 @@ namespace MoonLauncher.ViewModels.Game
 
             if (_tasks != null)
             {
-                StartInstallTask(targetKey, customVersionId);
+                StartInstallTask(targetKey, customVersionId, allowExisting);
                 return;
             }
 
@@ -1091,7 +1108,7 @@ namespace MoonLauncher.ViewModels.Game
             try
             {
                 string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token).ConfigureAwait(false);
+                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting).ConfigureAwait(false);
                 StatusText = string.Format(L.Versions.InstallDone, installedId);
                 RefreshInstalled();
                 await InstallFabricApiIfRequested(loader, mcVersion, installedId, _installCts.Token, progress).ConfigureAwait(false);
@@ -1146,7 +1163,7 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        private void StartInstallTask(string targetKey, string customVersionId)
+        private void StartInstallTask(string targetKey, string customVersionId, bool allowExisting)
         {
             AvailableVersionRow version = _selectedAvailableVersion;
             VersionLoader loader = EffectiveLoader();
@@ -1185,7 +1202,7 @@ namespace MoonLauncher.ViewModels.Game
 
                     try
                     {
-                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint).ConfigureAwait(false);
+                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
                             OnInstallTaskProgress(context.TaskId, new InstallProgressInfo { Stage = InstallStage, Ratio = 1 });

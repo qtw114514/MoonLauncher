@@ -62,13 +62,16 @@ namespace MoonLauncher.Core.Game.Loaders
             string path = "v3/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"
                 + Uri.EscapeDataString(loaderVersion) + "/profile/json";
-            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
-            if (profile.Type != JNodeType.Object)
-            {
-                throw new FormatException(L.Loaders.ProfileMissing);
-            }
-
+            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context), IsValidProfile).ConfigureAwait(false);
             await context.WriteVersionJsonAsync(profile).ConfigureAwait(false);
+        }
+
+        private static bool IsValidProfile(JNode profile)
+        {
+            return profile != null
+                && profile.Type == JNodeType.Object
+                && !string.IsNullOrWhiteSpace(JsonFields.String(profile, "id"))
+                && !string.IsNullOrWhiteSpace(JsonFields.String(profile, "inheritsFrom"));
         }
 
         private static IList<string> MetaUrls(string path, LoaderInstallContext context)

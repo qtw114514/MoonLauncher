@@ -125,7 +125,7 @@ namespace MoonLauncher.Wpf
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
             home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
-            installService.IsVersionRunning = id => home.IsGameRunning && string.Equals(home.RunningVersionId, id, StringComparison.Ordinal);
+            installService.IsVersionRunning = home.IsVersionRunning;
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
             var versions = new VersionsViewModel(

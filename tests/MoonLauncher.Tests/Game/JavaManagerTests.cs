@@ -99,18 +99,20 @@ namespace MoonLauncher.Tests.Game
         [Fact]
         public async Task AlreadyDownloadedRuntimeIsReused()
         {
-            string home = Path.Combine(_javaRoot, "java-runtime-gamma");
-            string bin = Path.Combine(home, "bin");
-            Directory.CreateDirectory(bin);
             string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
-            File.WriteAllText(Path.Combine(bin, exeName), "exe");
-            File.WriteAllText(Path.Combine(home, ".moonlauncher-complete"), "ok");
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("exe");
+            CreateCachedRuntime("java-runtime-gamma", relative, binary, null, null);
             var http = new FakeHttpClient();
-            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
 
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
-            Assert.Equal(Path.Combine(bin, exeName), exe);
+            Assert.Equal(Path.Combine(_javaRoot, "java-runtime-gamma", "bin", exeName), exe);
+            Assert.Empty(http.RequestedUrls);
         }
 
         [Fact]
@@ -215,21 +217,293 @@ namespace MoonLauncher.Tests.Game
         [Fact]
         public async Task JavaSettingsDownloadIgnoresForcedPath()
         {
-            string runtimeDir = Path.Combine(_javaRoot, "java-runtime-delta");
-            string bin = Path.Combine(runtimeDir, "bin");
-            Directory.CreateDirectory(bin);
-            string executable = Path.Combine(bin, PlatformInfo.IsWindows ? "javaw.exe" : "java");
-            File.WriteAllText(executable, "exe");
-            File.WriteAllText(Path.Combine(runtimeDir, ".moonlauncher-complete"), "ok");
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("exe");
+            CreateCachedRuntime("java-runtime-delta", relative, binary, null, null);
+            string executable = Path.Combine(_javaRoot, "java-runtime-delta", "bin", exeName);
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-download.json"));
             settings.Set("launch.javaPath", Path.Combine(_dir, "old-java"));
             var http = new FakeHttpClient();
-            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null);
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
             var facade = new JavaSettingsFacade(_javaRoot, manager);
 
             JavaRuntimeOption downloaded = await facade.DownloadJavaAsync();
 
             Assert.Equal(executable, downloaded.Path);
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task DownloadedRuntimePersistsManifestAndMissingManifestTriggersRedownload()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("java");
+            var http = new FakeHttpClient();
+            ConfigureRuntimeHttp(http, "java-runtime-gamma", relative, binary, null, null);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+            string manifestPath = Path.Combine(_javaRoot, "java-runtime-gamma", ".moonlauncher-manifest.json");
+
+            await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+            Assert.True(File.Exists(manifestPath));
+            File.Delete(manifestPath);
+            await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.True(File.Exists(manifestPath));
+            Assert.Equal(2, CountRequests(http, "/objects/java"));
+        }
+
+        [Fact]
+        public async Task LegacyRuntimeWithoutManifestIsDownloadedOnceAndMigrated()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] oldBinary = Encoding.UTF8.GetBytes("old");
+            byte[] newBinary = Encoding.UTF8.GetBytes("new");
+            CreateCachedRuntime("java-runtime-gamma", relative, oldBinary, null, null);
+            string manifestPath = Path.Combine(_javaRoot, "java-runtime-gamma", ".moonlauncher-manifest.json");
+            File.Delete(manifestPath);
+            var http = new FakeHttpClient();
+            ConfigureRuntimeHttp(http, "java-runtime-gamma", relative, newBinary, null, null);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(newBinary, File.ReadAllBytes(exe));
+            Assert.True(File.Exists(manifestPath));
+            Assert.Equal(1, CountRequests(http, "/objects/java"));
+        }
+
+        [Fact]
+        public async Task CachedRuntimeWithFailedVersionProbeIsDownloadedAgain()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] oldBinary = Encoding.UTF8.GetBytes("old");
+            byte[] newBinary = Encoding.UTF8.GetBytes("new");
+            CreateCachedRuntime("java-runtime-gamma", relative, oldBinary, null, null);
+            var http = new FakeHttpClient();
+            ConfigureRuntimeHttp(http, "java-runtime-gamma", relative, newBinary, null, null);
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot)
+            {
+                ProbeVersionOverride = _ => Task.FromResult<string>(null),
+            };
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(newBinary, File.ReadAllBytes(exe));
+            Assert.Equal(1, CountRequests(http, "/objects/java"));
+        }
+
+        [Fact]
+        public async Task ExplicitJavaDownloadRepairsSameLengthHashMismatch()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("java");
+            byte[] expectedData = Encoding.UTF8.GetBytes("good");
+            byte[] corruptData = Encoding.UTF8.GetBytes("evil");
+            CreateCachedRuntime("java-runtime-delta", relative, binary, corruptData, expectedData);
+            var http = new FakeHttpClient();
+            ConfigureRuntimeHttp(http, "java-runtime-delta", relative, binary, expectedData, null);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-deep.json"));
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+            var facade = new JavaSettingsFacade(_javaRoot, manager);
+
+            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync();
+
+            Assert.Equal(expectedData, File.ReadAllBytes(Path.Combine(_javaRoot, "java-runtime-delta", "runtime.dat")));
+            Assert.Equal(1, CountRequests(http, "/objects/data"));
+        }
+
+        [Fact]
+        public async Task NormalResolveReusesSameLengthHashMismatchDataFile()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("java");
+            byte[] expectedData = Encoding.UTF8.GetBytes("good");
+            byte[] corruptData = Encoding.UTF8.GetBytes("evil");
+            CreateCachedRuntime("java-runtime-gamma", relative, binary, corruptData, expectedData);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+
+            string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+            Assert.Equal(corruptData, File.ReadAllBytes(Path.Combine(_javaRoot, "java-runtime-gamma", "runtime.dat")));
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task JavaDownloadReportsOfflineWaitAndRecoveryStages()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "bin/" + exeName;
+            byte[] binary = Encoding.UTF8.GetBytes("java");
+            var fake = new FakeHttpClient();
+            ConfigureRuntimeHttp(fake, "java-runtime-gamma", relative, binary, null, null);
+            var http = new OfflineOnceHttpClient(fake);
+            var stages = new StageProgress();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
+            var previousProbe = NetWatch.ProbeWithSettingsAsync;
+            NetWatch.ProbeWithSettingsAsync = (url, settings, ct) => Task.FromResult(true);
+            try
+            {
+                await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), stages, CancellationToken.None);
+            }
+            finally
+            {
+                NetWatch.ProbeWithSettingsAsync = previousProbe;
+            }
+
+            Assert.Contains(L.Game.StageWaitingNetwork, stages.Values);
+            Assert.Equal(L.Game.JavaStageDownload, stages.Values[stages.Values.Count - 1]);
+        }
+
+        private void CreateCachedRuntime(
+            string component,
+            string executableRelative,
+            byte[] executableContent,
+            byte[] dataContent,
+            byte[] manifestDataContent)
+        {
+            string home = Path.Combine(_javaRoot, component);
+            WriteRuntimeFile(home, executableRelative, executableContent);
+            if (dataContent != null)
+            {
+                WriteRuntimeFile(home, "runtime.dat", dataContent);
+            }
+
+            string manifest = RuntimeManifest(executableRelative, executableContent, dataContent == null ? null : "runtime.dat", manifestDataContent ?? dataContent);
+            File.WriteAllText(Path.Combine(home, ".moonlauncher-manifest.json"), manifest);
+            File.WriteAllText(Path.Combine(home, ".moonlauncher-complete"), "ok");
+        }
+
+        private static void ConfigureRuntimeHttp(
+            FakeHttpClient http,
+            string component,
+            string executableRelative,
+            byte[] executableContent,
+            byte[] dataContent,
+            string dataRelative)
+        {
+            const string manifestUrl = "https://piston-meta.mojang.com/v1/packages/rt/manifest.json";
+            string runtimeJson = "{\"" + JavaRuntime.PlatformKey() + "\":{\"" + component + "\":[{\"version\":{\"name\":\"21.0.1\"},\"manifest\":{\"url\":\"" + manifestUrl + "\"}}]}}";
+            http.Texts["https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] = runtimeJson;
+            http.Texts["https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"] = runtimeJson;
+            string manifest = RuntimeManifest(executableRelative, executableContent, dataRelative ?? (dataContent == null ? null : "runtime.dat"), dataContent);
+            http.Texts["https://bmclapi2.bangbang93.com/v1/packages/rt/manifest.json"] = manifest;
+            http.Texts[manifestUrl] = manifest;
+            http.Blobs["https://piston-data.mojang.com/v1/objects/java"] = executableContent;
+            http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = executableContent;
+            if (dataContent != null)
+            {
+                http.Blobs["https://piston-data.mojang.com/v1/objects/data"] = dataContent;
+                http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/data"] = dataContent;
+            }
+        }
+
+        private static string RuntimeManifest(string executableRelative, byte[] executableContent, string dataRelative, byte[] dataContent)
+        {
+            string files = FileManifestEntry(executableRelative, executableContent, "java");
+            if (dataContent != null)
+            {
+                files += "," + FileManifestEntry(dataRelative, dataContent, "data");
+            }
+
+            return "{\"files\":{" + files + "}}";
+        }
+
+        private static string FileManifestEntry(string relative, byte[] content, string objectName)
+        {
+            string url = "https://piston-data.mojang.com/v1/objects/" + objectName;
+            return "\"" + relative + "\":{\"type\":\"file\",\"executable\":true,\"downloads\":{\"raw\":{\"url\":\"" + url + "\",\"sha1\":\"" + FileHash.Sha1Hex(content) + "\",\"size\":" + content.Length + "}}}";
+        }
+
+        private static void WriteRuntimeFile(string home, string relative, byte[] content)
+        {
+            string path = Path.Combine(home, relative.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, content);
+        }
+
+        private static int CountRequests(FakeHttpClient http, string suffix)
+        {
+            int count = 0;
+            foreach (string url in http.RequestedUrls)
+            {
+                if (url.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private sealed class StageProgress : IProgress<string>
+        {
+            public readonly System.Collections.Generic.List<string> Values = new System.Collections.Generic.List<string>();
+
+            public void Report(string value)
+            {
+                Values.Add(value);
+            }
+        }
+
+        private sealed class OfflineOnceHttpClient : IHttpClient
+        {
+            private readonly FakeHttpClient _inner;
+            private int _failed;
+
+            public OfflineOnceHttpClient(FakeHttpClient inner)
+            {
+                _inner = inner;
+            }
+
+            public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
+            {
+                return Interlocked.Exchange(ref _failed, 1) == 0
+                    ? Task.FromException<RangeStreamResult>(new TimeoutException("offline"))
+                    : _inner.OpenRangeStreamAsync(url, from, to, cancellationToken);
+            }
+
+            public Task<JNode> GetJsonAsync(string url) { return _inner.GetJsonAsync(url); }
+            public Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken) { return _inner.GetJsonAsync(url, cancellationToken); }
+            public Task<JNode> GetJsonAsync(string url, System.Collections.Generic.Dictionary<string, string> headers) { return _inner.GetJsonAsync(url, headers); }
+            public Task<JNode> GetJsonAsync(string url, System.Collections.Generic.Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.GetJsonAsync(url, headers, cancellationToken); }
+            public Task<string> GetStringAsync(string url) { return _inner.GetStringAsync(url); }
+            public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) { return _inner.GetStringAsync(url, cancellationToken); }
+            public Task<byte[]> GetBytesAsync(string url) { return _inner.GetBytesAsync(url); }
+            public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken) { return _inner.GetBytesAsync(url, cancellationToken); }
+
+            public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
+            {
+                return Interlocked.Exchange(ref _failed, 1) == 0
+                    ? Task.FromException(new TimeoutException("offline"))
+                    : _inner.DownloadFileAsync(url, path, progress, cancellationToken);
+            }
+
+            public Task<JNode> PostJsonAsync(string url, JNode body, System.Collections.Generic.Dictionary<string, string> headers) { return _inner.PostJsonAsync(url, body, headers); }
+            public Task<JNode> PostJsonAsync(string url, JNode body, System.Collections.Generic.Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.PostJsonAsync(url, body, headers, cancellationToken); }
+            public Task<JNode> PostFormAsync(string url, System.Collections.Generic.Dictionary<string, string> form, System.Collections.Generic.Dictionary<string, string> headers) { return _inner.PostFormAsync(url, form, headers); }
+            public Task<JNode> PostFormAsync(string url, System.Collections.Generic.Dictionary<string, string> form, System.Collections.Generic.Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.PostFormAsync(url, form, headers, cancellationToken); }
         }
 
         private static VersionInfo InfoWithComponent(string component)

@@ -65,7 +65,10 @@ namespace MoonLauncher.Tests.Game
             http.Texts[manifestUrl] = "{\"files\":{\"" + relative + "\":{\"type\":\"file\",\"executable\":true,\"downloads\":{\"raw\":{\"url\":\"" + rawUrl + "\",\"sha1\":\"" + FileHash.Sha1Hex(content) + "\",\"size\":" + content.Length + "}}}}}";
             http.Blobs[rawUrl] = content;
             http.Blobs["https://bmclapi2.bangbang93.com/v1/objects/java"] = content;
-            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null));
+            var manager = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, () => Task.FromResult<string>(null))
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
 
             Task<string> first = manager.ResolveAsync(Version(21), null, CancellationToken.None);
             for (int i = 0; i < 200 && http.MaxActiveRanges == 0; i++)

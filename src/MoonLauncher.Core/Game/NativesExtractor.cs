@@ -27,13 +27,13 @@ namespace MoonLauncher.Core.Game
             string markerPath = Path.Combine(nativesRoot, MarkerName);
             string librarySubdir = NativeLibrarySubdir(info);
             string marker = PlatformInfo.Arch + "|" + LaunchRules.CurrentOsName + "|" + librarySubdir;
-            if (!force && ShouldSkip(markerPath, marker))
+            string nativesDir = librarySubdir.Length == 0 ? nativesRoot : Path.Combine(nativesRoot, librarySubdir);
+            if (!force && ShouldSkip(markerPath, marker) && HasExpectedNatives(repo, info, nativesDir))
             {
                 return;
             }
 
             TryDeleteDir(nativesRoot);
-            string nativesDir = librarySubdir.Length == 0 ? nativesRoot : Path.Combine(nativesRoot, librarySubdir);
             Directory.CreateDirectory(nativesDir);
             string failure = null;
             for (int i = 0; i < info.Libraries.Count; i++)
@@ -174,6 +174,72 @@ namespace MoonLauncher.Core.Game
             return excludes;
         }
 
+        private static bool HasExpectedNatives(GameRepo repo, VersionInfo info, string nativesDir)
+        {
+            try
+            {
+                for (int i = 0; i < info.Libraries.Count; i++)
+                {
+                    Library lib = info.Libraries[i];
+                    if (!lib.IsNativeForCurrentPlatform)
+                    {
+                        continue;
+                    }
+
+                    RemoteFile artifact = lib.IsLegacyNative ? lib.NativeArtifact(repo.LibrariesDir) : lib.MainArtifact(repo.LibrariesDir);
+                    if (artifact == null || !File.Exists(artifact.LocalPath))
+                    {
+                        return false;
+                    }
+
+                    List<string> excludes = ReadExcludes(lib);
+                    using (var stream = new FileStream(artifact.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                    {
+                        foreach (ZipArchiveEntry entry in zip.Entries)
+                        {
+                            string fileName = NativeFileName(entry, excludes);
+                            if (fileName != null && !File.Exists(Path.Combine(nativesDir, fileName)))
+                            {
+                                return false;
+                            }
+                        }
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static string NativeFileName(ZipArchiveEntry entry, List<string> excludes)
+        {
+            if (entry.Length == 0 && string.IsNullOrEmpty(entry.Name))
+            {
+                return null;
+            }
+
+            string name = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+            if (name.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal) || IsExcluded(name, excludes))
+            {
+                return null;
+            }
+
+            string extension = Path.GetExtension(name).ToLowerInvariant();
+            for (int i = 0; i < NativeExtensions.Length; i++)
+            {
+                if (extension == NativeExtensions[i])
+                {
+                    return Path.GetFileName(name);
+                }
+            }
+
+            return null;
+        }
+
         private static void Extract(string jarPath, string nativesDir, List<string> excludes)
         {
             using (var stream = new FileStream(jarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -181,39 +247,13 @@ namespace MoonLauncher.Core.Game
             {
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {
-                    if (entry.Length == 0 && string.IsNullOrEmpty(entry.Name))
+                    string fileName = NativeFileName(entry, excludes);
+                    if (fileName == null)
                     {
                         continue;
                     }
 
-                    string name = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                    if (name.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    if (IsExcluded(name, excludes))
-                    {
-                        continue;
-                    }
-
-                    string extension = Path.GetExtension(name).ToLowerInvariant();
-                    bool isNative = false;
-                    for (int i = 0; i < NativeExtensions.Length; i++)
-                    {
-                        if (extension == NativeExtensions[i])
-                        {
-                            isNative = true;
-                            break;
-                        }
-                    }
-
-                    if (!isNative)
-                    {
-                        continue;
-                    }
-
-                    string target = Path.Combine(nativesDir, Path.GetFileName(name));
+                    string target = Path.Combine(nativesDir, fileName);
                     using (var input = entry.Open())
                     using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
                     {

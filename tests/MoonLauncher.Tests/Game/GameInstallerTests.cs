@@ -281,9 +281,134 @@ namespace MoonLauncher.Tests.Game
             string sentinel = Path.Combine(nativesDir, "keep-me.txt");
             File.WriteAllText(sentinel, "keep");
 
-            await installer.EnsureVersionFilesAsync(VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None);
+            await installer.EnsureVersionFilesAsync(VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None, false);
 
             Assert.Equal("keep", File.ReadAllText(sentinel));
+        }
+
+        [Fact]
+        public async Task QuickRepairRestoresDeletedNativeWhenMarkerMatches()
+        {
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string nativesDir = Path.Combine(_gameDir, "versions", VersionId, "natives-" + LaunchRules.CurrentOsName);
+            string nativePath = Path.Combine(nativesDir, "legacy" + NativeExtension());
+            File.Delete(nativePath);
+
+            await installer.EnsureVersionFilesAsync(
+                VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None, false);
+
+            Assert.Equal("legacy" + NativeExtension(), File.ReadAllText(nativePath));
+        }
+
+        [Fact]
+        public async Task CompletedRepairSkipsSameLengthCorruptFiles()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+            string jarPath = Path.Combine(_gameDir, "versions", VersionId, VersionId + ".jar");
+            string assetPath = Path.Combine(_gameDir, "assets", "objects", _assetHash.Substring(0, 2), _assetHash);
+            File.WriteAllText(jarPath, "CLIENT-JAR");
+            File.WriteAllText(assetPath, "ASSET-DATA");
+            lock (_http.RequestedUrls)
+            {
+                _http.RequestedUrls.Clear();
+            }
+
+            await service.RepairVersionAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal("CLIENT-JAR", File.ReadAllText(jarPath));
+            Assert.Equal("ASSET-DATA", File.ReadAllText(assetPath));
+            lock (_http.RequestedUrls)
+            {
+                Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf("client.jar", StringComparison.OrdinalIgnoreCase) >= 0);
+                Assert.DoesNotContain(_http.RequestedUrls, url => url.IndexOf(_assetHash, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task IncompleteRepairUsesDeepChecks(bool installingMarkerPresent)
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+            string versionDir = Path.Combine(_gameDir, "versions", VersionId);
+            string jarPath = Path.Combine(versionDir, VersionId + ".jar");
+            string assetPath = Path.Combine(_gameDir, "assets", "objects", _assetHash.Substring(0, 2), _assetHash);
+            File.WriteAllText(jarPath, "CLIENT-JAR");
+            File.WriteAllText(assetPath, "ASSET-DATA");
+            if (installingMarkerPresent)
+            {
+                File.WriteAllText(Path.Combine(versionDir, GameRepo.InstallingMarker), string.Empty);
+            }
+            else
+            {
+                File.Delete(Path.Combine(versionDir, GameRepo.CompletionMarker));
+            }
+
+            await service.RepairVersionAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal("client-jar", File.ReadAllText(jarPath));
+            Assert.Equal("asset-data", File.ReadAllText(assetPath));
+        }
+
+        [Fact]
+        public async Task CompletedChildRepairDeepChecksInstallingParentAndClearsItsMarkers()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+            string childDir = Path.Combine(_gameDir, "versions", "child");
+            Directory.CreateDirectory(childDir);
+            File.WriteAllText(Path.Combine(childDir, "child.json"), "{\"id\":\"child\",\"inheritsFrom\":\"" + VersionId + "\"}");
+            File.WriteAllText(Path.Combine(childDir, GameRepo.CompletionMarker), string.Empty);
+            string parentDir = Path.Combine(_gameDir, "versions", VersionId);
+            string parentJar = Path.Combine(parentDir, VersionId + ".jar");
+            string parentInstalling = Path.Combine(parentDir, GameRepo.InstallingMarker);
+            File.WriteAllText(parentJar, "CLIENT-JAR");
+            File.WriteAllText(parentInstalling, string.Empty);
+            Assert.Equal("client-jar".Length, new FileInfo(parentJar).Length);
+
+            await service.RepairVersionAsync("child", null, CancellationToken.None);
+
+            Assert.Equal("client-jar", File.ReadAllText(parentJar));
+            Assert.True(File.Exists(Path.Combine(parentDir, GameRepo.CompletionMarker)));
+            Assert.False(File.Exists(parentInstalling));
+        }
+
+        [Fact]
+        public async Task CompletedChildRepairDeepChecksParentMissingCompletionMarker()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+            string childDir = Path.Combine(_gameDir, "versions", "child");
+            Directory.CreateDirectory(childDir);
+            File.WriteAllText(Path.Combine(childDir, "child.json"), "{\"id\":\"child\",\"inheritsFrom\":\"" + VersionId + "\"}");
+            File.WriteAllText(Path.Combine(childDir, GameRepo.CompletionMarker), string.Empty);
+            string parentDir = Path.Combine(_gameDir, "versions", VersionId);
+            string parentJar = Path.Combine(parentDir, VersionId + ".jar");
+            File.WriteAllText(parentJar, "CLIENT-JAR");
+            File.Delete(Path.Combine(parentDir, GameRepo.CompletionMarker));
+            Assert.False(File.Exists(Path.Combine(parentDir, GameRepo.InstallingMarker)));
+            Assert.Equal("client-jar".Length, new FileInfo(parentJar).Length);
+
+            await service.RepairVersionAsync("child", null, CancellationToken.None);
+
+            Assert.Equal("client-jar", File.ReadAllText(parentJar));
+            Assert.True(File.Exists(Path.Combine(parentDir, GameRepo.CompletionMarker)));
+        }
+
+        [Fact]
+        public async Task CompletedRepairRestoresMissingAsset()
+        {
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null);
+            await service.InstallAsync(VersionLoader.Vanilla, VersionId, null, null, CancellationToken.None);
+            string assetPath = Path.Combine(_gameDir, "assets", "objects", _assetHash.Substring(0, 2), _assetHash);
+            File.Delete(assetPath);
+
+            await service.RepairVersionAsync(VersionId, null, CancellationToken.None);
+
+            Assert.Equal("asset-data", File.ReadAllText(assetPath));
         }
 
         [Fact]
