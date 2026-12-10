@@ -47,7 +47,9 @@ namespace MoonLauncher.Wpf
 
             IUiDispatcher dispatcher = new UiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
             var http = new NetHttpClient(NetHttpClient.DefaultTimeout, settings);
-            var downloader = new RacingDownloader(http.OpenStreamAsync);
+            var downloader = new RacingDownloader(
+                http.OpenStreamAsync,
+                () => Math.Max(0, settings.GetInt("download.speedLimitKbps", 0)) * 1024);
             var fileDownloader = new Downloader(http, settings);
             var gameRepo = new GameRepo();
             var accountStore = new AccountStore(settings, new DpapiAccountCipher(), Path.Combine(AppPaths.ConfigDir, "accounts.json"));
