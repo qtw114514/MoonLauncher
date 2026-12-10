@@ -151,11 +151,12 @@
   </Style>
 
   <Style Selector="ScrollViewer.st-scroll">
-    <Setter Property="Padding" Value="24,18,24,24" />
+    <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="StackPanel.st-content">
     <Setter Property="MaxWidth" Value="900" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="24,18,24,28" />
   </Style>
   <Style Selector="TextBlock.st-head-title">
     <Setter Property="FontSize" Value="20" />

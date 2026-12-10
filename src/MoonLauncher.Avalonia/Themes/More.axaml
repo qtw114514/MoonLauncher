@@ -1,12 +1,13 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style Selector="ScrollViewer.more-scroll">
-    <Setter Property="Padding" Value="24,18,24,24" />
+    <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="StackPanel.more-body">
     <Setter Property="Spacing" Value="14" />
     <Setter Property="MaxWidth" Value="920" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="24,18,24,28" />
   </Style>
   <Style Selector="TextBlock.more-title">
     <Setter Property="FontSize" Value="20" />

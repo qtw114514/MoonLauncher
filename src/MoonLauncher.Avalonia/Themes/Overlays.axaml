@@ -116,7 +116,7 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="ScrollViewer.dl-drawer-body">
-    <Setter Property="Padding" Value="14,12,14,18" />
+    <Setter Property="Padding" Value="0" />
   </Style>
 
   <Style Selector="Border.dl-task">

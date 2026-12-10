@@ -139,8 +139,9 @@
                   </Button>
                 </Grid>
               </Border>
-              <ScrollViewer Grid.Row="1" Classes="dl-drawer-body" VerticalScrollBarVisibility="Auto">
-                <Grid>
+              <ScrollViewer Grid.Row="1" Classes="dl-drawer-body" VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="14,12,14,18">
                   <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>

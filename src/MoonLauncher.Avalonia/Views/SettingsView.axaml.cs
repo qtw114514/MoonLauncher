@@ -19,7 +19,7 @@ namespace MoonLauncher.Avalonia.Views
         private SettingsViewModel _viewModel;
         private ScrollViewer _settingsScroll;
         private bool _syncingScroll;
-        private bool _suppressSectionScroll;
+        private int _suppressSectionScrollCount;
         private int _scrollAnimation;
 
         public SettingsView()
@@ -56,9 +56,9 @@ namespace MoonLauncher.Avalonia.Views
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (_suppressSectionScroll)
+                    if (_suppressSectionScrollCount > 0)
                     {
-                        _suppressSectionScroll = false;
+                        _suppressSectionScrollCount--;
                         return;
                     }
 
@@ -128,7 +128,7 @@ namespace MoonLauncher.Avalonia.Views
                 return;
             }
 
-            _suppressSectionScroll = true;
+            _suppressSectionScrollCount++;
             _syncingScroll = true;
             try
             {

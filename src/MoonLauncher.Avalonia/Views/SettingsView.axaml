@@ -95,7 +95,8 @@
       </Grid>
     </Border>
 
-    <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" Classes="st-scroll" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" Classes="st-scroll"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Classes="st-content" Spacing="14">
         <StackPanel Spacing="3" Margin="2,0,2,2">
           <TextBlock Classes="st-head-title" Text="{Binding HeadTitle}" />
