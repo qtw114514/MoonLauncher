@@ -23,8 +23,12 @@ namespace MoonLauncher.Core.Http
             TimeSpan.FromSeconds(2),
         };
 
-        private readonly HttpClient _client;
-        private readonly HttpClient _postClient;
+        private readonly object _clientGate = new object();
+        private readonly TimeSpan _timeout;
+        private HttpClient _client;
+        private HttpClient _postClient;
+        private string _clientMode;
+        private string _postClientMode;
 
         internal MoonLauncher.Core.Settings.Settings Settings { get; private set; }
 
@@ -40,31 +44,68 @@ namespace MoonLauncher.Core.Http
 
         public NetHttpClient(TimeSpan timeout, MoonLauncher.Core.Settings.Settings settings)
         {
-            var handler = new HttpClientHandler
-            {
-                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-                UseCookies = false,
-            };
-            var postHandler = new HttpClientHandler
-            {
-                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-                UseCookies = false,
-                AllowAutoRedirect = false,
-            };
-            ApplyProxyMode(handler, settings);
-            ApplyProxyMode(postHandler, settings);
             Settings = settings;
-            _client = new HttpClient(handler);
-            _client.Timeout = timeout;
-            _client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-            _postClient = new HttpClient(postHandler);
-            _postClient.Timeout = timeout;
-            _postClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            _timeout = timeout;
+            _clientMode = ProxyMode(settings);
+            _postClientMode = _clientMode;
+            _client = CreateClient(settings, false);
+            _postClient = CreateClient(settings, true);
 
             if ((ServicePointManager.SecurityProtocol & SecurityProtocolType.Tls12) != SecurityProtocolType.Tls12)
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             }
+        }
+
+        private HttpClient GetClient(bool post)
+        {
+            string mode = ProxyMode(Settings);
+            lock (_clientGate)
+            {
+                if (post)
+                {
+                    if (!string.Equals(mode, _postClientMode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        HttpClient previous = _postClient;
+                        _postClient = CreateClient(Settings, true);
+                        _postClientMode = mode;
+                        previous.Dispose();
+                    }
+
+                    return _postClient;
+                }
+
+                if (!string.Equals(mode, _clientMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    HttpClient previous = _client;
+                    _client = CreateClient(Settings, false);
+                    _clientMode = mode;
+                    previous.Dispose();
+                }
+
+                return _client;
+            }
+        }
+
+        private HttpClient CreateClient(MoonLauncher.Core.Settings.Settings settings, bool post)
+        {
+            var handler = new HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                UseCookies = false,
+                AllowAutoRedirect = !post,
+            };
+            ApplyProxyMode(handler, settings);
+            var client = new HttpClient(handler);
+            client.Timeout = _timeout;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            return client;
+        }
+
+        private static string ProxyMode(MoonLauncher.Core.Settings.Settings settings)
+        {
+            string mode = settings == null ? "system" : settings.GetString("network.proxy", "system");
+            return string.IsNullOrWhiteSpace(mode) ? "system" : mode.Trim();
         }
 
         internal static void ApplyProxyMode(HttpClientHandler handler, MoonLauncher.Core.Settings.Settings settings)
@@ -139,7 +180,7 @@ namespace MoonLauncher.Core.Http
         {
             return WithRetryAsync(async () =>
             {
-                using (var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
+                using (var response = await GetClient(false).SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
                 {
                     EnsureSuccess(response, url, null);
                     return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
@@ -159,7 +200,7 @@ namespace MoonLauncher.Core.Http
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true, cancellationToken, _postClient).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, cancellationToken, GetClient(true)).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -175,7 +216,7 @@ namespace MoonLauncher.Core.Http
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true, cancellationToken, _postClient).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, cancellationToken, GetClient(true)).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -193,7 +234,7 @@ namespace MoonLauncher.Core.Http
             {
                 try
                 {
-                    using (var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                    using (var response = await GetClient(false).GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                     {
                         EnsureSuccessPlain(response, url);
                         using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
@@ -237,7 +278,7 @@ namespace MoonLauncher.Core.Http
                 HttpResponseMessage response = null;
                 try
                 {
-                    response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                     if (!response.IsSuccessStatusCode)
                     {
                         int status = (int)response.StatusCode;
@@ -273,7 +314,7 @@ namespace MoonLauncher.Core.Http
             HttpResponseMessage response;
             try
             {
-                response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             }
             catch
             {
@@ -340,7 +381,7 @@ namespace MoonLauncher.Core.Http
         {
             string url = request.RequestUri.ToString();
             using (request)
-            using (var response = await (client ?? _client).SendAsync(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await (client ?? GetClient(false)).SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (detailedErrors)

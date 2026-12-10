@@ -61,6 +61,30 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task ProxyChangesApplyToExistingClient()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-http-proxy-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(dir, "settings.json"));
+                settings.Set("network.proxy", "direct");
+                var client = new NetHttpClient(TimeSpan.FromMilliseconds(500), settings);
+                Assert.Equal("hello", await client.GetStringAsync(_server.Url + "text"));
+                settings.Set("network.proxy", "http://127.0.0.1:1");
+
+                await Assert.ThrowsAnyAsync<Exception>(() => client.GetStringAsync(_server.Url + "text"));
+
+                settings.Set("network.proxy", "direct");
+                Assert.Equal("hello", await client.GetStringAsync(_server.Url + "text"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public async Task NonSuccessStatusThrows()
         {
             await Assert.ThrowsAsync<HttpStatusException>(
