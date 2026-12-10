@@ -105,6 +105,7 @@ namespace MoonLauncher.ViewModels.Accounts
             _dialogs = dialogs;
 
             DeleteAccountCommand = new AsyncRelayCommand(parameter => DeleteAccountAsync((AccountRow)parameter), null);
+            ReloginAccountCommand = new AsyncRelayCommand(parameter => ReloginAccountAsync((AccountRow)parameter), null);
             AddOfflineCommand = new AsyncRelayCommand(AddOfflineAsync, null);
             AddMicrosoftCommand = new AsyncRelayCommand(AddMicrosoftAsync, () => !_isWaitingDeviceCode);
             CancelMicrosoftCommand = new RelayCommand(CancelMicrosoftLogin, () => _isWaitingDeviceCode);
@@ -127,6 +128,8 @@ namespace MoonLauncher.ViewModels.Accounts
         }
 
         public AsyncRelayCommand DeleteAccountCommand { get; private set; }
+
+        public AsyncRelayCommand ReloginAccountCommand { get; private set; }
 
         public AsyncRelayCommand AddOfflineCommand { get; private set; }
 
@@ -791,6 +794,30 @@ namespace MoonLauncher.ViewModels.Accounts
                 });
                 return false;
             }
+        }
+
+        public Task ReloginAccountAsync(AccountRow row)
+        {
+            if (row == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            if (row.Account.Kind == AccountKind.Microsoft)
+            {
+                return AddMicrosoftAsync();
+            }
+
+            var yggdrasil = row.Account as YggdrasilAccount;
+            if (yggdrasil == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            OpenAddDialog();
+            AddKind = AddKindYggdrasil;
+            YggdrasilBaseUrl = yggdrasil.BaseUrl;
+            return Task.CompletedTask;
         }
 
         public Task ConfirmAddAsync()

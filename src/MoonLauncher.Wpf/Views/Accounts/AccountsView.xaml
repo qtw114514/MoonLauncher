@@ -51,20 +51,21 @@
                                                    Foreground="{StaticResource Brush.TextSecondary}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="2"
-                                               Text="{Binding ExpiredBadgeLabel}"
+                                               Text="{Binding DataContext.ExpiredBadgeLabel, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                Visibility="{Binding NeedsRelogin, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                FontSize="{x:Static vmui:ThemeTokens.FontSizeCaption}"
                                                Foreground="{StaticResource Brush.Accent}"
                                                VerticalAlignment="Center"
                                                Margin="{StaticResource Thickness.ItemRight}" />
                                     <Button Grid.Column="3"
-                                            Content="{Binding ReloginLabel}"
+                                            Content="{Binding DataContext.ReloginLabel, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             Visibility="{Binding NeedsRelogin, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                            Command="{Binding DataContext.AddMicrosoftCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            Command="{Binding DataContext.ReloginAccountCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}"
                                             VerticalAlignment="Center"
                                             Margin="{StaticResource Thickness.ItemRight}" />
                                     <Button Grid.Column="4"
-                                            Content="{Binding DeleteLabel}"
+                                            Content="{Binding DataContext.DeleteLabel, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             Command="{Binding DataContext.DeleteAccountCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             CommandParameter="{Binding}"
                                             VerticalAlignment="Center" />

@@ -90,6 +90,60 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task ReloginMicrosoftUsesMicrosoftFlow()
+        {
+            _store.Add(new MicrosoftAccount
+            {
+                UserName = "OldUser",
+                Uuid = AccountUuid.Dashed(ProfileId),
+            });
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), HttpWithChain());
+            var row = Assert.Single(viewModel.Accounts);
+
+            await viewModel.ReloginAccountAsync(row);
+
+            var account = Assert.IsType<MicrosoftAccount>(Assert.Single(_store.List()));
+            Assert.Equal("Notch", account.UserName);
+            Assert.False(viewModel.IsAddDialogOpen);
+        }
+
+        [Fact]
+        public async Task ReloginYggdrasilPrefillsServerAndClearsReloginState()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            _store.Add(new YggdrasilAccount
+            {
+                UserName = "OldUser",
+                Uuid = AccountUuid.Dashed(ProfileId),
+                BaseUrl = baseUrl,
+            });
+            await Assert.ThrowsAsync<AccountAuthException>(() =>
+                _accountService.OpenSessionAsync(_store.List()[0], null, CancellationToken.None));
+            var http = new FakeAccountHttp();
+            http.Enqueue(baseUrl, "{\"meta\":{\"serverName\":\"LittleSkin\"}}");
+            http.Enqueue(baseUrl + "/authserver/authenticate",
+                "{\"accessToken\":\"tok\",\"clientToken\":\"ct\","
+                + "\"selectedProfile\":{\"id\":\"" + ProfileId + "\",\"name\":\"SkinUser\"}}");
+            AccountsViewModel viewModel = CreateViewModel(new FakeDialogService(), http);
+            var row = Assert.Single(viewModel.Accounts);
+            Assert.True(row.NeedsRelogin);
+
+            await viewModel.ReloginAccountAsync(row);
+
+            Assert.True(viewModel.IsAddDialogOpen);
+            Assert.True(viewModel.IsYggdrasilKind);
+            Assert.Equal(baseUrl, viewModel.YggdrasilBaseUrl);
+            viewModel.YggdrasilUserName = "me@example.com";
+            viewModel.YggdrasilPassword = "secret";
+            await viewModel.AddYggdrasilAsync();
+
+            Assert.False(viewModel.IsAddDialogOpen);
+            Assert.Equal(string.Empty, viewModel.YggdrasilPassword);
+            Assert.False(Assert.Single(viewModel.Accounts).NeedsRelogin);
+            Assert.Equal("SkinUser", Assert.Single(_store.List()).UserName);
+        }
+
+        [Fact]
         public async Task MicrosoftLoginRaisesPropertyChangedOnUiThread()
         {
             var dispatcher = new AffinityDispatcher();
