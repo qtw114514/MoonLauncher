@@ -295,6 +295,35 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public void PlaintextMigrationPreservesUndecryptableCiphertext()
+        {
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                RefreshToken = "secret-refresh",
+            };
+            NewStore(new ReverseCipher()).Add(account);
+            var root = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(StorePath()));
+            string protectedSecret = root["accounts"].Get(0)["refreshToken"]["data"].AsString();
+            var plaintext = MoonLauncher.Core.Json.JNode.CreateObject();
+            plaintext["id"] = MoonLauncher.Core.Json.JNode.CreateString("plain-1");
+            plaintext["kind"] = MoonLauncher.Core.Json.JNode.CreateString("microsoft");
+            plaintext["userName"] = MoonLauncher.Core.Json.JNode.CreateString("Alex");
+            plaintext["accessToken"] = MoonLauncher.Core.Json.JNode.CreateString("plain-access");
+            root["accounts"].Add(plaintext);
+            File.WriteAllText(StorePath(), root.Serialize());
+
+            AccountStore failing = NewStore(new WriteOnlyCipher());
+            Assert.True(failing.HasInvalidCredentials(account.Id));
+            string rewritten = File.ReadAllText(StorePath());
+
+            Assert.Contains(protectedSecret, rewritten);
+            Assert.DoesNotContain("plain-access", rewritten);
+            Assert.Equal("secret-refresh", Assert.IsType<MicrosoftAccount>(NewStore(new ReverseCipher()).Get(account.Id)).RefreshToken);
+        }
+
+        [Fact]
         public void LegacyPlaintextSecretsAreMigratedToEncryptedOnLoad()
         {
             Directory.CreateDirectory(_dir);
@@ -348,6 +377,23 @@ namespace MoonLauncher.Tests.Accounts
             public bool TryUnprotect(string protectedText, out string plainText)
             {
                 return TryProtect(protectedText, out plainText);
+            }
+        }
+
+        private sealed class WriteOnlyCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                char[] chars = plainText.ToCharArray();
+                Array.Reverse(chars);
+                protectedText = new string(chars);
+                return true;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                plainText = null;
+                return false;
             }
         }
 

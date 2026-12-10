@@ -271,6 +271,7 @@ namespace MoonLauncher.Core.Accounts
             string tempPath = _filePath + ".tmp";
             try
             {
+                JNode previousAccounts = ReadStoredAccounts();
                 JNode root = JNode.CreateObject();
                 root["version"] = JNode.CreateNumber(1);
                 JNode array = JNode.CreateArray();
@@ -278,7 +279,9 @@ namespace MoonLauncher.Core.Accounts
                 {
                     foreach (IAccount account in _accounts)
                     {
-                        array.Add(WriteAccount(account));
+                        JNode written = WriteAccount(account);
+                        PreserveUnreadableSecrets(account, written, previousAccounts);
+                        array.Add(written);
                     }
                 }
 
@@ -304,6 +307,55 @@ namespace MoonLauncher.Core.Accounts
                 TryDelete(tempPath);
                 Log.Warn(L.Accounts.Store.SaveFailed + ": " + ex.Message);
                 throw new IOException(L.Accounts.Store.SaveFailed, ex);
+            }
+        }
+
+        private JNode ReadStoredAccounts()
+        {
+            try
+            {
+                if (!File.Exists(_filePath))
+                {
+                    return null;
+                }
+
+                JNode accounts = JNode.Parse(File.ReadAllText(_filePath))["accounts"];
+                return accounts != null && accounts.Type == JNodeType.Array ? accounts : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void PreserveUnreadableSecrets(IAccount account, JNode written, JNode previousAccounts)
+        {
+            if (previousAccounts == null || !_invalidCredentials.Contains(account.Id))
+            {
+                return;
+            }
+
+            for (int i = 0; i < previousAccounts.Count; i++)
+            {
+                JNode previous = previousAccounts.Get(i);
+                if (previous == null || !string.Equals(AuthErrors.Str(previous["id"]), account.Id, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string[] keys = { "accessToken", "refreshToken", "xstsToken", "xstsUhs", "clientToken" };
+                for (int keyIndex = 0; keyIndex < keys.Length; keyIndex++)
+                {
+                    string key = keys[keyIndex];
+                    JNode holder = previous[key];
+                    JNode encrypted = holder == null ? null : holder["enc"];
+                    if (written[key] == null && encrypted != null && encrypted.Type == JNodeType.Bool && encrypted.AsBool())
+                    {
+                        written[key] = JNode.Parse(holder.Serialize());
+                    }
+                }
+
+                return;
             }
         }
 
