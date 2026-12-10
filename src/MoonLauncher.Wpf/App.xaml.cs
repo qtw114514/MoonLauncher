@@ -58,7 +58,7 @@ namespace MoonLauncher.Wpf
             var yggdrasilAuth = new YggdrasilAuth(http);
             accountService.YggdrasilAuth = yggdrasilAuth;
             var javaManager = new JavaManager(http, fileDownloader, AppPaths.JavaDir, settings, null);
-            var launchService = new LaunchService(AppPaths.GameDir);
+            var launchService = new LaunchService(AppPaths.GameDir, settings);
             launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir, settings);
             var crashAnalyzer = new CrashAnalyzer();
 

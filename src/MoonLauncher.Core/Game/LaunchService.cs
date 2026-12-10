@@ -97,7 +97,14 @@ namespace MoonLauncher.Core.Game
     {
         private const int DefaultMemoryMb = 4096;
 
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
+
         public LaunchService(string gameDir)
+            : this(gameDir, null)
+        {
+        }
+
+        public LaunchService(string gameDir, MoonLauncher.Core.Settings.Settings settings)
         {
             if (string.IsNullOrEmpty(gameDir))
             {
@@ -105,6 +112,7 @@ namespace MoonLauncher.Core.Game
             }
 
             GameDir = Path.GetFullPath(gameDir);
+            _settings = settings;
         }
 
         public string GameDir { get; private set; }
@@ -439,15 +447,16 @@ namespace MoonLauncher.Core.Game
             return string.Join(Path.PathSeparator.ToString(), entries);
         }
 
-        private static string ResolveGameDirectory(GameRepo repo, VersionInfo info)
+        private string ResolveGameDirectory(GameRepo repo, VersionInfo info)
         {
-            string isolation = new MoonLauncher.Core.Settings.Settings()
-                .GetString("launch.isolation", ContentDirs.DefaultIsolation);
+            string isolation = _settings == null
+                ? ContentDirs.DefaultIsolation
+                : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
             VersionLoader loader = GameRepo.DetectLoader(info.Json, repo.VersionsDir);
             return ContentDirs.GetGameDir(repo, info.Id, loader, isolation);
         }
 
-        private static Dictionary<string, string> BuildVariables(GameRepo repo, VersionInfo info, IGameSession session, LaunchOptions options, string nativesDir, string classpath)
+        private Dictionary<string, string> BuildVariables(GameRepo repo, VersionInfo info, IGameSession session, LaunchOptions options, string nativesDir, string classpath)
         {
             string launcherVersion = options.LauncherVersion;
             if (string.IsNullOrEmpty(launcherVersion))
