@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
@@ -23,7 +22,8 @@ namespace MoonLauncher.Core.Http
         };
 
         private static readonly object ClientGate = new object();
-        private static readonly Dictionary<string, HttpClient> ProbeClients = new Dictionary<string, HttpClient>(StringComparer.OrdinalIgnoreCase);
+        private static HttpClient _probeClient;
+        private static string _probeClientMode;
 
         internal static Func<string, CancellationToken, Task<bool>> ProbeAsync = DefaultProbeAsync;
         internal static Func<string, SettingsStore, CancellationToken, Task<bool>> ProbeWithSettingsAsync;
@@ -156,14 +156,18 @@ namespace MoonLauncher.Core.Http
 
             lock (ClientGate)
             {
-                HttpClient client;
-                if (!ProbeClients.TryGetValue(mode, out client))
+                if (_probeClient == null || !string.Equals(_probeClientMode, mode, StringComparison.OrdinalIgnoreCase))
                 {
-                    client = CreateProbeClient(settings);
-                    ProbeClients[mode] = client;
+                    HttpClient previous = _probeClient;
+                    _probeClient = CreateProbeClient(settings);
+                    _probeClientMode = mode;
+                    if (previous != null)
+                    {
+                        previous.Dispose();
+                    }
                 }
 
-                return client;
+                return _probeClient;
             }
         }
 

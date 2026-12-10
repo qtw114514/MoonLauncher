@@ -142,6 +142,29 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void ProbeClientDoesNotRetainDiscardedProxyModes()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-netwatch-client-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(dir, "settings.json"));
+                settings.Set("network.proxy", "direct");
+                var first = NetWatch.GetProbeClient(settings);
+                Assert.Same(first, NetWatch.GetProbeClient(settings));
+                settings.Set("network.proxy", "http://127.0.0.1:7890");
+                var second = NetWatch.GetProbeClient(settings);
+                Assert.NotSame(first, second);
+                settings.Set("network.proxy", "direct");
+                Assert.NotSame(first, NetWatch.GetProbeClient(settings));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void ProbeHandlerRespectsProxySettings()
         {
             string dir = Path.Combine(Path.GetTempPath(), "ml-netwatch-" + Guid.NewGuid().ToString("N"));
