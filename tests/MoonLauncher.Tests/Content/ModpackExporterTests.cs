@@ -136,6 +136,38 @@ namespace MoonLauncher.Tests.Content
             }
         }
 
+        [Theory]
+        [InlineData(VersionLoader.Forge, "forge", "47.2.0", ",\"inheritsFrom\":\"1.20.1\",\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.2.0\"}]")]
+        [InlineData(VersionLoader.Forge, "forge", "47.2.0", ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.forgeVersion\",\"47.2.0\"]},\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.1.0\"}]")]
+        [InlineData(VersionLoader.NeoForge, "neoforge", "20.2.88", ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.neoForgeVersion\",\"20.2.88\"]},\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]")]
+        [InlineData(VersionLoader.NeoForge, "neoforge", "47.1.106", ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.forgeVersion\",\"47.1.106\"]},\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]")]
+        public async Task ExportUsesInstalledArgumentsAndNormalizedMavenVersion(
+            VersionLoader loader, string dependencyKey, string expectedVersion, string extraJson)
+        {
+            string gameDir = Path.Combine(_dir, "loader-" + Guid.NewGuid().ToString("N"));
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(repo, "loader-target", extraJson);
+            var exporter = new ModpackExporter(repo, new ModrinthProvider(new FakeHttpClient()), null);
+            var info = new ModpackInfo
+            {
+                Name = "Loader Pack",
+                Version = "1.0.0",
+                McVersion = "1.20.1",
+                Loader = loader,
+            };
+            string output = Path.Combine(_dir, dependencyKey + "-" + Guid.NewGuid().ToString("N") + ".mrpack");
+
+            await exporter.ExportMrpackAsync("loader-target", info, output, null, CancellationToken.None);
+
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(output))
+            using (var reader = new StreamReader(zip.GetEntry("modrinth.index.json").Open()))
+            {
+                JNode index = JNode.Parse(reader.ReadToEnd());
+                Assert.Equal(expectedVersion, index["dependencies"][dependencyKey].AsString());
+            }
+        }
+
         [Fact]
         public async Task ExportResolvesLoaderVersionAndIncludesIsolatedShaderpacks()
         {

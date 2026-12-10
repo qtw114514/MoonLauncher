@@ -273,27 +273,25 @@ namespace MoonLauncher.Core.Content
                 return declared;
             }
 
-            if (loader == VersionLoader.NeoForge)
-            {
-                const string marker = "-neoforge-";
-                int at = target.Id == null ? -1 : target.Id.IndexOf(marker, StringComparison.Ordinal);
-                if (at >= 0 && at + marker.Length < target.Id.Length)
-                {
-                    return target.Id.Substring(at + marker.Length);
-                }
-            }
-
+            string libraryVersion = null;
             for (int depth = 0; json != null && depth < 8; depth++)
             {
+                string argumentVersion = GetLoaderArgumentVersion(json, loader);
+                if (!string.IsNullOrEmpty(argumentVersion))
+                {
+                    return StripMcPrefix(argumentVersion, target.McVersion);
+                }
+
                 JNode libraries = json["libraries"];
-                if (libraries != null && libraries.Type == JNodeType.Array)
+                if (libraryVersion == null && libraries != null && libraries.Type == JNodeType.Array)
                 {
                     for (int i = 0; i < libraries.Count; i++)
                     {
                         MavenName maven = MavenName.Parse(JsonFields.String(libraries.Get(i), "name"));
                         if (IsLoaderLibrary(maven, loader))
                         {
-                            return maven.Version;
+                            libraryVersion = maven.Version;
+                            break;
                         }
                     }
                 }
