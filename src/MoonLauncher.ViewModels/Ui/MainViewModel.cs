@@ -850,19 +850,36 @@ namespace MoonLauncher.ViewModels.Ui
             ApplyNavigation();
         }
 
+        public ViewModelBase GetOrCreatePage(string pageKey)
+        {
+            if (string.IsNullOrEmpty(pageKey))
+            {
+                return null;
+            }
+
+            ViewModelBase page;
+            if (_pages.TryGetValue(pageKey, out page))
+            {
+                return page;
+            }
+
+            Func<ViewModelBase> factory;
+            if (!_pageFactories.TryGetValue(pageKey, out factory))
+            {
+                return null;
+            }
+
+            page = factory();
+            _pages[pageKey] = page;
+            return page;
+        }
+
         private void ApplyNavigation()
         {
             string key = _navigation.CurrentPageKey;
-            Func<ViewModelBase> factory;
-            if (key != null && _pageFactories.TryGetValue(key, out factory))
+            ViewModelBase page = GetOrCreatePage(key);
+            if (page != null)
             {
-                ViewModelBase page;
-                if (!_pages.TryGetValue(key, out page))
-                {
-                    page = factory();
-                    _pages[key] = page;
-                }
-
                 CurrentView = page;
                 if (key == PageKeys.Download && Download != null)
                 {

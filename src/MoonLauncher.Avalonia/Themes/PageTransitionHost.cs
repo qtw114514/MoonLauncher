@@ -36,6 +36,7 @@ namespace MoonLauncher.Avalonia.Themes
         private readonly TimeSpan _exitDuration = TimeSpan.FromSeconds(ExitDurationSeconds);
 
         private Control _activeView;
+        private Control _transitionFromView;
         private object _activeContent;
         private CancellationTokenSource _transitionCts;
         private int _transitionVersion;
@@ -46,14 +47,35 @@ namespace MoonLauncher.Avalonia.Themes
             set { SetValue(CurrentViewProperty, value); }
         }
 
-        public void Prewarm(object content)
+        public async Task PrewarmAsync(object content, CancellationToken ct)
         {
-            if (content == null || this.GetVisualRoot() == null)
+            if (ct.IsCancellationRequested || content == null || this.GetVisualRoot() == null)
             {
                 return;
             }
 
-            GetOrCreateView(content);
+            Control view = GetOrCreateView(content);
+            if (view == null || IsViewActiveOrTransitioning(view)
+                || (view.Bounds.Width > 0 && view.Bounds.Height > 0))
+            {
+                return;
+            }
+
+            view.ZIndex = -1;
+            view.IsHitTestVisible = false;
+            view.Opacity = 0;
+            view.IsVisible = true;
+
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
+
+            if (!IsViewActiveOrTransitioning(view))
+            {
+                view.IsVisible = false;
+                view.Opacity = 1;
+                view.RenderTransform = null;
+                view.IsHitTestVisible = true;
+                view.ZIndex = 0;
+            }
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -118,6 +140,7 @@ namespace MoonLauncher.Avalonia.Themes
             int version,
             CancellationToken ct)
         {
+            _transitionFromView = from;
             HideAllExcept(from, to);
 
             double enterStartX = direction != 0 ? direction * EnterOffsetX : 0;
@@ -167,6 +190,10 @@ namespace MoonLauncher.Avalonia.Themes
                 ct);
 
             await Task.WhenAll(exitTask, enterTask);
+            if (!ct.IsCancellationRequested && version == _transitionVersion)
+            {
+                _transitionFromView = null;
+            }
         }
 
         private async Task RunExitAsync(Control from, Animation animation, int version, CancellationToken ct)
@@ -237,9 +264,15 @@ namespace MoonLauncher.Avalonia.Themes
             return built;
         }
 
+        private bool IsViewActiveOrTransitioning(Control view)
+        {
+            return ReferenceEquals(view, _activeView) || ReferenceEquals(view, _transitionFromView);
+        }
+
         private void CancelActiveTransition()
         {
             _transitionVersion++;
+            _transitionFromView = null;
             if (_transitionCts != null)
             {
                 _transitionCts.Cancel();

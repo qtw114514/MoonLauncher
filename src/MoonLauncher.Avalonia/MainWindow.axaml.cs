@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,6 +22,7 @@ namespace MoonLauncher.Avalonia
         private readonly Dictionary<string, IInputElement> _dialogReturnFocus = new Dictionary<string, IInputElement>();
         private readonly List<INotifyPropertyChanged> _dialogSources = new List<INotifyPropertyChanged>();
         private MainViewModel _dialogMain;
+        private CancellationTokenSource _prewarmCts;
 
         public MainWindow()
         {
@@ -144,6 +147,18 @@ namespace MoonLauncher.Avalonia
             SchedulePagePrewarm();
         }
 
+        protected override void OnClosed(EventArgs e)
+        {
+            if (_prewarmCts != null)
+            {
+                _prewarmCts.Cancel();
+                _prewarmCts.Dispose();
+                _prewarmCts = null;
+            }
+
+            base.OnClosed(e);
+        }
+
         private void SchedulePagePrewarm()
         {
             var viewModel = DataContext as MainViewModel;
@@ -153,18 +168,56 @@ namespace MoonLauncher.Avalonia
                 return;
             }
 
-            DispatcherTimer.RunOnce(() =>
+            if (_prewarmCts != null)
             {
-                if (viewModel.Download != null)
-                {
-                    Dispatcher.UIThread.Post(() => host.Prewarm(viewModel.Download), DispatcherPriority.Background);
-                }
+                _prewarmCts.Cancel();
+                _prewarmCts.Dispose();
+            }
 
-                if (viewModel.Settings != null)
+            _prewarmCts = new CancellationTokenSource();
+            var ignored = PrewarmPagesAsync(viewModel, host, _prewarmCts.Token);
+        }
+
+        private static async Task PrewarmPagesAsync(MainViewModel viewModel, PageTransitionHost host, CancellationToken ct)
+        {
+            string[] pageKeys =
+            {
+                PageKeys.Download,
+                PageKeys.Settings,
+                PageKeys.More,
+            };
+
+            try
+            {
+                await Task.Delay(180, ct);
+                for (int i = 0; i < pageKeys.Length; i++)
                 {
-                    Dispatcher.UIThread.Post(() => host.Prewarm(viewModel.Settings), DispatcherPriority.Background);
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    string key = pageKeys[i];
+                    await Dispatcher.UIThread.InvokeAsync(async () =>
+                    {
+                        if (ct.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        object page = viewModel.GetOrCreatePage(key);
+                        if (page != null)
+                        {
+                            await host.PrewarmAsync(page, ct);
+                        }
+                    }, DispatcherPriority.Background);
+
+                    await Task.Delay(60, ct);
                 }
-            }, TimeSpan.FromMilliseconds(350));
+            }
+            catch (OperationCanceledException)
+            {
+            }
         }
 
         private void OnDataContextChanged(object sender, EventArgs args)
