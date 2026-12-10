@@ -14,6 +14,7 @@ namespace MoonLauncher.ViewModels.Settings
         private string _updateVersion;
         private string _updateError;
         private bool _isApplyingUpdate;
+        private CancellationTokenSource _updateCheckCts;
 
         public bool AutoCheckUpdates
         {
@@ -70,6 +71,8 @@ namespace MoonLauncher.ViewModels.Settings
                         return L.SettingsUi.UpdateReady;
                     case UpdateStatusKind.NoUpdate:
                         return L.SettingsUi.NoUpdateAvailable + " · v" + AppVersion;
+                    case UpdateStatusKind.Cancelled:
+                        return L.Tasks.StatusCancelled;
                     case UpdateStatusKind.ApplyFailed:
                         return _updateError ?? L.Updates.DownloadValidationFailed;
                     case UpdateStatusKind.Failed:
@@ -85,21 +88,29 @@ namespace MoonLauncher.ViewModels.Settings
 
         public AsyncRelayCommand ApplyUpdateCommand { get; private set; }
 
+        public RelayCommand CancelUpdateCheckCommand { get; private set; }
+
+        public bool IsCheckingUpdate { get { return _updateCheckCts != null; } }
+
         public string AutoCheckUpdatesLabel { get { return L.SettingsUi.AutoCheckUpdates; } }
         public string CheckUpdateText { get { return L.SettingsUi.CheckUpdate; } }
         public string ApplyUpdateText { get { return L.SettingsUi.ApplyUpdate; } }
+        public string CancelUpdateCheckText { get { return L.Ui.CommonCancel; } }
 
         public async Task CheckUpdateAsync()
         {
-            if (_updates == null)
+            if (_updates == null || _updateCheckCts != null)
             {
                 return;
             }
 
+            _updateCheckCts = new CancellationTokenSource();
+            CancellationTokenSource current = _updateCheckCts;
+            RaiseUpdateCheckState();
             SetUpdateStatus(UpdateStatusKind.Checking, null);
             try
             {
-                UpdateCheckResult result = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
+                UpdateCheckResult result = await _updates.CheckForUpdateAsync(current.Token).ConfigureAwait(false);
                 if (result == null)
                 {
                     SetUpdateStatus(UpdateStatusKind.Failed, null);
@@ -116,10 +127,39 @@ namespace MoonLauncher.ViewModels.Settings
                     SetUpdateStatus(UpdateStatusKind.NoUpdate, null);
                 }
             }
+            catch (OperationCanceledException) when (current.IsCancellationRequested)
+            {
+                SetUpdateStatus(UpdateStatusKind.Cancelled, null);
+            }
             catch (Exception ex)
             {
                 SetUpdateStatus(UpdateStatusKind.Failed, UpdateErrorMessage.Describe(ex));
             }
+            finally
+            {
+                if (ReferenceEquals(_updateCheckCts, current))
+                {
+                    _updateCheckCts = null;
+                }
+
+                current.Dispose();
+                RaiseUpdateCheckState();
+            }
+        }
+
+        private void CancelUpdateCheck()
+        {
+            if (_updateCheckCts != null)
+            {
+                _updateCheckCts.Cancel();
+            }
+        }
+
+        private void RaiseUpdateCheckState()
+        {
+            RaisePropertyChanged("IsCheckingUpdate");
+            CheckUpdateCommand.RaiseCanExecuteChanged();
+            CancelUpdateCheckCommand.RaiseCanExecuteChanged();
         }
 
         public async Task ApplyUpdateAsync()
@@ -264,7 +304,8 @@ namespace MoonLauncher.ViewModels.Settings
         private void InitializeUpdateSettings()
         {
             _autoCheckUpdates = _settings.GetBool("updates.autoCheck", true);
-            CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updates != null);
+            CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updates != null && _updateCheckCts == null);
+            CancelUpdateCheckCommand = new RelayCommand(CancelUpdateCheck, () => _updateCheckCts != null);
             ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => !_isApplyingUpdate && _updates != null && UpdateResult != null && UpdateResult.HasUpdate);
         }
 
@@ -273,6 +314,7 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("AutoCheckUpdatesLabel");
             RaisePropertyChanged("CheckUpdateText");
             RaisePropertyChanged("ApplyUpdateText");
+            RaisePropertyChanged("CancelUpdateCheckText");
             RaisePropertyChanged("UpdateStatusText");
         }
 
@@ -287,6 +329,7 @@ namespace MoonLauncher.ViewModels.Settings
             NoUpdate,
             Failed,
             ApplyFailed,
+            Cancelled,
         }
     }
 }

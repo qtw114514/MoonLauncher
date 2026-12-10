@@ -206,10 +206,12 @@
                         <StackPanel>
                             <TextBlock Text="{Binding UpdateSectionLabel}" Style="{DynamicResource SettingTitle}" />
                             <Grid Margin="0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding UpdateStatusText}" Style="{DynamicResource SettingLabel}" TextWrapping="Wrap" />
                                 <Button Grid.Column="1" Content="{Binding CheckUpdateText}" Command="{Binding CheckUpdateCommand}" Style="{DynamicResource PrimaryButton}" />
-                                <Button Grid.Column="2" Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" Margin="8,0,0,0" />
+                                <Button Grid.Column="2" Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" Margin="8,0,0,0"
+                                        Visibility="{Binding IsCheckingUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Grid.Column="3" Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" Margin="8,0,0,0" />
                             </Grid>
                             <ToggleButton Content="{Binding AutoCheckUpdatesLabel}" Style="{DynamicResource Switch}" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
                         </StackPanel>

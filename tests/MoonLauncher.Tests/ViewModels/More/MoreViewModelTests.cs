@@ -152,6 +152,24 @@ namespace MoonLauncher.Tests.ViewModels.More
         }
 
         [Fact]
+        public async Task UpdateCheckCanBeCancelled()
+        {
+            var harness = new Harness();
+            harness.Updates.CheckGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            Task checking = harness.ViewModel.CheckUpdateAsync();
+            Assert.True(harness.ViewModel.CancelUpdateCheckCommand.CanExecute(null));
+            harness.ViewModel.CancelUpdateCheckCommand.Execute(null);
+            await checking;
+
+            Assert.True(harness.Updates.LastCancellationToken.IsCancellationRequested);
+            Assert.False(harness.ViewModel.CancelUpdateCheckCommand.CanExecute(null));
+            Assert.True(harness.ViewModel.CheckUpdateCommand.CanExecute(null));
+            Assert.Equal(MoonLauncher.Core.Localization.L.Tasks.StatusCancelled, harness.ViewModel.UpdateStatusText);
+            Assert.Empty(harness.Dialogs.Messages);
+        }
+
+        [Fact]
         public void ProjectAndDataCommandsUseShell()
         {
             var harness = new Harness();
@@ -264,16 +282,25 @@ namespace MoonLauncher.Tests.ViewModels.More
             public UpdateCheckResult Result { get; set; }
             public int CallCount { get; private set; }
             public int ApplyCount { get; private set; }
+            public TaskCompletionSource<bool> CheckGate { get; set; }
+            public System.Threading.CancellationToken LastCancellationToken { get; private set; }
 
             public Task<UpdateCheckResult> CheckForUpdateAsync()
             {
                 return CheckForUpdateAsync(System.Threading.CancellationToken.None);
             }
 
-            public Task<UpdateCheckResult> CheckForUpdateAsync(System.Threading.CancellationToken cancellationToken)
+            public async Task<UpdateCheckResult> CheckForUpdateAsync(System.Threading.CancellationToken cancellationToken)
             {
                 CallCount++;
-                return Task.FromResult(Result ?? new UpdateCheckResult());
+                LastCancellationToken = cancellationToken;
+                if (CheckGate != null)
+                {
+                    await Task.WhenAny(CheckGate.Task, Task.Delay(System.Threading.Timeout.Infinite, cancellationToken));
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return Result ?? new UpdateCheckResult();
             }
 
             public Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)

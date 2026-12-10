@@ -157,6 +157,26 @@ namespace MoonLauncher.Tests.ViewModels.Settings
         }
 
         [Fact]
+        public async Task UpdateCheckCanBeCancelled()
+        {
+            var updates = new FakeUpdateFacade
+            {
+                CheckGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously),
+            };
+            SettingsViewModel viewModel = CreateViewModel(new CoreSettings(NewSettingsPath()), updates: updates);
+
+            Task checking = viewModel.CheckUpdateAsync();
+            Assert.True(viewModel.CancelUpdateCheckCommand.CanExecute(null));
+            viewModel.CancelUpdateCheckCommand.Execute(null);
+            await checking;
+
+            Assert.True(updates.LastCancellationToken.IsCancellationRequested);
+            Assert.False(viewModel.CancelUpdateCheckCommand.CanExecute(null));
+            Assert.True(viewModel.CheckUpdateCommand.CanExecute(null));
+            Assert.Equal(MoonLauncher.Core.Localization.L.Tasks.StatusCancelled, viewModel.UpdateStatusText);
+        }
+
+        [Fact]
         public async Task ApplyUpdateDownloadsAndReportsReady()
         {
             var settings = new CoreSettings(NewSettingsPath());
@@ -374,6 +394,7 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             public bool ApplyResult { get; set; }
             public UpdateCheckResult Result { get; set; }
             public TaskCompletionSource<bool> ApplyGate { get; set; }
+            public TaskCompletionSource<bool> CheckGate { get; set; }
             public Exception FirstApplyError { get; set; }
             public System.Threading.CancellationToken LastCancellationToken { get; private set; }
 
@@ -382,13 +403,20 @@ namespace MoonLauncher.Tests.ViewModels.Settings
                 return CheckForUpdateAsync(System.Threading.CancellationToken.None);
             }
 
-            public Task<UpdateCheckResult> CheckForUpdateAsync(System.Threading.CancellationToken cancellationToken)
+            public async Task<UpdateCheckResult> CheckForUpdateAsync(System.Threading.CancellationToken cancellationToken)
             {
                 CheckCount++;
-                return Task.FromResult(Result ?? new UpdateCheckResult
+                LastCancellationToken = cancellationToken;
+                if (CheckGate != null)
+                {
+                    await Task.WhenAny(CheckGate.Task, Task.Delay(System.Threading.Timeout.Infinite, cancellationToken));
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return Result ?? new UpdateCheckResult
                 {
                     CurrentVersion = SemanticVersion.Parse("0.1.0"),
-                });
+                };
             }
 
             public async Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)

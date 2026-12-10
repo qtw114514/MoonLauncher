@@ -101,6 +101,8 @@
                         <StackPanel Orientation="Horizontal" Margin="0,8">
                             <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" Margin="0,0,6,0" />
                             <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,0" />
+                            <Button Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" Margin="0,0,6,0"
+                                    Visibility="{Binding IsCheckingUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <Button Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}" Margin="0,0,6,0" />
                             <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" />
                         </StackPanel>

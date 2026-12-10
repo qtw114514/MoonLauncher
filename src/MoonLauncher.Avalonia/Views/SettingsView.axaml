@@ -428,14 +428,16 @@
                 <Border Classes="st-card-body">
                   <StackPanel>
                     <Border Classes="st-row first">
-                      <Grid ColumnDefinitions="*,Auto,Auto">
+                      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="st-row-label" Text="{Binding UpdateStatusLabel}" />
                         <TextBlock Classes="st-row-hint" Text="{Binding UpdateStatusText}" />
                       </StackPanel>
                       <Button Grid.Column="1" Classes="dl-btn dl-btn-primary" Margin="18,0,0,0"
                               Content="{Binding CheckUpdateText}" Command="{Binding CheckUpdateCommand}" />
-                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0" IsVisible="{Binding IsCheckingUpdate}"
+                              Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" />
+                      <Button Grid.Column="3" Classes="dl-btn" Margin="8,0,0,0"
                               Content="{Binding ApplyUpdateText}" Command="{Binding ApplyUpdateCommand}" />
                       </Grid>
                     </Border>

@@ -35,6 +35,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         private IList<CrashReportOption> _crashReports = new List<CrashReportOption>();
         private CrashReportOption _selectedCrashReport;
         private bool _isSourcesDialogOpen;
+        private System.Threading.CancellationTokenSource _updateCheckCts;
 
         public MoreViewModel(
             IUiDispatcher dispatcher,
@@ -95,7 +96,8 @@ namespace MoonLauncher.ViewModels.Ui.More
             CleanCacheCommand = new AsyncRelayCommand(CleanCacheAsync, null);
             TestSourcesCommand = new AsyncRelayCommand(TestSourcesAsync, null);
             OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
-            CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, null);
+            CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updateCheckCts == null);
+            CancelUpdateCheckCommand = new RelayCommand(CancelUpdateCheck, () => _updateCheckCts != null);
             ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => UpdateResult != null && UpdateResult.HasUpdate);
             OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
             CloseLogDialogCommand = new RelayCommand(CloseLogDialog, null);
@@ -187,6 +189,10 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public AsyncRelayCommand CheckUpdateCommand { get; private set; }
 
+        public RelayCommand CancelUpdateCheckCommand { get; private set; }
+
+        public bool IsCheckingUpdate { get { return _updateCheckCts != null; } }
+
         public AsyncRelayCommand ApplyUpdateCommand { get; private set; }
 
         public RelayCommand OpenDataDirectoryCommand { get; private set; }
@@ -272,6 +278,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         public string AboutDescription { get { return L.More.AboutDescription; } }
         public string ProjectHomeButtonText { get { return L.More.ProjectHomeButton; } }
         public string CheckUpdateButtonText { get { return L.More.CheckUpdateButton; } }
+        public string CancelUpdateCheckText { get { return L.Ui.CommonCancel; } }
         public string ApplyUpdateButtonText { get { return L.SettingsUi.ApplyUpdate; } }
         public string OpenDataDirectoryButtonText { get { return L.More.OpenDataDirectoryButton; } }
         public string FaqTitle { get { return L.More.FaqTitle; } }
@@ -388,6 +395,8 @@ namespace MoonLauncher.ViewModels.Ui.More
                         return string.Format(L.More.SourcesTested, _statusArgument, _secondStatusArgument);
                     case StatusKind.UpdateChecking:
                         return L.SettingsUi.CheckingUpdates;
+                    case StatusKind.UpdateCancelled:
+                        return L.Tasks.StatusCancelled;
                     case StatusKind.UpdateAvailable:
                         return string.Format(L.More.UpdateAvailable, _statusArgument);
                     case StatusKind.UpdateDownloading:
@@ -414,6 +423,8 @@ namespace MoonLauncher.ViewModels.Ui.More
                 {
                     case StatusKind.UpdateChecking:
                         return L.SettingsUi.CheckingUpdates;
+                    case StatusKind.UpdateCancelled:
+                        return L.Tasks.StatusCancelled;
                     case StatusKind.UpdateAvailable:
                         return string.Format(L.More.UpdateAvailable, _statusArgument);
                     case StatusKind.UpdateDownloading:
@@ -580,10 +591,18 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public async Task CheckUpdateAsync()
         {
+            if (_updateCheckCts != null)
+            {
+                return;
+            }
+
+            _updateCheckCts = new System.Threading.CancellationTokenSource();
+            System.Threading.CancellationTokenSource current = _updateCheckCts;
+            RaiseUpdateCheckState();
             RunOnUi(() => SetStatus(StatusKind.UpdateChecking));
             try
             {
-                UpdateCheckResult result = await _updates.CheckForUpdateAsync().ConfigureAwait(false);
+                UpdateCheckResult result = await _updates.CheckForUpdateAsync(current.Token).ConfigureAwait(false);
                 if (result == null)
                 {
                     await ShowOperationFailed().ConfigureAwait(false);
@@ -605,10 +624,39 @@ namespace MoonLauncher.ViewModels.Ui.More
                     _notifications.Show(L.More.CheckUpdateButton, StatusText);
                 });
             }
+            catch (OperationCanceledException) when (current.IsCancellationRequested)
+            {
+                RunOnUi(() => SetStatus(StatusKind.UpdateCancelled));
+            }
             catch (Exception ex)
             {
                 await ShowOperationFailed(UpdateErrorMessage.Describe(ex)).ConfigureAwait(false);
             }
+            finally
+            {
+                if (ReferenceEquals(_updateCheckCts, current))
+                {
+                    _updateCheckCts = null;
+                }
+
+                current.Dispose();
+                RaiseUpdateCheckState();
+            }
+        }
+
+        private void CancelUpdateCheck()
+        {
+            if (_updateCheckCts != null)
+            {
+                _updateCheckCts.Cancel();
+            }
+        }
+
+        private void RaiseUpdateCheckState()
+        {
+            RaisePropertyChanged("IsCheckingUpdate");
+            CheckUpdateCommand.RaiseCanExecuteChanged();
+            CancelUpdateCheckCommand.RaiseCanExecuteChanged();
         }
 
         public async Task ApplyUpdateAsync()
@@ -654,6 +702,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("VersionDescription");
             RaisePropertyChanged("ProjectHomeButtonText");
             RaisePropertyChanged("CheckUpdateButtonText");
+            RaisePropertyChanged("CancelUpdateCheckText");
             RaisePropertyChanged("ApplyUpdateButtonText");
             RaisePropertyChanged("OpenDataDirectoryButtonText");
             RaisePropertyChanged("FaqTitle");
@@ -691,6 +740,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             CacheCleaned,
             SourcesTested,
             UpdateChecking,
+            UpdateCancelled,
             UpdateAvailable,
             UpdateDownloading,
             UpdateReady,
