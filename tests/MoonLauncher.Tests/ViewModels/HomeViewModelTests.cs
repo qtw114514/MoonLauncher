@@ -146,6 +146,37 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task ExportScriptSkipsVersionRepair()
+        {
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            string output = Path.Combine(_dir, "launch-script");
+            var picker = new FakeFilePickerService { SaveResult = output };
+            var installService = new FakeInstallService();
+            var http = new FakeHttpClient();
+            var java = new JavaManager(
+                http,
+                new Downloader(http, null),
+                Path.Combine(_dir, "java"),
+                null,
+                () => Task.FromResult("java"));
+            HomeViewModel viewModel = CreateViewModel(
+                dialogs,
+                picker,
+                installVersion: true,
+                addAccount: true,
+                installService: installService,
+                java: java);
+            File.WriteAllText(
+                Path.Combine(_dir, "game", "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"libraries\":[]}");
+
+            await viewModel.ExportScriptAsync();
+
+            Assert.Equal(0, installService.RepairCalls);
+            Assert.True(File.Exists(output), viewModel.StatusText);
+        }
+
+        [Fact]
         public void AccountManagerCommandClosesMenuAndRequestsDialog()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);
@@ -686,6 +717,7 @@ namespace MoonLauncher.Tests.ViewModels
         private sealed class FakeInstallService : IInstallService
         {
             public readonly List<string> DeleteCalls = new List<string>();
+            public int RepairCalls;
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
                 IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
@@ -701,6 +733,7 @@ namespace MoonLauncher.Tests.ViewModels
 
             public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
             {
+                RepairCalls++;
                 return Task.CompletedTask;
             }
 

@@ -829,7 +829,7 @@ namespace MoonLauncher.ViewModels.Game
 
             try
             {
-                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None).ConfigureAwait(true);
+                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None, false).ConfigureAwait(true);
                 var startInfo = _launcher.BuildStartInfo(plan.Info, plan.Session, plan.Java, plan.Options);
                 _launcher.ExportScript(startInfo, path, windowsStyle);
                 StatusText = string.Format(L.Ui.HomeExportDone, path);
@@ -1498,9 +1498,9 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken)
+        private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken, bool repair = true)
         {
-            if (_installService != null && SelectedVersion != null)
+            if (repair && _installService != null && SelectedVersion != null)
             {
                 await _installService.RepairVersionAsync(SelectedVersion.Id, null, cancellationToken).ConfigureAwait(false);
             }
