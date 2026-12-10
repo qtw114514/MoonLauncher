@@ -46,7 +46,7 @@ namespace MoonLauncher.Core.Http
                     return false;
                 }
 
-                if (Size > 0 && length == 0)
+                if (length == 0 && Size != 0)
                 {
                     return false;
                 }
