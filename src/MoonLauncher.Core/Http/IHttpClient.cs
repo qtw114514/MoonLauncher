@@ -29,5 +29,6 @@ namespace MoonLauncher.Core.Http
 
         // application/x-www-form-urlencoded；非 2xx 抛 HttpStatusException（Body 为响应原文）
         Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers);
+        Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken);
     }
 }

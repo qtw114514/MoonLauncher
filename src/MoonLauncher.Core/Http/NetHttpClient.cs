@@ -163,14 +163,19 @@ namespace MoonLauncher.Core.Http
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
-        public async Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+        public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers)
+        {
+            return PostFormAsync(url, form, headers, CancellationToken.None);
+        }
+
+        public async Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
             var content = new FormUrlEncodedContent(form ?? new Dictionary<string, string>());
             var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true, CancellationToken.None).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, cancellationToken, _postClient).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 

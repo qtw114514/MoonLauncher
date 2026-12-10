@@ -161,6 +161,11 @@ namespace MoonLauncher.Tests.Game
             {
                 throw new NotSupportedException();
             }
+
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, System.Threading.CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         [Fact]

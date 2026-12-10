@@ -97,6 +97,14 @@ namespace MoonLauncher.Tests.Accounts
             return Task.FromResult(Dequeue(url));
         }
 
+        public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Task<JNode> response = PostFormAsync(url, form, headers);
+            cancellationToken.ThrowIfCancellationRequested();
+            return response;
+        }
+
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();

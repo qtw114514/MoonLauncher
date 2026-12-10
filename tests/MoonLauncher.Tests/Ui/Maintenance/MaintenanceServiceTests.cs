@@ -274,6 +274,11 @@ namespace MoonLauncher.Tests.Ui.Maintenance
                 throw new NotSupportedException();
             }
 
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
             {
                 throw new NotSupportedException();

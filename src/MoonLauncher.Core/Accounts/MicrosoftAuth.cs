@@ -50,7 +50,7 @@ namespace MoonLauncher.Core.Accounts
                 { "scope", Scope },
             };
 
-            JNode response = await PostForm(DeviceCodeUrl, form, MapBeginError).ConfigureAwait(false);
+            JNode response = await PostForm(DeviceCodeUrl, form, MapBeginError, cancellationToken).ConfigureAwait(false);
             var code = new DeviceCode
             {
                 Code = AuthErrors.Str(response["device_code"]),
@@ -101,7 +101,7 @@ namespace MoonLauncher.Core.Accounts
 
                 try
                 {
-                    token = await _http.PostFormAsync(TokenUrl, form, null).ConfigureAwait(false);
+                    token = await _http.PostFormAsync(TokenUrl, form, null, cancellationToken).ConfigureAwait(false);
                 }
                 catch (HttpStatusException ex)
                 {
@@ -161,7 +161,7 @@ namespace MoonLauncher.Core.Accounts
             JNode token;
             try
             {
-                token = await _http.PostFormAsync(TokenUrl, form, null).ConfigureAwait(false);
+                token = await _http.PostFormAsync(TokenUrl, form, null, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
@@ -381,11 +381,11 @@ namespace MoonLauncher.Core.Accounts
                 string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
         }
 
-        private async Task<JNode> PostForm(string url, Dictionary<string, string> form, Func<HttpStatusException, AccountAuthException> mapError)
+        private async Task<JNode> PostForm(string url, Dictionary<string, string> form, Func<HttpStatusException, AccountAuthException> mapError, CancellationToken cancellationToken)
         {
             try
             {
-                return await _http.PostFormAsync(url, form, null).ConfigureAwait(false);
+                return await _http.PostFormAsync(url, form, null, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {

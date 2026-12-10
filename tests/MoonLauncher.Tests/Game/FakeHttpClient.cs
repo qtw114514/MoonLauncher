@@ -151,6 +151,12 @@ namespace MoonLauncher.Tests.Game
             return Task.FromException<JNode>(new NotSupportedException());
         }
 
+        public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return PostFormAsync(url, form, headers);
+        }
+
         public async Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
             lock (RequestedUrls)

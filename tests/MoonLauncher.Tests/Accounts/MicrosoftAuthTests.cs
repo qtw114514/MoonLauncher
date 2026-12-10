@@ -272,6 +272,61 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public async Task CancellationDuringDeviceCodeFormAbortsBegin()
+        {
+            var http = HttpWithChain();
+            using (var cts = new CancellationTokenSource())
+            {
+                http.OnRequest = url =>
+                {
+                    if (url == MicrosoftAuth.DeviceCodeUrl)
+                    {
+                        cts.Cancel();
+                    }
+                };
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                    () => new MicrosoftAuth(http).BeginAsync("client-id-1", cts.Token));
+            }
+        }
+
+        [Fact]
+        public async Task CancellationDuringTokenFormAbortsPolling()
+        {
+            var http = HttpWithChain();
+            using (var cts = new CancellationTokenSource())
+            {
+                http.OnRequest = url =>
+                {
+                    if (url == MicrosoftAuth.TokenUrl)
+                    {
+                        cts.Cancel();
+                    }
+                };
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                    () => new MicrosoftAuth(http).CompleteAsync(NewCode(), null, cts.Token));
+                Assert.DoesNotContain(MicrosoftAuth.XblUrl, http.RequestedUrls);
+            }
+        }
+
+        [Fact]
+        public async Task CancellationDuringTokenFormAbortsRefresh()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\"}");
+            using (var cts = new CancellationTokenSource())
+            {
+                http.OnRequest = url => cts.Cancel();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                    () => new MicrosoftAuth(http).RefreshAsync(
+                        new MicrosoftAccount { RefreshToken = "old-refresh" }, "client-id-1", cts.Token));
+                Assert.DoesNotContain(MicrosoftAuth.XblUrl, http.RequestedUrls);
+            }
+        }
+
+        [Fact]
         public async Task RefreshWithoutRefreshTokenNeedsRelogin()
         {
             var http = new FakeAccountHttp();

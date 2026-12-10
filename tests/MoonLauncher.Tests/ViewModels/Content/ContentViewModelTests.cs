@@ -1814,6 +1814,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
             {
                 throw new NotSupportedException();
             }
+
+            public Task<MoonLauncher.Core.Json.JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         private sealed class SearchCall

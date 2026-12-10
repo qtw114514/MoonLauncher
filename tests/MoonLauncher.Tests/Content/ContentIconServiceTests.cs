@@ -379,6 +379,11 @@ namespace MoonLauncher.Tests.Content
             {
                 throw new NotSupportedException();
             }
+
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
         }
     }
 }

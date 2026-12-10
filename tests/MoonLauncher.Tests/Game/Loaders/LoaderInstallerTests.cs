@@ -854,6 +854,10 @@ namespace MoonLauncher.Tests.Game.Loaders
                 return _inner.PostFormAsync(url, form, headers);
             }
 
+            public Task<MoonLauncher.Core.Json.JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
+            {
+                return _inner.PostFormAsync(url, form, headers, cancellationToken);
+
             public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
             {
                 return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken);
