@@ -305,6 +305,39 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task DeleteRunningVersionShowsErrorBeforeConfirmation()
+        {
+            WriteVersionJson(McVersion);
+            var http = new FakeHttpClient();
+            string gameDir = Path.Combine(_dir, "game");
+            var installService = new InstallService(
+                http,
+                new RacingDownloader((url, ct) => Task.FromResult<Stream>(new MemoryStream())),
+                new Downloader(http, null),
+                gameDir,
+                null,
+                null)
+            {
+                IsVersionRunning = id => id == McVersion,
+            };
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            var viewModel = new VersionsViewModel(
+                new InlineDispatcher(),
+                new GameRepo(gameDir),
+                new VersionList(http, null, null),
+                installService,
+                new FakeShellService(),
+                dialogs);
+            viewModel.SelectedVersion = Assert.Single(viewModel.Installed);
+
+            await viewModel.DeleteVersionAsync();
+
+            Assert.Empty(dialogs.Confirms);
+            Assert.Equal(L.Launch.InstanceRunning, Assert.Single(dialogs.Messages).Item2);
+            Assert.True(Directory.Exists(Path.Combine(gameDir, "versions", McVersion)));
+        }
+
+        [Fact]
         public void OpenFolderUsesVersionDirectory()
         {
             WriteVersionJson(McVersion);

@@ -1344,6 +1344,13 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            InstallService installService = _installService as InstallService;
+            if (installService != null && installService.IsVersionOrAncestorRunning(row.Id))
+            {
+                await ShowError(L.Launch.InstanceRunning).ConfigureAwait(false);
+                return;
+            }
+
             bool confirmed = await _dialogs.ShowConfirmAsync(L.Versions.DeleteTitle, string.Format(L.Versions.DeleteConfirm, row.Id)).ConfigureAwait(false);
             if (!confirmed)
             {

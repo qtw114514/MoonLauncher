@@ -107,7 +107,7 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentException("Invalid version id", "versionId");
             }
 
-            if (IsVersionRunning != null && IsVersionRunning(versionId))
+            if (IsVersionOrAncestorRunning(versionId))
             {
                 throw new InvalidOperationException(L.Launch.InstanceRunning);
             }
@@ -127,6 +127,52 @@ namespace MoonLauncher.Core.Game
 
             Directory.Delete(directory, true);
             return Task.CompletedTask;
+        }
+
+        public bool IsVersionOrAncestorRunning(string versionId)
+        {
+            if (IsVersionRunning == null)
+            {
+                return false;
+            }
+
+            foreach (InstalledVersion installed in _repo.ListInstalled())
+            {
+                if (!IsVersionRunning(installed.Id))
+                {
+                    continue;
+                }
+
+                string current = installed.Id;
+                var seen = new HashSet<string>(Platform.PlatformInfo.PathComparer);
+                while (current != null && seen.Add(current))
+                {
+                    if (string.Equals(current, versionId, Platform.PlatformInfo.PathComparison))
+                    {
+                        return true;
+                    }
+
+                    string path = _repo.VersionJsonPath(current);
+                    if (!File.Exists(path))
+                    {
+                        break;
+                    }
+
+                    Json.JNode json;
+                    try
+                    {
+                        json = Json.JNode.Parse(File.ReadAllText(path));
+                    }
+                    catch (Exception)
+                    {
+                        break;
+                    }
+
+                    current = JsonFields.String(json, "inheritsFrom");
+                }
+            }
+
+            return false;
         }
 
         public static string SanitizeCustomVersionId(string raw)
