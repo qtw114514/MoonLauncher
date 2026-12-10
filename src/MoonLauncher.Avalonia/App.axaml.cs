@@ -339,7 +339,10 @@ namespace MoonLauncher.Avalonia
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
-            UpdateCleanup.ConfirmStartup();
+            window.Opened += (sender, args) =>
+            {
+                window.RequestAnimationFrame(timestamp => UpdateCleanup.ConfirmStartup());
+            };
             home.AfterLaunchRequested = action => Dispatcher.UIThread.Post(() =>
             {
                 if (string.Equals(action, "close", StringComparison.Ordinal))
