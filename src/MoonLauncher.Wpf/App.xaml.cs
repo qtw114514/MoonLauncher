@@ -223,13 +223,12 @@ namespace MoonLauncher.Wpf
 
                         if (result.IsForced)
                         {
-                            // 与 Avalonia 端一致：确认即更新，取消即退出，不硬锁界面
                             bool apply = await dialogs.ShowConfirmAsync(
                                 L.More.ForcedUpdateTitle,
                                 string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
                             if (apply)
                             {
-                                await updateFacade.DownloadAndApplyAsync(result, null, CancellationToken.None).ConfigureAwait(true);
+                                await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
                             }
                             else
                             {
@@ -241,11 +240,47 @@ namespace MoonLauncher.Wpf
                             var ignored = mainViewModel.ShowToastAsync(string.Format(L.More.UpdateAvailable, result.Artifact.Version));
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        Log.Warn("auto update check failed: " + ex);
                     }
                 };
                 updateTimer.Start();
+            }
+        }
+
+        private static async System.Threading.Tasks.Task ApplyForcedUpdate(
+            CoreUpdateFacade updateFacade,
+            DialogService dialogs,
+            MainViewModel mainViewModel,
+            UpdateCheckResult result,
+            Action requestShutdown)
+        {
+            while (true)
+            {
+                try
+                {
+                    var progress = new Progress<double>(fraction =>
+                    {
+                        var ignored = mainViewModel.ShowToastAsync(
+                            string.Format(L.More.UpdateDownloadingFormat, (int)Math.Round(fraction * 100)));
+                    });
+                    await updateFacade.DownloadAndApplyAsync(result, progress, CancellationToken.None).ConfigureAwait(true);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("forced update failed: " + ex);
+                    bool retry = await dialogs.ShowRetryAsync(
+                        L.More.ForcedUpdateTitle,
+                        string.Format(L.More.UpdateFailedFormat, UpdateErrorMessage.Describe(ex)),
+                        L.More.UpdateRetry).ConfigureAwait(true);
+                    if (!retry)
+                    {
+                        requestShutdown();
+                        return;
+                    }
+                }
             }
         }
     }
