@@ -67,7 +67,8 @@ namespace MoonLauncher.Core.Game
             IProgress<string> stageProgress,
             CancellationToken cancellationToken,
             IProgress<DownloadProgress> downloadProgress = null,
-            Action checkpoint = null)
+            Action checkpoint = null,
+            bool respectForcedPath = true)
         {
             if (version == null)
             {
@@ -76,7 +77,7 @@ namespace MoonLauncher.Core.Game
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            string forced = _settings != null ? _settings.GetString("launch.javaPath", null) : null;
+            string forced = respectForcedPath && _settings != null ? _settings.GetString("launch.javaPath", null) : null;
             if (!string.IsNullOrWhiteSpace(forced))
             {
                 string full = forced.Trim().Trim('"');
@@ -553,7 +554,7 @@ namespace MoonLauncher.Core.Game
         internal static bool IsCompatibleVersion(string version, int requiredMajor)
         {
             int actual = JavaRuntime.ParseMajor(version);
-            return requiredMajor <= 0 || actual == requiredMajor;
+            return requiredMajor <= 0 || actual >= requiredMajor;
         }
 
         private async Task<string> GetStringFirstWorking(IList<string> urls, CancellationToken cancellationToken)

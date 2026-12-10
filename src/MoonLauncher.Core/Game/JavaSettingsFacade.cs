@@ -43,7 +43,7 @@ namespace MoonLauncher.Core.Game
         public async Task<JavaRuntimeOption> DownloadJavaAsync()
         {
             VersionInfo info = VersionInfo.ForJavaRuntime(21, "java-runtime-delta");
-            string path = await _manager.ResolveAsync(info, null, CancellationToken.None).ConfigureAwait(false);
+            string path = await _manager.ResolveAsync(info, null, CancellationToken.None, respectForcedPath: false).ConfigureAwait(false);
             return new JavaRuntimeOption("Java 21", path);
         }
     }

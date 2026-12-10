@@ -192,6 +192,46 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal(L.Game.JavaNotFound, error.Message);
         }
 
+        [Fact]
+        public async Task NewerForcedJavaSatisfiesMinimumMajor()
+        {
+            string forced = Path.Combine(_dir, "forced-new", "java");
+            Directory.CreateDirectory(Path.GetDirectoryName(forced));
+            File.WriteAllText(forced, "exe");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-new.json"));
+            settings.Set("launch.javaPath", forced);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
+            var info = VersionInfo.FromJson("1.20.1", JNode.Parse("{\"id\":\"1.20.1\",\"javaVersion\":{\"majorVersion\":17}}"));
+
+            string resolved = await manager.ResolveAsync(info, null, CancellationToken.None);
+
+            Assert.Equal(forced, resolved);
+        }
+
+        [Fact]
+        public async Task JavaSettingsDownloadIgnoresForcedPath()
+        {
+            string runtimeDir = Path.Combine(_javaRoot, "java-runtime-delta");
+            string bin = Path.Combine(runtimeDir, "bin");
+            Directory.CreateDirectory(bin);
+            string executable = Path.Combine(bin, PlatformInfo.IsWindows ? "javaw.exe" : "java");
+            File.WriteAllText(executable, "exe");
+            File.WriteAllText(Path.Combine(runtimeDir, ".moonlauncher-complete"), "ok");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-download.json"));
+            settings.Set("launch.javaPath", Path.Combine(_dir, "old-java"));
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null);
+            var facade = new JavaSettingsFacade(_javaRoot, manager);
+
+            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync();
+
+            Assert.Equal(executable, downloaded.Path);
+        }
+
         private static VersionInfo InfoWithComponent(string component)
         {
             return VersionInfo.FromJson("1.20.1", JNode.Parse(
