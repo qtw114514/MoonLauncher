@@ -913,6 +913,36 @@ namespace MoonLauncher.Tests.Game.Loaders
             Assert.True(File.Exists(Path.Combine(_gameDir, "versions", McVersion + "-quilt-0.26.0", McVersion + "-quilt-0.26.0.json")));
         }
 
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{\"error\":\"mirror unavailable\"}")]
+        public async Task QuiltInvalidMirrorPayloadFallsBackToOfficial(string mirrorPayload)
+        {
+            string mirrorUrl = "https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion;
+            string officialUrl = "https://meta.quiltmc.org/v3/versions/loader/" + McVersion;
+            _http.Texts[mirrorUrl] = mirrorPayload;
+            _http.Texts[officialUrl] = "[{\"loader\":{\"version\":\"0.26.0\"}}]";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            List<string> versions = await installer.ListVersionsAsync(VersionLoader.Quilt, McVersion, CancellationToken.None);
+
+            Assert.Equal(new List<string> { "0.26.0" }, versions);
+            Assert.Equal(new[] { mirrorUrl, officialUrl }, _http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task QuiltInvalidPayloadsFromAllSourcesThrowAllSourcesFailed()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/" + McVersion] = "[]";
+            _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion] = "{\"error\":\"unavailable\"}";
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            IOException error = await Assert.ThrowsAsync<IOException>(() =>
+                installer.ListVersionsAsync(VersionLoader.Quilt, McVersion, CancellationToken.None));
+
+            Assert.StartsWith(L.Http.AllSourcesFailed, error.Message);
+        }
+
         [Fact]
         public async Task NeoForgeOfficialOnlySkipsDedicatedMirrorApi()
         {

@@ -12,10 +12,34 @@ namespace MoonLauncher.Core.Game.Loaders
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
             string path = "v3/versions/loader/" + Uri.EscapeDataString(context.McVersion);
-            JNode root = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
-            var result = new List<string>();
-            CollectLoaderVersions(root, result);
-            return result;
+            Exception lastError = null;
+            foreach (string url in MetaUrls(path, context))
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    string text = await context.Http.GetStringAsync(url, context.CancellationToken).ConfigureAwait(false);
+                    JNode root = JNode.Parse(text);
+                    var result = new List<string>();
+                    CollectLoaderVersions(root, result);
+                    if (result.Count > 0)
+                    {
+                        return result;
+                    }
+
+                    lastError = new FormatException(L.Loaders.ListFailed);
+                }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
+            }
+
+            throw new System.IO.IOException(L.Http.AllSourcesFailed, lastError);
         }
 
         public async Task InstallAsync(LoaderInstallContext context)

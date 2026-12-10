@@ -55,6 +55,16 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void QuiltMavenReleasePathMapsWithoutRepositoryPrefix()
+        {
+            IList<string> candidates = new MirrorRules(_settings).Expand(
+                "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-loader/0.26.0/quilt-loader-0.26.0.jar");
+
+            Assert.Equal(2, candidates.Count);
+            Assert.Equal("https://bmclapi2.bangbang93.com/maven/org/quiltmc/quilt-loader/0.26.0/quilt-loader-0.26.0.jar", candidates[0]);
+        }
+
+        [Fact]
         public void ResourcesExpandToBmclapiAssets()
         {
             IList<string> candidates = new MirrorRules(_settings).Expand(
