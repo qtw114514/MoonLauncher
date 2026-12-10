@@ -572,7 +572,7 @@ namespace MoonLauncher.Core.Accounts
                         ClientToken = ReadSecret(node, "clientToken", ref secretFailed, ref plaintextFound),
                     };
                 case "offline":
-                    var offline = new OfflineAccount(userName);
+                    var offline = new OfflineAccount(userName, false);
                     offline.Id = id;
                     offline.Skin = AuthErrors.Str(node["skin"]);
                     return offline;

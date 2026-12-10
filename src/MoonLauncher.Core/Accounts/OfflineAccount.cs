@@ -7,8 +7,13 @@ namespace MoonLauncher.Core.Accounts
     public sealed class OfflineAccount : IAccount
     {
         public OfflineAccount(string userName)
+            : this(userName, true)
         {
-            if (!IsValidName(userName))
+        }
+
+        internal OfflineAccount(string userName, bool validate)
+        {
+            if (validate && !IsValidName(userName))
             {
                 throw new ArgumentException(L.Accounts.Offline.InvalidName, "userName");
             }
@@ -35,7 +40,7 @@ namespace MoonLauncher.Core.Accounts
 
         public static bool IsValidName(string userName)
         {
-            if (string.IsNullOrEmpty(userName) || userName.Length > 16)
+            if (string.IsNullOrEmpty(userName) || userName.Length < 3 || userName.Length > 16)
             {
                 return false;
             }

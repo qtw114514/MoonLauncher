@@ -219,6 +219,9 @@
       "versionNotFound": "This version was not found in the official version list",
       "versionJsonMissing": "Version description file is missing",
       "parentVersionMissing": "The vanilla version required by this version is not installed",
+      "inheritanceCycle": "The version inheritance chain contains a cycle: {0}",
+      "loaderTargetMatchesVanilla": "A loader version cannot have the same name as its vanilla version",
+      "versionAlreadyExists": "Version \"{0}\" already exists. Choose another name",
       "checksumMismatch": "File checksum mismatch. Installation aborted",
       "noDownloadSource": "No download URL is available for this file",
       "nativesFailed": "Failed to extract native libraries"
@@ -288,7 +291,7 @@
       "authlibFailed": "Failed to download the third-party sign-in component (authlib-injector): {0}"
     },
     "offline": {
-      "invalidName": "Usernames may only contain letters, digits, and underscores (1–16 characters)"
+      "invalidName": "Usernames may only contain letters, digits, and underscores (3–16 characters)"
     },
     "store": {
       "saveFailed": "Failed to save accounts. Your changes may not persist",

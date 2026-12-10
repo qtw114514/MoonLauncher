@@ -281,7 +281,7 @@ namespace MoonLauncher.Tests.Accounts
             File.WriteAllText(StorePath(),
                 "{\"version\":1,\"accounts\":["
                 + "{\"id\":\"ok-1\",\"kind\":\"offline\",\"userName\":\"Steve\"},"
-                + "{\"id\":\"bad-1\",\"kind\":\"offline\",\"userName\":\"bad name with spaces\"},"
+                + "{\"id\":\"bad-1\",\"kind\":\"offline\"},"
                 + "{\"id\":\"ok-2\",\"kind\":\"offline\",\"userName\":\"Alex\"}"
                 + "]}");
 

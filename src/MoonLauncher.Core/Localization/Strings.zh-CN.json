@@ -219,6 +219,9 @@
       "versionNotFound": "官方版本列表中找不到这个版本",
       "versionJsonMissing": "找不到版本描述文件",
       "parentVersionMissing": "这个版本依赖的原版还没有安装",
+      "inheritanceCycle": "版本继承关系存在循环：{0}",
+      "loaderTargetMatchesVanilla": "加载器版本名称不能与原版版本号相同",
+      "versionAlreadyExists": "版本“{0}”已存在，请使用其他名称",
       "checksumMismatch": "文件校验失败，已停止安装",
       "noDownloadSource": "这个文件没有可用的下载地址",
       "nativesFailed": "原生库解压失败"
@@ -288,7 +291,7 @@
       "authlibFailed": "外置登录组件（authlib-injector）下载失败：{0}"
     },
     "offline": {
-      "invalidName": "用户名只能包含英文字母、数字和下划线，长度 1–16 个字符"
+      "invalidName": "用户名只能包含英文字母、数字和下划线，长度 3–16 个字符"
     },
     "store": {
       "saveFailed": "账户保存失败，本次更改可能不会保留",
