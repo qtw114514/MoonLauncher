@@ -28,7 +28,6 @@
     <Setter Property="Height" Value="18" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="TextBlock.brand-name">
     <Setter Property="FontSize" Value="14" />
@@ -138,10 +137,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Path.cmd-trigger-icon">
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="2" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.cmd-trigger-label">
     <Setter Property="FontSize" Value="12" />
@@ -207,20 +207,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
   </Style>
   <Style Selector="Path.topbar-icon-path">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.topbar-icon:pointerover Path.topbar-icon-path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.topbar-icon.active Path.topbar-icon-path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Border.topbar-badge">
     <Setter Property="MinWidth" Value="15" />
@@ -279,7 +275,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn:pointerover Path.win-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.win-btn.win-close">
     <Setter Property="Background" Value="{DynamicResource Brush.DangerTransparent}" />
@@ -293,16 +289,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn.win-close:pointerover Path.win-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentForeground}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
   <Style Selector="Path.win-icon">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="12" />
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.5" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
 
   <Style Selector="Border.cmd-palette">
@@ -331,10 +324,11 @@
     <Setter Property="Margin" Value="16,12" />
   </Style>
   <Style Selector="Path.cmd-head-icon">
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="2" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBox.cmd-input">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
@@ -489,10 +483,7 @@
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
 
   <Style Selector="ScrollBar">

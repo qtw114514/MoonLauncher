@@ -71,11 +71,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
   </Style>
   <Style Selector="Path.acct-caret">
-    <Setter Property="Width" Value="9" />
-    <Setter Property="Height" Value="6" />
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="Transitions">
       <Transitions>
@@ -161,13 +160,10 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.acct-menu-item Path.menu-icon">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.acct-menu-account">
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -242,11 +238,7 @@
     <Setter Property="Width" Value="13" />
     <Setter Property="Height" Value="13" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
 
   <Style Selector="Button.play-primary">
@@ -312,17 +304,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
   </Style>
   <Style Selector="Path.play-action-icon">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.play-action:pointerover Path.play-action-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <Style Selector="TextBlock.listhead-title">
@@ -348,16 +336,14 @@
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Focus}" />
   </Style>
   <Style Selector="Border.listhead-search Path.listhead-icon">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-    <Setter Property="Stretch" Value="None" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="2" />
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.listhead-search:focus-within Path.listhead-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Border.listhead-search TextBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
@@ -400,13 +386,10 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Path.ver-icon-path">
-    <Setter Property="Width" Value="17" />
-    <Setter Property="Height" Value="17" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -471,16 +454,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.ver-gear Path.gear-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.ver-gear:pointerover Path.gear-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.verbox-empty">
     <Setter Property="FontSize" Value="12.5" />

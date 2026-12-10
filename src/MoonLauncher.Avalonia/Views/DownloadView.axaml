@@ -63,10 +63,7 @@
           </StackPanel>
           <Border Grid.Column="1" Classes="dl-search" IsVisible="{Binding IsGameDownload}" VerticalAlignment="Bottom">
             <Grid ColumnDefinitions="Auto,*">
-              <Viewbox Width="13" Height="13" VerticalAlignment="Center">
-                <Path Classes="dl-search-icon" Width="24" Height="24" Stretch="None"
-                      Data="{DynamicResource Icon.Search}" />
-              </Viewbox>
+              <Path Classes="dl-search-icon" Data="{DynamicResource Icon.Search}" />
               <TextBox Grid.Column="1" Text="{Binding SearchText, Mode=TwoWay}"
                        Watermark="{Binding DownloadSearchHint}" />
             </Grid>
@@ -460,8 +457,8 @@
                             <Button Classes="dl-group-head" Command="{Binding ToggleCommand}">
                               <Grid ColumnDefinitions="Auto,*">
                                 <Path Classes="dl-group-chevron" Classes.open="{Binding IsExpanded}"
-                                      Data="{DynamicResource Icon.CaretDown}" Width="9" Height="6" VerticalAlignment="Center"
-                                      Fill="{DynamicResource Brush.TextSecondary}" />
+                                      Data="{DynamicResource Icon.CaretDown}" Width="11" Height="11" Stretch="Uniform"
+                                      VerticalAlignment="Center" Fill="{DynamicResource Brush.TextSecondary}" />
                                 <TextBlock Grid.Column="1" Classes="dl-section-title" Text="{Binding Title}" Margin="8,0,0,0" />
                               </Grid>
                             </Button>

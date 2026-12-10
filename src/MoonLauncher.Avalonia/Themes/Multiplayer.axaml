@@ -31,11 +31,7 @@
     <Setter Property="Width" Value="20" />
     <Setter Property="Height" Value="20" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="StrokeThickness" Value="1.7" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -82,13 +78,10 @@
     <Setter Property="Width" Value="15" />
     <Setter Property="Height" Value="15" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="StrokeThickness" Value="1.9" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextDim}" />
   </Style>
   <Style Selector="Button.mp-core-download:pointerover Path.mp-core-download-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <!-- 好友列表 -->
@@ -124,21 +117,19 @@
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpFieldFocus}" />
   </Style>
   <Style Selector="Border.mp-search Path.mp-search-icon">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-    <Setter Property="Stretch" Value="None" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
-    <Setter Property="StrokeThickness" Value="2.1" />
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Stroke" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Fill" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
   <Style Selector="Border.mp-search:focus-within Path.mp-search-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
   </Style>
   <Style Selector="Border.mp-search TextBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
@@ -266,13 +257,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
   </Style>
   <Style Selector="Path.mp-gear-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
-    <Setter Property="StrokeThickness" Value="1.9" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="Transitions">
@@ -284,7 +272,7 @@
   </Style>
   <Style Selector="Button.mp-friend-gear:pointerover Path.mp-gear-icon">
     <Setter Property="RenderTransform" Value="rotate(35deg)" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.mp-friends-empty">
     <Setter Property="FontSize" Value="11.5" />
@@ -336,13 +324,10 @@
     <Setter Property="RenderTransform" Value="translateY(0.5px)" />
   </Style>
   <Style Selector="Button.mp-ghost Path.mp-ghost-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="Opacity" Value="0.75" />
   </Style>
 
@@ -465,8 +450,8 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Path.mp-picker-caret">
-    <Setter Property="Width" Value="9" />
-    <Setter Property="Height" Value="6" />
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="Margin" Value="2,0,0,0" />
@@ -696,17 +681,14 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogButtonActiveText}" />
   </Style>
   <Style Selector="Button.mp-log-btn Path.mp-log-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="Opacity" Value="0.75" />
   </Style>
   <Style Selector="Button.mp-log-btn.expanded Path.mp-log-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="Opacity" Value="1" />
   </Style>
 
@@ -734,14 +716,10 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <Style Selector="Path.mp-empty-icon-path">
-    <Setter Property="Width" Value="23" />
-    <Setter Property="Height" Value="23" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="StrokeThickness" Value="1.7" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -907,22 +885,18 @@
     <Setter Property="CornerRadius" Value="16" />
   </Style>
   <Style Selector="Path.mp-netbar-icon">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
-    <Setter Property="StrokeThickness" Value="1.7" />
-    <Setter Property="StrokeLineCap" Value="Round" />
-    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextDim}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.mp-netbar-btn:pointerover Path.mp-netbar-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.mp-netbar-btn.active Path.mp-netbar-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.NetworkTabText}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.NetworkTabText}" />
   </Style>
 
   <!-- 动画 -->

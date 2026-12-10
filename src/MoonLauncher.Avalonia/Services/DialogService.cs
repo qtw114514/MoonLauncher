@@ -152,10 +152,7 @@ namespace MoonLauncher.Avalonia.Services
             {
                 Data = Geometry("Icon.Close"),
                 Stretch = Stretch.Uniform,
-                Fill = Brushes.Transparent,
-                Stroke = Brush("Brush.TextTertiary"),
-                StrokeThickness = 1.8,
-                StrokeLineCap = PenLineCap.Round,
+                Fill = Brush("Brush.TextTertiary"),
                 Width = 13,
                 Height = 13,
             };

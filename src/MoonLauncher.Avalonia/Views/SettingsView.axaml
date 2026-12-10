@@ -279,8 +279,8 @@
                       <Border Classes="st-account-skin" ClipToBounds="True">
                         <Panel>
                           <Path Data="{DynamicResource Icon.User}" Width="18" Height="18" Stretch="Uniform"
-                                Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.AccentText}"
-                                StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Fill="{DynamicResource Brush.AccentText}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                 IsVisible="{Binding HasAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
                           <Image Source="{Binding AccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
                                  IsVisible="{Binding HasAccountAvatar}" Stretch="UniformToFill" />

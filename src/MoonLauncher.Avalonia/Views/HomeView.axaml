@@ -9,8 +9,7 @@
             <Border Classes="acct-skin" ClipToBounds="True">
               <Panel>
                 <Path Data="{DynamicResource Icon.User}" Width="18" Height="18" Stretch="Uniform"
-                      Fill="{DynamicResource Brush.Transparent}" Stroke="{DynamicResource Brush.AccentText}"
-                      StrokeThickness="1.8" StrokeLineCap="Round"
+                      Fill="{DynamicResource Brush.AccentText}"
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       IsVisible="{Binding HasSelectedAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
                 <Image Source="{Binding SelectedAccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
@@ -72,10 +71,7 @@
           <TextBlock Classes="listhead-title" Text="{Binding VersionLabel}" />
           <Border Grid.Column="1" Classes="listhead-search" Margin="10,0,0,0">
             <Grid ColumnDefinitions="Auto,*">
-              <Viewbox Width="12" Height="12" VerticalAlignment="Center">
-                <Path Classes="listhead-icon" Width="24" Height="24" Stretch="None"
-                      Data="{DynamicResource Icon.Search}" />
-              </Viewbox>
+              <Path Classes="listhead-icon" Data="{DynamicResource Icon.Search}" />
               <TextBox Grid.Column="1" Text="{Binding VersionSearchText, Mode=TwoWay}"
                        Watermark="{Binding VersionSearchHint}" />
             </Grid>

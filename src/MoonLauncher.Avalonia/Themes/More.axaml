@@ -66,7 +66,6 @@
     <Setter Property="Height" Value="30" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
   </Style>
   <Style Selector="TextBlock.mr-about-name">
     <Setter Property="FontSize" Value="17" />
@@ -143,10 +142,7 @@
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
@@ -156,7 +152,7 @@
     </Setter>
   </Style>
   <Style Selector="Button.mr-faq-q.open Path.mr-faq-icon">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentText}" />
     <Setter Property="RenderTransform" Value="rotate(45deg)" />
   </Style>
   <Style Selector="TextBlock.mr-faq-a">

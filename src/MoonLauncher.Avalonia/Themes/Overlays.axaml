@@ -107,13 +107,10 @@
     <Setter Property="Width" Value="13" />
     <Setter Property="Height" Value="13" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
   <Style Selector="Button.dl-x:pointerover Path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="ScrollViewer.dl-drawer-body">
     <Setter Property="Padding" Value="0" />
@@ -194,16 +191,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.dl-tact Path">
-    <Setter Property="Width" Value="12.5" />
-    <Setter Property="Height" Value="12.5" />
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
-    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
   </Style>
   <Style Selector="Button.dl-tact:pointerover Path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
 
   <Style Selector="StackPanel.dl-tasks-empty">
@@ -221,12 +215,10 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.dl-tasks-empty-icon Path">
-    <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="20" />
+    <Setter Property="Width" Value="21" />
+    <Setter Property="Height" Value="21" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="TextBlock.dl-tasks-empty-title">
     <Setter Property="FontSize" Value="13.5" />
@@ -292,14 +284,12 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="Border.dl-toast Path">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
-    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.AccentText}" />
   </Style>
   <Style Selector="Border.dl-toast.warn Path">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Warning}" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Warning}" />
   </Style>
 </Styles>

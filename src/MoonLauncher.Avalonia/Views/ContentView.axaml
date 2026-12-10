@@ -103,7 +103,7 @@
                   <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}"
                           VerticalAlignment="Center">
                     <Panel>
-                      <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                      <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Fill="{DynamicResource Brush.Accent}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             IsVisible="{Binding HasIcon, Converter={StaticResource BoolNotConverter}}" />
                       <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
@@ -143,7 +143,7 @@
           <Grid Margin="0,0,0,12" ColumnDefinitions="Auto,*">
             <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}">
               <Panel>
-                <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Stroke="{DynamicResource Brush.Accent}"
+                <Path Classes="icon" Data="{DynamicResource Icon.Cube}" Width="28" Height="28" Fill="{DynamicResource Brush.Accent}"
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       IsVisible="{Binding HasDetailsIcon, Converter={StaticResource BoolNotConverter}}" />
                 <Image Source="{Binding DetailsIcon, Converter={StaticResource BytesToBitmapConverter}}"
@@ -166,7 +166,7 @@
                       <Button Classes="detail-group" Command="{Binding ToggleCommand}">
                         <Grid ColumnDefinitions="Auto,*">
                           <Path Classes="detail-chevron" Classes.expanded="{Binding IsExpanded}"
-                                Data="{DynamicResource Icon.CaretDown}" Width="10" Height="7"
+                                Data="{DynamicResource Icon.CaretDown}" Width="11" Height="11" Stretch="Uniform"
                                 Fill="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
                           <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0"
                                      FontWeight="SemiBold" VerticalAlignment="Center" />

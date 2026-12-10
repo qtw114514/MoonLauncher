@@ -69,10 +69,7 @@
             <Button Classes="cmd-trigger" Command="{Binding ToggleSearchCommand}"
                     ToolTip.Tip="{Binding SearchTooltip}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Viewbox Width="13" Height="13" VerticalAlignment="Center">
-                  <Path Classes="cmd-trigger-icon" Width="24" Height="24" Stretch="None"
-                        Data="{DynamicResource Icon.Search}" />
-                </Viewbox>
+                <Path Classes="cmd-trigger-icon" Data="{DynamicResource Icon.Search}" />
                 <TextBlock Classes="cmd-trigger-label" Text="{Binding SearchTriggerLabel}" />
                 <Border Classes="search-kbd">
                   <TextBlock Text="{Binding SearchShortcutLabel}" />
@@ -106,8 +103,7 @@
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
                         IsVisible="{Binding ShowCustomWindowControls}">
               <Button Classes="win-btn" Click="OnMinimizeClick" ToolTip.Tip="{Binding MinimizeTooltip}">
-                <Rectangle Width="10" Height="1.5" RadiusX="0.75" RadiusY="0.75"
-                           Fill="{DynamicResource Brush.TextSecondary}" />
+                <Path Classes="win-icon" Data="{DynamicResource Icon.Minimize}" />
               </Button>
               <Button Classes="win-btn" Click="OnMaximizeClick" ToolTip.Tip="{Binding MaximizeTooltip}">
                 <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />
@@ -763,10 +759,7 @@
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="cmd-palette">
         <Grid RowDefinitions="Auto,1,*">
           <Grid Classes="cmd-head" ColumnDefinitions="Auto,*,Auto">
-            <Viewbox Width="15" Height="15" VerticalAlignment="Center">
-              <Path Classes="cmd-head-icon" Width="24" Height="24" Stretch="None"
-                    Data="{DynamicResource Icon.Search}" />
-            </Viewbox>
+            <Path Classes="cmd-head-icon" Data="{DynamicResource Icon.Search}" />
             <TextBox x:Name="CommandSearchInput" Grid.Column="1" Classes="cmd-input"
                      Text="{Binding GlobalSearchText, Mode=TwoWay}"
                      Watermark="{Binding SearchPlaceholder}"
