@@ -147,6 +147,28 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task SearchPageUsesRawHitCountAndTotalHits()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");
+            var fake = new FakeHttpClient();
+            var hits = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 50; i++)
+            {
+                hits.Add("{\"project_id\":\"p" + i + "\",\"title\":\"Mod " + i + "\"}");
+            }
+
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets] =
+                "{\"hits\":[" + string.Join(",", hits) + "],\"total_hits\":51}";
+            var provider = new ModrinthProvider(fake);
+
+            ContentSearchPage page = await provider.SearchPageAsync(null, null, ContentProjectType.Mod,
+                MoonLauncher.Core.Game.VersionLoader.Vanilla, null, 0, CancellationToken.None);
+
+            Assert.Equal(50, page.Hits.Count);
+            Assert.True(page.HasMore);
+        }
+
+        [Fact]
         public async Task SearchPassesSortToIndexParam()
         {
             string facets = Uri.EscapeDataString("[[\"project_type:mod\"]]");

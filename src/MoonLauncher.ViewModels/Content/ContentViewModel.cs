@@ -1202,7 +1202,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 int failures = 0;
                 var failedSources = new List<ContentSource>();
-                bool anyFullPage = false;
+                bool anyHasMore = false;
                 for (int i = 0; i < responses.Length; i++)
                 {
                     ProviderSearchResult response = responses[i];
@@ -1213,9 +1213,9 @@ namespace MoonLauncher.ViewModels.Content
                         continue;
                     }
 
-                    if (response.Hits.Count >= SearchPageSize)
+                    if (response.HasMore)
                     {
-                        anyFullPage = true;
+                        anyHasMore = true;
                     }
 
                     for (int j = 0; j < response.Hits.Count; j++)
@@ -1269,8 +1269,8 @@ namespace MoonLauncher.ViewModels.Content
                 RunOnUi(delegate
                 {
                     Results = sorted;
-                    CanLoadMore = anyFullPage;
-                    if (anyFullPage)
+                    CanLoadMore = anyHasMore;
+                    if (anyHasMore)
                     {
                         _searchOffset = offset + SearchPageSize;
                     }
@@ -1663,8 +1663,13 @@ namespace MoonLauncher.ViewModels.Content
         {
             try
             {
-                List<SearchHit> hits = await provider.SearchAsync(query, mcVersion, type, loader, sort, offset, cancellationToken).ConfigureAwait(false);
-                return new ProviderSearchResult { Source = provider.Source, Hits = hits ?? new List<SearchHit>() };
+                ContentSearchPage page = await provider.SearchPageAsync(query, mcVersion, type, loader, sort, offset, cancellationToken).ConfigureAwait(false);
+                return new ProviderSearchResult
+                {
+                    Source = provider.Source,
+                    Hits = page == null || page.Hits == null ? new List<SearchHit>() : page.Hits,
+                    HasMore = page != null && page.HasMore,
+                };
             }
             catch (Exception ex)
             {
@@ -1947,6 +1952,7 @@ namespace MoonLauncher.ViewModels.Content
         {
             public ContentSource Source { get; set; }
             public List<SearchHit> Hits { get; set; }
+            public bool HasMore { get; set; }
             public Exception Error { get; set; }
         }
 

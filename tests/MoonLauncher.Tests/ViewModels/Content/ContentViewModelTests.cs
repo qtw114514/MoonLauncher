@@ -1259,6 +1259,22 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task FilteredShortPageUsesProviderPaginationMetadata()
+        {
+            var provider = new FakeProvider(ContentSource.CurseForge);
+            provider.Results = new List<SearchHit> { Hit(ContentSource.CurseForge, "a", "A", 1) };
+            provider.HasMore = true;
+            var harness = new Harness(provider);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Single(harness.ViewModel.Results);
+            Assert.True(harness.ViewModel.CanLoadMore);
+            await harness.ViewModel.RequestMoreAsync();
+            Assert.Equal(new[] { 0, 50 }, new[] { provider.SearchCalls[0].Offset, provider.SearchCalls[1].Offset });
+        }
+
+        [Fact]
         public async Task FailedSourceSetsSourceErrorText()
         {
             var provider = new FakeProvider(ContentSource.CurseForge);
@@ -1755,6 +1771,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public ProjectDetails Details { get; set; }
             public readonly List<SearchCall> SearchCalls = new List<SearchCall>();
             public Func<string, string, ContentProjectType, VersionLoader, int, CancellationToken, Task<List<SearchHit>>> SearchHandler;
+            public bool? HasMore { get; set; }
             public string DetailsProjectId { get; private set; }
             public string FilesMcVersion { get; private set; }
             public VersionLoader FilesLoader { get; private set; }
@@ -1769,15 +1786,19 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 return SearchAsync(query, mcVersion, type, loader, null, offset, cancellationToken);
             }
 
-            public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+            public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+            {
+                ContentSearchPage page = await SearchPageAsync(query, mcVersion, type, loader, sort, offset, cancellationToken);
+                return page.Hits;
+            }
+
+            public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
             {
                 SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Sort = sort, Offset = offset });
-                if (SearchHandler != null)
-                {
-                    return SearchHandler(query, mcVersion, type, loader, offset, cancellationToken);
-                }
-
-                return Task.FromResult(Results);
+                List<SearchHit> hits = SearchHandler == null
+                    ? Results
+                    : await SearchHandler(query, mcVersion, type, loader, offset, cancellationToken);
+                return new ContentSearchPage { Hits = hits, HasMore = HasMore ?? hits.Count >= 50 };
             }
 
             public Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken)

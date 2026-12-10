@@ -62,6 +62,12 @@ namespace MoonLauncher.Core.Content
 
         public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
         {
+            ContentSearchPage page = await SearchPageAsync(query, mcVersion, type, loader, sort, offset, cancellationToken).ConfigureAwait(false);
+            return page.Hits;
+        }
+
+        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        {
             cancellationToken.ThrowIfCancellationRequested();
 
             var facetGroups = new List<string>();
@@ -98,7 +104,14 @@ namespace MoonLauncher.Core.Content
                 hits.Add(ParseHit(list.Get(i)));
             }
 
-            return hits;
+            bool hasMore = list.Count >= SearchLimit;
+            if (json["total_hits"] != null)
+            {
+                int totalHits = JsonFields.Int(json, "total_hits", 0);
+                hasMore = Math.Max(0, offset) + list.Count < totalHits;
+            }
+
+            return new ContentSearchPage { Hits = hits, HasMore = hasMore };
         }
 
         public async Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken)

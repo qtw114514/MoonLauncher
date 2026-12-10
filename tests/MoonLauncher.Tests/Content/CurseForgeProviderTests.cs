@@ -257,18 +257,19 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task OptiFineFilterFiltersSearchAndFiles()
+        public async Task OptiFineFilterUsesOnlyStructuredTags()
         {
             var fake = new FakeHttpClient();
             fake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&sortField=1&sortOrder=desc&index=0&pageSize=50&searchFilter=cape"] =
                 "{\"data\":["
-                + "{\"id\":1,\"name\":\"OptiFine Capes\",\"summary\":\"Requires OptiFine\"},"
-                + "{\"id\":2,\"name\":\"Fabric Only Mod\",\"summary\":\"Fabric loader mod\"}"
+                + "{\"id\":1,\"name\":\"Cape Tweaks\",\"summary\":\"Cosmetics\",\"latestFiles\":[{\"fileName\":\"capes.jar\",\"gameVersions\":[\"1.20.1\",\"OptiFine\"]}]},"
+                + "{\"id\":2,\"name\":\"OptiFine Forge\",\"summary\":\"Forge mod\",\"latestFiles\":[{\"fileName\":\"forge.jar\",\"gameVersions\":[\"1.20.1\",\"Forge\"]}]},"
+                + "{\"id\":3,\"name\":\"Iris\",\"summary\":\"OptiFine replacement\",\"categories\":[{\"slug\":\"optifine\"}],\"latestFiles\":[{\"fileName\":\"iris.jar\",\"gameVersions\":[\"1.20.1\",\"Fabric\"]}]}"
                 + "]}";
             fake.Texts["https://api.curseforge.com/v1/mods/1/files?pageSize=50"] =
                 "{\"data\":["
-                + "{\"id\":10,\"fileName\":\"capes-optifine.jar\",\"gameVersions\":[\"1.20.1\",\"OptiFine\"]},"
-                + "{\"id\":11,\"fileName\":\"capes-fabric.jar\",\"gameVersions\":[\"1.20.1\",\"Fabric\"]}"
+                + "{\"id\":10,\"fileName\":\"capes.jar\",\"gameVersions\":[\"1.20.1\",\"OptiFine\"]},"
+                + "{\"id\":11,\"fileName\":\"optifine-forge.jar\",\"gameVersions\":[\"1.20.1\",\"Forge\"]}"
                 + "]}";
             var provider = new CurseForgeProvider(fake, "key-1");
 
@@ -278,7 +279,30 @@ namespace MoonLauncher.Tests.Content
 
             List<ProjectFileEntry> files = await provider.ListFilesAsync("1", string.Empty, MoonLauncher.Core.Game.VersionLoader.OptiFine, CancellationToken.None);
             Assert.Single(files);
-            Assert.Equal("capes-optifine.jar", files[0].FileName);
+            Assert.Equal("capes.jar", files[0].FileName);
+            Assert.Equal(new[] { "OptiFine" }, files[0].Loaders);
+        }
+
+        [Fact]
+        public async Task OptiFineFilteredPageKeepsRawPagination()
+        {
+            var fake = new FakeHttpClient();
+            var mods = new List<string>();
+            for (int i = 0; i < 50; i++)
+            {
+                string loader = i == 0 ? "OptiFine" : "Forge";
+                mods.Add("{\"id\":" + (i + 1) + ",\"name\":\"Mod " + i + "\",\"latestFiles\":[{\"fileName\":\"mod.jar\",\"gameVersions\":[\"" + loader + "\"]}]}");
+            }
+
+            fake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&sortField=1&sortOrder=desc&index=0&pageSize=50"] =
+                "{\"data\":[" + string.Join(",", mods) + "],\"pagination\":{\"index\":0,\"resultCount\":50,\"totalCount\":51}}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            ContentSearchPage page = await provider.SearchPageAsync(null, null, ContentProjectType.Mod,
+                MoonLauncher.Core.Game.VersionLoader.OptiFine, null, 0, CancellationToken.None);
+
+            Assert.Single(page.Hits);
+            Assert.True(page.HasMore);
         }
 
         private sealed class HeaderCaptureHttpClient : IHttpClient
@@ -313,6 +337,7 @@ namespace MoonLauncher.Tests.Content
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers) { return _inner.PostJsonAsync(url, body, headers); }
             public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.PostJsonAsync(url, body, headers, cancellationToken); }
             public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers) { return _inner.PostFormAsync(url, form, headers); }
+            public Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken) { return _inner.PostFormAsync(url, form, headers, cancellationToken); }
             public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken) { return _inner.OpenRangeStreamAsync(url, from, to, cancellationToken); }
         }
     }

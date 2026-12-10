@@ -112,6 +112,7 @@ namespace MoonLauncher.ViewModels.Content
                 case "neoforge": return VersionLoader.NeoForge;
                 case "fabric": return VersionLoader.Fabric;
                 case "quilt": return VersionLoader.Quilt;
+                case "optifine": return VersionLoader.OptiFine;
                 default: return VersionLoader.Vanilla;
             }
         }

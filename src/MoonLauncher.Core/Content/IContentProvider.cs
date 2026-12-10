@@ -14,6 +14,18 @@ namespace MoonLauncher.Core.Content
         public const string Newest = "newest";
     }
 
+    public sealed class ContentSearchPage
+    {
+        public List<SearchHit> Hits { get; set; }
+
+        public bool HasMore { get; set; }
+
+        public ContentSearchPage()
+        {
+            Hits = new List<SearchHit>();
+        }
+    }
+
     public interface IContentProvider
     {
         ContentSource Source { get; }
@@ -24,6 +36,8 @@ namespace MoonLauncher.Core.Content
 
         // sort 取 ContentSortOrder 的值；null 或未知值按相关度处理
         Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken);
+
+        Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken);
 
         Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken);
 

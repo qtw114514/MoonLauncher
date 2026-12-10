@@ -79,6 +79,12 @@ namespace MoonLauncher.Core.Content
 
         public async Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
         {
+            ContentSearchPage page = await SearchPageAsync(query, mcVersion, type, loader, sort, offset, cancellationToken).ConfigureAwait(false);
+            return page.Hits;
+        }
+
+        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        {
             cancellationToken.ThrowIfCancellationRequested();
 
             string path = "/mods/search?gameId=" + GameId
@@ -103,6 +109,7 @@ namespace MoonLauncher.Core.Content
             JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
             var hits = new List<SearchHit>();
             JNode list = json == null ? null : json["data"];
+            int resultCount = list != null && list.Type == JNodeType.Array ? list.Count : 0;
             if (list != null && list.Type == JNodeType.Array)
             {
                 for (int i = 0; i < list.Count; i++)
@@ -117,7 +124,17 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            return hits;
+            var page = new ContentSearchPage { Hits = hits, HasMore = resultCount >= SearchPageSize };
+            JNode pagination = json == null ? null : json["pagination"];
+            if (pagination != null && pagination.Type == JNodeType.Object)
+            {
+                int pageIndex = JsonFields.Int(pagination, "index", Math.Max(0, offset));
+                int rawResultCount = JsonFields.Int(pagination, "resultCount", resultCount);
+                int totalCount = JsonFields.Int(pagination, "totalCount", pageIndex + rawResultCount);
+                page.HasMore = rawResultCount > 0 && pageIndex + rawResultCount < totalCount;
+            }
+
+            return page;
         }
 
         public async Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken)
@@ -236,52 +253,36 @@ namespace MoonLauncher.Core.Content
                 return false;
             }
 
-            string name = JsonFields.String(mod, "name") ?? string.Empty;
-            string summary = JsonFields.String(mod, "summary") ?? string.Empty;
-            if (name.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0
-                || summary.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+            return HasOptiFineTag(mod["latestFiles"]) || HasOptiFineTag(mod["latestFilesIndexes"]);
+        }
+
+        private static bool HasOptiFineTag(JNode files)
+        {
+            if (files == null || files.Type != JNodeType.Array)
             {
-                return true;
+                return false;
             }
 
-            JNode categories = mod["categories"];
-            if (categories != null && categories.Type == JNodeType.Array)
+            for (int i = 0; i < files.Count; i++)
             {
-                for (int i = 0; i < categories.Count; i++)
+                JNode file = files.Get(i);
+                if (string.Equals(JsonFields.String(file, "gameVersion"), "optifine", StringComparison.OrdinalIgnoreCase))
                 {
-                    string slug = JsonFields.String(categories.Get(i), "slug") ?? string.Empty;
-                    string catName = JsonFields.String(categories.Get(i), "name") ?? string.Empty;
-                    if (slug.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0
-                        || catName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return true;
-                    }
+                    return true;
                 }
-            }
 
-            JNode files = mod["latestFiles"];
-            if (files != null && files.Type == JNodeType.Array)
-            {
-                for (int i = 0; i < files.Count; i++)
+                JNode versions = file == null ? null : file["gameVersions"];
+                if (versions == null || versions.Type != JNodeType.Array)
                 {
-                    JNode file = files.Get(i);
-                    string fileName = JsonFields.String(file, "fileName") ?? string.Empty;
-                    if (fileName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
+                    continue;
+                }
+
+                for (int j = 0; j < versions.Count; j++)
+                {
+                    JNode version = versions.Get(j);
+                    if (version != null && string.Equals(version.AsString(), "optifine", StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
-                    }
-
-                    JNode gvs = file == null ? null : file["gameVersions"];
-                    if (gvs != null && gvs.Type == JNodeType.Array)
-                    {
-                        for (int j = 0; j < gvs.Count; j++)
-                        {
-                            string gv = gvs.Get(j) == null ? null : gvs.Get(j).AsString();
-                            if (gv != null && gv.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
-                            {
-                                return true;
-                            }
-                        }
                     }
                 }
             }
@@ -304,16 +305,7 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            for (int i = 0; i < entry.GameVersions.Count; i++)
-            {
-                if (entry.GameVersions[i] != null && entry.GameVersions[i].IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return (entry.FileName != null && entry.FileName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0)
-                || (entry.DisplayName != null && entry.DisplayName.IndexOf("optifine", StringComparison.OrdinalIgnoreCase) >= 0);
+            return false;
         }
 
         public async Task<Dictionary<string, ProjectFileEntry>> GetFilesByIdsAsync(IEnumerable<string> fileIds, CancellationToken cancellationToken)
@@ -714,7 +706,8 @@ namespace MoonLauncher.Core.Content
             return string.Equals(value, "forge", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(value, "neoforge", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(value, "fabric", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(value, "quilt", StringComparison.OrdinalIgnoreCase);
+                || string.Equals(value, "quilt", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "optifine", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsMcVersion(string value)
