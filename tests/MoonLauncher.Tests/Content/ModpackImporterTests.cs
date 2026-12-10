@@ -617,6 +617,131 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task ExternalForgeArgumentTakesPriorityOverMavenVersion()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "external-forge",
+                ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.forgeVersion\",\"47.2.0\"]},\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.20.1-47.1.0\"}]");
+            string packPath = Path.Combine(_dir, "external-forge.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"forge\":\"47.2.0\"},\"files\":[]}");
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "external-forge", null, CancellationToken.None);
+
+            Assert.Equal(VersionLoader.Forge, result.Loader);
+            Assert.Equal("47.2.0", result.LoaderVersion);
+        }
+
+        [Fact]
+        public async Task NeoForgeProductArgumentTakesPriorityOverLegacyArgumentAndMavenVersion()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "external-neoforge",
+                ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.forgeVersion\",\"47.1.0\",\"--fml.neoForgeVersion\",\"20.2.88\"]},\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "external-neoforge.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"20.2.88\"},\"files\":[]}");
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "external-neoforge", null, CancellationToken.None);
+
+            Assert.Equal("20.2.88", result.LoaderVersion);
+        }
+
+        [Fact]
+        public async Task LegacyNeoForgeUsesForgeArgumentBeforeFancymodloaderVersion()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                repo,
+                "legacy-neoforge",
+                ",\"inheritsFrom\":\"1.20.1\",\"arguments\":{\"game\":[\"--fml.forgeVersion\",\"47.1.106\"]},\"libraries\":[{\"name\":\"net.neoforged.fancymodloader:loader:4.0.45\"}]");
+            string packPath = Path.Combine(_dir, "legacy-neoforge-argument.mrpack");
+            WritePack(
+                packPath,
+                "modrinth.index.json",
+                "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\",\"neoforge\":\"47.1.106\"},\"files\":[]}");
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "legacy-neoforge", null, CancellationToken.None);
+
+            Assert.Equal("47.1.106", result.LoaderVersion);
+        }
+
+        [Fact]
+        public async Task UpdateRemovesDisabledManagedFileAndKeepsUserFiles()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string firstPack = Path.Combine(_dir, "disabled-v1.mrpack");
+            WritePack(firstPack, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/a.jar", "old"));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+            await importer.ImportAsync(firstPack, "1.20.1", null, CancellationToken.None);
+            string managed = Path.Combine(gameDir, "mods", "a.jar");
+            string disabled = managed + ".disabled";
+            File.Move(managed, disabled);
+            string userFile = Path.Combine(gameDir, "mods", "user.jar");
+            File.WriteAllText(userFile, "user");
+            string secondPack = Path.Combine(_dir, "disabled-v2.mrpack");
+            WritePack(secondPack, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/b.jar", "new"));
+
+            await importer.ImportAsync(secondPack, "1.20.1", null, CancellationToken.None);
+
+            Assert.False(File.Exists(disabled));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(gameDir, "mods", "b.jar")));
+            Assert.Equal("user", File.ReadAllText(userFile));
+        }
+
+        [Fact]
+        public async Task ManifestWriteFailureRestoresFilesDisabledFileAndPreviousManifest()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string firstPack = Path.Combine(_dir, "rollback-v1.mrpack");
+            WritePack(firstPack, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/a.jar", "old"));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+            await importer.ImportAsync(firstPack, "1.20.1", null, CancellationToken.None);
+            string managed = Path.Combine(gameDir, "mods", "a.jar");
+            string disabled = managed + ".disabled";
+            File.Move(managed, disabled);
+            string userFile = Path.Combine(gameDir, "mods", "user.jar");
+            File.WriteAllText(userFile, "user");
+            string manifest = Path.Combine(repo.VersionDir("1.20.1"), ".moonlauncher-modpack-files.json");
+            string previousManifest = File.ReadAllText(manifest);
+            string secondPack = Path.Combine(_dir, "rollback-v2.mrpack");
+            WritePack(secondPack, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/mods/b.jar", "new"));
+            Directory.CreateDirectory(manifest + ".tmp");
+
+            await Assert.ThrowsAnyAsync<Exception>(() => importer.ImportAsync(secondPack, "1.20.1", null, CancellationToken.None));
+
+            Assert.Equal(previousManifest, File.ReadAllText(manifest));
+            Assert.Equal("old", File.ReadAllText(disabled));
+            Assert.False(File.Exists(Path.Combine(gameDir, "mods", "b.jar")));
+            Assert.Equal("user", File.ReadAllText(userFile));
+        }
+
+        [Fact]
         public async Task ReimportingPackRemovesObsoleteModsAndConfigs()
         {
             string gameDir = NewGameDir();

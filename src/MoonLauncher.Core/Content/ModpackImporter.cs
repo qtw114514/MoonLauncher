@@ -173,8 +173,7 @@ namespace MoonLauncher.Core.Content
 
                 int overridden = ExtractOverrides(packPath, parsed, target, stagingDir, cancellationToken);
                 List<string> previousManaged = ReadManagedFiles(targetVersionId);
-                List<string> newManaged = CommitStagedFiles(stagingDir, previousManaged);
-                WriteManagedFiles(targetVersionId, newManaged);
+                CommitStagedFiles(stagingDir, previousManaged, targetVersionId);
                 WriteRecord(targetVersionId, info);
                 TryWriteInstanceIcon(packPath, targetVersionId);
 
@@ -303,7 +302,58 @@ namespace MoonLauncher.Core.Content
                     : JNode.Parse(File.ReadAllText(parentPath));
             }
 
-            return null;
+            if (loader == VersionLoader.NeoForge)
+            {
+                const string marker = "-neoforge-";
+                int at = target.Id == null ? -1 : target.Id.IndexOf(marker, StringComparison.Ordinal);
+                if (at >= 0 && at + marker.Length < target.Id.Length)
+                {
+                    return target.Id.Substring(at + marker.Length);
+                }
+            }
+
+            return StripMcPrefix(libraryVersion, target.McVersion);
+        }
+
+        private static string GetLoaderArgumentVersion(JNode json, VersionLoader loader)
+        {
+            string primary = loader == VersionLoader.NeoForge
+                ? "--fml.neoForgeVersion"
+                : loader == VersionLoader.Forge ? "--fml.forgeVersion" : null;
+            if (primary == null)
+            {
+                return null;
+            }
+
+            string secondary = loader == VersionLoader.NeoForge ? "--fml.forgeVersion" : null;
+            string secondaryValue = null;
+            JNode game = JsonFields.Nav(JsonFields.Nav(json, "arguments"), "game");
+            if (game == null || game.Type != JNodeType.Array)
+            {
+                return null;
+            }
+
+            for (int i = 0; i + 1 < game.Count; i++)
+            {
+                JNode argument = game.Get(i);
+                JNode value = game.Get(i + 1);
+                if (argument == null || argument.Type != JNodeType.String || value == null || value.Type != JNodeType.String)
+                {
+                    continue;
+                }
+
+                if (string.Equals(argument.AsString(), primary, StringComparison.OrdinalIgnoreCase))
+                {
+                    return value.AsString();
+                }
+
+                if (secondaryValue == null && string.Equals(argument.AsString(), secondary, StringComparison.OrdinalIgnoreCase))
+                {
+                    secondaryValue = value.AsString();
+                }
+            }
+
+            return secondaryValue;
         }
 
         private static bool IsLoaderLibrary(MavenName maven, VersionLoader loader)
@@ -646,7 +696,7 @@ namespace MoonLauncher.Core.Content
             return Path.Combine(stagingDir, fullFinalPath.Substring(gameRoot.Length));
         }
 
-        private List<string> CommitStagedFiles(string stagingDir, List<string> previousManaged)
+        private void CommitStagedFiles(string stagingDir, List<string> previousManaged, string targetVersionId)
         {
             string stagingRoot = Path.GetFullPath(stagingDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
@@ -685,34 +735,54 @@ namespace MoonLauncher.Core.Content
                     for (int i = 0; i < previousManaged.Count; i++)
                     {
                         string oldRel = NormalizePath(previousManaged[i]);
-                        if (newRelativeSet.Contains(oldRel) || !IsSafeRelative(oldRel))
+                        if (!IsSafeRelative(oldRel))
                         {
                             continue;
                         }
 
-                        string oldFull = Path.GetFullPath(Path.Combine(_repo.GameDir, oldRel.Replace('/', Path.DirectorySeparatorChar)));
-                        if (!oldFull.StartsWith(gameRoot, Platform.PlatformInfo.PathComparison) || !File.Exists(oldFull))
+                        for (int variant = 0; variant < 2; variant++)
                         {
-                            continue;
-                        }
+                            string candidateRel = variant == 0 ? oldRel : oldRel + ".disabled";
+                            if (newRelativeSet.Contains(candidateRel))
+                            {
+                                continue;
+                            }
 
-                        string backupPath = Path.Combine(backupDir, "removed", oldRel.Replace('/', Path.DirectorySeparatorChar));
-                        Directory.CreateDirectory(Path.GetDirectoryName(backupPath));
-                        File.Copy(oldFull, backupPath, true);
-                        var commit = new PackCommit
-                        {
-                            FinalPath = oldFull,
-                            BackupPath = backupPath,
-                            HadOriginal = true,
-                            Installed = false,
-                        };
-                        commits.Add(commit);
-                        File.Delete(oldFull);
+                            string oldFull = Path.GetFullPath(Path.Combine(_repo.GameDir, candidateRel.Replace('/', Path.DirectorySeparatorChar)));
+                            if (!oldFull.StartsWith(gameRoot, Platform.PlatformInfo.PathComparison) || !File.Exists(oldFull))
+                            {
+                                continue;
+                            }
+
+                            string backupPath = Path.Combine(backupDir, "removed", candidateRel.Replace('/', Path.DirectorySeparatorChar));
+                            Directory.CreateDirectory(Path.GetDirectoryName(backupPath));
+                            File.Copy(oldFull, backupPath, true);
+                            var commit = new PackCommit
+                            {
+                                FinalPath = oldFull,
+                                BackupPath = backupPath,
+                                HadOriginal = true,
+                                Installed = false,
+                            };
+                            commits.Add(commit);
+                            File.Delete(oldFull);
+                        }
                     }
                 }
 
                 newRelativeList.Sort(StringComparer.OrdinalIgnoreCase);
-                return newRelativeList;
+                string managedPath = ManagedFilesPath(targetVersionId);
+                var managedCommit = new PackCommit { FinalPath = managedPath, Installed = true };
+                if (File.Exists(managedPath))
+                {
+                    managedCommit.HadOriginal = true;
+                    managedCommit.BackupPath = Path.Combine(backupDir, "managed", "files.json");
+                    Directory.CreateDirectory(Path.GetDirectoryName(managedCommit.BackupPath));
+                    File.Copy(managedPath, managedCommit.BackupPath, true);
+                }
+
+                commits.Add(managedCommit);
+                WriteManagedFiles(targetVersionId, newRelativeList);
             }
             catch
             {
@@ -761,32 +831,25 @@ namespace MoonLauncher.Core.Content
 
         private void WriteManagedFiles(string versionId, List<string> managed)
         {
-            try
+            string path = ManagedFilesPath(versionId);
+            string temp = path + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var root = JNode.CreateObject();
+            var array = JNode.CreateArray();
+            for (int i = 0; i < managed.Count; i++)
             {
-                string path = ManagedFilesPath(versionId);
-                string temp = path + ".tmp";
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var root = JNode.CreateObject();
-                var array = JNode.CreateArray();
-                for (int i = 0; i < managed.Count; i++)
-                {
-                    array.Add(JNode.CreateString(managed[i]));
-                }
-
-                root["files"] = array;
-                File.WriteAllText(temp, root.Serialize());
-                if (File.Exists(path))
-                {
-                    File.Replace(temp, path, null);
-                }
-                else
-                {
-                    File.Move(temp, path);
-                }
+                array.Add(JNode.CreateString(managed[i]));
             }
-            catch (Exception ex)
+
+            root["files"] = array;
+            File.WriteAllText(temp, root.Serialize());
+            if (File.Exists(path))
             {
-                Log.Warn("write modpack managed files failed: " + ex.Message);
+                File.Replace(temp, path, null);
+            }
+            else
+            {
+                File.Move(temp, path);
             }
         }
 
