@@ -20,7 +20,7 @@
     <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="StackPanel.brand-group.mac">
-    <Setter Property="Margin" Value="68,0,0,0" />
+    <Setter Property="Margin" Value="72,0,0,0" />
   </Style>
 
   <Style Selector="Path.brand-mark">

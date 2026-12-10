@@ -38,14 +38,15 @@ namespace MoonLauncher.Avalonia
             AvaloniaXamlLoader.Load(this);
         }
 
-        // macOS 保留原生红绿灯与窗口能力，Windows/Linux 用自绘标题栏三键
+        // macOS 启用原生厚标题栏使红绿灯垂直居中于 52px 顶栏，Windows/Linux 用自绘三键
         private void ConfigurePlatformWindowChrome()
         {
             if (OperatingSystem.IsMacOS())
             {
                 SystemDecorations = SystemDecorations.Full;
                 ExtendClientAreaToDecorationsHint = true;
-                ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.PreferSystemChrome;
+                ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.PreferSystemChrome
+                    | ExtendClientAreaChromeHints.OSXThickTitleBar;
                 ExtendClientAreaTitleBarHeightHint = ThemeTokens.SizeTopBar;
             }
             else
