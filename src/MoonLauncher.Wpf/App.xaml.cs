@@ -203,6 +203,13 @@ namespace MoonLauncher.Wpf
 
             var window = new MainWindow();
             window.DataContext = mainViewModel;
+            EventHandler contentRendered = null;
+            contentRendered = (sender, args) =>
+            {
+                window.ContentRendered -= contentRendered;
+                UpdateCleanup.ConfirmStartup();
+            };
+            window.ContentRendered += contentRendered;
             window.Show();
 
             Exit += (sender, args) => settings.SaveNow();
