@@ -120,7 +120,7 @@ namespace MoonLauncher.Core.Game
             JNode assetIndex = await InstallAssetIndex(repo, info.Json, progress, options, cancellationToken).ConfigureAwait(false);
             if (assetIndex != null)
             {
-                await InstallAssets(repo, assetIndex, progress, options, cancellationToken).ConfigureAwait(false);
+                await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
             }
 
             string versionDir = repo.VersionDir(info.Id);
@@ -185,7 +185,7 @@ namespace MoonLauncher.Core.Game
                 JNode assetIndex = await InstallAssetIndex(repo, json, progress, options, cancellationToken).ConfigureAwait(false);
 
                 Report(progress, L.Game.StageAssets, AssetIndexEnd, 0, 0);
-                await InstallAssets(repo, assetIndex, progress, options, cancellationToken).ConfigureAwait(false);
+                await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
 
                 if (File.Exists(jsonPath))
                 {
@@ -371,7 +371,7 @@ namespace MoonLauncher.Core.Game
             return JNode.Parse(File.ReadAllText(path));
         }
 
-        private async Task InstallAssets(GameRepo repo, JNode assetIndex, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
+        private async Task InstallAssets(GameRepo repo, JNode assetIndex, VersionInfo info, IProgress<InstallProgress> progress, DownloadOptions options, CancellationToken cancellationToken)
         {
             JNode objects = JsonFields.Nav(assetIndex, "objects");
             if (objects == null || objects.Type != JNodeType.Object || objects.Count == 0)
@@ -401,6 +401,66 @@ namespace MoonLauncher.Core.Game
             }
 
             await DownloadFiles(files, progress, L.Game.StageAssets, AssetIndexEnd, 1, options, cancellationToken).ConfigureAwait(false);
+            if (string.Equals(info.AssetsId, "legacy", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(info.AssetsId, "pre-1.6", StringComparison.OrdinalIgnoreCase))
+            {
+                MaterializeLegacyAssets(repo, objects, cancellationToken);
+            }
+        }
+
+        private static void MaterializeLegacyAssets(GameRepo repo, JNode objects, CancellationToken cancellationToken)
+        {
+            string root = Path.GetFullPath(Path.Combine(repo.AssetsDir, "virtual", "legacy"));
+            string prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (var pair in objects.Properties())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string hash = JsonFields.String(pair.Value, "hash");
+                if (string.IsNullOrEmpty(hash) || hash.Length < 2)
+                {
+                    continue;
+                }
+
+                string relative = pair.Key.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                string target = Path.GetFullPath(Path.Combine(root, relative));
+                if (!target.StartsWith(prefix, Platform.PlatformInfo.PathComparison))
+                {
+                    throw new InvalidDataException(L.Game.VersionManifestInvalid);
+                }
+
+                long size = JsonFields.Long(pair.Value, "size", -1);
+                if (FileHash.Matches(target, hash, size))
+                {
+                    continue;
+                }
+
+                string source = Path.Combine(repo.AssetsDir, "objects", hash.Substring(0, 2), hash);
+                string temp = target + ".mltmp";
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                try
+                {
+                    TryDelete(temp);
+                    File.Copy(source, temp, true);
+                    if (!FileHash.Matches(temp, hash, size))
+                    {
+                        throw new IOException(L.Game.ChecksumMismatch);
+                    }
+
+                    if (File.Exists(target))
+                    {
+                        File.Replace(temp, target, null);
+                    }
+                    else
+                    {
+                        File.Move(temp, target);
+                    }
+                }
+                catch
+                {
+                    TryDelete(temp);
+                    throw;
+                }
+            }
         }
 
         private async Task<string> GetStringFirstWorking(IList<string> urls, string expectedSha1, CancellationToken cancellationToken)

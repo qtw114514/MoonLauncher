@@ -325,6 +325,33 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task LegacyAssetsAreMaterializedAndRestoredByRepair()
+        {
+            UseLegacyAssets("{\"minecraft/sounds/a.ogg\":{\"hash\":\"" + _assetHash + "\",\"size\":10}}");
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await installer.InstallAsync(VersionId, null, CancellationToken.None);
+            string virtualAsset = Path.Combine(_gameDir, "assets", "virtual", "legacy", "minecraft", "sounds", "a.ogg");
+            Assert.Equal("asset-data", File.ReadAllText(virtualAsset));
+
+            File.Delete(virtualAsset);
+            await installer.EnsureVersionFilesAsync(
+                VersionInfo.Load(Path.Combine(_gameDir, "versions"), VersionId), null, CancellationToken.None);
+
+            Assert.Equal("asset-data", File.ReadAllText(virtualAsset));
+        }
+
+        [Fact]
+        public async Task LegacyAssetNameCannotEscapeVirtualDirectory()
+        {
+            UseLegacyAssets("{\"../escape.txt\":{\"hash\":\"" + _assetHash + "\",\"size\":10}}");
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => installer.InstallAsync(VersionId, null, CancellationToken.None));
+
+            Assert.False(File.Exists(Path.Combine(_gameDir, "assets", "virtual", "escape.txt")));
+        }
+
+        [Fact]
         public async Task CustomVersionIdCreatesVersionDirectoryWithMatchingId()
         {
             var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
@@ -351,6 +378,32 @@ namespace MoonLauncher.Tests.Game
             File.Delete(libPath);
             await service.RepairVersionAsync(VersionId, null, CancellationToken.None);
             Assert.Equal("library-jar", File.ReadAllText(libPath));
+        }
+
+        [Fact]
+        public async Task DeleteBaseVersionIsRejectedWhenDerivedVersionIsRunning()
+        {
+            string versionsDir = Path.Combine(_gameDir, "versions");
+            string baseDir = Path.Combine(versionsDir, "base");
+            string parentDir = Path.Combine(versionsDir, "parent");
+            string childDir = Path.Combine(versionsDir, "child");
+            Directory.CreateDirectory(baseDir);
+            Directory.CreateDirectory(parentDir);
+            Directory.CreateDirectory(childDir);
+            File.WriteAllText(Path.Combine(baseDir, "base.json"), "{\"id\":\"base\",\"inheritsFrom\":\"parent\"}");
+            File.WriteAllText(Path.Combine(parentDir, "parent.json"), "{\"id\":\"parent\",\"inheritsFrom\":\"base\"}");
+            File.WriteAllText(Path.Combine(childDir, "child.json"), "{\"id\":\"child\",\"inheritsFrom\":\"parent\"}");
+            File.WriteAllText(Path.Combine(baseDir, "base.jar"), "base");
+            File.WriteAllText(Path.Combine(parentDir, "parent.jar"), "parent");
+            var service = new InstallService(_http, _downloader, _fileDownloader, _gameDir, null, null)
+            {
+                IsVersionRunning = id => id == "child",
+            };
+
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteVersionAsync("base"));
+
+            Assert.Equal(L.Launch.InstanceRunning, error.Message);
+            Assert.True(Directory.Exists(baseDir));
         }
 
         [Fact]
@@ -439,6 +492,25 @@ namespace MoonLauncher.Tests.Game
             gate.Set();
             await install;
             Assert.True(File.Exists(Path.Combine(_gameDir, "versions", VersionId, VersionId + ".jar")));
+        }
+
+        private void UseLegacyAssets(string objectsJson)
+        {
+            byte[] indexBytes = Encoding.UTF8.GetBytes("{\"objects\":" + objectsJson + "}");
+            var version = MoonLauncher.Core.Json.JNode.Parse(_versionJson);
+            MoonLauncher.Core.Json.JNode assetIndex = version["assetIndex"];
+            assetIndex["id"] = MoonLauncher.Core.Json.JNode.CreateString("legacy");
+            assetIndex["sha1"] = MoonLauncher.Core.Json.JNode.CreateString(FileHash.Sha1Hex(indexBytes));
+            assetIndex["size"] = MoonLauncher.Core.Json.JNode.CreateNumber(indexBytes.Length);
+            string legacyVersionJson = version.Serialize();
+            string manifest = "{\"versions\":[{\"id\":\"" + VersionId + "\",\"type\":\"release\",\"url\":\""
+                + VersionJsonOfficial + "\",\"sha1\":\"" + FileHash.Sha1Hex(Encoding.UTF8.GetBytes(legacyVersionJson)) + "\"}]}";
+            _http.Texts[VersionJsonOfficial] = legacyVersionJson;
+            _http.Texts["https://bmclapi2.bangbang93.com/v1/packages/aaaa/1.20.1.json"] = legacyVersionJson;
+            Seed("https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json", Encoding.UTF8.GetBytes(manifest));
+            Seed("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", Encoding.UTF8.GetBytes(manifest));
+            Seed(IndexOfficial, indexBytes);
+            Seed(Mirror(IndexOfficial), indexBytes);
         }
 
         private void Seed(string url, byte[] bytes)

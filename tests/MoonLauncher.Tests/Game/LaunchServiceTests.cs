@@ -46,10 +46,7 @@ namespace MoonLauncher.Tests.Game
                 get { return "12345678-1234-1234-1234-1234567890ab"; }
             }
 
-            public string AccessToken
-            {
-                get { return "secret-token"; }
-            }
+            public string AccessToken { get; set; } = "secret-token";
 
             public string UserType
             {
@@ -378,6 +375,21 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void LaunchUsesInjectedSettingsBeforeDelayedSave()
+        {
+            string json = "{\"id\":\"isolated\",\"mainClass\":\"M\",\"minecraftArguments\":\"--gameDir ${game_directory}\",\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson("isolated", JNode.Parse(json));
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "settings.json"));
+            settings.Set("launch.isolation", "all");
+            var service = new LaunchService(_gameDir, settings);
+
+            List<string> args = service.BuildArguments(info, new OfflineGameSession("Player"), new LaunchOptions());
+
+            Assert.Equal(Path.Combine(_gameDir, "versions", "isolated"), args[args.IndexOf("--gameDir") + 1]);
+            Assert.False(File.Exists(Path.Combine(_gameDir, "settings.json")));
+        }
+
+        [Fact]
         public void BuildStartInfoProducesCompleteCommandLineSnapshot()
         {
             string json = "{"
@@ -468,8 +480,23 @@ namespace MoonLauncher.Tests.Game
 
             Assert.DoesNotContain("${auth_session}", args);
             Assert.DoesNotContain("${game_assets}", args);
-            Assert.Contains("secret-token", args);
+            Assert.Contains("token:secret-token:12345678-1234-1234-1234-1234567890ab", args);
+            Assert.DoesNotContain("secret-token", args);
             Assert.Contains(Path.Combine(_gameDir, "assets", "virtual", "legacy"), args);
+        }
+
+        [Fact]
+        public void EmptyLegacyAuthSessionStaysEmpty()
+        {
+            VersionInfo info = VersionInfo.FromJson("1.5.2", JNode.Parse(
+                "{\"id\":\"1.5.2\",\"assets\":\"legacy\",\"mainClass\":\"Main\",\"minecraftArguments\":\"--session ${auth_session}\",\"libraries\":[]}"));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new FakeSession { AccessToken = null }, new LaunchOptions());
+
+            int sessionIndex = args.IndexOf("--session");
+            Assert.True(sessionIndex >= 0);
+            Assert.Equal(string.Empty, args[sessionIndex + 1]);
         }
 
         private static string Quote(string arg)

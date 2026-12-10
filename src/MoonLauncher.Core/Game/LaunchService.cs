@@ -466,6 +466,9 @@ namespace MoonLauncher.Core.Game
 
             string launcherName = string.IsNullOrEmpty(options.LauncherName) ? "MoonLauncher" : options.LauncherName;
             string legacyAssetsDir = ResolveLegacyAssetsDir(repo, info);
+            string authSession = string.IsNullOrEmpty(session.AccessToken)
+                ? string.Empty
+                : "token:" + session.AccessToken + ":" + session.Uuid;
             return new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "auth_player_name", session.PlayerName },
@@ -476,7 +479,7 @@ namespace MoonLauncher.Core.Game
                 { "assets_index_name", info.AssetsId },
                 { "auth_uuid", session.Uuid },
                 { "auth_access_token", session.AccessToken },
-                { "auth_session", session.AccessToken ?? string.Empty },
+                { "auth_session", authSession },
                 { "auth_xuid", session.Xuid ?? string.Empty },
                 { "clientid", "moonlauncher" },
                 { "user_type", session.UserType },
