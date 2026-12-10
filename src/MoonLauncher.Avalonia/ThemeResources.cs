@@ -12,6 +12,12 @@ namespace MoonLauncher.Avalonia
         public static ResourceDictionary Create()
         {
             var r = new ResourceDictionary();
+            Apply(r, true);
+            return r;
+        }
+
+        public static void Apply(IResourceDictionary r, bool includeStatic)
+        {
             bool isDark = ThemeTokens.CurrentTheme == ThemeTokens.ThemeDarkValue;
 
             AddBrush(r, "Brush.Transparent", ThemeTokens.ColorTransparent);
@@ -292,18 +298,22 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.PlaceholderText", ThemeTokens.ColorTextTertiary);
             AddBrush(r, "Brush.PlaceholderTag", ThemeTokens.ColorTextTertiary);
 
-            AddMultiplayerResources(r);
+            AddMultiplayerResources(r, includeStatic);
 
-            r["TextControlBorderBrushFocused"] = new SolidColorBrush(Colors.Transparent);
-            r["TextControlBorderBrushPointerOver"] = new SolidColorBrush(Colors.Transparent);
-            r["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-            r["TextControlBackground"] = new SolidColorBrush(Colors.Transparent);
-            r["TextControlBackgroundPointerOver"] = new SolidColorBrush(Colors.Transparent);
-            r["TextControlBackgroundFocused"] = new SolidColorBrush(Colors.Transparent);
-            r["SliderTrackFill"] = new SolidColorBrush(Colors.Transparent);
-            r["SliderTrackFillPointerOver"] = new SolidColorBrush(Colors.Transparent);
-            r["SliderTrackValueFill"] = new SolidColorBrush(Colors.Transparent);
-            r["SliderTrackValueFillPointerOver"] = new SolidColorBrush(Colors.Transparent);
+            if (includeStatic)
+            {
+                r["TextControlBorderBrushFocused"] = new SolidColorBrush(Colors.Transparent);
+                r["TextControlBorderBrushPointerOver"] = new SolidColorBrush(Colors.Transparent);
+                r["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+                r["TextControlBackground"] = new SolidColorBrush(Colors.Transparent);
+                r["TextControlBackgroundPointerOver"] = new SolidColorBrush(Colors.Transparent);
+                r["TextControlBackgroundFocused"] = new SolidColorBrush(Colors.Transparent);
+                r["SliderTrackFill"] = new SolidColorBrush(Colors.Transparent);
+                r["SliderTrackFillPointerOver"] = new SolidColorBrush(Colors.Transparent);
+                r["SliderTrackValueFill"] = new SolidColorBrush(Colors.Transparent);
+                r["SliderTrackValueFillPointerOver"] = new SolidColorBrush(Colors.Transparent);
+            }
+
             AddBrush(r, "ComboBoxDropDownBackground", ThemeTokens.ColorDialog);
             AddBrush(r, "ComboBoxDropDownBorderBrush", ThemeTokens.ColorLineStrong);
             AddBrush(r, "ComboBoxItemBackground", ThemeTokens.ColorTransparent);
@@ -326,7 +336,6 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "MenuFlyoutItemForegroundDisabled", ThemeTokens.ColorTextDisabled);
             AddBrush(r, "MenuFlyoutSubItemChevron", ThemeTokens.ColorTextSecondary);
 
-            BoxShadows none = Shadows(Child(0, 0, 0, 0, ThemeTokens.ColorTransparent, false));
             BoxShadows popupShadow = isDark
                 ? Shadows(Child(0, 10, 28, 0, "#7A000000", false), Child(0, 2, 6, 0, "#40000000", false))
                 : Shadows(Child(0, 8, 24, 0, "#1F0F172A", false), Child(0, 2, 6, 0, "#120F172A", false));
@@ -339,19 +348,27 @@ namespace MoonLauncher.Avalonia
             BoxShadows focusRing = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorFocusHalo, false));
             BoxShadows focusInset = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorFocusHalo, true));
 
-            r["Shadow.None"] = none;
-            r["Shadow.Popup"] = popupShadow;
-            r["Shadow.Dialog"] = dialogShadow;
-            r["Shadow.Drawer"] = drawerShadow;
-            r["Shadow.Focus"] = focusRing;
-            r["Shadow.FocusOuter"] = focusRing;
-            r["Shadow.FocusStrong"] = focusRing;
-            r["Shadow.FocusInset"] = focusInset;
-            r["Shadow.FieldFocus"] = focusRing;
-            r["Shadow.SearchFocus"] = focusRing;
-            r["Shadow.VersionFocus"] = focusRing;
-            r["Shadow.DockFocus"] = focusRing;
+            SetIfChanged(r, "Shadow.Popup", popupShadow);
+            SetIfChanged(r, "Shadow.Dialog", dialogShadow);
+            SetIfChanged(r, "Shadow.Drawer", drawerShadow);
+            SetIfChanged(r, "Shadow.Focus", focusRing);
+            SetIfChanged(r, "Shadow.FocusOuter", focusRing);
+            SetIfChanged(r, "Shadow.FocusStrong", focusRing);
+            SetIfChanged(r, "Shadow.FocusInset", focusInset);
+            SetIfChanged(r, "Shadow.FieldFocus", focusRing);
+            SetIfChanged(r, "Shadow.SearchFocus", focusRing);
+            SetIfChanged(r, "Shadow.VersionFocus", focusRing);
+            SetIfChanged(r, "Shadow.DockFocus", focusRing);
+            SetIfChanged(r, "Shadow.AccountMenu", popupShadow);
+            SetIfChanged(r, "Shadow.Dock", popupShadow);
 
+            if (!includeStatic)
+            {
+                return;
+            }
+
+            BoxShadows none = Shadows(Child(0, 0, 0, 0, ThemeTokens.ColorTransparent, false));
+            r["Shadow.None"] = none;
             r["Shadow.TopBar"] = none;
             r["Shadow.Tabs"] = none;
             r["Shadow.TabPill"] = none;
@@ -361,10 +378,8 @@ namespace MoonLauncher.Avalonia
             r["Shadow.BtnPrimary"] = none;
             r["Shadow.AccountCard"] = none;
             r["Shadow.AccountSkin"] = none;
-            r["Shadow.AccountMenu"] = popupShadow;
             r["Shadow.VersionIcon"] = none;
             r["Shadow.VersionActive"] = none;
-            r["Shadow.Dock"] = popupShadow;
             r["Shadow.NewsCard"] = none;
             r["Shadow.SecondaryHover"] = none;
             r["Shadow.CardHover"] = none;
@@ -472,12 +487,10 @@ namespace MoonLauncher.Avalonia
             r["Size.WindowControl"] = ThemeTokens.SizeWindowControl;
 
             IconResources.Add(r);
-            return r;
         }
 
-        private static void AddMultiplayerResources(IResourceDictionary r)
+        private static void AddMultiplayerResources(IResourceDictionary r, bool includeStatic)
         {
-            BoxShadows none = Shadows(Child(0, 0, 0, 0, ThemeTokens.ColorTransparent, false));
             BoxShadows focus = Shadows(Child(0, 0, 0, 2, ThemeTokens.ColorFocusHalo, false));
 
             AddBrush(r, "Brush.MpTitle", ThemeTokens.ColorTextPrimary);
@@ -524,6 +537,16 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.MpPickerIcon", ThemeTokens.ColorAccent);
             AddBrush(r, "Brush.MpCardRule", ThemeTokens.ColorLine);
 
+            SetIfChanged(r, "Shadow.MpPrimaryFocus", focus);
+            SetIfChanged(r, "Shadow.MpFieldFocus", focus);
+            SetIfChanged(r, "Shadow.MpNetFocus", focus);
+
+            if (!includeStatic)
+            {
+                return;
+            }
+
+            BoxShadows none = Shadows(Child(0, 0, 0, 0, ThemeTokens.ColorTransparent, false));
             r["Shadow.MpCard"] = none;
             r["Shadow.MpCoreSkin"] = none;
             r["Shadow.MpAvatar"] = none;
@@ -532,15 +555,12 @@ namespace MoonLauncher.Avalonia
             r["Shadow.MpPickerInset"] = none;
             r["Shadow.MpPrimary"] = none;
             r["Shadow.MpPrimaryHover"] = none;
-            r["Shadow.MpPrimaryFocus"] = focus;
-            r["Shadow.MpFieldFocus"] = focus;
             r["Shadow.MpLog"] = none;
             r["Shadow.MpNetBar"] = none;
             r["Shadow.MpNetBarHover"] = none;
             r["Shadow.MpNetPill"] = none;
             r["Shadow.MpEmptyCard"] = none;
             r["Shadow.MpEmptyIcon"] = none;
-            r["Shadow.MpNetFocus"] = focus;
         }
 
         private static BoxShadow Child(double x, double y, double blur, double spread, string color, bool inset)
@@ -570,7 +590,30 @@ namespace MoonLauncher.Avalonia
 
         private static void AddBrush(IResourceDictionary r, string key, string token)
         {
-            r[key] = new SolidColorBrush(Color.Parse(token));
+            Color color = Color.Parse(token);
+            object existing;
+            if (r.TryGetValue(key, out existing) && existing is SolidColorBrush brush)
+            {
+                if (brush.Color != color)
+                {
+                    brush.Color = color;
+                }
+
+                return;
+            }
+
+            r[key] = new SolidColorBrush(color);
+        }
+
+        private static void SetIfChanged<T>(IResourceDictionary r, string key, T value)
+        {
+            object existing;
+            if (r.TryGetValue(key, out existing) && Equals(existing, value))
+            {
+                return;
+            }
+
+            r[key] = value;
         }
 
         private static void AddThickness(IResourceDictionary r, string key, double left, double top, double right, double bottom)

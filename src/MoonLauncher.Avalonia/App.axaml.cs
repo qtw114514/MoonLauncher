@@ -38,6 +38,7 @@ namespace MoonLauncher.Avalonia
     public partial class App : Application
     {
         public static Window MainWindow { get; private set; }
+        private static bool _themeUpdateQueued;
 
         public override void Initialize()
         {
@@ -52,10 +53,7 @@ namespace MoonLauncher.Avalonia
             }
 
             SyncThemeVariant();
-            foreach (var pair in ThemeResources.Create())
-            {
-                Resources[pair.Key] = pair.Value;
-            }
+            ThemeResources.Apply(Resources, true);
 
             MoonLauncher.ViewModels.Ui.ThemeTokens.ThemeChanged += OnThemeChanged;
         }
@@ -67,22 +65,30 @@ namespace MoonLauncher.Avalonia
                 return;
             }
 
-            Current.RequestedThemeVariant = ThemeTokens.CurrentTheme == ThemeTokens.ThemeLightValue
+            ThemeVariant target = ThemeTokens.CurrentTheme == ThemeTokens.ThemeLightValue
                 ? ThemeVariant.Light
                 : ThemeVariant.Dark;
+            if (!Equals(Current.RequestedThemeVariant, target))
+            {
+                Current.RequestedThemeVariant = target;
+            }
         }
 
         private static void OnThemeChanged(object sender, System.EventArgs e)
         {
+            if (_themeUpdateQueued)
+            {
+                return;
+            }
+
+            _themeUpdateQueued = true;
             Dispatcher.UIThread.Post(() =>
             {
+                _themeUpdateQueued = false;
                 if (Current != null)
                 {
                     SyncThemeVariant();
-                    foreach (var pair in ThemeResources.Create())
-                    {
-                        Current.Resources[pair.Key] = pair.Value;
-                    }
+                    ThemeResources.Apply(Current.Resources, false);
                 }
             });
         }

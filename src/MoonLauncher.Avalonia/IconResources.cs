@@ -63,7 +63,7 @@ namespace MoonLauncher.Avalonia
             { "Icon.Script", "M6 3.5 H14 L18.5 8 V20.5 H6 Z M14 3.5 V8 H18.5 M9 13 H15 M9 16.5 H13.5" },
         };
 
-        public static void Add(ResourceDictionary r)
+        public static void Add(IResourceDictionary r)
         {
             foreach (var pair in Data)
             {
