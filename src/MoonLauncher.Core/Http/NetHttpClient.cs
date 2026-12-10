@@ -24,6 +24,7 @@ namespace MoonLauncher.Core.Http
         };
 
         private readonly HttpClient _client;
+        private readonly HttpClient _postClient;
 
         internal MoonLauncher.Core.Settings.Settings Settings { get; private set; }
 
@@ -44,11 +45,21 @@ namespace MoonLauncher.Core.Http
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
                 UseCookies = false,
             };
+            var postHandler = new HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                UseCookies = false,
+                AllowAutoRedirect = false,
+            };
             ApplyProxyMode(handler, settings);
+            ApplyProxyMode(postHandler, settings);
             Settings = settings;
             _client = new HttpClient(handler);
             _client.Timeout = timeout;
             _client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            _postClient = new HttpClient(postHandler);
+            _postClient.Timeout = timeout;
+            _postClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
             if ((ServicePointManager.SecurityProtocol & SecurityProtocolType.Tls12) != SecurityProtocolType.Tls12)
             {
@@ -148,7 +159,7 @@ namespace MoonLauncher.Core.Http
             request.Headers.Accept.ParseAdd("application/json");
             AddHeaders(request, headers);
 
-            string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
+            string text = await SendForTextAsync(request, true, cancellationToken, _postClient).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -305,11 +316,11 @@ namespace MoonLauncher.Core.Http
             return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
         }
 
-        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken)
+        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken, HttpClient client = null)
         {
             string url = request.RequestUri.ToString();
             using (request)
-            using (var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await (client ?? _client).SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (detailedErrors)

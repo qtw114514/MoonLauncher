@@ -49,6 +49,18 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task AuthenticationPostDoesNotFollowRedirect()
+        {
+            var body = JNode.CreateObject();
+            body["password"] = JNode.CreateString("secret");
+
+            await Assert.ThrowsAsync<HttpStatusException>(
+                () => _client.PostJsonAsync(_server.Url + "redirect", body, null));
+
+            Assert.Equal(0, _server.PostRequestCount);
+        }
+
+        [Fact]
         public async Task NonSuccessStatusThrows()
         {
             await Assert.ThrowsAsync<HttpStatusException>(
@@ -124,6 +136,8 @@ namespace MoonLauncher.Tests.Http
 
             public string Url { get; private set; }
 
+            public int PostRequestCount { get; private set; }
+
             public bool LastHeaderXTestPresent
             {
                 get { return _lastHeaderXTestPresent; }
@@ -196,6 +210,7 @@ namespace MoonLauncher.Tests.Http
                 }
                 else if (path == "/post")
                 {
+                    PostRequestCount++;
                     string body;
                     using (var reader = new StreamReader(request.InputStream))
                     {
@@ -203,6 +218,11 @@ namespace MoonLauncher.Tests.Http
                     }
 
                     Write(response, body, "application/json");
+                }
+                else if (path == "/redirect")
+                {
+                    response.StatusCode = 307;
+                    response.RedirectLocation = Url + "post";
                 }
                 else if (path == "/file")
                 {

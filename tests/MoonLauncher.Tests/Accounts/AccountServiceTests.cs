@@ -163,6 +163,30 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public async Task OpenSessionRejectsSavedRemoteHttpYggdrasilAccount()
+        {
+            var http = new FakeAccountHttp();
+            AccountStore store = NewStore(NewSettings());
+            var account = new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                BaseUrl = "http://littleskin.cn/api/yggdrasil",
+                AccessToken = "tok-1",
+            };
+            store.Add(account);
+            var service = new AccountService(store);
+            service.YggdrasilAuth = new YggdrasilAuth(http);
+
+            AccountAuthException error = await Assert.ThrowsAsync<AccountAuthException>(
+                () => service.OpenSessionAsync(account, new MicrosoftAuth(http), CancellationToken.None));
+
+            Assert.True(error.NeedsRelogin);
+            Assert.True(service.NeedsRelogin(account));
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
         public async Task SaveInteractiveLoginClearsReloginStateForYggdrasilAndMicrosoft()
         {
             const string baseUrl = "https://littleskin.cn/api/yggdrasil";

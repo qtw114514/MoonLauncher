@@ -164,7 +164,7 @@ namespace MoonLauncher.Core.Accounts
             Uri uri;
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out uri))
             {
-                throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired);
+                throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired, true);
             }
 
             if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
@@ -178,7 +178,7 @@ namespace MoonLauncher.Core.Accounts
                 return;
             }
 
-            throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired);
+            throw new AccountAuthException(L.Accounts.Yggdrasil.HttpsRequired, true);
         }
 
         private static string NormalizeBaseUrl(string baseUrl)
