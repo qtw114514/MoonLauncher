@@ -10,6 +10,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MoonLauncher.Avalonia.Themes;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia
@@ -139,6 +140,30 @@ namespace MoonLauncher.Avalonia
             int width = Math.Min((int)Math.Round(Width * scaling), area.Width);
             int height = Math.Min((int)Math.Round(Height * scaling), area.Height);
             Position = new PixelPoint(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2);
+            SchedulePagePrewarm();
+        }
+
+        private void SchedulePagePrewarm()
+        {
+            var viewModel = DataContext as MainViewModel;
+            var host = this.FindControl<PageTransitionHost>("PageHost");
+            if (viewModel == null || host == null)
+            {
+                return;
+            }
+
+            DispatcherTimer.RunOnce(() =>
+            {
+                if (viewModel.Download != null)
+                {
+                    Dispatcher.UIThread.Post(() => host.Prewarm(viewModel.Download), DispatcherPriority.Background);
+                }
+
+                if (viewModel.Settings != null)
+                {
+                    Dispatcher.UIThread.Post(() => host.Prewarm(viewModel.Settings), DispatcherPriority.Background);
+                }
+            }, TimeSpan.FromMilliseconds(350));
         }
 
         private void OnDataContextChanged(object sender, EventArgs args)

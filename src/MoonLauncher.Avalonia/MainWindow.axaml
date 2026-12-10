@@ -122,11 +122,7 @@
 
       <Grid Grid.Row="1">
         <Border Padding="0" ClipToBounds="True">
-          <TransitioningContentControl x:Name="PageHost" Content="{Binding CurrentView}">
-            <TransitioningContentControl.PageTransition>
-              <themes:PanelPageTransition />
-            </TransitioningContentControl.PageTransition>
-          </TransitioningContentControl>
+          <themes:PageTransitionHost x:Name="PageHost" CurrentView="{Binding CurrentView}" />
         </Border>
 
         <Grid Classes="dl-drawer-layer" Classes.open="{Binding IsTaskDrawerOpen}" IsHitTestVisible="{Binding IsTaskDrawerOpen}">
