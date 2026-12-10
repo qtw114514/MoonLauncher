@@ -50,6 +50,22 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public void MovingPortableConfigDoesNotChangeExternalKey()
+        {
+            if (MoonLauncher.Core.Platform.PlatformInfo.IsWindows) return;
+            string keyDir = Path.Combine(_dir, "keys");
+            var first = new PlatformAccountCipher(Path.Combine(_dir, "config-a"), keyDir);
+            string protectedText;
+            Assert.True(first.TryProtect("secret-token", out protectedText));
+
+            var moved = new PlatformAccountCipher(Path.Combine(_dir, "config-b"), keyDir);
+            string plain;
+            Assert.True(moved.TryUnprotect(protectedText, out plain));
+            Assert.Equal("secret-token", plain);
+            Assert.Equal(first.KeyPath, moved.KeyPath);
+        }
+
+        [Fact]
         public void MigratesLegacyKeyOutOfPortableConfigDirectory()
         {
             if (MoonLauncher.Core.Platform.PlatformInfo.IsWindows) return;

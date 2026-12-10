@@ -26,17 +26,22 @@ namespace MoonLauncher.Core.Accounts
             string normalizedConfig = Path.GetFullPath(configDirectory);
             string legacyKeyPath = Path.Combine(normalizedConfig, "account.key");
             string keyPath = ResolveKeyPath(normalizedConfig, keyDirectory);
+            string scopedKeyPath = ScopedKeyPath(normalizedConfig, keyDirectory);
             string keyDir = Path.GetDirectoryName(keyPath);
 
             Directory.CreateDirectory(keyDir);
-            TryRestrict(keyDir);
+            Restrict(keyDir);
 
             if (!File.Exists(keyPath))
             {
-                if (!string.Equals(keyPath, legacyKeyPath, PlatformInfo.PathComparison) && File.Exists(legacyKeyPath))
+                if (!string.Equals(keyPath, scopedKeyPath, PlatformInfo.PathComparison) && File.Exists(scopedKeyPath))
                 {
-                    string migrated = File.ReadAllText(legacyKeyPath).Trim();
-                    WriteRestrictedKey(keyPath, migrated);
+                    WriteRestrictedKey(keyPath, File.ReadAllText(scopedKeyPath).Trim());
+                    TryDelete(scopedKeyPath);
+                }
+                else if (!string.Equals(keyPath, legacyKeyPath, PlatformInfo.PathComparison) && File.Exists(legacyKeyPath))
+                {
+                    WriteRestrictedKey(keyPath, File.ReadAllText(legacyKeyPath).Trim());
                     TryDelete(legacyKeyPath);
                 }
                 else
@@ -52,7 +57,7 @@ namespace MoonLauncher.Core.Accounts
             }
             else
             {
-                TryRestrict(keyPath);
+                Restrict(keyPath);
             }
 
             KeyPath = keyPath;
@@ -95,6 +100,22 @@ namespace MoonLauncher.Core.Accounts
                 return Path.Combine(normalizedConfig, "account.key");
             }
 
+            return Path.Combine(normalizedKeyDir, "account.key");
+        }
+
+        private static string ScopedKeyPath(string normalizedConfig, string keyDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(keyDirectory))
+            {
+                return Path.Combine(normalizedConfig, "account.key");
+            }
+
+            string normalizedKeyDir = Path.GetFullPath(keyDirectory);
+            if (string.Equals(normalizedKeyDir, normalizedConfig, PlatformInfo.PathComparison))
+            {
+                return Path.Combine(normalizedConfig, "account.key");
+            }
+
             return Path.Combine(normalizedKeyDir, ScopeHash(normalizedConfig) + ".key");
         }
 
@@ -115,19 +136,25 @@ namespace MoonLauncher.Core.Accounts
 
         private static void WriteRestrictedKey(string path, string content)
         {
-            File.WriteAllText(path, content);
-            TryRestrict(path);
-        }
+            using (new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+            }
 
-        private static void TryRestrict(string path)
-        {
             try
             {
-                PlatformInfo.RestrictToCurrentUser(path);
+                Restrict(path);
+                File.WriteAllText(path, content);
             }
             catch
             {
+                TryDelete(path);
+                throw;
             }
+        }
+
+        private static void Restrict(string path)
+        {
+            PlatformInfo.RestrictToCurrentUser(path);
         }
 
         private static void TryDelete(string path)

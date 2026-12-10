@@ -51,8 +51,14 @@ namespace MoonLauncher.Core.Platform
             };
             using (var process = System.Diagnostics.Process.Start(startInfo))
             {
-                process.WaitForExit(5000);
-                if (process.HasExited && process.ExitCode != 0)
+                if (!process.WaitForExit(5000))
+                {
+                    process.Kill();
+                    process.WaitForExit();
+                    throw new IOException("chmod timed out for " + path);
+                }
+
+                if (process.ExitCode != 0)
                 {
                     throw new IOException("chmod failed for " + path);
                 }
@@ -87,8 +93,14 @@ namespace MoonLauncher.Core.Platform
             };
             using (var process = System.Diagnostics.Process.Start(startInfo))
             {
-                process.WaitForExit(5000);
-                if (process.HasExited && process.ExitCode != 0)
+                if (!process.WaitForExit(5000))
+                {
+                    process.Kill();
+                    process.WaitForExit();
+                    throw new IOException("chmod timed out for " + path);
+                }
+
+                if (process.ExitCode != 0)
                 {
                     throw new IOException("chmod failed for " + path);
                 }
