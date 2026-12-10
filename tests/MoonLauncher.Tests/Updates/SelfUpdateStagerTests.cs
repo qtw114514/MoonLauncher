@@ -82,6 +82,33 @@ namespace MoonLauncher.Tests.Updates
         }
 
         [Fact]
+        public void WindowsHelperWaitsForUnconfirmedProcessAndRestoresBackup()
+        {
+            if (!MoonLauncher.Core.Platform.PlatformInfo.IsWindows) return;
+            Directory.CreateDirectory(_directory);
+            string current = Path.Combine(_directory, "app.exe");
+            string downloaded = Path.Combine(_directory, "downloaded.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), current);
+            File.Copy(current, downloaded);
+            var stager = new SelfUpdateStager { StartupConfirmSeconds = 1 };
+            SelfUpdatePlan plan = stager.Prepare(
+                downloaded,
+                current,
+                "exe",
+                999999,
+                new[] { "/c", "if defined " + UpdateCleanup.ReadyFileEnvVar + " (ping 127.0.0.1 -n 30) else (exit 0)" },
+                Path.Combine(_directory, "stage"));
+
+            using (System.Diagnostics.Process process = stager.Launch(plan))
+            {
+                Assert.True(process.WaitForExit(15000));
+                Assert.Equal(1, process.ExitCode);
+            }
+
+            Assert.Equal(File.ReadAllBytes(Path.Combine(plan.StagingDirectory, "previous.exe")), File.ReadAllBytes(current));
+        }
+
+        [Fact]
         public void ArchivesCannotBeMistakenForExecutable()
         {
             Directory.CreateDirectory(_directory);
