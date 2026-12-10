@@ -103,6 +103,35 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(Path.Combine(_repo.GameDir, "resourcepacks", "pack.zip"), installed);
         }
 
+        [Theory]
+        [InlineData(ContentProjectType.Mod, "mods", "mod.jar")]
+        [InlineData(ContentProjectType.ResourcePack, "resourcepacks", "pack.zip")]
+        public async Task ModdedIsolationUsesInstalledLoaderWhenCallerPassesVanilla(ContentProjectType type, string directory, string fileName)
+        {
+            const string versionId = "fabric-instance";
+            ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(
+                _repo,
+                versionId,
+                ",\"inheritsFrom\":\"1.20.1\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\"}]");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "modded-settings.json"));
+            settings.Set("launch.isolation", "modded");
+            byte[] bytes = Encoding.UTF8.GetBytes("content");
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/" + fileName] = bytes;
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), settings);
+            ProjectFileEntry entry = Entry(fileName, bytes, null);
+            entry.GameVersions.Add("1.20.1");
+            entry.Loaders.Add("fabric");
+
+            string installed = await service.InstallAsync(
+                entry, type, versionId, VersionLoader.Vanilla, null, null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(_repo.VersionDir(versionId), directory, fileName), installed);
+            Assert.Equal(bytes, File.ReadAllBytes(installed));
+            Assert.False(File.Exists(Path.Combine(_repo.GameDir, directory, fileName)));
+        }
+
         [Fact]
         public async Task InstallsOnlyValidDatapackIntoSelectedWorld()
         {

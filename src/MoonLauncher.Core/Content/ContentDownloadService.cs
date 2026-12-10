@@ -81,17 +81,17 @@ namespace MoonLauncher.Core.Content
                 return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
             }
 
+            VersionLoader targetLoader = string.IsNullOrEmpty(versionId) ? loader : ResolveTargetLoader(versionId, loader);
             if (type == ContentProjectType.Mod && !string.IsNullOrEmpty(versionId))
             {
                 string targetMcVersion = ResolveTargetMcVersion(versionId);
-                VersionLoader targetLoader = ResolveTargetLoader(versionId, loader);
                 if (!ContentCompatibility.IsFileCompatible(file, type, targetMcVersion, targetLoader))
                 {
                     throw new InvalidOperationException(L.Content.Mod.Incompatible);
                 }
             }
 
-            string targetDir = GetTargetDirectory(type, versionId, loader, worldDir);
+            string targetDir = GetTargetDirectory(type, versionId, targetLoader, worldDir);
             string target = Path.Combine(targetDir, fileName);
             SemaphoreSlim gate = TargetGate(target);
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
