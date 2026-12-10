@@ -374,23 +374,31 @@ namespace MoonLauncher.Core.Http
 
         private async Task<int> ReadWithStallGuardAsync(Stream source, byte[] buffer, CancellationToken cancellationToken)
         {
-            Task<int> readTask = source.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
             TimeSpan timeout = StallTimeout > TimeSpan.Zero ? StallTimeout : DefaultStallTimeout;
-            Task done = await Task.WhenAny(readTask, Task.Delay(timeout, cancellationToken)).ConfigureAwait(false);
-            if (done != readTask)
+            using (var stallCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var ignored = readTask.ContinueWith(ObserveFault, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-                throw new IOException(L.Http.Stalled);
-            }
+                Task<int> readTask = source.ReadAsync(buffer, 0, buffer.Length, stallCts.Token);
+                Task done = await Task.WhenAny(readTask, Task.Delay(timeout, stallCts.Token)).ConfigureAwait(false);
+                if (done != readTask)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    stallCts.Cancel();
+                    var ignored = readTask.ContinueWith(ObserveFault, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                    throw new IOException(L.Http.Stalled);
+                }
 
-            try
-            {
-                return await readTask.ConfigureAwait(false);
-            }
-            catch (IOException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(cancellationToken);
+                try
+                {
+                    return await readTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new IOException(L.Http.Stalled);
+                }
+                catch (IOException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(cancellationToken);
+                }
             }
         }
 

@@ -164,11 +164,12 @@ namespace MoonLauncher.Tests.Http
         public async Task StalledResponseBodyFallsBackToNextCandidate()
         {
             byte[] goodBytes = { 10, 20, 30, 40 };
+            var stalled = new HangingBodyStream();
             var downloader = new RacingDownloader((url, ct) =>
             {
                 if (url == "stalled")
                 {
-                    return Task.FromResult<Stream>(new HangingBodyStream());
+                    return Task.FromResult<Stream>(stalled);
                 }
 
                 return Task.FromResult<Stream>(new MemoryStream(goodBytes));
@@ -181,10 +182,13 @@ namespace MoonLauncher.Tests.Http
             await downloader.DownloadAsync(new[] { "stalled", "healthy" }, dest, null, CancellationToken.None);
 
             Assert.Equal(goodBytes, File.ReadAllBytes(dest));
+            Assert.True(stalled.CancellationObserved);
         }
 
         private sealed class HangingBodyStream : Stream
         {
+            public bool CancellationObserved { get; private set; }
+
             public override bool CanRead { get { return true; } }
             public override bool CanSeek { get { return false; } }
             public override bool CanWrite { get { return false; } }
@@ -198,7 +202,16 @@ namespace MoonLauncher.Tests.Http
 
             public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             {
-                await Task.Delay(30000, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(30000, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    CancellationObserved = true;
+                    throw;
+                }
+
                 return 0;
             }
         }

@@ -233,15 +233,30 @@ namespace MoonLauncher.Core.Http
         {
             return WithRetryAsync(async () =>
             {
-                var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                HttpResponseMessage response = null;
+                try
                 {
-                    int status = (int)response.StatusCode;
-                    response.Dispose();
-                    throw new HttpStatusException(status, url, null);
-                }
+                    response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        int status = (int)response.StatusCode;
+                        throw new HttpStatusException(status, url, null);
+                    }
 
-                return await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    return (Stream)new ResponseOwnedStream(stream, response, request);
+                }
+                catch
+                {
+                    if (response != null)
+                    {
+                        response.Dispose();
+                    }
+
+                    request.Dispose();
+                    throw;
+                }
             }, cancellationToken);
         }
 
