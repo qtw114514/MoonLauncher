@@ -38,7 +38,8 @@ namespace MoonLauncher.Core.Content
                     return false;
                 }
 
-                if (!ContainsIgnoreCase(file.Loaders, expectedLoader))
+                if (!ContainsIgnoreCase(file.Loaders, expectedLoader)
+                    && (targetLoader != VersionLoader.Quilt || !ContainsIgnoreCase(file.Loaders, "fabric")))
                 {
                     return false;
                 }
@@ -66,7 +67,7 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            return files[0];
+            return null;
         }
 
         private static bool ContainsIgnoreCase(IList<string> list, string target)

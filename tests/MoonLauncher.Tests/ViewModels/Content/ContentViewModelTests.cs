@@ -560,6 +560,77 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.True(request.CreateInstanceIfMissing);
         }
 
+        [Fact]
+        public async Task SectionWithoutLoaderResetsFilterAndSearchesOnce()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching);
+            provider.SearchCalls.Clear();
+
+            harness.ViewModel.SelectSection(ContentSection.ResourcePack);
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching);
+
+            Assert.True(harness.ViewModel.SelectedLoader.IsAll);
+            SearchCall call = Assert.Single(provider.SearchCalls);
+            Assert.Equal(VersionLoader.Vanilla, call.Loader);
+            Assert.Equal(ContentProjectType.ResourcePack, call.Type);
+        }
+
+        [Fact]
+        public async Task ResourcePackDetailsDoNotForceTargetVersion()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            harness.ViewModel.SelectSection(ContentSection.ResourcePack);
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching);
+
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "pack", "Pack", 1));
+
+            Assert.Equal(string.Empty, provider.FilesMcVersion);
+            Assert.Equal(VersionLoader.Vanilla, provider.FilesLoader);
+        }
+
+        [Fact]
+        public async Task IncompatibleVersionItemDoesNotNotifySuccessOrInstall()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var file = FileEntry("forge.jar", "Forge", "1.20.1", "forge");
+            provider.Files = new List<ProjectFileEntry> { file };
+            var harness = new Harness(provider);
+            string toast = null;
+            bool drawerOpened = false;
+            harness.ViewModel.ToastRequested = message => toast = message;
+            harness.ViewModel.OpenTaskDrawerRequested = () => drawerOpened = true;
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "demo", "Demo", 1));
+            VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
+
+            Assert.False(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
+            Assert.Null(harness.ViewModel.SelectedFile);
+            Assert.True(harness.ViewModel.ShowNoCompatibleFiles);
+            Assert.Equal(L.ContentUi.NoCompatibleFileTitle, harness.ViewModel.NoCompatibleFileTitleLabel);
+            Assert.Equal(L.ContentUi.NoCompatibleFile, harness.ViewModel.NoCompatibleFileLabel);
+            await harness.ViewModel.InstallVersionItemAsync(item);
+
+            Assert.Null(toast);
+            Assert.False(drawerOpened);
+            Assert.Empty(harness.Installer.Requests);
+            Assert.Equal(L.Content.Mod.Incompatible, harness.Dialogs.LastMessage);
+            harness.ViewModel.CloseDetails();
+            Assert.False(harness.ViewModel.ShowNoCompatibleFiles);
+        }
+
+        [Fact]
+        public void VersionGroupsRecognizeOptiFine()
+        {
+            ProjectFileEntry file = FileEntry("capes.jar", "Capes", "1.20.1", "optifine");
+
+            IList<VersionGroup> groups = VersionGroup.Build(new List<ProjectFileEntry> { file }, null);
+
+            Assert.Equal(VersionLoader.OptiFine, Assert.Single(groups).Loader);
+        }
+
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
             for (int i = 0; i < 300 && !condition(); i++)

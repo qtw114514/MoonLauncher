@@ -199,6 +199,10 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowNoCompatibleFiles}">
+                <TextBlock Text="{Binding NoCompatibleFileTitleLabel}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding NoCompatibleFileLabel}" Margin="0,6,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+              </StackPanel>
               <Border Classes="nested" Padding="12" Margin="0,8,0,0" IsVisible="{Binding HasMcmodIntro}">
                 <TextBlock Text="{Binding McmodIntro.Text}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
               </Border>

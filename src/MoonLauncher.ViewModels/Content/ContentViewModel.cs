@@ -280,6 +280,8 @@ namespace MoonLauncher.ViewModels.Content
         public string DetailNoteFormat { get { return L.ContentUi.DetailNoteFormat; } }
         public string DetailBackLabel { get { return L.ContentUi.DetailBack; } }
         public string DetailVersionsTitleLabel { get { return L.ContentUi.DetailVersionsTitle; } }
+        public string NoCompatibleFileTitleLabel { get { return L.ContentUi.NoCompatibleFileTitle; } }
+        public string NoCompatibleFileLabel { get { return L.ContentUi.NoCompatibleFile; } }
 
         public string DetailTargetSummary
         {
@@ -566,6 +568,12 @@ namespace MoonLauncher.ViewModels.Content
             IsSearching = false;
             CanLoadMore = false;
             SourceErrorText = string.Empty;
+            if (section != ContentSection.Mod && section != ContentSection.Modpack && !_selectedLoader.IsAll)
+            {
+                _selectedLoader = _loaders[0];
+                RaisePropertyChanged("SelectedLoader");
+            }
+
             SelectedSection = section;
             for (int i = 0; i < _sections.Count; i++)
             {
@@ -698,6 +706,7 @@ namespace MoonLauncher.ViewModels.Content
                 _selectedTarget = value;
                 RaisePropertyChanged("SelectedTarget");
                 InstallCommand.RaiseCanExecuteChanged();
+                InstallVersionItemCommand.RaiseCanExecuteChanged();
                 ImportModpackCommand.RaiseCanExecuteChanged();
                 ExportModpackCommand.RaiseCanExecuteChanged();
                 RefreshWorlds();
@@ -823,10 +832,16 @@ namespace MoonLauncher.ViewModels.Content
                 _files = value ?? new List<ProjectFileEntry>();
                 RaisePropertyChanged("Files");
                 RaisePropertyChanged("HasFiles");
+                RaisePropertyChanged("ShowNoCompatibleFiles");
             }
         }
 
         public bool HasFiles { get { return Files.Count > 0; } }
+
+        public bool ShowNoCompatibleFiles
+        {
+            get { return IsDetailsOpen && !IsLoadingDetails && !DetailsLoadFailed && SelectedFile == null; }
+        }
 
         public ProjectFileEntry SelectedFile
         {
@@ -840,6 +855,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _selectedFile = value;
                 RaisePropertyChanged("SelectedFile");
+                RaisePropertyChanged("ShowNoCompatibleFiles");
                 InstallCommand.RaiseCanExecuteChanged();
             }
         }
@@ -856,6 +872,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _isDetailsOpen = value;
                 RaisePropertyChanged("IsDetailsOpen");
+                RaisePropertyChanged("ShowNoCompatibleFiles");
             }
         }
 
@@ -895,6 +912,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _detailsLoadFailed = value;
                 RaisePropertyChanged("DetailsLoadFailed");
+                RaisePropertyChanged("ShowNoCompatibleFiles");
             }
         }
 
@@ -1028,6 +1046,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 _isLoadingDetails = value;
                 RaisePropertyChanged("IsLoadingDetails");
+                RaisePropertyChanged("ShowNoCompatibleFiles");
                 RetryDetailsCommand.RaiseCanExecuteChanged();
             }
         }
@@ -1338,7 +1357,7 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             SearchHit hit = SelectedResult == null ? null : SelectedResult.Hit;
-            if (hit != null)
+            if (hit != null && CanInstallForSection && CanInstallTarget(entry))
             {
                 if (ToastRequested != null)
                 {
@@ -1404,7 +1423,7 @@ namespace MoonLauncher.ViewModels.Content
                 ? string.Empty
                 : (!string.IsNullOrWhiteSpace(_selectedGameVersion == null ? null : _selectedGameVersion.Value)
                     ? _selectedGameVersion.Value
-                    : (SelectedTarget == null ? string.Empty : (SelectedTarget.McVersion ?? string.Empty)));
+                    : (ProjectType == ContentProjectType.Mod && SelectedTarget != null ? SelectedTarget.McVersion ?? string.Empty : string.Empty));
 
             try
             {
@@ -1587,6 +1606,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("GameVersions");
             RaisePropertyChanged("SelectedGameVersion");
             InstallCommand.RaiseCanExecuteChanged();
+            InstallVersionItemCommand.RaiseCanExecuteChanged();
             RefreshWorlds();
             RefreshLocalContent();
         }
@@ -1613,6 +1633,8 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("RetryLabel");
             RaisePropertyChanged("DetailBackLabel");
             RaisePropertyChanged("DetailVersionsTitleLabel");
+            RaisePropertyChanged("NoCompatibleFileTitleLabel");
+            RaisePropertyChanged("NoCompatibleFileLabel");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("OpenWebsiteLabel");
             RaisePropertyChanged("McmodIntroLabel");

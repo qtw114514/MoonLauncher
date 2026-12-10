@@ -269,6 +269,11 @@ namespace MoonLauncher.ViewModels.Content
                 return false;
             }
 
+            if (target != null && !ContentCompatibility.IsFileCompatible(file, ProjectType, target.McVersion, target.Loader))
+            {
+                return false;
+            }
+
             string targetKey = InstallTargetKey(file, target);
             lock (_installGate)
             {

@@ -475,6 +475,10 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <StackPanel Classes="dl-empty" IsVisible="{Binding Content.ShowNoCompatibleFiles}">
+                      <TextBlock Classes="dl-empty-title" Text="{Binding Content.NoCompatibleFileTitleLabel}" />
+                      <TextBlock Classes="dl-empty-desc" Text="{Binding Content.NoCompatibleFileLabel}" />
+                    </StackPanel>
                   </StackPanel>
                 </ScrollViewer>
               </Grid>
