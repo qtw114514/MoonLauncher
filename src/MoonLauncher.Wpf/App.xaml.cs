@@ -211,6 +211,7 @@ namespace MoonLauncher.Wpf
             };
             window.ContentRendered += contentRendered;
             window.Show();
+            accounts.NotifyRecoveryIfNeeded();
 
             Exit += (sender, args) => settings.SaveNow();
 

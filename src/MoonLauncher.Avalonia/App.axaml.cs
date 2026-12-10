@@ -220,7 +220,6 @@ namespace MoonLauncher.Avalonia
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            accounts.NotifyRecoveryIfNeeded();
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
             var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
             var home = new HomeViewModel(
@@ -341,6 +340,7 @@ namespace MoonLauncher.Avalonia
             var window = new MainWindow { DataContext = mainViewModel };
             window.Opened += (sender, args) =>
             {
+                accounts.NotifyRecoveryIfNeeded();
                 window.RequestAnimationFrame(timestamp => UpdateCleanup.ConfirmStartup());
             };
             home.AfterLaunchRequested = action => Dispatcher.UIThread.Post(() =>
