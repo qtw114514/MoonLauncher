@@ -58,7 +58,7 @@
     <Setter Property="Height" Value="27" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -167,8 +167,8 @@
   <Style Selector="Border.mp-friend-row">
     <Setter Property="Padding" Value="8,7" />
     <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Transitions">
@@ -236,7 +236,7 @@
     <Setter Property="Height" Value="24" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="7" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Opacity" Value="0" />
     <Setter Property="Cursor" Value="Hand" />

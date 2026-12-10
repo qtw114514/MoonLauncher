@@ -229,6 +229,9 @@ namespace MoonLauncher.Tests.ViewModels
                     Assert.True(ColorDistance(ThemeTokens.ColorControlHover, ThemeTokens.ColorSurface) >= 12);
                     Assert.True(ColorDistance(ThemeTokens.ColorControlHover, ThemeTokens.ColorSurfaceSubtle) >= 12);
                     Assert.True(ColorDistance(ThemeTokens.ColorControlPressed, ThemeTokens.ColorControlHover) >= 10);
+                    Assert.Equal("#00" + ThemeTokens.ColorControlHover.Substring(3), ThemeTokens.ColorControlHoverTransparent);
+                    Assert.Equal("#00" + ThemeTokens.ColorLine.Substring(3), ThemeTokens.ColorBorderTransparent);
+                    Assert.Equal("#00" + ThemeTokens.ColorDanger.Substring(3), ThemeTokens.ColorDangerTransparent);
                 }
             }
             finally

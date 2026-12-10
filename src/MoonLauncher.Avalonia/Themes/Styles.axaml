@@ -107,19 +107,19 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.ghost">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
   </Style>
   <Style Selector="Button.ghost:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.ghost:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.danger">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
@@ -139,18 +139,18 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.IconButton}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
   <Style Selector="Button.icon:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.icon:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
 
   <Style Selector="ToggleButton">
@@ -219,8 +219,8 @@
   <Style Selector="ListBoxItem">
     <Setter Property="MinHeight" Value="{DynamicResource Size.ListRow}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.ListRow}" />

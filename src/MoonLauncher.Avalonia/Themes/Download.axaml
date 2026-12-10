@@ -22,8 +22,8 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
@@ -49,12 +49,12 @@
   </Style>
   <Style Selector="Button.dl-nav-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-nav-item:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.dl-nav-item.active">
@@ -203,9 +203,9 @@
   <Style Selector="Border.dl-game">
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="Margin" Value="0,0,0,2" />
   </Style>
   <Style Selector="Border.dl-game:pointerover">
@@ -441,8 +441,8 @@
   </Style>
 
   <Style Selector="Button.dl-group-head">
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -452,11 +452,11 @@
   </Style>
   <Style Selector="Button.dl-group-head:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.dl-group-head:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Path.dl-group-chevron">
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
@@ -520,9 +520,9 @@
   <Style Selector="Border.dl-res">
     <Setter Property="Padding" Value="10,10" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="Margin" Value="0,0,0,2" />
   </Style>
   <Style Selector="Border.dl-res:pointerover">
@@ -532,9 +532,9 @@
     <Setter Property="Padding" Value="10,10" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -555,11 +555,11 @@
   </Style>
   <Style Selector="Button.dl-res:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.dl-res:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
 
   <Style Selector="Border.dl-res-icon">
@@ -682,8 +682,8 @@
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="FontSize" Value="12.5" />
@@ -706,7 +706,7 @@
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="ListBox.dl-pills ListBoxItem:selected">

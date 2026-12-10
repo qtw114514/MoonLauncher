@@ -56,8 +56,8 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
@@ -81,12 +81,12 @@
   </Style>
   <Style Selector="Button.tab:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.tab:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="Button.tab.active">
@@ -169,8 +169,8 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -188,11 +188,11 @@
   </Style>
   <Style Selector="Button.topbar-icon:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.topbar-icon:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.topbar-icon.active">
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
@@ -255,8 +255,8 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -272,22 +272,25 @@
   </Style>
   <Style Selector="Button.win-btn:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn:pointerover Path.win-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
+  <Style Selector="Button.win-btn.win-close">
+    <Setter Property="Background" Value="{DynamicResource Brush.DangerTransparent}" />
+  </Style>
   <Style Selector="Button.win-btn.win-close:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn.win-close:pressed">
     <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
   </Style>
   <Style Selector="Button.win-btn.win-close:pointerover Path.win-icon">
     <Setter Property="Stroke" Value="{DynamicResource Brush.AccentForeground}" />
@@ -356,7 +359,7 @@
     <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">

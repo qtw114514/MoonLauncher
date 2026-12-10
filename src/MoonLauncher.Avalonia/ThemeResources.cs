@@ -22,6 +22,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.SurfaceSubtle", ThemeTokens.ColorSurfaceSubtle);
             AddBrush(r, "Brush.Card", ThemeTokens.ColorSurface);
             AddBrush(r, "Brush.ControlHover", ThemeTokens.ColorControlHover);
+            AddBrush(r, "Brush.ControlHoverTransparent", ThemeTokens.ColorControlHoverTransparent);
             AddBrush(r, "Brush.ControlPressed", ThemeTokens.ColorControlPressed);
             AddBrush(r, "Brush.CardHover", ThemeTokens.ColorControlHover);
             AddBrush(r, "Brush.Elevated", ThemeTokens.ColorElevated);
@@ -31,6 +32,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.LogText", ThemeTokens.ColorLogText);
 
             AddBrush(r, "Brush.Border", ThemeTokens.ColorBorder);
+            AddBrush(r, "Brush.BorderTransparent", ThemeTokens.ColorBorderTransparent);
             AddBrush(r, "Brush.ControlBorder", ThemeTokens.ColorBorder);
             AddBrush(r, "Brush.Line", ThemeTokens.ColorLine);
             AddBrush(r, "Brush.LineSoft", ThemeTokens.ColorLine);
@@ -62,6 +64,7 @@ namespace MoonLauncher.Avalonia
             AddBrush(r, "Brush.Warning", ThemeTokens.ColorWarning);
             AddBrush(r, "Brush.Danger", ThemeTokens.ColorDanger);
             AddBrush(r, "Brush.DangerHover", ThemeTokens.ColorDangerHover);
+            AddBrush(r, "Brush.DangerTransparent", ThemeTokens.ColorDangerTransparent);
             AddBrush(r, "Brush.TypeBadgeReleaseBackground", ThemeTokens.ColorTypeBadgeReleaseBackground);
             AddBrush(r, "Brush.TypeBadgeBetaBackground", ThemeTokens.ColorTypeBadgeBetaBackground);
             AddBrush(r, "Brush.TypeBadgeAlphaBackground", ThemeTokens.ColorTypeBadgeAlphaBackground);

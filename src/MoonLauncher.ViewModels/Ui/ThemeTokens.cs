@@ -56,6 +56,9 @@ namespace MoonLauncher.ViewModels.Ui
 
         public static string ColorCard { get { return ColorSurface; } }
         public static string ColorCardHover { get { return ColorControlHover; } }
+        public static string ColorControlHoverTransparent { get { return "#00" + ColorControlHover.Substring(3); } }
+        public static string ColorBorderTransparent { get { return "#00" + ColorLine.Substring(3); } }
+        public static string ColorDangerTransparent { get { return "#00" + ColorDanger.Substring(3); } }
         public static string ColorControlBorder { get { return ColorBorder; } }
         public static string ColorControlTrack { get { return ColorSwitchTrack; } }
         public static string ColorBackgroundGlowPrimary { get { return ColorTransparent; } }

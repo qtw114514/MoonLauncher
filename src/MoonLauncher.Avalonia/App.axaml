@@ -34,7 +34,7 @@
       <Setter Property="Margin" Value="4,1" />
       <Setter Property="MinHeight" Value="30" />
       <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Cursor" Value="Hand" />
@@ -67,8 +67,8 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Margin" Value="0,0,0,2" />
       <Setter Property="MinHeight" Value="44" />
-      <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Transparent}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
       <Setter Property="Cursor" Value="Hand" />
