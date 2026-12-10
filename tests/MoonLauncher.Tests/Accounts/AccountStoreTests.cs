@@ -116,6 +116,45 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public void InvalidCredentialsSurviveUnrelatedSaveAndReload()
+        {
+            var account = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                RefreshToken = "super-secret-refresh",
+            };
+            NewStore(new ReverseCipher()).Add(account);
+            AccountStore failing = NewStore(new FailingCipher());
+            Assert.True(failing.HasInvalidCredentials(account.Id));
+
+            failing.Add(new OfflineAccount("Alice"));
+            AccountStore reloaded = NewStore(new FailingCipher());
+
+            Assert.True(reloaded.HasInvalidCredentials(account.Id));
+            Assert.NotNull(reloaded.Get(account.Id));
+            Assert.Contains("\"invalidCredentials\":true", File.ReadAllText(StorePath()));
+        }
+
+        [Fact]
+        public void LegacyOfflineNamesArePreservedWhenLoading()
+        {
+            File.WriteAllText(StorePath(),
+                "{\"version\":1,\"accounts\":["
+                + "{\"id\":\"legacy-1\",\"kind\":\"offline\",\"userName\":\"玩家\"},"
+                + "{\"id\":\"legacy-2\",\"kind\":\"offline\",\"userName\":\"ab\"},"
+                + "{\"id\":\"legacy-3\",\"kind\":\"offline\",\"userName\":\"Steve-1\"}"
+                + "]}");
+
+            AccountStore store = NewStore(new ReverseCipher());
+
+            Assert.Equal(3, store.List().Count);
+            Assert.Equal("玩家", store.Get("legacy-1").UserName);
+            Assert.Equal("ab", store.Get("legacy-2").UserName);
+            Assert.Equal("Steve-1", store.Get("legacy-3").UserName);
+        }
+
+        [Fact]
         public void OfflineAndYggdrasilAccountsRoundTrip()
         {
             var offline = new OfflineAccount("Steve") { Skin = SkinService.Alex };

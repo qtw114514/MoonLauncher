@@ -492,6 +492,10 @@ namespace MoonLauncher.Core.Accounts
             node["id"] = JNode.CreateString(account.Id);
             node["kind"] = JNode.CreateString(account.Kind.ToString().ToLowerInvariant());
             node["userName"] = JNode.CreateString(account.UserName);
+            if (_invalidCredentials.Contains(account.Id))
+            {
+                node["invalidCredentials"] = JNode.CreateBool(true);
+            }
 
             var microsoft = account as MicrosoftAccount;
             if (microsoft != null)
@@ -536,6 +540,10 @@ namespace MoonLauncher.Core.Accounts
             string kind = AuthErrors.Str(node["kind"]);
             string id = AuthErrors.Str(node["id"]);
             string userName = AuthErrors.Str(node["userName"]);
+            JNode invalidCredentials = node["invalidCredentials"];
+            secretFailed |= invalidCredentials != null
+                && invalidCredentials.Type == JNodeType.Bool
+                && invalidCredentials.AsBool();
 
             switch (kind)
             {
