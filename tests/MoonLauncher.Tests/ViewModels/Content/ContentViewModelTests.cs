@@ -891,7 +891,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal(TaskState.Failed, failed.State);
 
             tasks.Retry(failed.Id);
-            await WaitUntilAsync(() => harness.Installer.Requests.Count == 2 && tasks.GetHistory()[0].State == TaskState.Completed);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 2 && tasks.GetHistory().Count == 1 && tasks.GetHistory()[0].State == TaskState.Completed);
             await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
 
             await harness.ViewModel.InstallAsync(file);

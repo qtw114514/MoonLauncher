@@ -204,7 +204,7 @@ namespace MoonLauncher.ViewModels.Settings
             SetUpdateStatus(UpdateStatusKind.Downloading, null);
             var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             MoonLauncher.Core.Ui.Tasks.TaskWorkContext taskContext = null;
-            var progress = new Progress<double>(ratio =>
+            IProgress<double> progress = new InlineProgress<double>(ratio =>
             {
                 if (taskContext != null)
                 {
@@ -231,10 +231,6 @@ namespace MoonLauncher.ViewModels.Settings
                     {
                         SetUpdateStatus(UpdateStatusKind.ApplyFailed, UpdateErrorMessage.Describe(ex));
                         throw;
-                    }
-                    finally
-                    {
-                        finished.TrySetResult(true);
                     }
                 }, L.SettingsUi.UpdateDownloading, false);
                 EventHandler taskEnded = null;
@@ -336,6 +332,21 @@ namespace MoonLauncher.ViewModels.Settings
             Failed,
             ApplyFailed,
             Cancelled,
+        }
+
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
+            }
         }
     }
 }

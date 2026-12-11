@@ -374,7 +374,7 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.True(viewModel.ApplyUpdateCommand.CanExecute(null));
 
             Assert.True(tasks.Retry(tasks.GetHistory()[0].Id));
-            for (int i = 0; i < 200 && (updates.ApplyCount != 2 || tasks.GetHistory()[0].State != TaskState.Completed); i++)
+            for (int i = 0; i < 200 && (updates.ApplyCount != 2 || tasks.GetHistory().Count != 1 || tasks.GetHistory()[0].State != TaskState.Completed); i++)
             {
                 await Task.Delay(10);
             }
