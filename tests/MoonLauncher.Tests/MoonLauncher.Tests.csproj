@@ -20,6 +20,7 @@
     <ProjectReference Include="../../src/MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
     <ProjectReference Include="../../src/MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
     <ProjectReference Include="../../src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj" />
+    <ProjectReference Include="../../plugins/l1-widget-template/SampleWidgetPlugin.csproj" />
   </ItemGroup>
 
 </Project>

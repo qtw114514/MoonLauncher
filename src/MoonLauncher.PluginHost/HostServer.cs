@@ -190,7 +190,56 @@ internal sealed class HostServer
         {
         }
 
+        if (method.StartsWith("widget.", StringComparison.Ordinal))
+        {
+            if (_plugin is not IL1WidgetPlugin widgetPlugin)
+            {
+                throw new RpcException(-32601, "plugin does not implement IL1WidgetPlugin");
+            }
+
+            return await InvokeWidgetAsync(widgetPlugin, method, argumentsJson);
+        }
+
         string result = await _plugin!.InvokeAsync(method, argumentsJson);
+        return JsonNode.Parse(result ?? "null");
+    }
+
+    private static async Task<JsonNode?> InvokeWidgetAsync(
+        IL1WidgetPlugin plugin, string method, string argumentsJson)
+    {
+        if (method == "widget.list")
+        {
+            if (JsonNode.Parse(argumentsJson) is not JsonObject listArguments || listArguments.Count != 0)
+            {
+                throw new RpcException(-32602, "widget.list requires an empty object");
+            }
+
+            IList<L1WidgetDefinition> widgets = await plugin.GetWidgetsAsync();
+            return JsonSerializer.SerializeToNode(widgets, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            });
+        }
+
+        if (method != "widget.invoke")
+        {
+            throw new RpcException(-32601, "widget method not found");
+        }
+
+        if (JsonNode.Parse(argumentsJson) is not JsonObject invokeArguments)
+        {
+            throw new RpcException(-32602, "widget.invoke requires an object");
+        }
+
+        Fields(invokeArguments, "widget.invoke", "widgetId", "method", "argumentsJson");
+        string widgetId = invokeArguments["widgetId"]!.GetValue<string>();
+        string widgetMethod = invokeArguments["method"]!.GetValue<string>();
+        string widgetArgumentsJson = invokeArguments["argumentsJson"]!.GetValue<string>();
+        using (JsonDocument ignored = JsonDocument.Parse(widgetArgumentsJson))
+        {
+        }
+
+        string result = await plugin.InvokeWidgetAsync(widgetId, widgetMethod, widgetArgumentsJson);
         return JsonNode.Parse(result ?? "null");
     }
 

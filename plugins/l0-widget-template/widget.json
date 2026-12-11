@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "sample-l0-widgets",
+  "version": "1.0.0",
+  "kind": "l0",
+  "primitives": [
+    {
+      "type": "widget",
+      "id": "sample-widget",
+      "title": "示例小组件",
+      "description": "小组件的基础登记模板。",
+      "icon": "widgets"
+    }
+  ]
+}

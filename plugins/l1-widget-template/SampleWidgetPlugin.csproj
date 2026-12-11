@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>SampleWidgetPlugin</AssemblyName>
+    <RootNamespace>SampleWidgetPlugin</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

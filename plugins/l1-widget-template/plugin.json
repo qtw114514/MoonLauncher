@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "sample-l1-widget",
+  "version": "1.0.0",
+  "kind": "l1",
+  "entry": "SampleWidgetPlugin.dll",
+  "sha256": "612d60b58606b2ed74a66028146019960dd02503fd9130e8cb5adea1fe13d7fb"
+}
