@@ -44,7 +44,6 @@ namespace MoonLauncher.Avalonia.Themes
         private readonly Button _toggleButton;
         private readonly TextBlock _toggleText;
         private readonly Path _toggleChevron;
-        private bool _canCollapse;
 
         public MarkdownView()
         {
@@ -163,6 +162,7 @@ namespace MoonLauncher.Avalonia.Themes
             base.OnAttachedToVisualTree(e);
             ThemeTokens.ThemeChanged += OnThemeChanged;
             UpdateFadeBrush();
+            SyncCollapseVisuals();
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -204,19 +204,14 @@ namespace MoonLauncher.Avalonia.Themes
 
         private void OnOverflowChanged(bool overflowing)
         {
-            if (_canCollapse == overflowing)
-            {
-                return;
-            }
-
-            _canCollapse = overflowing;
             Dispatcher.UIThread.Post(SyncCollapseVisuals, DispatcherPriority.Render);
         }
 
         private void SyncCollapseVisuals()
         {
-            _toggleBar.IsVisible = _canCollapse;
-            _fadeOverlay.IsVisible = _canCollapse && !IsExpanded;
+            bool canCollapse = _collapsiblePanel.IsOverflowing;
+            _toggleBar.IsVisible = canCollapse;
+            _fadeOverlay.IsVisible = canCollapse && !IsExpanded;
             _toggleChevron.Classes.Set("open", IsExpanded);
         }
 
@@ -239,7 +234,7 @@ namespace MoonLauncher.Avalonia.Themes
         private void RebuildBlocks(string source)
         {
             _blocksHost.Children.Clear();
-            _canCollapse = false;
+            _collapsiblePanel.ResetOverflow();
             SyncCollapseVisuals();
 
             MarkdownDocument document = MarkdownParser.Parse(source);
@@ -529,9 +524,22 @@ namespace MoonLauncher.Avalonia.Themes
             private bool _isExpanded;
             private double _collapsedHeight = 220;
             private bool _isOverflowing;
+            private bool _hasNotified;
             private double _naturalHeight;
 
             public event Action<bool> OverflowChanged;
+
+            public bool IsOverflowing
+            {
+                get { return _isOverflowing; }
+            }
+
+            public void ResetOverflow()
+            {
+                _isOverflowing = false;
+                _hasNotified = false;
+                _naturalHeight = 0;
+            }
 
             public bool IsExpanded
             {
@@ -598,12 +606,13 @@ namespace MoonLauncher.Avalonia.Themes
 
             private void UpdateOverflow(bool overflowing)
             {
-                if (_isOverflowing == overflowing)
+                if (_hasNotified && _isOverflowing == overflowing)
                 {
                     return;
                 }
 
                 _isOverflowing = overflowing;
+                _hasNotified = true;
                 var handler = OverflowChanged;
                 if (handler != null)
                 {
