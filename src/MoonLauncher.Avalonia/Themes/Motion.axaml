@@ -24,7 +24,8 @@
                    Window:not(.reduced-motion) Button.acct-more,
                    Window:not(.reduced-motion) Button.ver-gear,
                    Window:not(.reduced-motion) Button.dl-drawer-clear,
-                   Window:not(.reduced-motion) Button.dl-x">
+                   Window:not(.reduced-motion) Button.dl-x,
+                   Window:not(.reduced-motion) Button.md-toggle">
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.13" />

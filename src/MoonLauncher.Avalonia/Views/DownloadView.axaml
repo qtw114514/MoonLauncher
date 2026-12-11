@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes"
              x:Class="MoonLauncher.Avalonia.Views.DownloadView">
   <Grid ColumnDefinitions="204,*">
     <Border Grid.Column="0" Classes="dl-rail">
@@ -432,7 +433,12 @@
                     </Border>
 
                     <Border Classes="dl-detail-body-card" IsVisible="{Binding Content.HasDetailsBody}">
-                      <TextBlock Classes="dl-detail-body" Text="{Binding Content.Details.Body}" />
+                      <themes:MarkdownView Markdown="{Binding Content.Details.Body}"
+                                           IsExpanded="{Binding Content.IsDetailsBodyExpanded}"
+                                           CollapsedHeight="220"
+                                           ToggleLabel="{Binding Content.DetailsBodyToggleLabel}"
+                                           ToggleCommand="{Binding Content.ToggleDetailsBodyCommand}"
+                                           LinkCommand="{Binding Content.OpenLinkCommand}" />
                     </Border>
 
                     <StackPanel Classes="dl-empty" IsVisible="{Binding Content.IsLoadingDetails}">

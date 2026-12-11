@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes"
              x:Class="MoonLauncher.Avalonia.Views.ContentView">
   <UserControl.Styles>
     <Style Selector="Button.detail-group">
@@ -158,7 +159,14 @@
             <StackPanel>
               <TextBlock Text="{Binding Details.Description}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
               <TextBlock Text="{Binding Details.Author}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
-              <TextBlock Text="{Binding Details.Body}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+              <Border Classes="dl-detail-body-card" Margin="0,12,0,0" IsVisible="{Binding HasDetailsBody}">
+                <themes:MarkdownView Markdown="{Binding Details.Body}"
+                                     IsExpanded="{Binding IsDetailsBodyExpanded}"
+                                     CollapsedHeight="220"
+                                     ToggleLabel="{Binding DetailsBodyToggleLabel}"
+                                     ToggleCommand="{Binding ToggleDetailsBodyCommand}"
+                                     LinkCommand="{Binding OpenLinkCommand}" />
+              </Border>
               <ItemsControl ItemsSource="{Binding DetailFileGroups}" Margin="0,12,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
