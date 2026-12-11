@@ -60,6 +60,7 @@ namespace MoonLauncher.ViewModels.Content
         private readonly object _installGate = new object();
         private readonly HashSet<string> _installTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _isDetailsOpen;
+        private bool _isDetailsBodyExpanded;
         private bool _detailsLoadFailed;
         private string _detailErrorText = string.Empty;
         private IList<VersionGroup> _detailGroups = new List<VersionGroup>();
@@ -215,6 +216,8 @@ namespace MoonLauncher.ViewModels.Content
             CancelInstallCommand = new RelayCommand(CancelInstall, () => IsInstalling);
             LoadMcmodIntroCommand = new AsyncRelayCommand(LoadMcmodIntroAsync, () => Details != null);
             OpenProjectWebsiteCommand = new RelayCommand(OpenProjectWebsite, () => Details != null && !string.IsNullOrEmpty(Details.WebUrl) && _shell != null);
+            ToggleDetailsBodyCommand = new RelayCommand(ToggleDetailsBody, null);
+            OpenLinkCommand = new RelayCommand(parameter => OpenSafeLink(parameter as string), null);
             OpenMcmodWebsiteCommand = new RelayCommand(OpenMcmodWebsite, () => McmodIntro != null && !string.IsNullOrEmpty(McmodIntro.Url) && _shell != null);
             ImportModpackCommand = new AsyncRelayCommand(ImportModpackAsync, () => SelectedTarget != null && !IsImporting);
             OpenImportDialogCommand = new RelayCommand(OpenImportDialog, null);
@@ -282,6 +285,10 @@ namespace MoonLauncher.ViewModels.Content
         public string DetailVersionsTitleLabel { get { return L.ContentUi.DetailVersionsTitle; } }
         public string NoCompatibleFileTitleLabel { get { return L.ContentUi.NoCompatibleFileTitle; } }
         public string NoCompatibleFileLabel { get { return L.ContentUi.NoCompatibleFile; } }
+        public string DetailsBodyToggleLabel
+        {
+            get { return _isDetailsBodyExpanded ? L.ContentUi.DetailBodyCollapse : L.ContentUi.DetailBodyExpand; }
+        }
 
         public string DetailTargetSummary
         {
@@ -333,6 +340,8 @@ namespace MoonLauncher.ViewModels.Content
         public RelayCommand CancelInstallCommand { get; private set; }
         public AsyncRelayCommand LoadMcmodIntroCommand { get; private set; }
         public RelayCommand OpenProjectWebsiteCommand { get; private set; }
+        public RelayCommand ToggleDetailsBodyCommand { get; private set; }
+        public RelayCommand OpenLinkCommand { get; private set; }
         public RelayCommand OpenMcmodWebsiteCommand { get; private set; }
         public AsyncRelayCommand ImportModpackCommand { get; private set; }
         public RelayCommand OpenImportDialogCommand { get; private set; }
@@ -805,10 +814,27 @@ namespace MoonLauncher.ViewModels.Content
             private set
             {
                 _details = value;
+                IsDetailsBodyExpanded = false;
                 RaisePropertyChanged("Details");
                 RaisePropertyChanged("HasDetailsBody");
                 LoadMcmodIntroCommand.RaiseCanExecuteChanged();
                 OpenProjectWebsiteCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public bool IsDetailsBodyExpanded
+        {
+            get { return _isDetailsBodyExpanded; }
+            set
+            {
+                if (_isDetailsBodyExpanded == value)
+                {
+                    return;
+                }
+
+                _isDetailsBodyExpanded = value;
+                RaisePropertyChanged("IsDetailsBodyExpanded");
+                RaisePropertyChanged("DetailsBodyToggleLabel");
             }
         }
 
@@ -1641,6 +1667,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("DetailVersionsTitleLabel");
             RaisePropertyChanged("NoCompatibleFileTitleLabel");
             RaisePropertyChanged("NoCompatibleFileLabel");
+            RaisePropertyChanged("DetailsBodyToggleLabel");
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("OpenWebsiteLabel");
             RaisePropertyChanged("McmodIntroLabel");

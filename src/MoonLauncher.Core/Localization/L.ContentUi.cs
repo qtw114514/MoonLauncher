@@ -42,6 +42,8 @@ namespace MoonLauncher.Core.Localization
             public static string Retry { get { return Localizer.Get(_culture, "content.ui.retry"); } }
             public static string DetailBack { get { return Localizer.Get(_culture, "content.ui.detailBack"); } }
             public static string DetailVersionsTitle { get { return Localizer.Get(_culture, "content.ui.detailVersionsTitle"); } }
+            public static string DetailBodyExpand { get { return Localizer.Get(_culture, "content.ui.detailBodyExpand"); } }
+            public static string DetailBodyCollapse { get { return Localizer.Get(_culture, "content.ui.detailBodyCollapse"); } }
             public static string Installing { get { return Localizer.Get(_culture, "content.ui.installing"); } }
             public static string Cancel { get { return Localizer.Get(_culture, "content.ui.cancel"); } }
             public static string OpenWebsite { get { return Localizer.Get(_culture, "content.ui.openWebsite"); } }

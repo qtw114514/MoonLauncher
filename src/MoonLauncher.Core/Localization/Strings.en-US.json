@@ -482,6 +482,8 @@
       "retry": "Retry",
       "detailBack": "Back",
       "detailVersionsTitle": "Versions",
+      "detailBodyExpand": "Show more",
+      "detailBodyCollapse": "Show less",
       "installFailed": "Install failed",
       "installSucceeded": "Installed",
       "installing": "Installing",

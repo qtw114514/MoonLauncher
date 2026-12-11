@@ -392,6 +392,30 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task DetailsBodyStartsCollapsedTogglesAndResetsOnNewDetails()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "sodium", "Sodium", 100));
+
+            Assert.False(harness.ViewModel.IsDetailsBodyExpanded);
+            Assert.Equal(L.ContentUi.DetailBodyExpand, harness.ViewModel.DetailsBodyToggleLabel);
+
+            harness.ViewModel.ToggleDetailsBodyCommand.Execute(null);
+            Assert.True(harness.ViewModel.IsDetailsBodyExpanded);
+            Assert.Equal(L.ContentUi.DetailBodyCollapse, harness.ViewModel.DetailsBodyToggleLabel);
+
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "iris", "Iris", 100));
+            Assert.False(harness.ViewModel.IsDetailsBodyExpanded);
+
+            harness.ViewModel.OpenLinkCommand.Execute("https://modrinth.com/mod/sodium");
+            harness.ViewModel.OpenLinkCommand.Execute("javascript:alert(1)");
+            Assert.Single(harness.Shell.OpenedUrls);
+            Assert.Equal("https://modrinth.com/mod/sodium", harness.Shell.OpenedUrls[0]);
+        }
+
+        [Fact]
         public async Task RapidSectionSwitchDuringSearchDoesNotThrow()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
@@ -1440,6 +1464,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Mcmod = new FakeMcmodService();
                 Picker = new FakePicker();
                 Dialogs = new FakeDialogs();
+                Shell = new FakeShell();
                 ViewModel = new ContentViewModel(
                     new InlineDispatcher(),
                     providers,
@@ -1450,7 +1475,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                     Mcmod,
                     Picker,
                     Dialogs,
-                    new FakeShell(),
+                    Shell,
                     Translator,
                     tasks,
                     iconService,
@@ -1465,6 +1490,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public FakeModpackService Modpacks { get; private set; }
             public FakeMcmodService Mcmod { get; private set; }
             public FakePicker Picker { get; private set; }
+            public FakeShell Shell { get; private set; }
             public FakeDialogs Dialogs { get; private set; }
         }
 
@@ -1698,8 +1724,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
         private sealed class FakeShell : IShellService
         {
+            public List<string> OpenedUrls { get; } = new List<string>();
+
             public void OpenUrl(string url)
             {
+                OpenedUrls.Add(url);
             }
 
             public void OpenFolder(string path)

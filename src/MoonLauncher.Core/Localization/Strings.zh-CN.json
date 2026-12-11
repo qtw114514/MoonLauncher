@@ -482,6 +482,8 @@
       "retry": "重试",
       "detailBack": "返回",
       "detailVersionsTitle": "版本",
+      "detailBodyExpand": "展开全部",
+      "detailBodyCollapse": "收起介绍",
       "installFailed": "安装失败",
       "installSucceeded": "已安装",
       "installing": "正在安装",

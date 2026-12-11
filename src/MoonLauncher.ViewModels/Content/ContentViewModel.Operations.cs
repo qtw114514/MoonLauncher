@@ -828,5 +828,25 @@ namespace MoonLauncher.ViewModels.Content
                 _shell.OpenUrl(McmodIntro.Url);
             }
         }
+
+        private void ToggleDetailsBody()
+        {
+            IsDetailsBodyExpanded = !IsDetailsBodyExpanded;
+        }
+
+        private void OpenSafeLink(string url)
+        {
+            if (_shell == null || string.IsNullOrWhiteSpace(url))
+            {
+                return;
+            }
+
+            Uri parsed;
+            if (Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed)
+                && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps))
+            {
+                _shell.OpenUrl(parsed.AbsoluteUri);
+            }
+        }
     }
 }
