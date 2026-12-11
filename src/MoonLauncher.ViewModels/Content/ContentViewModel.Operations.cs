@@ -139,7 +139,7 @@ namespace MoonLauncher.ViewModels.Content
         {
             OperationProgress = string.Empty;
             TaskWorkContext taskContext = null;
-            var progress = new Progress<double>(ratio =>
+            IProgress<double> progress = new InlineProgress<double>(ratio =>
             {
                 int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
                 if (taskContext != null)
@@ -148,7 +148,7 @@ namespace MoonLauncher.ViewModels.Content
                     RunOnUi(() => UpdateInstallTaskProgress(taskId, percent));
                 }
             });
-            var detailedProgress = new Progress<ContentDownloadProgress>(p =>
+            IProgress<ContentDownloadProgress> detailedProgress = new InlineProgress<ContentDownloadProgress>(p =>
             {
                 if (taskContext != null)
                 {
@@ -292,11 +292,14 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 first = _installTargets.Count == 1;
+                if (first)
+                {
+                    _installTaskProgress.Clear();
+                }
             }
 
             if (first)
             {
-                _installTaskProgress.Clear();
                 InstallPercent = 0;
             }
 
@@ -306,14 +309,20 @@ namespace MoonLauncher.ViewModels.Content
 
         private void UpdateInstallTaskProgress(string taskId, int percent)
         {
-            _installTaskProgress[taskId] = percent;
-            int total = 0;
-            foreach (int value in _installTaskProgress.Values)
+            int aggregate;
+            lock (_installGate)
             {
-                total += value;
+                _installTaskProgress[taskId] = percent;
+                int total = 0;
+                foreach (int value in _installTaskProgress.Values)
+                {
+                    total += value;
+                }
+
+                aggregate = total / _installTaskProgress.Count;
             }
 
-            InstallPercent = total / _installTaskProgress.Count;
+            InstallPercent = aggregate;
         }
 
         private void EndInstall(string targetKey)
@@ -846,6 +855,21 @@ namespace MoonLauncher.ViewModels.Content
                 && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps))
             {
                 _shell.OpenUrl(parsed.AbsoluteUri);
+            }
+        }
+
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
     }

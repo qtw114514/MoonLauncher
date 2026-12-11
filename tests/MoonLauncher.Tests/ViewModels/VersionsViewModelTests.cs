@@ -1077,7 +1077,14 @@ namespace MoonLauncher.Tests.ViewModels
             viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = "1.20.3", Type = "release" });
             await viewModel.InstallAsync();
 
-            await WaitUntilAsync(() => viewModel.InstallPercent == 50 && tasks.GetActiveTasks().Count == 2);
+            await WaitUntilAsync(() =>
+            {
+                IReadOnlyList<TaskSnapshot> active = tasks.GetActiveTasks();
+                return viewModel.InstallPercent == 50
+                    && active.Count == 2
+                    && active[0].Progress > 0
+                    && active[1].Progress > 0;
+            });
             Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 20 && task.Detail == McVersion);
             Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 80 && task.Detail == "1.20.3");
 

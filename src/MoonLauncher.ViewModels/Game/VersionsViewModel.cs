@@ -1171,7 +1171,7 @@ namespace MoonLauncher.ViewModels.Game
             string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
             InstallStage = L.Game.StageManifest;
             TaskWorkContext taskContext = null;
-            var progress = new Progress<InstallProgressInfo>(p =>
+            IProgress<InstallProgressInfo> progress = new InlineProgress<InstallProgressInfo>(p =>
             {
                 if (taskContext != null)
                 {
@@ -1270,11 +1270,14 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 first = _installTargets.Count == 1;
+                if (first)
+                {
+                    _installTaskProgress.Clear();
+                }
             }
 
             if (first)
             {
-                _installTaskProgress.Clear();
                 InstallPercent = 0;
             }
 
@@ -1291,14 +1294,21 @@ namespace MoonLauncher.ViewModels.Game
 
             InstallStage = progress.Stage ?? string.Empty;
             double clamped = progress.Ratio < 0 ? 0 : (progress.Ratio > 1 ? 1 : progress.Ratio);
-            _installTaskProgress[taskId] = (int)Math.Round(clamped * 100);
-            int total = 0;
-            foreach (int value in _installTaskProgress.Values)
+            int percent = (int)Math.Round(clamped * 100);
+            int aggregate;
+            lock (_installGate)
             {
-                total += value;
+                _installTaskProgress[taskId] = percent;
+                int total = 0;
+                foreach (int value in _installTaskProgress.Values)
+                {
+                    total += value;
+                }
+
+                aggregate = total / _installTaskProgress.Count;
             }
 
-            InstallPercent = total / _installTaskProgress.Count;
+            InstallPercent = aggregate;
         }
 
         private void EndInstall(string targetKey)
@@ -1944,6 +1954,21 @@ namespace MoonLauncher.ViewModels.Game
             public string Label
             {
                 get { return _label(); }
+            }
+        }
+
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
     }

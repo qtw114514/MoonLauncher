@@ -500,19 +500,19 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.RefreshTargets();
             harness.ViewModel.SelectSection(ContentSection.Modpack);
             int canExecuteChanges = 0;
-            harness.ViewModel.InstallVersionItemCommand.CanExecuteChanged += (sender, args) => canExecuteChanges++;
+            harness.ViewModel.InstallVersionItemCommand.CanExecuteChanged += (sender, args) => Interlocked.Increment(ref canExecuteChanges);
             var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "a", Name = "Pack A" };
 
             await harness.ViewModel.OpenDetailsAsync(hit);
             VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
             await harness.ViewModel.InstallVersionItemAsync(item);
-            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling && Volatile.Read(ref canExecuteChanges) >= 2);
 
-            Assert.True(canExecuteChanges >= 2);
+            Assert.True(Volatile.Read(ref canExecuteChanges) >= 2);
             Assert.True(harness.ViewModel.InstallVersionItemCommand.CanExecute(item));
 
             await harness.ViewModel.InstallVersionItemAsync(item);
-            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
+            await WaitUntilAsync(() => !harness.ViewModel.IsInstalling && tasks.GetHistory().Count == 2);
 
             Assert.Equal(2, harness.Installer.Requests.Count);
             Assert.All(harness.Installer.Requests, r => Assert.True(r.CreateInstanceIfMissing));
@@ -934,7 +934,14 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[1];
             await harness.ViewModel.InstallAsync(file);
 
-            await WaitUntilAsync(() => harness.ViewModel.InstallPercent == 50 && tasks.GetActiveTasks().Count == 2);
+            await WaitUntilAsync(() =>
+            {
+                IReadOnlyList<TaskSnapshot> active = tasks.GetActiveTasks();
+                return harness.ViewModel.InstallPercent == 50
+                    && active.Count == 2
+                    && active[0].Progress > 0
+                    && active[1].Progress > 0;
+            });
             Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 20);
             Assert.Contains(tasks.GetActiveTasks(), task => task.Progress == 80);
 
@@ -1535,13 +1542,25 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
         private sealed class FakeInstaller : IContentInstaller
         {
-            public readonly List<ContentInstallRequest> Requests = new List<ContentInstallRequest>();
+            private readonly object _requestsGate = new object();
+            private readonly List<ContentInstallRequest> _requests = new List<ContentInstallRequest>();
             public TaskCompletionSource<bool> Gate;
             public Func<ContentInstallRequest, Task> Handler;
             public Action<ContentInstallRequest, IProgress<double>> ProgressHandler;
             public Func<ContentInstallRequest, ContentDownloadProgress> DetailedHandler { get; set; }
             public Exception FirstError;
             public CancellationToken LastCancellationToken;
+
+            public IReadOnlyList<ContentInstallRequest> Requests
+            {
+                get
+                {
+                    lock (_requestsGate)
+                    {
+                        return new List<ContentInstallRequest>(_requests);
+                    }
+                }
+            }
 
             public async Task<string> InstallAsync(
                 ContentInstallRequest request,
@@ -1550,7 +1569,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Action checkpoint = null,
                 IProgress<ContentDownloadProgress> detailedProgress = null)
             {
-                Requests.Add(request);
+                lock (_requestsGate)
+                {
+                    _requests.Add(request);
+                }
+
                 LastCancellationToken = cancellationToken;
                 IProgress<double> relay = new ProgressRelay(progress, detailedProgress);
                 if (ProgressHandler != null)
@@ -1595,11 +1618,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
                 public void Report(double value)
                 {
-                    _progress.Report(value);
                     if (_detailed != null)
                     {
                         _detailed.Report(new ContentDownloadProgress { Ratio = value });
                     }
+
+                    _progress.Report(value);
                 }
             }
         }
