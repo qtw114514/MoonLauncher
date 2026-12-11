@@ -116,8 +116,15 @@ namespace MoonLauncher.Tests.Game
         {
             var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
             var progress = new List<InstallProgress>();
+            var sink = new SynchronousProgress<InstallProgress>(p =>
+            {
+                lock (progress)
+                {
+                    progress.Add(p);
+                }
+            });
 
-            await installer.InstallAsync(VersionId, new Progress<InstallProgress>(p => progress.Add(p)), CancellationToken.None);
+            await installer.InstallAsync(VersionId, sink, CancellationToken.None);
 
             string versionDir = Path.Combine(_gameDir, "versions", VersionId);
             Assert.Equal(_versionJson, File.ReadAllText(Path.Combine(versionDir, VersionId + ".json")));
@@ -680,6 +687,21 @@ namespace MoonLauncher.Tests.Game
                 }
 
                 return stream.ToArray();
+            }
+        }
+
+        private sealed class SynchronousProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public SynchronousProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
     }

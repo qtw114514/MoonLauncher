@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
@@ -95,8 +96,7 @@ namespace MoonLauncher.Tests.Http
         public async Task DownloadFileWritesAllBytesAndReportsProgress()
         {
             long lastProgress = -1;
-            var progress = new Progress<long>();
-            progress.ProgressChanged += (sender, value) => lastProgress = value;
+            var progress = new SynchronousProgress<long>(value => Interlocked.Exchange(ref lastProgress, value));
 
             string dest = Path.Combine(Path.GetTempPath(), "ml-http-" + Guid.NewGuid().ToString("N") + ".bin");
             try
@@ -105,7 +105,7 @@ namespace MoonLauncher.Tests.Http
 
                 byte[] written = File.ReadAllBytes(dest);
                 Assert.Equal(LoopbackServer.FileBytes, written);
-                Assert.Equal(LoopbackServer.FileBytes.Length, lastProgress);
+                Assert.Equal(LoopbackServer.FileBytes.Length, Interlocked.Read(ref lastProgress));
                 Assert.False(File.Exists(dest + ".mltmp"));
             }
             finally
@@ -264,6 +264,21 @@ namespace MoonLauncher.Tests.Http
                 byte[] bytes = Encoding.UTF8.GetBytes(body);
                 response.ContentType = contentType;
                 response.OutputStream.Write(bytes, 0, bytes.Length);
+            }
+        }
+
+        private sealed class SynchronousProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public SynchronousProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
     }

@@ -73,7 +73,7 @@ namespace MoonLauncher.Tests.Http
         public async Task StaggersToNextSourceWhenFirstHangs()
         {
             byte[] content = { 9, 8, 7 };
-            bool slowCancelled = false;
+            var slowCancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var downloader = new RacingDownloader(async (url, ct) =>
             {
                 if (url == "slow")
@@ -84,7 +84,7 @@ namespace MoonLauncher.Tests.Http
                     }
                     catch (OperationCanceledException)
                     {
-                        slowCancelled = true;
+                        slowCancelled.TrySetResult(true);
                         throw;
                     }
                 }
@@ -99,7 +99,7 @@ namespace MoonLauncher.Tests.Http
 
             Assert.True(stopwatch.ElapsedMilliseconds > 2000, "next source was not staggered in");
             Assert.Equal(content, File.ReadAllBytes(dest));
-            Assert.True(slowCancelled, "losing source was not cancelled");
+            Assert.True(await Task.WhenAny(slowCancelled.Task, Task.Delay(2000)) == slowCancelled.Task, "losing source was not cancelled");
         }
 
         [Fact]
@@ -123,9 +123,14 @@ namespace MoonLauncher.Tests.Http
         {
             var content = new byte[200000];
             new Random(42).NextBytes(content);
-            var progress = new Progress<long>();
             var reported = new System.Collections.Generic.List<long>();
-            progress.ProgressChanged += (sender, value) => reported.Add(value);
+            var progress = new SynchronousProgress<long>(value =>
+            {
+                lock (reported)
+                {
+                    reported.Add(value);
+                }
+            });
 
             var downloader = new RacingDownloader((url, ct) =>
                 Task.FromResult<Stream>(new MemoryStream(content)));
@@ -145,8 +150,7 @@ namespace MoonLauncher.Tests.Http
             var content = new byte[1000000];
             using (var cts = new CancellationTokenSource())
             {
-                var progress = new Progress<long>();
-                progress.ProgressChanged += (sender, value) => cts.Cancel();
+                var progress = new SynchronousProgress<long>(value => cts.Cancel());
 
                 var downloader = new RacingDownloader((url, ct) =>
                     Task.FromResult<Stream>(new MemoryStream(content)));
@@ -182,12 +186,14 @@ namespace MoonLauncher.Tests.Http
             await downloader.DownloadAsync(new[] { "stalled", "healthy" }, dest, null, CancellationToken.None);
 
             Assert.Equal(goodBytes, File.ReadAllBytes(dest));
-            Assert.True(stalled.CancellationObserved);
+            Assert.Same(stalled.CancellationObserved, await Task.WhenAny(stalled.CancellationObserved, Task.Delay(2000)));
         }
 
         private sealed class HangingBodyStream : Stream
         {
-            public bool CancellationObserved { get; private set; }
+            private readonly TaskCompletionSource<bool> _cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public Task CancellationObserved { get { return _cancelled.Task; } }
 
             public override bool CanRead { get { return true; } }
             public override bool CanSeek { get { return false; } }
@@ -208,11 +214,26 @@ namespace MoonLauncher.Tests.Http
                 }
                 catch (OperationCanceledException)
                 {
-                    CancellationObserved = true;
+                    _cancelled.TrySetResult(true);
                     throw;
                 }
 
                 return 0;
+            }
+        }
+
+        private sealed class SynchronousProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public SynchronousProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
 

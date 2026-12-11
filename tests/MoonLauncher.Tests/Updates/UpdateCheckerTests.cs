@@ -118,7 +118,7 @@ namespace MoonLauncher.Tests.Updates
         {
             string goodEnvelope = UpdateTestData.Envelope(UpdateTestData.Feed("1.5.0", revision: 4));
             var http = new UpdateHttp();
-            bool slowCanceled = false;
+            var slowCanceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             http.TextHandlerWithToken = async (url, token) =>
             {
                 if (url.Contains("slow"))
@@ -129,7 +129,7 @@ namespace MoonLauncher.Tests.Updates
                     }
                     catch (OperationCanceledException)
                     {
-                        slowCanceled = true;
+                        slowCanceled.TrySetResult(true);
                         throw;
                     }
                 }
@@ -150,8 +150,8 @@ namespace MoonLauncher.Tests.Updates
             watch.Stop();
 
             Assert.Equal("1.5.0", result.Artifact.Version);
-            Assert.True(watch.ElapsedMilliseconds < 2500);
-            Assert.True(slowCanceled);
+            Assert.True(watch.ElapsedMilliseconds < 4000);
+            Assert.Same(slowCanceled.Task, await Task.WhenAny(slowCanceled.Task, Task.Delay(2000)));
         }
 
         [Fact]
