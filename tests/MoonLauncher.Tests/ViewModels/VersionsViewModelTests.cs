@@ -1280,6 +1280,142 @@ namespace MoonLauncher.Tests.ViewModels
             }
         }
 
+        [Fact]
+        public async Task LoadManifestMarshalsUiUpdatesOntoUiThread()
+        {
+            const string json = "{\"versions\":[{\"id\":\"1.20.4\",\"type\":\"release\",\"url\":\"https://piston-meta.mojang.com/1.20.4.json\",\"releaseTime\":\"2023-12-07T00:00:00Z\"}]}";
+            var http = new FakeHttpClient { MetadataDelayMilliseconds = 20 };
+            http.Texts[BmclManifestUrl] = json;
+            string gameDir = Path.Combine(_dir, "game-ui-thread");
+            Directory.CreateDirectory(gameDir);
+            using (var dispatcher = new StrictUiDispatcher())
+            {
+                var viewModel = new VersionsViewModel(
+                    dispatcher,
+                    new GameRepo(gameDir),
+                    new VersionList(http, null, null),
+                    new FakeInstallService(),
+                    new FakeShellService(),
+                    new FakeDialogService());
+                EventHandler requireUi = (s, e) => dispatcher.VerifyAccess();
+                viewModel.PropertyChanged += (s, e) => dispatcher.VerifyAccess();
+                viewModel.RefreshManifestCommand.CanExecuteChanged += requireUi;
+                viewModel.InstallCommand.CanExecuteChanged += requireUi;
+                viewModel.StartInstallCommand.CanExecuteChanged += requireUi;
+                viewModel.NextPageCommand.CanExecuteChanged += requireUi;
+                viewModel.PrevPageCommand.CanExecuteChanged += requireUi;
+
+                await viewModel.LoadManifestAsync(false);
+
+                Assert.False(viewModel.IsManifestFailed);
+                Assert.False(viewModel.ShowManifestFailure);
+                Assert.True(viewModel.HasGameVersions);
+            }
+        }
+
+        [Fact]
+        public async Task RefreshFailureDoesNotOverlayLoadedVersions()
+        {
+            const string json = "{\"versions\":[{\"id\":\"1.20.4\",\"type\":\"release\",\"url\":\"https://piston-meta.mojang.com/1.20.4.json\",\"releaseTime\":\"2023-12-07T00:00:00Z\"}]}";
+            var http = new FakeHttpClient();
+            http.Texts[BmclManifestUrl] = json;
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService(), null, null, http, false);
+            string toast = null;
+            viewModel.ToastRequested = message => toast = message;
+
+            await viewModel.LoadManifestAsync(false);
+            Assert.True(viewModel.HasGameVersions);
+            Assert.False(viewModel.ShowManifestFailure);
+
+            http.Texts.Clear();
+            await viewModel.LoadManifestAsync(true);
+
+            Assert.True(viewModel.IsManifestFailed);
+            Assert.True(viewModel.HasGameVersions);
+            Assert.False(viewModel.ShowManifestFailure);
+            Assert.False(string.IsNullOrEmpty(toast));
+        }
+
+        private sealed class StrictUiDispatcher : IUiDispatcher, IDisposable
+        {
+            private readonly System.Collections.Concurrent.BlockingCollection<Action> _queue =
+                new System.Collections.Concurrent.BlockingCollection<Action>();
+            private readonly Thread _thread;
+
+            public StrictUiDispatcher()
+            {
+                _thread = new Thread(Run) { IsBackground = true };
+                _thread.Start();
+            }
+
+            public bool IsUiThread
+            {
+                get { return Thread.CurrentThread.ManagedThreadId == _thread.ManagedThreadId; }
+            }
+
+            public void VerifyAccess()
+            {
+                if (!IsUiThread)
+                {
+                    throw new InvalidOperationException("Call from Invalid thread");
+                }
+            }
+
+            public void Post(Action action)
+            {
+                _queue.Add(action);
+            }
+
+            public void Send(Action action)
+            {
+                if (IsUiThread)
+                {
+                    action();
+                    return;
+                }
+
+                using (var done = new ManualResetEventSlim(false))
+                {
+                    Exception captured = null;
+                    _queue.Add(() =>
+                    {
+                        try
+                        {
+                            action();
+                        }
+                        catch (Exception ex)
+                        {
+                            captured = ex;
+                        }
+                        finally
+                        {
+                            done.Set();
+                        }
+                    });
+                    done.Wait();
+                    if (captured != null)
+                    {
+                        throw captured;
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                _queue.CompleteAdding();
+                _thread.Join(2000);
+                _queue.Dispose();
+            }
+
+            private void Run()
+            {
+                foreach (Action action in _queue.GetConsumingEnumerable())
+                {
+                    action();
+                }
+            }
+        }
+
         private sealed class FakeDialogService : IDialogService
         {
             public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();

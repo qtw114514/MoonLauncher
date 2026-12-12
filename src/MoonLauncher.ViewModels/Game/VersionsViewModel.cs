@@ -402,6 +402,8 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("DownloadSection");
                 RaisePropertyChanged("IsGameDownload");
                 RaisePropertyChanged("IsResourceDownload");
+                RaisePropertyChanged("IsGameEmpty");
+                RaisePropertyChanged("ShowManifestFailure");
                 RaisePropertyChanged("DownloadTitle");
                 RaisePropertyChanged("DownloadSubtitle");
             }
@@ -506,6 +508,11 @@ namespace MoonLauncher.ViewModels.Game
             get { return IsGameDownload && !HasGameVersions && !IsLoadingManifest && !IsManifestFailed; }
         }
 
+        public bool ShowManifestFailure
+        {
+            get { return IsGameDownload && IsManifestFailed && !HasGameVersions; }
+        }
+
         public bool IsManifestFailed
         {
             get { return _manifestFailed; }
@@ -518,6 +525,7 @@ namespace MoonLauncher.ViewModels.Game
 
                 _manifestFailed = value;
                 RaisePropertyChanged("IsManifestFailed");
+                RaisePropertyChanged("ShowManifestFailure");
                 RaisePropertyChanged("IsGameEmpty");
             }
         }
@@ -1001,23 +1009,37 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            IsLoadingManifest = true;
-            IsManifestFailed = false;
+            await RunOnUiAsync(() =>
+            {
+                IsLoadingManifest = true;
+                IsManifestFailed = false;
+            }).ConfigureAwait(false);
             try
             {
                 List<VersionEntry> entries = await _versionList.FetchAsync(forceRefresh, CancellationToken.None).ConfigureAwait(false);
-                _manifest = entries;
-                _manifestFetchedAtUtc = DateTime.UtcNow;
-                ApplyManifestFilter();
+                await RunOnUiAsync(() =>
+                {
+                    _manifest = entries;
+                    _manifestFetchedAtUtc = DateTime.UtcNow;
+                    ApplyManifestFilter();
+                }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                StatusText = string.Format(L.Versions.ManifestFailed, ex.Message);
-                IsManifestFailed = true;
+                await RunOnUiAsync(() =>
+                {
+                    string message = string.Format(L.Versions.ManifestFailed, ex.Message);
+                    StatusText = message;
+                    IsManifestFailed = true;
+                    if (HasGameVersions && ToastRequested != null)
+                    {
+                        ToastRequested(message);
+                    }
+                }).ConfigureAwait(false);
             }
             finally
             {
-                IsLoadingManifest = false;
+                await RunOnUiAsync(() => IsLoadingManifest = false).ConfigureAwait(false);
             }
         }
 
@@ -1109,13 +1131,16 @@ namespace MoonLauncher.ViewModels.Game
             {
                 string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
                 string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting).ConfigureAwait(false);
-                StatusText = string.Format(L.Versions.InstallDone, installedId);
-                RefreshInstalled();
+                await RunOnUiAsync(() =>
+                {
+                    StatusText = string.Format(L.Versions.InstallDone, installedId);
+                    RefreshInstalled();
+                }).ConfigureAwait(false);
                 await InstallFabricApiIfRequested(loader, mcVersion, installedId, _installCts.Token, progress).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (_installCts.IsCancellationRequested)
             {
-                StatusText = L.Versions.InstallCancelled;
+                await RunOnUiAsync(() => StatusText = L.Versions.InstallCancelled).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -1123,8 +1148,11 @@ namespace MoonLauncher.ViewModels.Game
             }
             finally
             {
-                _installCts = null;
-                EndInstall(targetKey);
+                await RunOnUiAsync(() =>
+                {
+                    _installCts = null;
+                    EndInstall(targetKey);
+                }).ConfigureAwait(false);
             }
         }
 
@@ -1387,8 +1415,11 @@ namespace MoonLauncher.ViewModels.Game
             try
             {
                 await _installService.DeleteVersionAsync(row.Id).ConfigureAwait(false);
-                StatusText = string.Format(L.Versions.Deleted, row.Id);
-                RefreshInstalled();
+                await RunOnUiAsync(() =>
+                {
+                    StatusText = string.Format(L.Versions.Deleted, row.Id);
+                    RefreshInstalled();
+                }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -1497,6 +1528,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("GameCountText");
             RaisePropertyChanged("HasGameVersions");
             RaisePropertyChanged("IsGameEmpty");
+            RaisePropertyChanged("ShowManifestFailure");
             Task load = ReloadLoaderVersions();
         }
 
@@ -1578,43 +1610,52 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            IsLoadingLoaderVersions = true;
+            await RunOnUiAsync(() => IsLoadingLoaderVersions = true).ConfigureAwait(false);
             try
             {
                 List<string> versions = await _installService.ListLoaderVersionsAsync(loader.Loader, version.Id, CancellationToken.None).ConfigureAwait(false);
-                if (seq != _loaderVersionsSeq)
+                await RunOnUiAsync(() =>
                 {
-                    return;
-                }
+                    if (seq != _loaderVersionsSeq)
+                    {
+                        return;
+                    }
 
-                var options = new List<LoaderVersionOption>(versions.Count + 1)
-                {
-                    new LoaderVersionOption(null, () => L.Versions.LoaderLatest),
-                };
-                for (int i = 0; i < versions.Count; i++)
-                {
-                    string value = versions[i];
-                    options.Add(new LoaderVersionOption(value, () => value));
-                }
+                    var options = new List<LoaderVersionOption>(versions.Count + 1)
+                    {
+                        new LoaderVersionOption(null, () => L.Versions.LoaderLatest),
+                    };
+                    for (int i = 0; i < versions.Count; i++)
+                    {
+                        string value = versions[i];
+                        options.Add(new LoaderVersionOption(value, () => value));
+                    }
 
-                SetLoaderVersions(options);
+                    SetLoaderVersions(options);
+                }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                if (seq != _loaderVersionsSeq)
+                await RunOnUiAsync(() =>
                 {
-                    return;
-                }
+                    if (seq != _loaderVersionsSeq)
+                    {
+                        return;
+                    }
 
-                SetLoaderVersions(new List<LoaderVersionOption>());
-                StatusText = string.Format(L.Versions.LoaderVersionsFailed, ex.Message);
+                    SetLoaderVersions(new List<LoaderVersionOption>());
+                    StatusText = string.Format(L.Versions.LoaderVersionsFailed, ex.Message);
+                }).ConfigureAwait(false);
             }
             finally
             {
-                if (seq == _loaderVersionsSeq)
+                await RunOnUiAsync(() =>
                 {
-                    IsLoadingLoaderVersions = false;
-                }
+                    if (seq == _loaderVersionsSeq)
+                    {
+                        IsLoadingLoaderVersions = false;
+                    }
+                }).ConfigureAwait(false);
             }
         }
 

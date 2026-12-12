@@ -93,7 +93,8 @@
             <Border Grid.Row="1" Classes="dl-listbox">
               <Grid>
                 <ListBox Classes="dl-list" ItemsSource="{Binding AvailableVersions}"
-                         SelectedItem="{Binding SelectedAvailableVersion, Mode=TwoWay}">
+                         SelectedItem="{Binding SelectedAvailableVersion, Mode=TwoWay}"
+                         IsVisible="{Binding HasGameVersions}">
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <Border Classes="dl-game">
@@ -139,7 +140,7 @@
                   <TextBlock Classes="dl-empty-title" Text="{Binding NoSearchResultsText}" />
                   <TextBlock Classes="dl-empty-desc" Text="{Binding NoSearchResultsHint}" />
                 </StackPanel>
-                <StackPanel Classes="dl-empty" IsVisible="{Binding IsManifestFailed}">
+                <StackPanel Classes="dl-empty" IsVisible="{Binding ShowManifestFailure}">
                   <Border Classes="dl-empty-icon">
                     <Path Data="{DynamicResource Icon.Search}" />
                   </Border>

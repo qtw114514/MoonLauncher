@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
 
@@ -37,6 +38,35 @@ namespace MoonLauncher.ViewModels
             {
                 _dispatcher.Post(action);
             }
+        }
+
+        protected Task RunOnUiAsync(Action action)
+        {
+            if (action == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            if (_dispatcher.IsUiThread)
+            {
+                action();
+                return Task.CompletedTask;
+            }
+
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _dispatcher.Post(() =>
+            {
+                try
+                {
+                    action();
+                    tcs.TrySetResult(true);
+                }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
+            });
+            return tcs.Task;
         }
 
         private void OnCultureChanged()
