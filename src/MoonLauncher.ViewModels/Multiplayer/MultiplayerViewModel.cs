@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Multiplayer;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.Core.Multiplayer.Scaffolding;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.ViewModels.Multiplayer
 {
-    public sealed partial class MultiplayerViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    public sealed partial class MultiplayerViewModel : LocalizedViewModelBase, ISectionAwareViewModel, IDisposable
     {
         private const int ConnectionLogCharacterLimit = 131072;
 
@@ -53,7 +56,15 @@ namespace MoonLauncher.ViewModels.Multiplayer
             IClipboardService clipboard,
             IDialogService dialogs,
             INotificationService notifications,
-            IShellService shell)
+            IShellService shell,
+            IFilePickerService filePicker,
+            IScaffoldingP2pService p2p,
+            IScaffoldingModListExporter modListExporter,
+            Func<InstalledVersion> selectedVersion,
+            Func<string> isolation,
+            Func<Task> launchGame,
+            Action<string> corePathSelected,
+            GameRepo gameRepo)
             : base(dispatcher)
         {
             if (accounts == null)
@@ -86,6 +97,46 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 throw new ArgumentNullException("shell");
             }
 
+            if (filePicker == null)
+            {
+                throw new ArgumentNullException("filePicker");
+            }
+
+            if (p2p == null)
+            {
+                throw new ArgumentNullException("p2p");
+            }
+
+            if (modListExporter == null)
+            {
+                throw new ArgumentNullException("modListExporter");
+            }
+
+            if (selectedVersion == null)
+            {
+                throw new ArgumentNullException("selectedVersion");
+            }
+
+            if (isolation == null)
+            {
+                throw new ArgumentNullException("isolation");
+            }
+
+            if (launchGame == null)
+            {
+                throw new ArgumentNullException("launchGame");
+            }
+
+            if (corePathSelected == null)
+            {
+                throw new ArgumentNullException("corePathSelected");
+            }
+
+            if (gameRepo == null)
+            {
+                throw new ArgumentNullException("gameRepo");
+            }
+
             _dispatcher = dispatcher;
             _accounts = accounts;
             _backendSelector = backendSelector;
@@ -93,6 +144,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _dialogs = dialogs;
             _notifications = notifications;
             _shell = shell;
+            _filePicker = filePicker;
+            _p2p = p2p;
+            _modListExporter = modListExporter;
+            _selectedVersion = selectedVersion;
+            _isolation = isolation;
+            _launchGame = launchGame;
+            _corePathSelected = corePathSelected;
+            _gameRepo = gameRepo;
 
             JoinRestrictions = new List<RoomJoinRestriction>
             {
@@ -102,16 +161,22 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
             InitializeCommand = new AsyncRelayCommand(InitializeAsync, () => !IsBusy);
             LoadFriendsCommand = new AsyncRelayCommand(LoadFriendsAsync, () => !IsBusy && HasBackend);
-            CreateRoomCommand = new AsyncRelayCommand(CreateRoomAsync, () => CanCreateRoom);
+            CreateRoomCommand = new AsyncRelayCommand(CreateP2pRoomAsync, () => CanCreateRoom);
             InviteFriendCommand = new AsyncRelayCommand(parameter => InviteFriendAsync(parameter as Friend), parameter => CanInviteFriends);
             AcceptInviteCommand = new AsyncRelayCommand(parameter => AcceptInviteAsync(parameter as MultiplayerInvite ?? PendingInvite), parameter => CanAcceptInvite);
             ActivateInviteCommand = new AsyncRelayCommand(ActivateInviteAsync, () => CanActivateInvite);
             CloseRoomCommand = new AsyncRelayCommand(CloseRoomAsync, () => CanCloseRoom);
             RegisterProtocolCommand = new AsyncRelayCommand(RegisterProtocolAsync, () => !IsBusy);
+            InstallCoreCommand = new AsyncRelayCommand(InstallCoreAsync, () => !IsBusy && !IsCoreInstalled);
+            LaunchGameCommand = new AsyncRelayCommand(LaunchGameAsync, () => !IsBusy && HasSelectedInstance);
             CopyInviteCommand = new RelayCommand(CopyInvite, () => CanCopyInvite);
             ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
 
+            IsCoreInstalled = _p2p.IsInstalled;
+            ApplyP2pState(_p2p.CurrentState);
+            _p2p.StateChanged += OnP2pStateChanged;
+            RefreshInstance();
             RefreshAccount();
             _accounts.Store.Changed += OnAccountsChanged;
         }
@@ -124,6 +189,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public AsyncRelayCommand ActivateInviteCommand { get; private set; }
         public AsyncRelayCommand CloseRoomCommand { get; private set; }
         public AsyncRelayCommand RegisterProtocolCommand { get; private set; }
+        public AsyncRelayCommand InstallCoreCommand { get; private set; }
+        public AsyncRelayCommand LaunchGameCommand { get; private set; }
         public RelayCommand CopyInviteCommand { get; private set; }
         public RelayCommand ToggleConnectionLogCommand { get; private set; }
         public RelayCommand SelectSectionCommand { get; private set; }
@@ -528,7 +595,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanCreateRoom
         {
-            get { return !IsBusy && HasBackend; }
+            get { return !IsBusy && IsCoreInstalled && HasAccount && HasSelectedInstance && !IsP2pSessionActive; }
         }
 
         public bool CanInviteFriends
@@ -543,17 +610,17 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanActivateInvite
         {
-            get { return CanAcceptInvite && ActivationUri.Trim().Length > 0; }
+            get { return !IsBusy && IsCoreInstalled && HasAccount && HasSelectedInstance && !IsP2pSessionActive && ActivationUri.Trim().Length > 0; }
         }
 
         public bool CanCloseRoom
         {
-            get { return !IsBusy && HasBackend && HasRoom; }
+            get { return !IsBusy && (IsP2pSessionActive || (HasBackend && HasRoom)); }
         }
 
         public bool CanCopyInvite
         {
-            get { return HasInviteUri; }
+            get { return HasP2pRoomCode || HasInviteUri; }
         }
 
         public string StatusText
@@ -697,6 +764,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             ActivateInviteCommand.RaiseCanExecuteChanged();
             CloseRoomCommand.RaiseCanExecuteChanged();
             RegisterProtocolCommand.RaiseCanExecuteChanged();
+            InstallCoreCommand.RaiseCanExecuteChanged();
+            LaunchGameCommand.RaiseCanExecuteChanged();
             CopyInviteCommand.RaiseCanExecuteChanged();
         }
 

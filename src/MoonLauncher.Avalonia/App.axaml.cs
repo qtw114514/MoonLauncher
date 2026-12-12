@@ -17,6 +17,7 @@ using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.Core.Multiplayer.Scaffolding;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Maintenance;
 using MoonLauncher.ViewModels.Accounts;
@@ -345,6 +346,8 @@ namespace MoonLauncher.Avalonia
             var multiplayerBackends = new MultiplayerBackendSelector(
                 account => null,
                 account => null);
+            var easyTierRuntime = new EasyTierProcessRuntime(settings, fileDownloader);
+            var scaffoldingP2p = new ScaffoldingP2pService(easyTierRuntime);
             var multiplayer = new MultiplayerViewModel(
                 dispatcher,
                 accountService,
@@ -352,7 +355,15 @@ namespace MoonLauncher.Avalonia
                 clipboard,
                 dialogs,
                 notifications,
-                shell);
+                shell,
+                filePicker,
+                scaffoldingP2p,
+                new ScaffoldingModListExporter(),
+                () => home.SelectedVersion,
+                () => settings.GetString("launch.isolation", ContentDirs.DefaultIsolation),
+                home.LaunchAsync,
+                path => settings.Set(EasyTierProcessRuntime.PathSettingKey, path),
+                gameRepo);
             multiplayer.SelectSection(MultiplayerSection.Taoware);
             mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
 
@@ -361,6 +372,10 @@ namespace MoonLauncher.Avalonia
                 if (navigation.CurrentPageKey == PageKeys.Home)
                 {
                     home.RefreshInstalledVersions();
+                }
+                else if (navigation.CurrentPageKey == PageKeys.Multiplayer)
+                {
+                    multiplayer.RefreshInstance();
                 }
             };
             navigation.NavigateTo(PageKeys.Home);
@@ -381,7 +396,23 @@ namespace MoonLauncher.Avalonia
                     window.WindowState = WindowState.Minimized;
                 }
             });
-            window.Closed += (sender, args) => settings.SaveNow();
+            window.Closed += (sender, args) =>
+            {
+                multiplayer.Dispose();
+                settings.SaveNow();
+                try
+                {
+                    scaffoldingP2p.ShutdownAsync(CancellationToken.None).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("scaffolding shutdown failed: " + ex.Message);
+                }
+                finally
+                {
+                    scaffoldingP2p.Dispose();
+                }
+            };
             if (settings.GetBool("updates.autoCheck", true))
             {
                 DispatcherTimer.RunOnce(async () =>

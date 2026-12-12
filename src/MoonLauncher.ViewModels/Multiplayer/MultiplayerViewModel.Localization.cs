@@ -21,7 +21,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string ConnectionIdLabel { get { return L.MultiplayerUi.ConnectionId; } }
         public string SubscriptionIdLabel { get { return L.MultiplayerUi.SubscriptionId; } }
         public string InviteFriendLabel { get { return L.MultiplayerUi.InviteFriend; } }
-        public string CopyInviteLabel { get { return L.MultiplayerUi.CopyInvite; } }
+        public string CopyInviteLabel { get { return HasP2pRoomCode ? L.MultiplayerUi.CopyRoomCode : L.MultiplayerUi.CopyInvite; } }
         public string JoinRoomLabel { get { return L.MultiplayerUi.JoinRoom; } }
         public string ActivationUriLabel { get { return L.MultiplayerUi.ActivationUri; } }
         public string ActivationUriHint { get { return L.MultiplayerUi.ActivationUriHint; } }
@@ -49,6 +49,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string LogNotConnectedLabel { get { return L.MultiplayerUi.LogNotConnected; } }
         public string MultiplayerSettingsLabel { get { return L.MultiplayerUi.MultiplayerSettings; } }
         public string PlaceholderTagLabel { get { return L.MultiplayerUi.PlaceholderTag; } }
+        public string ReceivedManifestsLabel { get { return L.MultiplayerUi.ReceivedManifests; } }
+        public string EmptyManifestsLabel { get { return L.MultiplayerUi.EmptyManifests; } }
+        public string DirectConnectAddressLabel { get { return L.MultiplayerUi.DirectConnectAddress; } }
 
         protected override void RefreshLocalized()
         {
@@ -97,6 +100,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("LogNotConnectedLabel");
             RaisePropertyChanged("MultiplayerSettingsLabel");
             RaisePropertyChanged("PlaceholderTagLabel");
+            RaisePropertyChanged("ReceivedManifestsLabel");
+            RaisePropertyChanged("EmptyManifestsLabel");
+            RaisePropertyChanged("DirectConnectAddressLabel");
+            RaisePropertyChanged("CoreTitleText");
+            RaisePropertyChanged("CoreActionText");
+            RaisePropertyChanged("P2pStatusText");
+            RaisePropertyChanged("SelectedInstanceName");
             RaisePropertyChanged("BackendDisplayName");
             RaisePropertyChanged("BackendStatusText");
             RaisePropertyChanged("StatusText");

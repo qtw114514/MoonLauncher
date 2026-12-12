@@ -11,12 +11,15 @@ using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.Core.Multiplayer.Scaffolding;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Maintenance;
 using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
@@ -199,6 +202,36 @@ namespace MoonLauncher.Wpf
             });
             var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
             mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
+            var multiplayerBackends = new MultiplayerBackendSelector(
+                account => null,
+                account => null);
+            var easyTierRuntime = new EasyTierProcessRuntime(settings, fileDownloader);
+            var scaffoldingP2p = new ScaffoldingP2pService(easyTierRuntime);
+            var multiplayer = new MultiplayerViewModel(
+                dispatcher,
+                accountService,
+                multiplayerBackends,
+                clipboard,
+                dialogs,
+                notifications,
+                shell,
+                filePicker,
+                scaffoldingP2p,
+                new ScaffoldingModListExporter(),
+                () => home.SelectedVersion,
+                () => settings.GetString("launch.isolation", ContentDirs.DefaultIsolation),
+                home.LaunchAsync,
+                path => settings.Set(EasyTierProcessRuntime.PathSettingKey, path),
+                gameRepo);
+            multiplayer.SelectSection(MultiplayerSection.Taoware);
+            mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
+            navigation.CurrentPageChanged += () =>
+            {
+                if (navigation.CurrentPageKey == PageKeys.Multiplayer)
+                {
+                    multiplayer.RefreshInstance();
+                }
+            };
             navigation.NavigateTo(PageKeys.Home);
 
             var window = new MainWindow();
@@ -213,7 +246,23 @@ namespace MoonLauncher.Wpf
             window.Show();
             accounts.NotifyRecoveryIfNeeded();
 
-            Exit += (sender, args) => settings.SaveNow();
+            Exit += (sender, args) =>
+            {
+                multiplayer.Dispose();
+                settings.SaveNow();
+                try
+                {
+                    scaffoldingP2p.ShutdownAsync(CancellationToken.None).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("scaffolding shutdown failed: " + ex.Message);
+                }
+                finally
+                {
+                    scaffoldingP2p.Dispose();
+                }
+            };
 
             if (settings.GetBool("updates.autoCheck", true))
             {

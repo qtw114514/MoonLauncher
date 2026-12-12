@@ -16,29 +16,24 @@
               </Border>
             </Border>
             <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">
-              <TextBlock Classes="mp-core-name" Text="{Binding CoreTitleLabel}" />
-              <TextBlock Classes="mp-core-action" Text="{Binding CoreDownloadActionLabel}" />
+              <TextBlock Classes="mp-core-name" Text="{Binding CoreTitleText}" />
+              <TextBlock Classes="mp-core-action" Text="{Binding CoreActionText}" />
             </StackPanel>
-            <Button Grid.Column="2" Classes="mp-core-download" ToolTip.Tip="{Binding CoreDownloadLabel}">
+            <Button Grid.Column="2" Classes="mp-core-download" ToolTip.Tip="{Binding CoreDownloadLabel}"
+                    Command="{Binding InstallCoreCommand}" IsVisible="{Binding IsCoreInstalled, Converter={StaticResource BoolNotConverter}}">
               <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Download}" />
             </Button>
           </Grid>
         </Border>
 
         <Grid Grid.Row="4" ColumnDefinitions="Auto,*">
-          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
-          <Border Grid.Column="1" Classes="mp-search" Margin="10,0,0,0">
-            <Grid ColumnDefinitions="Auto,*">
-              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Search}" />
-              <TextBox Grid.Column="1" Watermark="{Binding FriendSearchPlaceholder}" />
-            </Grid>
-          </Border>
+          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding ReceivedManifestsLabel}" />
         </Grid>
 
         <Border Grid.Row="6" Classes="mp-friend-list">
           <Grid>
             <ScrollViewer Classes="mp-friends">
-              <ItemsControl ItemsSource="{Binding Friends}">
+              <ItemsControl ItemsSource="{Binding ReceivedManifests}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Spacing="3" />
@@ -46,35 +41,25 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Classes="mp-friend-row" Focusable="True"
-                            Classes.offline="{Binding IsOnline, Converter={StaticResource BoolNotConverter}}">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Grid Width="30" Height="30">
-                          <Border Classes="mp-avatar">
-                            <TextBlock Classes="mp-avatar-letter"
-                                       Text="{Binding Gamertag, Converter={StaticResource FriendInitialConverter}}" />
-                          </Border>
-                          <Border Classes="mp-presence" IsVisible="{Binding IsOnline}" />
-                        </Grid>
+                    <Border Classes="mp-friend-row" ToolTip.Tip="{Binding Sha256}">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="mp-avatar">
+                          <TextBlock Classes="mp-avatar-letter"
+                                     Text="{Binding PlayerName, Converter={StaticResource FriendInitialConverter}}" />
+                        </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
-                          <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" />
-                          <TextBlock Classes="mp-friend-sub"
-                                     Text="{Binding IsOnline, Converter={StaticResource FriendPresenceConverter}}" />
+                          <TextBlock Classes="mp-friend-name" Text="{Binding PlayerName}" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding FileName}" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding ReceivedAtText}" />
                         </StackPanel>
-                        <Button Grid.Column="2" Classes="mp-friend-gear"
-                                Command="{Binding $parent[UserControl].DataContext.InviteFriendCommand}"
-                                CommandParameter="{Binding}"
-                                ToolTip.Tip="{Binding $parent[UserControl].DataContext.InviteFriendLabel}">
-                          <Path Classes="mp-gear-icon" Data="{DynamicResource Icon.Gear}" />
-                        </Button>
                       </Grid>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsLabel}"
-                       IsVisible="{Binding HasFriends, Converter={StaticResource BoolNotConverter}}" />
+            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyManifestsLabel}"
+                       IsVisible="{Binding HasReceivedManifests, Converter={StaticResource BoolNotConverter}}" />
           </Grid>
         </Border>
 
@@ -95,34 +80,55 @@
             </Border>
             <Border Grid.Row="1" Classes="mp-card-body-form">
               <Grid RowDefinitions="*,Auto">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
-                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,0,13,0">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                     <Border Classes="mp-room-dot" />
-                    <TextBlock Classes="mp-room-state" Text="{Binding NoInstanceStateLabel}"
-                               IsVisible="{Binding HasRoom, Converter={StaticResource BoolNotConverter}}" />
-                    <TextBlock Classes="mp-room-state" Text="{Binding RoomCreatedLabel}" IsVisible="{Binding HasRoom}" />
+                    <TextBlock Classes="mp-room-state" Text="{Binding P2pStatusText}" />
                   </StackPanel>
+                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
+                              IsVisible="{Binding HasP2pRoomCode}">
+                    <TextBlock Classes="mp-room-state" Text="{Binding P2pRoomCode}" />
+                    <Button Classes="mp-secondary" Content="{Binding CopyInviteLabel}" Command="{Binding CopyInviteCommand}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding RoomProfiles}" IsVisible="{Binding HasRoomProfiles}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel HorizontalAlignment="Center" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="mp-friend-row" Margin="3" Padding="8,4">
+                          <TextBlock Classes="mp-friend-name" Text="{Binding Name}" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                   <TextBlock Classes="mp-room-note" Text="{Binding RoomDisclaimerLabel}" />
                 </StackPanel>
 
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,18,0,0">
                   <StackPanel Spacing="7" HorizontalAlignment="Left" VerticalAlignment="Bottom">
-                    <Button Classes="mp-room-pick">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="mp-room-pick">
+                      <Grid ColumnDefinitions="Auto,*">
                         <Border Classes="mp-picker-icon">
                           <TextBlock Classes="mp-picker-icon-text" Text="F" />
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Classes="mp-picker-caption" Text="{Binding LaunchInstanceLabel}" />
-                          <TextBlock Classes="mp-picker-value" Text="{Binding NoInstanceSelectedLabel}" />
+                          <TextBlock Classes="mp-picker-value" Text="{Binding SelectedInstanceName}" />
                         </StackPanel>
-                        <Path Grid.Column="2" Classes="mp-picker-caret" Data="{DynamicResource Icon.CaretDown}" />
                       </Grid>
-                    </Button>
-                    <Button Classes="mp-secondary" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch" />
+                    </Border>
+                    <Button Classes="mp-secondary" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch"
+                            Command="{Binding LaunchGameCommand}" />
                   </StackPanel>
-                  <Button Grid.Column="1" Classes="mp-primary" Content="{Binding CreateRoomLabel}"
-                          Command="{Binding CreateRoomCommand}" VerticalAlignment="Bottom" Margin="12,0,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Bottom" Margin="12,0,0,0">
+                    <Button Classes="mp-secondary" Content="{Binding CloseRoomLabel}" Command="{Binding CloseRoomCommand}"
+                            IsVisible="{Binding IsP2pSessionActive}" />
+                    <Button Classes="mp-primary" Content="{Binding CreateRoomLabel}" Command="{Binding CreateRoomCommand}" />
+                  </StackPanel>
                 </Grid>
               </Grid>
             </Border>
@@ -144,8 +150,11 @@
                                Watermark="{Binding JoinInvitePlaceholder}" />
                     </Border>
                   </StackPanel>
-                  <TextBlock Classes="mp-join-hint" Text="{Binding JoinInviteHintLabel}"
-                             HorizontalAlignment="Center" />
+                  <TextBlock Classes="mp-join-hint" Text="{Binding JoinInviteHintLabel}" HorizontalAlignment="Center" />
+                  <StackPanel IsVisible="{Binding HasDirectConnectAddress}">
+                    <TextBlock Classes="mp-join-hint" Text="{Binding DirectConnectAddressLabel}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="mp-room-state" Text="{Binding DirectConnectAddress}" HorizontalAlignment="Center" />
+                  </StackPanel>
                 </StackPanel>
 
                 <Border Grid.Row="1" Classes="mp-log-panel" Margin="0,12,0,0"
@@ -171,19 +180,21 @@
                     </StackPanel>
                   </Button>
                   <StackPanel Grid.Column="1" Spacing="7" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                    <Button Classes="mp-room-pick">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="mp-room-pick">
+                      <Grid ColumnDefinitions="Auto,*">
                         <Border Classes="mp-picker-icon">
                           <TextBlock Classes="mp-picker-icon-text" Text="F" />
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Classes="mp-picker-caption" Text="{Binding LaunchInstanceLabel}" />
-                          <TextBlock Classes="mp-picker-value" Text="{Binding NoInstanceSelectedLabel}" />
+                          <TextBlock Classes="mp-picker-value" Text="{Binding SelectedInstanceName}" />
                         </StackPanel>
-                        <Path Grid.Column="2" Classes="mp-picker-caret" Data="{DynamicResource Icon.CaretDown}" />
                       </Grid>
-                    </Button>
-                    <Button Classes="mp-primary" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch" />
+                    </Border>
+                    <Button Classes="mp-secondary" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch"
+                            Command="{Binding LaunchGameCommand}" />
+                    <Button Classes="mp-primary" Content="{Binding JoinRoomLabel}" HorizontalAlignment="Stretch"
+                            Command="{Binding ActivateInviteCommand}" />
                   </StackPanel>
                 </Grid>
               </Grid>

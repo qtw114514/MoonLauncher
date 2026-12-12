@@ -10,12 +10,14 @@
         xmlns:vmwidgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
         xmlns:widgetviews="clr-namespace:MoonLauncher.Wpf.Views.Ui.Widgets"
         xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
+        xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
         xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
         xmlns:accounts="clr-namespace:MoonLauncher.Wpf.Views.Accounts"
         xmlns:home="clr-namespace:MoonLauncher.Wpf.Views.Home"
         xmlns:settings="clr-namespace:MoonLauncher.Wpf.Views.Settings"
         xmlns:download="clr-namespace:MoonLauncher.Wpf.Views.Download"
         xmlns:content="clr-namespace:MoonLauncher.Wpf.Views.Content"
+        xmlns:multiplayer="clr-namespace:MoonLauncher.Wpf.Views.Multiplayer"
         xmlns:more="clr-namespace:MoonLauncher.Wpf.Views.Ui.More"
         Title="{Binding Title}"
         Width="1280" Height="720" MinWidth="560" MinHeight="480"
@@ -45,6 +47,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vmwidgets:WidgetsViewModel}">
             <widgetviews:WidgetsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vmmultiplayer:MultiplayerViewModel}">
+            <multiplayer:MultiplayerView />
         </DataTemplate>
     </Window.Resources>
     <Window.InputBindings>

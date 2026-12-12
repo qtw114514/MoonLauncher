@@ -378,6 +378,15 @@
   </Style>
 
   <!-- 房间操作 -->
+  <Style Selector="Border.mp-room-pick">
+    <Setter Property="Height" Value="40" />
+    <Setter Property="Padding" Value="9,0,11,0" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Background" Value="{DynamicResource Brush.MpPickerBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpPickerInset}" />
+  </Style>
   <Style Selector="Button.mp-room-pick">
     <Setter Property="Height" Value="40" />
     <Setter Property="Padding" Value="9,0,11,0" />

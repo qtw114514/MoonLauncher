@@ -1,0 +1,515 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.Core.Multiplayer.Scaffolding;
+
+namespace MoonLauncher.ViewModels.Multiplayer
+{
+    public sealed partial class MultiplayerViewModel
+    {
+        private readonly IScaffoldingP2pService _p2p;
+        private readonly IScaffoldingModListExporter _modListExporter;
+        private readonly IFilePickerService _filePicker;
+        private readonly Func<InstalledVersion> _selectedVersion;
+        private readonly Func<string> _isolation;
+        private readonly Func<Task> _launchGame;
+        private readonly Action<string> _corePathSelected;
+        private readonly GameRepo _gameRepo;
+
+        private InstalledVersion _selectedInstance;
+        private bool _isCoreInstalled;
+        private bool _isInstallingCore;
+        private ScaffoldingSessionState _p2pState = ScaffoldingSessionState.Waiting;
+        private long _p2pIndex = -1;
+        private string _p2pRoomCode = string.Empty;
+        private string _directConnectAddress = string.Empty;
+        private IList<ScaffoldingProfile> _roomProfiles = new List<ScaffoldingProfile>();
+        private IList<ScaffoldingManifestItem> _receivedManifests = new List<ScaffoldingManifestItem>();
+
+        public bool IsCoreInstalled
+        {
+            get { return _isCoreInstalled; }
+            private set
+            {
+                if (_isCoreInstalled == value)
+                {
+                    return;
+                }
+
+                _isCoreInstalled = value;
+                RaisePropertyChanged("IsCoreInstalled");
+                RaiseCoreProperties();
+                RaiseCommandStates();
+            }
+        }
+
+        public string CoreTitleText
+        {
+            get { return IsCoreInstalled ? L.MultiplayerUi.CoreInstalledTitle : L.MultiplayerUi.CoreTitle; }
+        }
+
+        public string CoreActionText
+        {
+            get
+            {
+                if (_isInstallingCore)
+                {
+                    return L.MultiplayerUi.CoreDownloading;
+                }
+
+                return IsCoreInstalled ? L.MultiplayerUi.CoreInstalledAction : L.MultiplayerUi.CoreDownloadAction;
+            }
+        }
+
+        public string P2pStatusText
+        {
+            get
+            {
+                switch (_p2pState)
+                {
+                    case ScaffoldingSessionState.HostScanning:
+                        return L.MultiplayerUi.P2pScanning;
+                    case ScaffoldingSessionState.HostStarting:
+                        return L.MultiplayerUi.P2pStarting;
+                    case ScaffoldingSessionState.HostOk:
+                        return L.MultiplayerUi.P2pHostOk;
+                    case ScaffoldingSessionState.GuestConnecting:
+                        return L.MultiplayerUi.P2pGuestConnecting;
+                    case ScaffoldingSessionState.GuestStarting:
+                        return L.MultiplayerUi.P2pGuestStarting;
+                    case ScaffoldingSessionState.GuestOk:
+                        return L.MultiplayerUi.P2pGuestOk;
+                    case ScaffoldingSessionState.Exception:
+                        return L.MultiplayerUi.P2pException;
+                    default:
+                        return L.MultiplayerUi.P2pWaiting;
+                }
+            }
+        }
+
+        public string P2pRoomCode
+        {
+            get { return _p2pRoomCode; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_p2pRoomCode == next)
+                {
+                    return;
+                }
+
+                _p2pRoomCode = next;
+                RaisePropertyChanged("P2pRoomCode");
+                RaisePropertyChanged("HasP2pRoomCode");
+                RaisePropertyChanged("CopyInviteLabel");
+                RaiseCommandStates();
+            }
+        }
+
+        public bool HasP2pRoomCode
+        {
+            get { return !string.IsNullOrWhiteSpace(P2pRoomCode); }
+        }
+
+        public string DirectConnectAddress
+        {
+            get { return _directConnectAddress; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_directConnectAddress == next)
+                {
+                    return;
+                }
+
+                _directConnectAddress = next;
+                RaisePropertyChanged("DirectConnectAddress");
+                RaisePropertyChanged("HasDirectConnectAddress");
+            }
+        }
+
+        public bool HasDirectConnectAddress
+        {
+            get { return !string.IsNullOrWhiteSpace(DirectConnectAddress); }
+        }
+
+        public IList<ScaffoldingProfile> RoomProfiles
+        {
+            get { return _roomProfiles; }
+            private set
+            {
+                _roomProfiles = value ?? new List<ScaffoldingProfile>();
+                RaisePropertyChanged("RoomProfiles");
+                RaisePropertyChanged("HasRoomProfiles");
+            }
+        }
+
+        public bool HasRoomProfiles
+        {
+            get { return RoomProfiles.Count > 0; }
+        }
+
+        public IList<ScaffoldingManifestItem> ReceivedManifests
+        {
+            get { return _receivedManifests; }
+            private set
+            {
+                _receivedManifests = value ?? new List<ScaffoldingManifestItem>();
+                RaisePropertyChanged("ReceivedManifests");
+                RaisePropertyChanged("HasReceivedManifests");
+            }
+        }
+
+        public bool HasReceivedManifests
+        {
+            get { return ReceivedManifests.Count > 0; }
+        }
+
+        public string SelectedInstanceName
+        {
+            get { return _selectedInstance == null ? L.MultiplayerUi.NoInstanceSelected : _selectedInstance.Id ?? string.Empty; }
+        }
+
+        public bool HasSelectedInstance
+        {
+            get { return _selectedInstance != null; }
+        }
+
+        public bool IsP2pSessionActive
+        {
+            get { return _p2pState != ScaffoldingSessionState.Waiting; }
+        }
+
+        public void RefreshInstance()
+        {
+            InstalledVersion selected = _selectedVersion();
+            if (ReferenceEquals(_selectedInstance, selected))
+            {
+                return;
+            }
+
+            _selectedInstance = selected;
+            RaisePropertyChanged("SelectedInstanceName");
+            RaisePropertyChanged("HasSelectedInstance");
+            RaiseCommandStates();
+        }
+
+        internal void ApplyP2pState(ScaffoldingStateSnapshot snapshot)
+        {
+            if (snapshot == null || snapshot.Index <= _p2pIndex)
+            {
+                return;
+            }
+
+            _p2pIndex = snapshot.Index;
+            _p2pState = snapshot.State;
+            if (_p2pState == ScaffoldingSessionState.Waiting)
+            {
+                ClearP2pDetails();
+            }
+            else
+            {
+                RoomProfiles = snapshot.Profiles == null
+                    ? new List<ScaffoldingProfile>()
+                    : new List<ScaffoldingProfile>(snapshot.Profiles);
+
+                if (_p2pState == ScaffoldingSessionState.HostOk)
+                {
+                    P2pRoomCode = snapshot.RoomCode;
+                    ReceivedManifests = ConvertManifests(snapshot.Manifests, RoomProfiles);
+                }
+                else if (_p2pState == ScaffoldingSessionState.HostStarting)
+                {
+                    P2pRoomCode = snapshot.RoomCode;
+                }
+
+                if (_p2pState == ScaffoldingSessionState.GuestOk)
+                {
+                    DirectConnectAddress = snapshot.DirectConnectAddress;
+                }
+            }
+
+            RaiseP2pStateProperties();
+        }
+
+        public void Dispose()
+        {
+            _p2p.StateChanged -= OnP2pStateChanged;
+            _accounts.Store.Changed -= OnAccountsChanged;
+        }
+
+        private void OnP2pStateChanged(ScaffoldingStateSnapshot snapshot)
+        {
+            _dispatcher.Post(() => ApplyP2pState(snapshot));
+        }
+
+        internal async Task InstallCoreAsync()
+        {
+            if (IsBusy || IsCoreInstalled)
+            {
+                return;
+            }
+
+            IsBusy = true;
+            _isInstallingCore = true;
+            RaiseCoreProperties();
+            try
+            {
+                await _p2p.InstallAsync(CancellationToken.None);
+                IsCoreInstalled = _p2p.IsInstalled;
+                if (IsCoreInstalled)
+                {
+                    SetStatus(StatusKind.Ready);
+                }
+            }
+            catch (MultiplayerException ex) when (ex.Error == MultiplayerError.Unsupported)
+            {
+                await PickCoreBinaryAsync();
+            }
+            catch (Exception ex)
+            {
+                string picked = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter);
+                if (!string.IsNullOrWhiteSpace(picked))
+                {
+                    _corePathSelected(picked);
+                    IsCoreInstalled = _p2p.IsInstalled;
+                    if (IsCoreInstalled)
+                    {
+                        SetStatus(StatusKind.Ready);
+                    }
+                    else
+                    {
+                        SetError(ex.Message);
+                    }
+                }
+                else
+                {
+                    SetError(ex.Message);
+                }
+            }
+            finally
+            {
+                _isInstallingCore = false;
+                RaiseCoreProperties();
+                IsBusy = false;
+            }
+        }
+
+        private async Task PickCoreBinaryAsync()
+        {
+            string path = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter);
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                _corePathSelected(path);
+                IsCoreInstalled = _p2p.IsInstalled;
+                SetStatus(StatusKind.Ready);
+            }
+        }
+
+        private async Task LaunchGameAsync()
+        {
+            RefreshInstance();
+            if (!HasSelectedInstance)
+            {
+                SetError(L.MultiplayerUi.NoInstanceSelected);
+                return;
+            }
+
+            try
+            {
+                await _launchGame();
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+        }
+
+        private async Task CreateP2pRoomAsync()
+        {
+            RefreshInstance();
+            if (!HasAccount)
+            {
+                SetError(L.MultiplayerUi.NoAccount);
+                return;
+            }
+
+            if (!HasSelectedInstance)
+            {
+                SetError(L.MultiplayerUi.NoInstanceSelected);
+                return;
+            }
+
+            if (!IsCoreInstalled || IsP2pSessionActive || IsBusy)
+            {
+                return;
+            }
+
+            IsBusy = true;
+            SetStatus(StatusKind.CreatingRoom);
+            AppendLog(L.MultiplayerUi.LogCreating);
+            try
+            {
+                await _p2p.CreateRoomAsync(AccountName, CancellationToken.None);
+                ApplyP2pState(_p2p.CurrentState);
+                SetStatus(StatusKind.Ready);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task JoinP2pRoomAsync()
+        {
+            RefreshInstance();
+            if (!HasSelectedInstance)
+            {
+                SetError(L.MultiplayerUi.NoInstanceSelected);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(ActivationUri))
+            {
+                SetError(L.MultiplayerUi.InvalidInvite);
+                return;
+            }
+
+            if (!HasAccount)
+            {
+                SetError(L.MultiplayerUi.NoAccount);
+                return;
+            }
+
+            if (!IsCoreInstalled || IsP2pSessionActive || IsBusy)
+            {
+                return;
+            }
+
+            IsBusy = true;
+            SetStatus(StatusKind.Accepting);
+            try
+            {
+                ScaffoldingModListPayload payload = _modListExporter.Export(_gameRepo, _selectedInstance, _isolation());
+                AppendLog(L.MultiplayerUi.LogManifestExported);
+                await _p2p.JoinRoomAsync(ActivationUri.Trim(), AccountName, payload, CancellationToken.None);
+                ApplyP2pState(_p2p.CurrentState);
+                AppendLog(L.MultiplayerUi.LogP2pJoinRequested);
+                SetStatus(StatusKind.Ready);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task CloseP2pRoomAsync()
+        {
+            if (!IsP2pSessionActive || IsBusy)
+            {
+                return;
+            }
+
+            IsBusy = true;
+            SetStatus(StatusKind.Closing);
+            AppendLog(L.MultiplayerUi.LogClosing);
+            try
+            {
+                await _p2p.CloseRoomAsync(CancellationToken.None);
+                ApplyP2pState(_p2p.CurrentState);
+                AppendLog(L.MultiplayerUi.LogClosed);
+                SetStatus(StatusKind.RoomClosed);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private void ClearP2pDetails()
+        {
+            P2pRoomCode = string.Empty;
+            DirectConnectAddress = string.Empty;
+            RoomProfiles = new List<ScaffoldingProfile>();
+            ReceivedManifests = new List<ScaffoldingManifestItem>();
+        }
+
+        private void RaiseP2pStateProperties()
+        {
+            RaisePropertyChanged("P2pStatusText");
+            RaisePropertyChanged("IsP2pSessionActive");
+            RaiseCommandStates();
+        }
+
+        private void RaiseCoreProperties()
+        {
+            RaisePropertyChanged("CoreTitleText");
+            RaisePropertyChanged("CoreActionText");
+        }
+
+        private static IList<ScaffoldingManifestItem> ConvertManifests(
+            IList<ScaffoldingManifestRecord> manifests,
+            IList<ScaffoldingProfile> profiles)
+        {
+            var items = new List<ScaffoldingManifestItem>();
+            if (manifests == null)
+            {
+                return items;
+            }
+
+            for (int i = 0; i < manifests.Count; i++)
+            {
+                ScaffoldingManifestRecord manifest = manifests[i];
+                string playerName = manifest.MachineId ?? string.Empty;
+                for (int j = 0; j < profiles.Count; j++)
+                {
+                    if (string.Equals(profiles[j].MachineId, manifest.MachineId, StringComparison.Ordinal))
+                    {
+                        playerName = profiles[j].Name ?? string.Empty;
+                        break;
+                    }
+                }
+
+                items.Add(new ScaffoldingManifestItem(
+                    playerName,
+                    manifest.MachineId,
+                    manifest.UserId,
+                    manifest.FileName,
+                    manifest.Sha256,
+                    FormatReceivedAt(manifest.ReceivedAt),
+                    manifest.SavedFile));
+            }
+
+            return items;
+        }
+
+        private static string FormatReceivedAt(long receivedAt)
+        {
+            try
+            {
+                return DateTimeOffset.FromUnixTimeSeconds(receivedAt).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return string.Empty;
+            }
+        }
+    }
+}

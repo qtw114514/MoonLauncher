@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Multiplayer;
+using MoonLauncher.Core.Multiplayer.Scaffolding;
+using MoonLauncher.Tests.Accounts;
+using MoonLauncher.ViewModels.Multiplayer;
+using Xunit;
+
+namespace MoonLauncher.Tests.ViewModels
+{
+    public class MultiplayerViewModelTests : IDisposable
+    {
+        private readonly string _dir;
+        private readonly AccountService _accounts;
+        private readonly GameRepo _gameRepo;
+
+        public MultiplayerViewModelTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-mp-vm-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json"));
+            var store = new AccountStore(settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            store.Add(new OfflineAccount("Steve"));
+            _accounts = new AccountService(store);
+            _gameRepo = new GameRepo(Path.Combine(_dir, ".minecraft"));
+        }
+
+        [Fact]
+        public async Task InstallCoreFallsBackToFilePickerWhenDownloadUnavailable()
+        {
+            var p2p = new FakeP2pService { IsInstalled = false, InstallException = new MultiplayerException(MultiplayerError.Unsupported, "unsupported") };
+            var picker = new FakeFilePicker { SelectedPath = "/tmp/easytier-core" };
+            string selectedPath = null;
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), picker, path =>
+            {
+                selectedPath = path;
+                p2p.IsInstalled = true;
+            }))
+            {
+                Assert.False(vm.IsCoreInstalled);
+                await vm.InstallCoreAsync();
+                Assert.Equal("/tmp/easytier-core", selectedPath);
+                Assert.True(vm.IsCoreInstalled);
+            }
+        }
+
+        [Fact]
+        public async Task HostStatePopulatesRoomCodeProfilesManifestsAndCopiesRoomCode()
+        {
+            var p2p = new FakeP2pService { IsInstalled = true };
+            var clipboard = new FakeClipboard();
+            var notifications = new FakeNotifications();
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }, clipboard, notifications))
+            {
+                Assert.True(vm.CreateRoomCommand.CanExecute(null));
+                vm.CreateRoomCommand.Execute(null);
+                await Task.Delay(20);
+                Assert.Equal("Steve", p2p.LastHostPlayer);
+
+                p2p.Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.HostOk,
+                    Index = 2,
+                    RoomCode = "U/YNZE-U61D-2206-HXRG",
+                    Profiles = new List<ScaffoldingProfile>
+                    {
+                        new ScaffoldingProfile { MachineId = "11111111111111111111111111111111", Name = "Steve", Kind = "HOST", Vendor = "ML" },
+                        new ScaffoldingProfile { MachineId = "22222222222222222222222222222222", Name = "Alex", Kind = "GUEST", Vendor = "ML" },
+                    },
+                    Manifests = new List<ScaffoldingManifestRecord>
+                    {
+                        new ScaffoldingManifestRecord
+                        {
+                            ProtocolVersion = 1,
+                            MachineId = "22222222222222222222222222222222",
+                            UserId = "33333333333333333333333333333333",
+                            FileName = "mod-list.json",
+                            Sha256 = new string('a', 64),
+                            ReceivedAt = 1767225600,
+                            SavedFile = "saved.json",
+                        },
+                    },
+                });
+
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", vm.P2pRoomCode);
+                Assert.True(vm.HasP2pRoomCode);
+                Assert.Equal(2, vm.RoomProfiles.Count);
+                Assert.Single(vm.ReceivedManifests);
+                Assert.Equal("Alex", vm.ReceivedManifests[0].PlayerName);
+                Assert.Equal("mod-list.json", vm.ReceivedManifests[0].FileName);
+
+                vm.CopyInviteCommand.Execute(null);
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", clipboard.Text);
+                Assert.Single(notifications.Items);
+
+                await vm.CloseRoomAsync();
+                Assert.Equal(ScaffoldingSessionState.Waiting, p2p.CurrentState.State);
+                Assert.False(vm.IsP2pSessionActive);
+                Assert.Empty(vm.ReceivedManifests);
+            }
+        }
+
+        [Fact]
+        public async Task JoinRoomExportsModListAndDisplaysDirectConnectAddress()
+        {
+            var p2p = new FakeP2pService { IsInstalled = true };
+            var exporter = new FakeModListExporter();
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, exporter, new FakeFilePicker(), path => { }))
+            {
+                vm.ActivationUri = "U/YNZE-U61D-2206-HXRG";
+                Assert.True(vm.CanActivateInvite);
+                await vm.ActivateInviteAsync();
+
+                Assert.Equal(1, exporter.ExportCount);
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", p2p.LastJoinCode);
+                Assert.NotNull(p2p.LastJoinModList);
+
+                p2p.Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.GuestOk,
+                    Index = 3,
+                    RoomCode = "U/YNZE-U61D-2206-HXRG",
+                    DirectConnectAddress = "127.0.0.1:25565",
+                    Profiles = new List<ScaffoldingProfile>
+                    {
+                        new ScaffoldingProfile { MachineId = "22222222222222222222222222222222", Name = "Steve", Kind = "LOCAL", Vendor = "ML" },
+                    },
+                });
+
+                Assert.Equal("127.0.0.1:25565", vm.DirectConnectAddress);
+                Assert.True(vm.HasDirectConnectAddress);
+            }
+        }
+
+        private MultiplayerViewModel CreateViewModel(
+            FakeP2pService p2p,
+            IScaffoldingModListExporter exporter,
+            IFilePickerService picker,
+            Action<string> corePathSelected,
+            FakeClipboard clipboard = null,
+            FakeNotifications notifications = null)
+        {
+            var version = new InstalledVersion { Id = "1.21.1-fabric", Loader = VersionLoader.Fabric };
+            return new MultiplayerViewModel(
+                new InlineDispatcher(),
+                _accounts,
+                new MultiplayerBackendSelector(account => null, account => null),
+                clipboard ?? new FakeClipboard(),
+                new FakeDialogs(),
+                notifications ?? new FakeNotifications(),
+                new FakeShell(),
+                picker,
+                p2p,
+                exporter,
+                () => version,
+                () => "none",
+                () => Task.CompletedTask,
+                corePathSelected,
+                _gameRepo);
+        }
+
+        public void Dispose()
+        {
+            L.UseCulture(L.FallbackCulture);
+            if (Directory.Exists(_dir))
+            {
+                Directory.Delete(_dir, true);
+            }
+        }
+
+        private sealed class PlainCipher : IAccountCipher
+        {
+            public bool TryProtect(string plaintext, out string ciphertext)
+            {
+                ciphertext = plaintext;
+                return true;
+            }
+
+            public bool TryUnprotect(string ciphertext, out string plaintext)
+            {
+                plaintext = ciphertext;
+                return true;
+            }
+        }
+
+        private sealed class InlineDispatcher : IUiDispatcher
+        {
+            public bool IsUiThread { get { return true; } }
+
+            public void Post(Action action) { action(); }
+
+            public void Send(Action action) { action(); }
+        }
+
+        private sealed class FakeClipboard : IClipboardService
+        {
+            public string Text { get; private set; }
+
+            public void SetText(string text) { Text = text; }
+        }
+
+        private sealed class FakeDialogs : IDialogService
+        {
+            public Task ShowMessageAsync(string title, string message) { return Task.CompletedTask; }
+
+            public Task<bool> ShowConfirmAsync(string title, string message) { return Task.FromResult(true); }
+
+            public Task<bool> ShowRetryAsync(string title, string message, string retryLabel) { return Task.FromResult(false); }
+
+            public Task ShowCrashAsync(CrashReport report) { return Task.CompletedTask; }
+        }
+
+        private sealed class FakeNotifications : INotificationService
+        {
+            public readonly List<string> Items = new List<string>();
+
+            public void Show(string title, string message) { Items.Add(title + ":" + message); }
+        }
+
+        private sealed class FakeShell : IShellService
+        {
+            public void OpenUrl(string url) { }
+
+            public void OpenFolder(string path) { }
+
+            public bool TryMoveToRecycle(string path) { return false; }
+
+            public Task<bool> RegisterProtocolAsync(string scheme) { return Task.FromResult(false); }
+        }
+
+        private sealed class FakeFilePicker : IFilePickerService
+        {
+            public string SelectedPath { get; set; }
+
+            public Task<string> PickFileAsync(string filter) { return Task.FromResult(SelectedPath); }
+
+            public Task<string> PickFolderAsync() { return Task.FromResult(SelectedPath); }
+
+            public Task<string> SaveFileAsync(string defaultName) { return Task.FromResult(SelectedPath); }
+        }
+
+        private sealed class FakeModListExporter : IScaffoldingModListExporter
+        {
+            public int ExportCount { get; private set; }
+
+            public ScaffoldingModListPayload Export(GameRepo repo, InstalledVersion version, string isolation)
+            {
+                ExportCount++;
+                return new ScaffoldingModListPayload
+                {
+                    FileName = "mod-list.json",
+                    RawBytes = Encoding.UTF8.GetBytes("[]"),
+                };
+            }
+        }
+
+        private sealed class FakeP2pService : IScaffoldingP2pService
+        {
+            private ScaffoldingStateSnapshot _state = new ScaffoldingStateSnapshot
+            {
+                State = ScaffoldingSessionState.Waiting,
+                Index = 0,
+                Profiles = new List<ScaffoldingProfile>(),
+                Manifests = new List<ScaffoldingManifestRecord>(),
+            };
+
+            public bool IsInstalled { get; set; }
+
+            public Exception InstallException { get; set; }
+
+            public string LastHostPlayer { get; private set; }
+
+            public string LastJoinCode { get; private set; }
+
+            public ScaffoldingModListPayload LastJoinModList { get; private set; }
+
+            public ScaffoldingStateSnapshot CurrentState { get { return _state; } }
+
+            public event Action<ScaffoldingStateSnapshot> StateChanged;
+
+            public void Emit(ScaffoldingStateSnapshot snapshot)
+            {
+                _state = snapshot;
+                Action<ScaffoldingStateSnapshot> handler = StateChanged;
+                if (handler != null)
+                {
+                    handler(snapshot);
+                }
+            }
+
+            public Task InstallAsync(CancellationToken cancellationToken)
+            {
+                if (InstallException != null)
+                {
+                    throw InstallException;
+                }
+
+                IsInstalled = true;
+                return Task.CompletedTask;
+            }
+
+            public Task CreateRoomAsync(string playerName, CancellationToken cancellationToken)
+            {
+                LastHostPlayer = playerName;
+                Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.HostScanning,
+                    Index = _state.Index + 1,
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+                return Task.CompletedTask;
+            }
+
+            public Task JoinRoomAsync(string roomCode, string playerName, ScaffoldingModListPayload modList, CancellationToken cancellationToken)
+            {
+                LastJoinCode = roomCode;
+                LastJoinModList = modList;
+                Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.GuestConnecting,
+                    Index = _state.Index + 1,
+                    RoomCode = roomCode,
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+                return Task.CompletedTask;
+            }
+
+            public Task CloseRoomAsync(CancellationToken cancellationToken)
+            {
+                Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.Waiting,
+                    Index = _state.Index + 1,
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+                return Task.CompletedTask;
+            }
+
+            public Task ShutdownAsync(CancellationToken cancellationToken)
+            {
+                return CloseRoomAsync(cancellationToken);
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+}
