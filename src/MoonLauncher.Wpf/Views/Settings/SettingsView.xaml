@@ -107,7 +107,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding ThreadsLabel}" Style="{DynamicResource SettingLabel}" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <Slider Width="200" Minimum="1" Maximum="16" Value="{Binding DownloadThreads, Mode=TwoWay}" />
+                                    <Slider Width="200" Minimum="1" Maximum="128" Value="{Binding DownloadThreads, Mode=TwoWay}" />
                                     <TextBlock Text="{Binding DownloadThreads}" Width="40" TextAlignment="Right" Style="{DynamicResource SettingLabel}" />
                                 </StackPanel>
                             </Grid>

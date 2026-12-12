@@ -204,7 +204,7 @@ namespace MoonLauncher.Avalonia
             var crashAnalyzer = new CrashAnalyzer();
             var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
-            var versionList = new VersionList(http, settings, downloader);
+            var versionList = new VersionList(http, settings, downloader, Path.Combine(AppPaths.ConfigDir, "cache", "version_manifest_v2.json"));
             var avatarService = new AvatarService(http, Path.Combine(AppPaths.ConfigDir, "avatars"));
 
             INavigationService navigation = new NavigationService();
@@ -292,7 +292,7 @@ namespace MoonLauncher.Avalonia
                 dialogs,
                 shell,
                 taskService,
-                new ContentIconService(http),
+                new ContentIconService(http, settings),
                 imageDecoder);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);

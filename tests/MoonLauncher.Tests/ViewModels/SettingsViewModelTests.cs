@@ -178,15 +178,15 @@ namespace MoonLauncher.Tests.ViewModels
 
 
         [Fact]
-        public void DownloadThreadsDefaultToEightAndClampToCoreRange()
+        public void DownloadThreadsDefaultToThirtyTwoAndClampToCoreRange()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
             var viewModel = CreateViewModel(settings);
-            Assert.Equal(8, viewModel.DownloadThreads);
+            Assert.Equal(32, viewModel.DownloadThreads);
 
-            viewModel.DownloadThreads = 128;
-            Assert.Equal(16, viewModel.DownloadThreads);
-            Assert.Equal(16, settings.GetInt("download.threads", 0));
+            viewModel.DownloadThreads = 512;
+            Assert.Equal(128, viewModel.DownloadThreads);
+            Assert.Equal(128, settings.GetInt("download.threads", 0));
             viewModel.DownloadThreads = 0;
             Assert.Equal(1, viewModel.DownloadThreads);
             Assert.Equal(1, settings.GetInt("download.threads", 0));

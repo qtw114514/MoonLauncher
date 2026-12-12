@@ -126,7 +126,7 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("Minecraft {version}", settings.GetString("launch.windowTitle", string.Empty));
             Assert.Equal("officialOnly", settings.GetString("download.gameSource", string.Empty));
             Assert.Equal("officialFirst", settings.GetString("download.modSource", string.Empty));
-            Assert.Equal(16, settings.GetInt("download.threads", 0));
+            Assert.Equal(24, settings.GetInt("download.threads", 0));
             Assert.Equal(512, settings.GetInt("download.speedLimitKbps", 0));
             Assert.Equal("background.png", settings.GetString("ui.backgroundImage", string.Empty));
             Assert.Equal("https://example.test/home", settings.GetString("ui.homeUrl", string.Empty));

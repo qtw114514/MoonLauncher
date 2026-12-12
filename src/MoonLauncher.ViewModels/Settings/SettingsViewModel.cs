@@ -88,7 +88,7 @@ namespace MoonLauncher.ViewModels.Settings
             };
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
-            _downloadThreads = Math.Max(1, Math.Min(16, settings.GetInt("download.threads", 8)));
+            _downloadThreads = Math.Max(1, Math.Min(128, settings.GetInt("download.threads", 32)));
             _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
@@ -250,7 +250,7 @@ namespace MoonLauncher.ViewModels.Settings
             get { return _downloadThreads; }
             set
             {
-                int clamped = Math.Max(1, Math.Min(16, value));
+                int clamped = Math.Max(1, Math.Min(128, value));
                 if (_downloadThreads == clamped)
                 {
                     return;

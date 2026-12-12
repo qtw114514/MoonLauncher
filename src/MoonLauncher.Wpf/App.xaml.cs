@@ -67,7 +67,7 @@ namespace MoonLauncher.Wpf
             var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
 
             // 版本页 / 账户页的组合根适配；VM 只依赖 ViewModels 里的接口
-            var versionList = new VersionList(http, settings, downloader);
+            var versionList = new VersionList(http, settings, downloader, Path.Combine(AppPaths.ConfigDir, "cache", "version_manifest_v2.json"));
             IAvatarService avatarService = new AvatarService(http, Path.Combine(AppPaths.ConfigDir, "avatars"));
 
             INavigationService navigation = new NavigationService();
@@ -153,7 +153,7 @@ namespace MoonLauncher.Wpf
                 dialogs,
                 shell,
                 taskService,
-                new ContentIconService(http),
+                new ContentIconService(http, settings),
                 imageDecoder);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);

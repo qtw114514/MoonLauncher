@@ -228,8 +228,8 @@
                         <TextBlock Grid.Column="1" Classes="st-range-value" Text="{Binding DownloadThreads}" />
                       </Grid>
                       <Grid Height="18">
-                        <ProgressBar Classes="st-range-bar" Minimum="1" Maximum="16" Value="{Binding DownloadThreads}" />
-                        <Slider Classes="st-range" Minimum="1" Maximum="16"
+                        <ProgressBar Classes="st-range-bar" Minimum="1" Maximum="128" Value="{Binding DownloadThreads}" />
+                        <Slider Classes="st-range" Minimum="1" Maximum="128"
                                 Value="{Binding DownloadThreads, Mode=TwoWay}" />
                       </Grid>
                     </StackPanel>
