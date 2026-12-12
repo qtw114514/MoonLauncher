@@ -362,7 +362,11 @@ namespace MoonLauncher.Tests.Game
             var stages = new StageProgress();
             var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
             var previousProbe = NetWatch.ProbeWithSettingsAsync;
-            NetWatch.ProbeWithSettingsAsync = (url, settings, ct) => Task.FromResult(true);
+            NetWatch.ProbeWithSettingsAsync = (url, settings, ct) =>
+            {
+                http.RestoreOnline();
+                return Task.FromResult(true);
+            };
             try
             {
                 await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), stages, CancellationToken.None);
@@ -470,16 +474,21 @@ namespace MoonLauncher.Tests.Game
         private sealed class OfflineOnceHttpClient : IHttpClient
         {
             private readonly FakeHttpClient _inner;
-            private int _failed;
+            private volatile bool _offline = true;
 
             public OfflineOnceHttpClient(FakeHttpClient inner)
             {
                 _inner = inner;
             }
 
+            public void RestoreOnline()
+            {
+                _offline = false;
+            }
+
             public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
             {
-                return Interlocked.Exchange(ref _failed, 1) == 0
+                return _offline
                     ? Task.FromException<RangeStreamResult>(new TimeoutException("offline"))
                     : _inner.OpenRangeStreamAsync(url, from, to, cancellationToken);
             }
@@ -495,7 +504,7 @@ namespace MoonLauncher.Tests.Game
 
             public Task DownloadFileAsync(string url, string path, IProgress<long> progress, CancellationToken cancellationToken)
             {
-                return Interlocked.Exchange(ref _failed, 1) == 0
+                return _offline
                     ? Task.FromException(new TimeoutException("offline"))
                     : _inner.DownloadFileAsync(url, path, progress, cancellationToken);
             }

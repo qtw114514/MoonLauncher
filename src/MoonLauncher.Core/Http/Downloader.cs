@@ -12,23 +12,21 @@ namespace MoonLauncher.Core.Http
 {
     public sealed class Downloader
     {
-        private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(10);
-        // 低速看门狗：窗口内收到字节低于阈值就换源。阈值约合 17 KB/s——
-        // 实测病态边缘节点约 4 KB/s（有数据流动，零数据 stall 检测抓不到），正常源 2.8 MB/s
+        private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(8);
         private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(10);
         private const long SlowWindowMilliseconds = 10000;
-        private const long SlowWindowMinBytes = 128L * 1024 * 10;
+        private const long SlowWindowMinBytes = 16L * 1024 * 10;
 
         private const int BufferBytes = 64 * 1024;
         private const long MinSegmentBytes = 4L * 1024 * 1024;
         private const long SegmentGranularityBytes = 2L * 1024 * 1024;
         private const int MaxSegments = 8;
         private const int MaxAttemptsPerUrl = 2;
-        private const int ConcurrencyPollMilliseconds = 25;
         private static readonly object GlobalConcurrencyGate = new object();
+        private static readonly LinkedList<SlotWaiter> GlobalWaiters = new LinkedList<SlotWaiter>();
         private static int _globalActiveDownloads;
-        internal const int DefaultFileConcurrency = 8;
-        internal const int MaxFileConcurrency = 16;
+        internal const int DefaultFileConcurrency = 32;
+        internal const int MaxFileConcurrency = 128;
 
         private readonly IHttpClient _http;
         private readonly SettingsStore _settings;
@@ -48,7 +46,6 @@ namespace MoonLauncher.Core.Http
             _slowWindowMinBytes = SlowWindowMinBytes;
         }
 
-        // 测试注入短窗口；生产走上面的默认常量
         internal Downloader(IHttpClient http, SettingsStore settings, TimeSpan slowWindow, long slowWindowMinBytes)
             : this(http, settings)
         {
@@ -56,37 +53,107 @@ namespace MoonLauncher.Core.Http
             _slowWindowMinBytes = slowWindowMinBytes;
         }
 
+        private static int ReadLimit(SettingsStore settings)
+        {
+            int limit = settings == null
+                ? DefaultFileConcurrency
+                : settings.GetInt("download.threads", DefaultFileConcurrency);
+            return Math.Max(1, Math.Min(MaxFileConcurrency, limit));
+        }
+
         private async Task AcquireGlobalSlotAsync(CancellationToken cancellationToken)
         {
-            while (true)
+            cancellationToken.ThrowIfCancellationRequested();
+
+            SlotWaiter waiter = null;
+            LinkedListNode<SlotWaiter> node = null;
+            lock (GlobalConcurrencyGate)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                lock (GlobalConcurrencyGate)
+                int limit = ReadLimit(_settings);
+                if (_globalActiveDownloads < limit)
                 {
-                    int limit = _settings == null
-                        ? DefaultFileConcurrency
-                        : _settings.GetInt("download.threads", DefaultFileConcurrency);
-                    limit = Math.Max(1, Math.Min(MaxFileConcurrency, limit));
-                    if (_globalActiveDownloads < limit)
-                    {
-                        _globalActiveDownloads++;
-                        return;
-                    }
+                    _globalActiveDownloads++;
+                    return;
                 }
 
-                await Task.Delay(ConcurrencyPollMilliseconds, cancellationToken).ConfigureAwait(false);
+                waiter = new SlotWaiter(_settings);
+                node = GlobalWaiters.AddLast(waiter);
+            }
+
+            CancellationTokenRegistration registration = default(CancellationTokenRegistration);
+            if (cancellationToken.CanBeCanceled)
+            {
+                registration = cancellationToken.Register(() =>
+                {
+                    bool removed = false;
+                    lock (GlobalConcurrencyGate)
+                    {
+                        if (node.List != null)
+                        {
+                            GlobalWaiters.Remove(node);
+                            removed = true;
+                        }
+                    }
+
+                    if (removed)
+                    {
+                        waiter.Completion.TrySetCanceled();
+                    }
+                });
+            }
+
+            try
+            {
+                await waiter.Completion.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                registration.Dispose();
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                ReleaseGlobalSlot();
+                cancellationToken.ThrowIfCancellationRequested();
             }
         }
 
         private static void ReleaseGlobalSlot()
         {
+            List<SlotWaiter> toWake = null;
             lock (GlobalConcurrencyGate)
             {
                 _globalActiveDownloads--;
+                LinkedListNode<SlotWaiter> current = GlobalWaiters.First;
+                while (current != null)
+                {
+                    LinkedListNode<SlotWaiter> next = current.Next;
+                    int limit = ReadLimit(current.Value.Settings);
+                    if (_globalActiveDownloads < limit)
+                    {
+                        GlobalWaiters.Remove(current);
+                        _globalActiveDownloads++;
+                        if (toWake == null)
+                        {
+                            toWake = new List<SlotWaiter>();
+                        }
+
+                        toWake.Add(current.Value);
+                    }
+
+                    current = next;
+                }
+            }
+
+            if (toWake != null)
+            {
+                for (int i = 0; i < toWake.Count; i++)
+                {
+                    toWake[i].Completion.TrySetResult(true);
+                }
             }
         }
 
-        // HTTP、镜像设置与测试窗口共享，进度事件按实例隔离
         public Downloader CreateIsolated()
         {
             return new Downloader(
@@ -96,7 +163,6 @@ namespace MoonLauncher.Core.Http
                 _slowWindowMinBytes);
         }
 
-        // 计时器线程触发，订阅方自行切回 UI 线程
         public event Action<DownloadProgress> ProgressChanged;
 
         public async Task<string> DownloadFileAsync(DownloadItem item, DownloadOptions options, CancellationToken ct)
@@ -174,15 +240,26 @@ namespace MoonLauncher.Core.Http
             var errors = new List<Exception>();
             var errorGate = new object();
             var batchCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            int nextIndex = -1;
+            int workerCount = Math.Min(pending.Count, MaxFileConcurrency);
             try
             {
-                var tasks = new List<Task>();
-                foreach (DownloadItem item in pending)
+                var workers = new Task[workerCount];
+                for (int w = 0; w < workerCount; w++)
                 {
-                    tasks.Add(RunOneAsync(item, options, reporter, limiter, errorGate, errors, batchCancellation, ct));
+                    workers[w] = RunWorkerAsync(
+                        pending,
+                        () => Interlocked.Increment(ref nextIndex),
+                        options,
+                        reporter,
+                        limiter,
+                        errorGate,
+                        errors,
+                        batchCancellation,
+                        ct);
                 }
 
-                await Task.WhenAll(tasks).ConfigureAwait(false);
+                await Task.WhenAll(workers).ConfigureAwait(false);
             }
             finally
             {
@@ -209,8 +286,9 @@ namespace MoonLauncher.Core.Http
             }
         }
 
-        private async Task RunOneAsync(
-            DownloadItem item,
+        private async Task RunWorkerAsync(
+            List<DownloadItem> pending,
+            Func<int> claimNext,
             DownloadOptions options,
             ProgressReporter reporter,
             SpeedLimiter limiter,
@@ -219,31 +297,47 @@ namespace MoonLauncher.Core.Http
             CancellationTokenSource batchCancellation,
             CancellationToken externalToken)
         {
-            bool acquired = false;
             CancellationToken ct = batchCancellation.Token;
-            try
+            while (!ct.IsCancellationRequested)
             {
-                await AcquireGlobalSlotAsync(ct).ConfigureAwait(false);
-                acquired = true;
-                await DownloadOneAsync(item, options, reporter, limiter, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested || externalToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception ex) when (!externalToken.IsCancellationRequested)
-            {
-                lock (errorGate)
+                bool acquired = false;
+                try
                 {
-                    errors.Add(ex);
-                }
+                    await AcquireGlobalSlotAsync(ct).ConfigureAwait(false);
+                    acquired = true;
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
 
-                batchCancellation.Cancel();
-            }
-            finally
-            {
-                if (acquired)
+                    int index = claimNext();
+                    if (index >= pending.Count)
+                    {
+                        return;
+                    }
+
+                    await DownloadOneAsync(pending[index], options, reporter, limiter, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested || externalToken.IsCancellationRequested)
                 {
-                    ReleaseGlobalSlot();
+                    return;
+                }
+                catch (Exception ex) when (!externalToken.IsCancellationRequested)
+                {
+                    lock (errorGate)
+                    {
+                        errors.Add(ex);
+                    }
+
+                    batchCancellation.Cancel();
+                    return;
+                }
+                finally
+                {
+                    if (acquired)
+                    {
+                        ReleaseGlobalSlot();
+                    }
                 }
             }
         }
@@ -268,105 +362,181 @@ namespace MoonLauncher.Core.Http
             }
 
             string tempPath = fullPath + ".mltmp";
+            bool mightHaveParts = item.Size < 0 || item.Size >= MinSegmentBytes;
+            ItemProgressHandle itemProgress = reporter.GetHandle(item, tempPath, mightHaveParts);
+            List<string> candidates = ResolveCandidates(item, options);
             Exception lastError = null;
-            foreach (string url in ResolveCandidates(item, options))
+            int offlineRounds = 0;
+
+            while (true)
             {
-                int attempts = 0;
-                while (true)
+                bool sawOffline = false;
+                Exception offlineError = null;
+
+                foreach (string url in candidates)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    if (options != null && options.Checkpoint != null)
+                    int attempts = 0;
+                    while (true)
                     {
-                        options.Checkpoint();
-                    }
-
-                    try
-                    {
-                        reporter.BeginAttempt(item, url);
-                        await DownloadFromUrlAsync(item, url, tempPath, options, reporter, limiter, ct).ConfigureAwait(false);
-                        if (!item.MatchesFile(tempPath, false))
+                        ct.ThrowIfCancellationRequested();
+                        if (options != null && options.Checkpoint != null)
                         {
-                            TryDelete(tempPath);
-                            DeleteParts(tempPath);
-                            throw new IOException("downloaded file failed size or hash validation: " + url);
+                            options.Checkpoint();
                         }
 
-                        MoveIntoPlace(item, fullPath, tempPath);
-                        DeleteParts(tempPath);
-                        MirrorRules.ReportSuccess(url);
-                        return url;
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        lastError = ex;
-                        MirrorRules.ReportFailure(url);
-                        if (IsSourceGone(ex) || ex is SourceSpeedException)
+                        try
                         {
-                            break;
-                        }
-
-                        if (NetWatch.IsOffline(ex))
-                        {
-                            if (options != null && options.OfflineWait != null)
+                            itemProgress.BeginAttempt(url);
+                            await DownloadFromUrlAsync(item, url, tempPath, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            if (!item.MatchesFile(tempPath, false))
                             {
-                                bool waitTimedOut = false;
-                                reporter.BeginOfflineWait();
-                                try
+                                TryDelete(tempPath);
+                                if (mightHaveParts)
                                 {
-                                    await options.OfflineWait(ex, ct).ConfigureAwait(false);
-                                }
-                                catch (TimeoutException) when (!ct.IsCancellationRequested)
-                                {
-                                    waitTimedOut = true;
-                                }
-                                finally
-                                {
-                                    reporter.EndOfflineWait();
+                                    DeleteParts(tempPath);
                                 }
 
-                                if (waitTimedOut)
-                                {
-                                    break;
-                                }
-
-                                attempts++;
-                                if (attempts >= MaxAttemptsPerUrl)
-                                {
-                                    break;
-                                }
-
-                                continue;
+                                throw new IOException("downloaded file failed size or hash validation: " + url);
                             }
 
+                            MoveIntoPlace(item, fullPath, tempPath);
+                            if (mightHaveParts)
+                            {
+                                DeleteParts(tempPath);
+                            }
+
+                            MirrorRules.ReportSuccess(url);
+                            return url;
+                        }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                        {
                             throw;
                         }
-
-                        attempts++;
-                        if (attempts >= MaxAttemptsPerUrl)
+                        catch (Exception ex)
                         {
-                            break;
+                            lastError = ex;
+                            MirrorRules.ReportFailure(url);
+                            if (IsSourceGone(ex) || ex is SourceSpeedException || ex is HeaderTimeoutException)
+                            {
+                                break;
+                            }
+
+                            if (NetWatch.IsOffline(ex))
+                            {
+                                sawOffline = true;
+                                offlineError = ex;
+                                if (candidates.Count > 1)
+                                {
+                                    break;
+                                }
+
+                                if (options == null || options.OfflineWait == null)
+                                {
+                                    throw;
+                                }
+
+                                break;
+                            }
+
+                            attempts++;
+                            if (attempts >= MaxAttemptsPerUrl)
+                            {
+                                break;
+                            }
                         }
                     }
+                }
+
+                if (!sawOffline)
+                {
+                    break;
+                }
+
+                if (options == null || options.OfflineWait == null)
+                {
+                    throw offlineError;
+                }
+
+                if (offlineRounds >= MaxAttemptsPerUrl - 1)
+                {
+                    break;
+                }
+
+                offlineRounds++;
+                bool waitTimedOut = false;
+                reporter.BeginOfflineWait();
+                try
+                {
+                    await options.OfflineWait(offlineError, ct).ConfigureAwait(false);
+                }
+                catch (TimeoutException) when (!ct.IsCancellationRequested)
+                {
+                    waitTimedOut = true;
+                }
+                finally
+                {
+                    reporter.EndOfflineWait();
+                }
+
+                if (waitTimedOut)
+                {
+                    break;
                 }
             }
 
             throw new IOException(L.Http.AllSourcesFailed, lastError);
         }
 
-        private async Task DownloadFromUrlAsync(DownloadItem item, string url, string tempPath, DownloadOptions options, ProgressReporter reporter, SpeedLimiter limiter, CancellationToken ct)
+        private async Task DownloadFromUrlAsync(DownloadItem item, string url, string tempPath, DownloadOptions options, ItemProgressHandle itemProgress, SpeedLimiter limiter, CancellationToken ct)
         {
             long existing = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0;
 
+            if (existing == 0 && item.Size >= MinSegmentBytes && !File.Exists(PartPath(tempPath, 0)))
+            {
+                int plannedSegments = (int)Math.Min(MaxSegments, item.Size / SegmentGranularityBytes);
+                if (plannedSegments >= 2)
+                {
+                    long firstLength = (item.Size / plannedSegments) + (item.Size % plannedSegments > 0 ? 1 : 0);
+                    RangeStreamResult firstProbe = await OpenRangeStreamWithTimeoutAsync(url, 0, firstLength - 1, ct).ConfigureAwait(false);
+                    bool ownershipTransferred = false;
+                    try
+                    {
+                        if (firstProbe.StatusCode == 416)
+                        {
+                            return;
+                        }
+
+                        EnsureNotHtml(item, firstProbe);
+                        if (firstProbe.StatusCode == 200)
+                        {
+                            await CopyToFileAsync(firstProbe.Stream, tempPath, false, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            return;
+                        }
+
+                        long totalLength = firstProbe.TotalLength > 0 ? firstProbe.TotalLength : item.Size;
+                        if (firstProbe.StatusCode == 206 && totalLength == item.Size)
+                        {
+                            ownershipTransferred = true;
+                            await DownloadSegmentsAsync(url, tempPath, 0, totalLength, plannedSegments, firstProbe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            return;
+                        }
+                    }
+                    finally
+                    {
+                        if (!ownershipTransferred && firstProbe.Stream != null)
+                        {
+                            firstProbe.Stream.Dispose();
+                        }
+                    }
+                }
+            }
+
             RangeStreamResult probe = await OpenRangeStreamWithTimeoutAsync(url, existing, -1, ct).ConfigureAwait(false);
+            bool transferred = false;
             try
             {
                 if (probe.StatusCode == 416)
                 {
-                    // 临时文件可能已完整，交给落盘前校验判定
                     return;
                 }
 
@@ -374,10 +544,22 @@ namespace MoonLauncher.Core.Http
 
                 if (probe.StatusCode == 200)
                 {
-                    // 服务端无视 Range，丢弃旧临时文件全量重写
-                    existing = 0;
-                    DeleteParts(tempPath);
-                    reporter.Restart(item);
+                    if (existing > 0)
+                    {
+                        existing = 0;
+                        DeleteParts(tempPath);
+                        itemProgress.Restart();
+                    }
+                    else if (probe.AcceptsRanges && probe.TotalLength >= MinSegmentBytes)
+                    {
+                        int segments = (int)Math.Min(MaxSegments, probe.TotalLength / SegmentGranularityBytes);
+                        if (segments >= 2 && !File.Exists(PartPath(tempPath, 0)))
+                        {
+                            transferred = true;
+                            await DownloadSegmentsAsync(url, tempPath, 0, probe.TotalLength, segments, probe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            return;
+                        }
+                    }
                 }
                 else if (probe.AcceptsRanges && probe.TotalLength > existing)
                 {
@@ -386,37 +568,62 @@ namespace MoonLauncher.Core.Http
                     if (remaining >= MinSegmentBytes && segments >= 2)
                     {
                         long totalLength = probe.TotalLength;
+                        if (!File.Exists(PartPath(tempPath, 0)))
+                        {
+                            transferred = true;
+                            await DownloadSegmentsAsync(url, tempPath, existing, totalLength, segments, probe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            return;
+                        }
+
                         probe.Stream.Dispose();
-                        await DownloadSegmentsAsync(item, url, tempPath, existing, totalLength, segments, options, reporter, limiter, ct).ConfigureAwait(false);
+                        await DownloadSegmentsAsync(url, tempPath, existing, totalLength, segments, null, options, itemProgress, limiter, ct).ConfigureAwait(false);
                         return;
                     }
                 }
 
                 bool append = probe.StatusCode == 206 && existing > 0;
-                await CopyToFileAsync(item, probe.Stream, tempPath, append, options, reporter, limiter, ct).ConfigureAwait(false);
+                await CopyToFileAsync(probe.Stream, tempPath, append, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
             }
             finally
             {
-                if (probe.Stream != null)
+                if (!transferred && probe.Stream != null)
                 {
                     probe.Stream.Dispose();
                 }
             }
         }
 
-        private async Task DownloadSegmentsAsync(DownloadItem item, string url, string tempPath, long start, long total, int segments, DownloadOptions options, ProgressReporter reporter, SpeedLimiter limiter, CancellationToken ct)
+        private async Task DownloadSegmentsAsync(
+            string url,
+            string tempPath,
+            long start,
+            long total,
+            int segments,
+            Stream firstSegmentStream,
+            DownloadOptions options,
+            ItemProgressHandle itemProgress,
+            SpeedLimiter limiter,
+            CancellationToken ct)
         {
             long remaining = total - start;
             long baseLength = remaining / segments;
             long extra = remaining % segments;
             var lengths = new long[segments];
-            var tasks = new List<Task>();
+            var tasks = new List<Task>(segments);
             long offset = start;
             for (int i = 0; i < segments; i++)
             {
                 long length = baseLength + (i < extra ? 1 : 0);
                 lengths[i] = length;
-                tasks.Add(DownloadSegmentAsync(item, url, PartPath(tempPath, i), offset, length, options, reporter, limiter, ct));
+                if (i == 0 && firstSegmentStream != null)
+                {
+                    tasks.Add(WriteOpenedSegmentAsync(firstSegmentStream, PartPath(tempPath, 0), length, options, itemProgress, limiter, ct));
+                }
+                else
+                {
+                    tasks.Add(DownloadSegmentAsync(url, PartPath(tempPath, i), offset, length, options, itemProgress, limiter, ct));
+                }
+
                 offset += length;
             }
 
@@ -452,7 +659,30 @@ namespace MoonLauncher.Core.Http
             DeleteParts(tempPath);
         }
 
-        private async Task DownloadSegmentAsync(DownloadItem item, string url, string partPath, long start, long length, DownloadOptions options, ProgressReporter reporter, SpeedLimiter limiter, CancellationToken ct)
+        private async Task WriteOpenedSegmentAsync(
+            Stream stream,
+            string partPath,
+            long length,
+            DownloadOptions options,
+            ItemProgressHandle itemProgress,
+            SpeedLimiter limiter,
+            CancellationToken ct)
+        {
+            using (stream)
+            {
+                await CopyToFileAsync(stream, partPath, false, length, options, itemProgress, limiter, ct).ConfigureAwait(false);
+            }
+        }
+
+        private async Task DownloadSegmentAsync(
+            string url,
+            string partPath,
+            long start,
+            long length,
+            DownloadOptions options,
+            ItemProgressHandle itemProgress,
+            SpeedLimiter limiter,
+            CancellationToken ct)
         {
             long have = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
             if (have == length)
@@ -474,7 +704,7 @@ namespace MoonLauncher.Core.Http
                     throw new IOException("range request for segment was rejected with HTTP " + result.StatusCode + ": " + url);
                 }
 
-                await CopyToFileAsync(item, result.Stream, partPath, have > 0, options, reporter, limiter, ct).ConfigureAwait(false);
+                await CopyToFileAsync(result.Stream, partPath, have > 0, length - have, options, itemProgress, limiter, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -496,41 +726,52 @@ namespace MoonLauncher.Core.Http
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    // 等响应头超时按普通错误换源处理；用 IOException 避免被 NetWatch.IsOffline 归入断网族
-                    throw new IOException("no response headers within " + (int)HeaderTimeout.TotalSeconds + "s: " + url);
+                    throw new HeaderTimeoutException("no response headers within " + (int)HeaderTimeout.TotalSeconds + "s: " + url);
                 }
             }
         }
 
-        private async Task CopyToFileAsync(DownloadItem item, Stream source, string path, bool append, DownloadOptions options, ProgressReporter reporter, SpeedLimiter limiter, CancellationToken ct)
+        private async Task CopyToFileAsync(
+            Stream source,
+            string path,
+            bool append,
+            long maxBytes,
+            DownloadOptions options,
+            ItemProgressHandle itemProgress,
+            SpeedLimiter limiter,
+            CancellationToken ct)
         {
             var buffer = new byte[BufferBytes];
             using (var file = new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferBytes, true))
             {
                 long windowStart = Stopwatch.GetTimestamp();
                 long windowBytes = 0;
-                while (true)
+                long remaining = maxBytes;
+                while (maxBytes < 0 || remaining > 0)
                 {
                     if (options != null && options.Checkpoint != null)
                     {
                         long beforePause = Stopwatch.GetTimestamp();
                         options.Checkpoint();
-                        // 暂停期间不产生数据，把暂停时长从窗口里扣除，否则长暂停被误判成低速
                         windowStart += Stopwatch.GetTimestamp() - beforePause;
                     }
 
-                    int read = await ReadWithStallGuardAsync(source, buffer, ct).ConfigureAwait(false);
+                    int toRead = maxBytes < 0 ? buffer.Length : (int)Math.Min(buffer.Length, remaining);
+                    int read = await ReadWithStallGuardAsync(source, buffer, toRead, ct).ConfigureAwait(false);
                     if (read <= 0)
                     {
                         break;
                     }
 
                     await file.WriteAsync(buffer, 0, read, ct).ConfigureAwait(false);
-                    reporter.Add(item, read);
+                    itemProgress.Add(read);
+                    if (maxBytes >= 0)
+                    {
+                        remaining -= read;
+                    }
 
                     long beforeLimit = Stopwatch.GetTimestamp();
                     await limiter.WaitAsync(read, ct).ConfigureAwait(false);
-                    // 限速等待是用户设定，不算网络慢
                     windowStart += Stopwatch.GetTimestamp() - beforeLimit;
 
                     windowBytes += read;
@@ -553,9 +794,9 @@ namespace MoonLauncher.Core.Http
             return (Stopwatch.GetTimestamp() - startTimestamp) * 1000 / Stopwatch.Frequency;
         }
 
-        private static async Task<int> ReadWithStallGuardAsync(Stream source, byte[] buffer, CancellationToken ct)
+        private static async Task<int> ReadWithStallGuardAsync(Stream source, byte[] buffer, int count, CancellationToken ct)
         {
-            Task<int> readTask = source.ReadAsync(buffer, 0, buffer.Length, ct);
+            Task<int> readTask = source.ReadAsync(buffer, 0, count, ct);
             Task done = await Task.WhenAny(readTask, Task.Delay(StallTimeout, ct)).ConfigureAwait(false);
             if (done != readTask)
             {
@@ -570,7 +811,6 @@ namespace MoonLauncher.Core.Http
             }
             catch (IOException) when (ct.IsCancellationRequested)
             {
-                // .NET Framework 的响应流读取不理会取消令牌，取消时表现为 IOException
                 throw new OperationCanceledException(ct);
             }
         }
@@ -594,7 +834,6 @@ namespace MoonLauncher.Core.Http
             throw new IOException(L.Http.NotAFile);
         }
 
-        // 主备地址逐个展开再合并去重：只展开首地址会丢掉调用方给出的备用地址
         private static List<string> ResolveCandidates(DownloadItem item, DownloadOptions options)
         {
             bool expand = options != null && options.CandidateExpander != null && item.UseMirror;
@@ -644,6 +883,26 @@ namespace MoonLauncher.Core.Http
             }
         }
 
+        private sealed class HeaderTimeoutException : IOException
+        {
+            internal HeaderTimeoutException(string message)
+                : base(message)
+            {
+            }
+        }
+
+        private sealed class SlotWaiter
+        {
+            public SlotWaiter(SettingsStore settings)
+            {
+                Settings = settings;
+                Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            public SettingsStore Settings { get; private set; }
+            public TaskCompletionSource<bool> Completion { get; private set; }
+        }
+
         private static void MoveIntoPlace(DownloadItem item, string fullPath, string tempPath)
         {
             try
@@ -657,7 +916,6 @@ namespace MoonLauncher.Core.Http
             }
             catch (IOException) when (File.Exists(fullPath) && item.IsValid(false))
             {
-                // 目标已被其他进程写好且校验通过，直接接受
                 TryDelete(tempPath);
             }
         }
@@ -694,9 +952,46 @@ namespace MoonLauncher.Core.Http
             var ignored = task.Exception;
         }
 
+        private sealed class ItemProgressHandle
+        {
+            private readonly ProgressReporter _reporter;
+            private readonly string _tempPath;
+            private readonly bool _checkParts;
+            private long _reportedBytes;
+
+            public ItemProgressHandle(ProgressReporter reporter, string tempPath, bool checkParts, long initialBytes)
+            {
+                _reporter = reporter;
+                _tempPath = tempPath;
+                _checkParts = checkParts;
+                _reportedBytes = initialBytes;
+            }
+
+            public void BeginAttempt(string url)
+            {
+                long current = ProgressReporter.CurrentBytes(_tempPath, _checkParts);
+                long previous = Interlocked.Exchange(ref _reportedBytes, current);
+                _reporter.OnAttemptStarted(url, current - previous);
+            }
+
+            public void Restart()
+            {
+                long previous = Interlocked.Exchange(ref _reportedBytes, 0);
+                if (previous != 0)
+                {
+                    _reporter.AddBytes(-previous);
+                }
+            }
+
+            public void Add(long bytes)
+            {
+                Interlocked.Add(ref _reportedBytes, bytes);
+                _reporter.AddBytes(bytes);
+            }
+        }
+
         private sealed class ProgressReporter : IDisposable
         {
-            // 未知大小按 256 KiB 估算，均值下限 64 KiB
             private const int IntervalMilliseconds = 700;
 
             private readonly Downloader _owner;
@@ -704,11 +999,11 @@ namespace MoonLauncher.Core.Http
             private readonly int _unknownCount;
             private readonly Timer _timer;
             private readonly object _gate = new object();
-            private readonly Dictionary<string, long> _itemBytes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            private readonly Dictionary<string, ItemProgressHandle> _handles = new Dictionary<string, ItemProgressHandle>(StringComparer.OrdinalIgnoreCase);
             private readonly Action<bool> _offlineWaitChanged;
             private long _received;
             private long _lastReceived;
-            private string _currentSource = string.Empty;
+            private volatile string _currentSource = string.Empty;
             private int _offlineWaitCount;
 
             public ProgressReporter(Downloader owner, IList<DownloadItem> items, Action<bool> offlineWaitChanged = null)
@@ -729,9 +1024,14 @@ namespace MoonLauncher.Core.Http
                         unknown++;
                     }
 
-                    long current = CurrentBytes(item);
-                    _itemBytes[TempPath(item)] = current;
-                    received += current;
+                    if (!string.IsNullOrEmpty(item.LocalPath))
+                    {
+                        string tempPath = Path.GetFullPath(item.LocalPath) + ".mltmp";
+                        bool checkParts = item.Size < 0 || item.Size >= MinSegmentBytes;
+                        long current = CurrentBytes(tempPath, checkParts);
+                        _handles[tempPath] = new ItemProgressHandle(this, tempPath, checkParts, current);
+                        received += current;
+                    }
                 }
 
                 _knownBytes = known;
@@ -741,44 +1041,37 @@ namespace MoonLauncher.Core.Http
                 _timer = new Timer(Tick, null, IntervalMilliseconds, IntervalMilliseconds);
             }
 
-            public void BeginAttempt(DownloadItem item, string url)
+            public ItemProgressHandle GetHandle(DownloadItem item, string tempPath, bool checkParts)
             {
-                string path = TempPath(item);
-                long current = CurrentBytes(item);
                 lock (_gate)
                 {
-                    long reported;
-                    Uri uri;
-                    _currentSource = Uri.TryCreate(url, UriKind.Absolute, out uri) ? uri.Host : string.Empty;
-                    _itemBytes.TryGetValue(path, out reported);
-                    _itemBytes[path] = current;
-                    Interlocked.Add(ref _received, current - reported);
-                    Interlocked.Exchange(ref _lastReceived, Interlocked.Read(ref _received));
+                    ItemProgressHandle handle;
+                    if (_handles.TryGetValue(tempPath, out handle))
+                    {
+                        return handle;
+                    }
+
+                    long current = CurrentBytes(tempPath, checkParts);
+                    handle = new ItemProgressHandle(this, tempPath, checkParts, current);
+                    _handles[tempPath] = handle;
+                    return handle;
                 }
             }
 
-            public void Restart(DownloadItem item)
+            public void OnAttemptStarted(string url, long deltaBytes)
             {
-                string path = TempPath(item);
-                lock (_gate)
+                Uri uri;
+                _currentSource = Uri.TryCreate(url, UriKind.Absolute, out uri) ? uri.Host : string.Empty;
+                if (deltaBytes != 0)
                 {
-                    long reported;
-                    _itemBytes.TryGetValue(path, out reported);
-                    _itemBytes[path] = 0;
-                    Interlocked.Add(ref _received, -reported);
+                    Interlocked.Add(ref _received, deltaBytes);
+                    Interlocked.Add(ref _lastReceived, deltaBytes);
                 }
             }
 
-            public void Add(DownloadItem item, long bytes)
+            public void AddBytes(long deltaBytes)
             {
-                string path = TempPath(item);
-                lock (_gate)
-                {
-                    long reported;
-                    _itemBytes.TryGetValue(path, out reported);
-                    _itemBytes[path] = reported + bytes;
-                    Interlocked.Add(ref _received, bytes);
-                }
+                Interlocked.Add(ref _received, deltaBytes);
             }
 
             public void BeginOfflineWait()
@@ -822,18 +1115,15 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
-            private static string TempPath(DownloadItem item)
+            internal static long CurrentBytes(string tempPath, bool checkParts)
             {
-                return Path.GetFullPath(item.LocalPath) + ".mltmp";
-            }
-
-            private static long CurrentBytes(DownloadItem item)
-            {
-                string path = TempPath(item);
-                long bytes = FileLength(path);
-                for (int i = 0; i < MaxSegments; i++)
+                long bytes = FileLength(tempPath);
+                if (checkParts)
                 {
-                    bytes += FileLength(PartPath(path, i));
+                    for (int i = 0; i < MaxSegments; i++)
+                    {
+                        bytes += FileLength(PartPath(tempPath, i));
+                    }
                 }
 
                 return bytes;
@@ -863,7 +1153,6 @@ namespace MoonLauncher.Core.Http
             private void Tick(object state)
             {
                 long received = Interlocked.Read(ref _received);
-                string source;
                 lock (_gate)
                 {
                     if (_offlineWaitCount > 0)
@@ -871,10 +1160,9 @@ namespace MoonLauncher.Core.Http
                         Interlocked.Exchange(ref _lastReceived, received);
                         return;
                     }
-
-                    source = _currentSource;
                 }
 
+                string source = _currentSource;
                 long last = Interlocked.Exchange(ref _lastReceived, received);
                 double speed = Math.Max(0, received - last) * 1000.0 / IntervalMilliseconds;
                 long total = _unknownCount == 0 ? _knownBytes : -1;

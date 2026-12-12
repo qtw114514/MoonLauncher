@@ -117,8 +117,7 @@ namespace MoonLauncher.Tests.Http
             await downloader.DownloadFileAsync(Item(dest, "u1", content), null, CancellationToken.None);
 
             Assert.Equal(content, File.ReadAllBytes(dest));
-            // 1 次探测 + 2 个分段（5 MiB 剩余 / 2 MiB 粒度 = 2 段）
-            Assert.Equal(3, route.Requests);
+            Assert.Equal(2, route.Requests);
             Assert.Contains(2621439, route.RangeTos);
             Assert.Contains(2621440, route.RangeFroms);
             Assert.False(File.Exists(dest + ".mltmp"));
@@ -327,11 +326,11 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async Task BatchDefaultsToEightConcurrentFiles()
+        public async Task BatchDefaultsToThirtyTwoConcurrentFiles()
         {
             var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
             var items = new List<DownloadItem>();
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 40; i++)
             {
                 byte[] content = RandomBytes(1000 + i, 100 + i);
                 string url = "https://cdn.test/" + i;
@@ -341,15 +340,15 @@ namespace MoonLauncher.Tests.Http
 
             await new Downloader(fake, null).RunAsync(items, null, CancellationToken.None);
 
-            Assert.Equal(8, fake.MaxActiveRanges);
+            Assert.Equal(32, fake.MaxActiveRanges);
         }
 
         [Fact]
-        public async Task BatchClampsConfiguredConcurrencyToSixteen()
+        public async Task BatchClampsConfiguredConcurrencyToOneHundredTwentyEight()
         {
-            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
+            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 60 };
             var items = new List<DownloadItem>();
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 140; i++)
             {
                 byte[] content = RandomBytes(1000 + i, 200 + i);
                 string url = "https://cdn.test/clamped-" + i;
@@ -358,10 +357,10 @@ namespace MoonLauncher.Tests.Http
             }
 
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "threads.json"));
-            settings.Set("download.threads", 99);
+            settings.Set("download.threads", 999);
             await new Downloader(fake, settings).RunAsync(items, null, CancellationToken.None);
 
-            Assert.Equal(16, fake.MaxActiveRanges);
+            Assert.Equal(128, fake.MaxActiveRanges);
         }
 
         [Fact]
@@ -562,10 +561,10 @@ namespace MoonLauncher.Tests.Http
         [Fact]
         public async Task DefaultSlowWatchdogSwitchesSourceAtTenSeconds()
         {
-            byte[] content = RandomBytes(1200000, 91);
+            byte[] content = RandomBytes(300000, 91);
             var fake = new FakeRangeHttp();
             FakeRangeHttp.Route slow = fake.Add("default-slow", content);
-            slow.StreamFactory = bytes => new SlowStream(bytes, 4096, 50);
+            slow.StreamFactory = bytes => new SlowStream(bytes, 512, 100);
             fake.Add("default-fast", content);
             string dest = Path.Combine(_dir, "default-slow.bin");
 
@@ -670,19 +669,17 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async Task OfflineRetriesAreBoundedThenSwitchSource()
+        public async Task SingleSourceOfflineErrorSwitchesToBackupWithoutOfflineWait()
         {
             byte[] content = RandomBytes(1000, 31);
             var fake = new FakeRangeHttp();
             FakeRangeHttp.Route flaky = fake.Add("flaky", content);
-            flaky.Errors.Enqueue(new TimeoutException());
             flaky.Errors.Enqueue(new TimeoutException());
             fake.Add("good", content);
 
             int offlineWaits = 0;
             var options = new DownloadOptions
             {
-                // 探测秒通（网络本来就通），但源一直失败：重试必须收敛后换源
                 OfflineWait = (error, ct) =>
                 {
                     offlineWaits++;
@@ -695,8 +692,40 @@ namespace MoonLauncher.Tests.Http
             string used = await downloader.DownloadFileAsync(Item(dest, "flaky", "good", content), options, CancellationToken.None);
 
             Assert.Equal("good", used);
-            Assert.Equal(2, flaky.Requests);
-            Assert.Equal(2, offlineWaits);
+            Assert.Equal(1, flaky.Requests);
+            Assert.Equal(0, offlineWaits);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
+        public async Task OfflineRetriesAreBoundedWhenAllSourcesOffline()
+        {
+            byte[] content = RandomBytes(1000, 31);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route first = fake.Add("flaky-1", content);
+            first.Errors.Enqueue(new TimeoutException());
+            first.Errors.Enqueue(new TimeoutException());
+            FakeRangeHttp.Route second = fake.Add("flaky-2", content);
+            second.Errors.Enqueue(new TimeoutException());
+
+            int offlineWaits = 0;
+            var options = new DownloadOptions
+            {
+                OfflineWait = (error, ct) =>
+                {
+                    offlineWaits++;
+                    return Task.CompletedTask;
+                },
+            };
+
+            string dest = Path.Combine(_dir, "flaky-all.bin");
+            var downloader = new Downloader(fake, null);
+            string used = await downloader.DownloadFileAsync(Item(dest, "flaky-1", "flaky-2", content), options, CancellationToken.None);
+
+            Assert.Equal("flaky-2", used);
+            Assert.Equal(2, first.Requests);
+            Assert.Equal(2, second.Requests);
+            Assert.Equal(1, offlineWaits);
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
@@ -795,13 +824,14 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async Task OfflineWaitTimeoutFallsBackToNextSourceAndNotifiesState()
+        public async Task OfflineWaitTimeoutNotifiesStateAndThrowsWhenAllSourcesOffline()
         {
             byte[] content = RandomBytes(256, 77);
             var fake = new FakeRangeHttp();
-            FakeRangeHttp.Route bad = fake.Add("https://dead.example/f", content);
-            bad.Errors.Enqueue(new TimeoutException());
-            FakeRangeHttp.Route good = fake.Add("https://good.example/f", content);
+            FakeRangeHttp.Route bad1 = fake.Add("https://dead1.example/f", content);
+            bad1.Errors.Enqueue(new TimeoutException());
+            FakeRangeHttp.Route bad2 = fake.Add("https://dead2.example/f", content);
+            bad2.Errors.Enqueue(new TimeoutException());
 
             var states = new List<bool>();
             var options = new DownloadOptions
@@ -817,16 +847,15 @@ namespace MoonLauncher.Tests.Http
                 Sha1 = MoonLauncher.Core.Game.FileHash.Sha1Hex(content),
                 Size = content.Length,
             };
-            item.Urls.Add("https://dead.example/f");
-            item.Urls.Add("https://good.example/f");
+            item.Urls.Add("https://dead1.example/f");
+            item.Urls.Add("https://dead2.example/f");
 
             var downloader = new Downloader(fake, null);
-            string used = await downloader.DownloadFileAsync(item, options, CancellationToken.None);
+            await Assert.ThrowsAsync<IOException>(() => downloader.DownloadFileAsync(item, options, CancellationToken.None));
 
-            Assert.Equal("https://good.example/f", used);
-            Assert.Equal(1, good.Requests);
+            Assert.Equal(1, bad1.Requests);
+            Assert.Equal(1, bad2.Requests);
             Assert.Equal(new[] { true, false }, states);
-            Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
         [Fact]
