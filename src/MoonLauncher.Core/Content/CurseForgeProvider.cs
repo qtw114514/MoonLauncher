@@ -146,7 +146,11 @@ namespace MoonLauncher.Core.Content
 
             cancellationToken.ThrowIfCancellationRequested();
             string escaped = Uri.EscapeDataString(projectId);
-            JNode json = await GetJsonWithFallbackAsync("/mods/" + escaped, cancellationToken).ConfigureAwait(false);
+            Task<JNode> modTask = GetJsonWithFallbackAsync("/mods/" + escaped, cancellationToken);
+            Task<JNode> descriptionTask = TryGetDescriptionAsync(projectId, escaped, cancellationToken);
+            await Task.WhenAll(modTask, descriptionTask).ConfigureAwait(false);
+
+            JNode json = modTask.Result;
             if (json == null || json["data"] == null || json["data"].Type != JNodeType.Object)
             {
                 throw new InvalidOperationException(L.Content.SourceDisabled);
@@ -155,20 +159,26 @@ namespace MoonLauncher.Core.Content
             var details = new ProjectDetails();
             FillDetails(details, json["data"]);
 
+            JNode description = descriptionTask.Result;
+            if (description != null)
+            {
+                details.Body = JsonFields.String(description, "data");
+            }
+
+            return details;
+        }
+
+        private async Task<JNode> TryGetDescriptionAsync(string projectId, string escapedId, CancellationToken cancellationToken)
+        {
             try
             {
-                JNode description = await GetJsonWithFallbackAsync("/mods/" + escaped + "/description", cancellationToken).ConfigureAwait(false);
-                if (description != null)
-                {
-                    details.Body = JsonFields.String(description, "data");
-                }
+                return await GetJsonWithFallbackAsync("/mods/" + escapedId + "/description", cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
                 Logging.Log.Warn("curseforge description failed for " + projectId + ": " + ex.Message);
+                return null;
             }
-
-            return details;
         }
 
         private const int MaxFilePages = 10;
@@ -199,51 +209,80 @@ namespace MoonLauncher.Core.Content
             }
 
             var all = new List<ProjectFileEntry>();
-            int index = 0;
-            for (int page = 0; page < MaxFilePages; page++)
+            JNode firstJson = await GetJsonWithFallbackAsync(basePath, cancellationToken).ConfigureAwait(false);
+            JNode firstList = firstJson == null ? null : firstJson["data"];
+            if (firstList == null || firstList.Type != JNodeType.Array)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                string path = index == 0 ? basePath : basePath + "&index=" + index;
-                JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
-                JNode list = json == null ? null : json["data"];
-                if (list == null || list.Type != JNodeType.Array)
-                {
-                    if (page == 0)
-                    {
-                        throw new InvalidOperationException(L.Content.SourceDisabled);
-                    }
+                throw new InvalidOperationException(L.Content.SourceDisabled);
+            }
 
+            AppendFilteredFiles(all, ParseFileList(firstJson), loader);
+
+            JNode pagination = firstJson["pagination"];
+            if (pagination == null || pagination.Type != JNodeType.Object)
+            {
+                return all;
+            }
+
+            int firstCount = JsonFields.Int(pagination, "resultCount", firstList.Count);
+            int totalCount = JsonFields.Int(pagination, "totalCount", 0);
+            if (firstCount <= 0 || firstCount >= totalCount)
+            {
+                return all;
+            }
+
+            var pageTasks = new List<Task<JNode>>();
+            int nextIndex = firstCount;
+            for (int page = 1; page < MaxFilePages && nextIndex < totalCount; page++)
+            {
+                string pagePath = basePath + "&index=" + nextIndex;
+                pageTasks.Add(TryGetFilePageAsync(pagePath, cancellationToken));
+                nextIndex += firstCount;
+            }
+
+            JNode[] pages = await Task.WhenAll(pageTasks).ConfigureAwait(false);
+            for (int i = 0; i < pages.Length; i++)
+            {
+                JNode pageJson = pages[i];
+                JNode pageList = pageJson == null ? null : pageJson["data"];
+                if (pageList == null || pageList.Type != JNodeType.Array)
+                {
                     break;
                 }
 
-                List<ProjectFileEntry> batch = ParseFileList(json);
-                for (int i = 0; i < batch.Count; i++)
-                {
-                    if (loader == VersionLoader.OptiFine && !MatchesOptiFineFile(batch[i]))
-                    {
-                        continue;
-                    }
-
-                    all.Add(batch[i]);
-                }
-
-                JNode pagination = json["pagination"];
-                if (pagination == null || pagination.Type != JNodeType.Object)
-                {
-                    break;
-                }
-
-                int resultCount = JsonFields.Int(pagination, "resultCount", batch.Count);
-                int totalCount = JsonFields.Int(pagination, "totalCount", 0);
-                if (resultCount <= 0 || index + resultCount >= totalCount)
-                {
-                    break;
-                }
-
-                index += resultCount;
+                AppendFilteredFiles(all, ParseFileList(pageJson), loader);
             }
 
             return all;
+        }
+
+        private async Task<JNode> TryGetFilePageAsync(string path, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void AppendFilteredFiles(List<ProjectFileEntry> target, List<ProjectFileEntry> batch, VersionLoader loader)
+        {
+            for (int i = 0; i < batch.Count; i++)
+            {
+                if (loader == VersionLoader.OptiFine && !MatchesOptiFineFile(batch[i]))
+                {
+                    continue;
+                }
+
+                target.Add(batch[i]);
+            }
         }
 
         private static bool MatchesOptiFineMod(JNode mod)
@@ -446,7 +485,7 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private async Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
+        private Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
         {
             Dictionary<string, string> headers = TryKeyHeaders();
             if (headers == null && !MirrorEnabled())
@@ -454,26 +493,11 @@ namespace MoonLauncher.Core.Content
                 throw new InvalidOperationException(L.Content.CurseForge.KeyMissing);
             }
 
-            Exception lastError = null;
-            foreach (string url in CandidateUrls(path, headers != null))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    Dictionary<string, string> requestHeaders = url.StartsWith(ApiBase, StringComparison.OrdinalIgnoreCase) ? headers : null;
-                    return await _http.GetJsonAsync(url, requestHeaders, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
-            }
-
-            throw lastError;
+            return SourceRacer.GetJsonAsync(
+                _http,
+                CandidateUrls(path, headers != null),
+                url => url.StartsWith(ApiBase, StringComparison.OrdinalIgnoreCase) ? headers : null,
+                cancellationToken);
         }
 
         private async Task<JNode> PostJsonWithFallbackAsync(string path, JNode body, CancellationToken cancellationToken)
@@ -485,13 +509,15 @@ namespace MoonLauncher.Core.Content
             }
 
             Exception lastError = null;
-            foreach (string url in CandidateUrls(path, headers != null))
+            foreach (string url in MirrorRules.OrderByHealth(CandidateUrls(path, headers != null)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     Dictionary<string, string> requestHeaders = url.StartsWith(ApiBase, StringComparison.OrdinalIgnoreCase) ? headers : null;
-                    return await _http.PostJsonAsync(url, body, requestHeaders, cancellationToken).ConfigureAwait(false);
+                    JNode result = await _http.PostJsonAsync(url, body, requestHeaders, cancellationToken).ConfigureAwait(false);
+                    MirrorRules.ReportSuccess(url);
+                    return result;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -499,6 +525,7 @@ namespace MoonLauncher.Core.Content
                 }
                 catch (Exception ex)
                 {
+                    MirrorRules.ReportFailure(url);
                     lastError = ex;
                 }
             }

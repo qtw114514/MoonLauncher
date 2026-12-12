@@ -238,38 +238,22 @@ namespace MoonLauncher.Core.Content
             return result;
         }
 
-        private async Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
+        private Task<JNode> GetJsonWithFallbackAsync(string path, CancellationToken cancellationToken)
         {
-            Exception lastError = null;
-            foreach (string url in CandidateUrls(path))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    return await _http.GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
-            }
-
-            throw lastError;
+            return SourceRacer.GetJsonAsync(_http, CandidateUrls(path), null, cancellationToken);
         }
 
         private async Task<JNode> PostJsonWithFallbackAsync(string path, JNode body, CancellationToken cancellationToken)
         {
             Exception lastError = null;
-            foreach (string url in CandidateUrls(path))
+            foreach (string url in MirrorRules.OrderByHealth(CandidateUrls(path)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    return await _http.PostJsonAsync(url, body, null, cancellationToken).ConfigureAwait(false);
+                    JNode result = await _http.PostJsonAsync(url, body, null, cancellationToken).ConfigureAwait(false);
+                    MirrorRules.ReportSuccess(url);
+                    return result;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -277,6 +261,7 @@ namespace MoonLauncher.Core.Content
                 }
                 catch (Exception ex)
                 {
+                    MirrorRules.ReportFailure(url);
                     lastError = ex;
                 }
             }

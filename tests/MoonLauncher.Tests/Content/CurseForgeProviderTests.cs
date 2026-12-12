@@ -305,6 +305,26 @@ namespace MoonLauncher.Tests.Content
             Assert.True(page.HasMore);
         }
 
+        [Fact]
+        public async Task ListFilesFetchesRemainingPagesConcurrentlyInOrder()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.curseforge.com/v1/mods/77/files?pageSize=50"] =
+                "{\"data\":[{\"id\":1,\"fileName\":\"p1.jar\",\"downloadUrl\":\"https://cf/1.jar\"}],\"pagination\":{\"index\":0,\"pageSize\":50,\"resultCount\":1,\"totalCount\":3}}";
+            fake.Texts["https://api.curseforge.com/v1/mods/77/files?pageSize=50&index=1"] =
+                "{\"data\":[{\"id\":2,\"fileName\":\"p2.jar\",\"downloadUrl\":\"https://cf/2.jar\"}],\"pagination\":{\"index\":1,\"pageSize\":50,\"resultCount\":1,\"totalCount\":3}}";
+            fake.Texts["https://api.curseforge.com/v1/mods/77/files?pageSize=50&index=2"] =
+                "{\"data\":[{\"id\":3,\"fileName\":\"p3.jar\",\"downloadUrl\":\"https://cf/3.jar\"}],\"pagination\":{\"index\":2,\"pageSize\":50,\"resultCount\":1,\"totalCount\":3}}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            List<ProjectFileEntry> files = await provider.ListFilesAsync("77", string.Empty, CancellationToken.None);
+
+            Assert.Equal(3, files.Count);
+            Assert.Equal("p1.jar", files[0].FileName);
+            Assert.Equal("p2.jar", files[1].FileName);
+            Assert.Equal("p3.jar", files[2].FileName);
+        }
+
         private sealed class HeaderCaptureHttpClient : IHttpClient
         {
             private readonly IHttpClient _inner;

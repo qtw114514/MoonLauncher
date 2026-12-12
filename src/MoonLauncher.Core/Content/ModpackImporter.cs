@@ -495,24 +495,13 @@ namespace MoonLauncher.Core.Content
                 }
             }
 
-            Dictionary<string, ProjectFileEntry> resolved =
-                await _curseForge.GetFilesByIdsAsync(fileIds, cancellationToken).ConfigureAwait(false);
-            Dictionary<string, int> classIds = new Dictionary<string, int>(StringComparer.Ordinal);
-            if (projectIds.Count > 0)
-            {
-                try
-                {
-                    classIds = await _curseForge.GetProjectClassIdsAsync(projectIds, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("curseforge project category lookup failed: " + ex.Message);
-                }
-            }
+            Task<Dictionary<string, ProjectFileEntry>> filesTask = _curseForge.GetFilesByIdsAsync(fileIds, cancellationToken);
+            Task<Dictionary<string, int>> classIdsTask = projectIds.Count > 0
+                ? TryGetProjectClassIdsAsync(projectIds, cancellationToken)
+                : Task.FromResult(new Dictionary<string, int>(StringComparer.Ordinal));
+            await Task.WhenAll(filesTask, classIdsTask).ConfigureAwait(false);
+            Dictionary<string, ProjectFileEntry> resolved = filesTask.Result;
+            Dictionary<string, int> classIds = classIdsTask.Result;
 
             string instanceGameDir = GetInstanceGameDir(target);
             var downloads = new List<PackDownload>(required.Count);
@@ -539,6 +528,23 @@ namespace MoonLauncher.Core.Content
             }
 
             return await DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<Dictionary<string, int>> TryGetProjectClassIdsAsync(List<string> projectIds, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _curseForge.GetProjectClassIdsAsync(projectIds, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("curseforge project category lookup failed: " + ex.Message);
+                return new Dictionary<string, int>(StringComparer.Ordinal);
+            }
         }
 
         private static string ResolveCurseForgeFolder(

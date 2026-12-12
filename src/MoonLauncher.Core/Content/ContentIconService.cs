@@ -12,8 +12,10 @@ namespace MoonLauncher.Core.Content
         private const int CacheCapacityBytes = 16 * 1024 * 1024;
         private const int FailedUrlCapacity = 1024;
         private const int ConcurrentRequestCapacity = 8;
+        private const int IconTimeoutMilliseconds = 8000;
         private readonly object _sync = new object();
         private readonly IHttpClient _http;
+        private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly SemaphoreSlim _requestSlots = new SemaphoreSlim(ConcurrentRequestCapacity, ConcurrentRequestCapacity);
         private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cache =
             new Dictionary<string, LinkedListNode<CacheEntry>>(StringComparer.Ordinal);
@@ -25,6 +27,11 @@ namespace MoonLauncher.Core.Content
         private int _cacheBytes;
 
         public ContentIconService(IHttpClient http)
+            : this(http, http is NetHttpClient ? ((NetHttpClient)http).Settings : null)
+        {
+        }
+
+        public ContentIconService(IHttpClient http, MoonLauncher.Core.Settings.Settings settings)
         {
             if (http == null)
             {
@@ -32,6 +39,7 @@ namespace MoonLauncher.Core.Content
             }
 
             _http = http;
+            _settings = settings;
         }
 
         public async Task<byte[]> FetchAsync(string url, CancellationToken ct)
@@ -145,7 +153,13 @@ namespace MoonLauncher.Core.Content
                 byte[] bytes;
                 try
                 {
-                    bytes = await _http.GetBytesAsync(url, ct).ConfigureAwait(false);
+                    IList<string> candidates = ResolveIconCandidates(url);
+                    bytes = await SourceRacer.GetBytesAsync(
+                        _http,
+                        candidates,
+                        ct,
+                        SourceRacer.DefaultStaggerMilliseconds,
+                        IconTimeoutMilliseconds).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (!(ex is OperationCanceledException))
                 {
@@ -196,6 +210,20 @@ namespace MoonLauncher.Core.Content
 
                 request.Cancellation.Dispose();
             }
+        }
+
+        private IList<string> ResolveIconCandidates(string url)
+        {
+            string mode = _settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : _settings.GetString("download.modSource", MirrorRules.ModeMirrorFirst);
+            IList<string> expanded = new MirrorRules(_settings).Expand(url, mode);
+            if (expanded.Count == 0)
+            {
+                return new List<string> { url };
+            }
+
+            return expanded;
         }
 
         private void Cache(string url, byte[] bytes)
