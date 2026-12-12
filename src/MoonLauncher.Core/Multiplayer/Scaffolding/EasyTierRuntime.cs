@@ -1,0 +1,973 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+using SettingsStore = MoonLauncher.Core.Settings.Settings;
+
+namespace MoonLauncher.Core.Multiplayer.Scaffolding
+{
+    public enum EasyTierNatType
+    {
+        Unknown,
+        OpenInternet,
+        NoPat,
+        FullCone,
+        Restricted,
+        PortRestricted,
+        Symmetric,
+        SymmetricUdpWall,
+        SymmetricEasyIncrease,
+        SymmetricEasyDecrease,
+    }
+
+    public sealed class EasyTierPeer
+    {
+        public string Hostname { get; set; }
+
+        public IPAddress Ipv4 { get; set; }
+
+        public bool IsLocal { get; set; }
+
+        public EasyTierNatType NatType { get; set; }
+    }
+
+    public sealed class EasyTierPortForward
+    {
+        public string Protocol { get; set; }
+
+        public string LocalEndpoint { get; set; }
+
+        public string RemoteEndpoint { get; set; }
+    }
+
+    public sealed class EasyTierHostConfig
+    {
+        public ScaffoldingRoomCode RoomCode { get; set; }
+
+        public int ScaffoldingPort { get; set; }
+
+        public int MinecraftPort { get; set; }
+
+        public IList<string> PublicNodes { get; set; }
+    }
+
+    public sealed class EasyTierGuestConfig
+    {
+        public ScaffoldingRoomCode RoomCode { get; set; }
+
+        public IList<string> PublicNodes { get; set; }
+    }
+
+    public interface IEasyTierInstance : IDisposable
+    {
+        bool IsAlive { get; }
+
+        Task<IList<EasyTierPeer>> GetPeersAsync(CancellationToken cancellationToken);
+
+        Task<bool> AddPortForwardsAsync(IList<EasyTierPortForward> forwards, CancellationToken cancellationToken);
+    }
+
+    public interface IEasyTierRuntime
+    {
+        bool IsInstalled { get; }
+
+        Task InstallAsync(CancellationToken cancellationToken);
+
+        Task<IEasyTierInstance> StartHostAsync(EasyTierHostConfig config, CancellationToken cancellationToken);
+
+        Task<IEasyTierInstance> StartGuestAsync(EasyTierGuestConfig config, CancellationToken cancellationToken);
+    }
+
+    internal static class EasyTierProtocolHelpers
+    {
+        public const string DefaultReleaseVersion = "v2.4.5";
+        public const string HostVirtualIpv4 = "10.144.144.1";
+        public const string HostnamePrefix = "scaffolding-mc-server-";
+
+        public static readonly string[] DefaultPublicNodes =
+        {
+            "tcp://public.easytier.top:11010",
+            "tcp://public2.easytier.cn:54321",
+            "https://etnode.zkitefly.eu.org/node1",
+            "https://etnode.zkitefly.eu.org/node2",
+        };
+
+        public static ScaffoldingConnectionDifficulty CalculateDifficulty(EasyTierNatType local, EasyTierNatType remote)
+        {
+            if (local == EasyTierNatType.OpenInternet || remote == EasyTierNatType.OpenInternet)
+            {
+                return ScaffoldingConnectionDifficulty.Easiest;
+            }
+
+            if (local == EasyTierNatType.NoPat || remote == EasyTierNatType.NoPat
+                || local == EasyTierNatType.FullCone || remote == EasyTierNatType.FullCone)
+            {
+                return ScaffoldingConnectionDifficulty.Simple;
+            }
+
+            if (local == EasyTierNatType.Restricted || remote == EasyTierNatType.Restricted
+                || local == EasyTierNatType.PortRestricted || remote == EasyTierNatType.PortRestricted)
+            {
+                return ScaffoldingConnectionDifficulty.Medium;
+            }
+
+            return ScaffoldingConnectionDifficulty.Tough;
+        }
+
+        public static EasyTierNatType ParseNatType(string value)
+        {
+            switch (value ?? string.Empty)
+            {
+                case "OpenInternet":
+                    return EasyTierNatType.OpenInternet;
+                case "NoPat":
+                    return EasyTierNatType.NoPat;
+                case "FullCone":
+                    return EasyTierNatType.FullCone;
+                case "Restricted":
+                    return EasyTierNatType.Restricted;
+                case "PortRestricted":
+                    return EasyTierNatType.PortRestricted;
+                case "Symmetric":
+                    return EasyTierNatType.Symmetric;
+                case "SymUdpFirewall":
+                    return EasyTierNatType.SymmetricUdpWall;
+                case "SymmetricEasyInc":
+                    return EasyTierNatType.SymmetricEasyIncrease;
+                case "SymmetricEasyDec":
+                    return EasyTierNatType.SymmetricEasyDecrease;
+                default:
+                    return EasyTierNatType.Unknown;
+            }
+        }
+
+        public static IList<EasyTierPeer> ParsePeersJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return null;
+            }
+
+            JNode root;
+            try
+            {
+                root = JNode.Parse(json);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+
+            if (root == null || root.Type != JNodeType.Array)
+            {
+                return null;
+            }
+
+            var peers = new List<EasyTierPeer>(root.Count);
+            for (int i = 0; i < root.Count; i++)
+            {
+                JNode item = root.Get(i);
+                if (item == null || item.Type != JNodeType.Object)
+                {
+                    continue;
+                }
+
+                JNode hostnameNode = item["hostname"];
+                if (hostnameNode == null || hostnameNode.Type != JNodeType.String)
+                {
+                    continue;
+                }
+
+                IPAddress ipv4 = null;
+                JNode ipv4Node = item["ipv4"];
+                if (ipv4Node != null && ipv4Node.Type == JNodeType.String)
+                {
+                    string rawIp = ipv4Node.AsString();
+                    int slash = rawIp.IndexOf('/');
+                    if (slash > 0)
+                    {
+                        rawIp = rawIp.Substring(0, slash);
+                    }
+
+                    IPAddress parsed;
+                    if (IPAddress.TryParse(rawIp, out parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        ipv4 = parsed;
+                    }
+                }
+
+                JNode costNode = item["cost"];
+                bool isLocal = costNode != null
+                    && costNode.Type == JNodeType.String
+                    && string.Equals(costNode.AsString(), "Local", StringComparison.OrdinalIgnoreCase);
+
+                JNode natNode = item["nat_type"];
+                EasyTierNatType nat = natNode != null && natNode.Type == JNodeType.String
+                    ? ParseNatType(natNode.AsString())
+                    : EasyTierNatType.Unknown;
+
+                peers.Add(new EasyTierPeer
+                {
+                    Hostname = hostnameNode.AsString(),
+                    Ipv4 = ipv4,
+                    IsLocal = isLocal,
+                    NatType = nat,
+                });
+            }
+
+            return peers;
+        }
+
+        public static bool TryParseScaffoldingServerPort(string hostname, out int port)
+        {
+            port = 0;
+            if (string.IsNullOrEmpty(hostname)
+                || !hostname.StartsWith(HostnamePrefix, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            string suffix = hostname.Substring(HostnamePrefix.Length);
+            int parsed;
+            if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out parsed)
+                || parsed <= 1024
+                || parsed > 65535)
+            {
+                return false;
+            }
+
+            port = parsed;
+            return true;
+        }
+
+        public static string BuildDefaultDownloadUrl(bool isWindows, bool isMac, bool isLinux, string arch)
+        {
+            string platformPart = null;
+            if (isWindows)
+            {
+                platformPart = string.Equals(arch, "arm64", StringComparison.OrdinalIgnoreCase)
+                    ? "windows-arm64"
+                    : "windows-x86_64";
+            }
+            else if (isMac)
+            {
+                platformPart = string.Equals(arch, "arm64", StringComparison.OrdinalIgnoreCase)
+                    ? "macos-aarch64"
+                    : "macos-x86_64";
+            }
+            else if (isLinux)
+            {
+                platformPart = string.Equals(arch, "arm64", StringComparison.OrdinalIgnoreCase)
+                    ? "linux-aarch64"
+                    : "linux-x86_64";
+            }
+
+            if (platformPart == null)
+            {
+                return null;
+            }
+
+            return "https://github.com/EasyTier/EasyTier/releases/download/"
+                + DefaultReleaseVersion
+                + "/easytier-"
+                + platformPart
+                + "-"
+                + DefaultReleaseVersion
+                + ".zip";
+        }
+
+        public static List<string> BuildHostArguments(EasyTierHostConfig config, int rpcPort)
+        {
+            var args = BuildCommonArguments(config.RoomCode, config.PublicNodes, rpcPort);
+            args.Add("--hostname");
+            args.Add(HostnamePrefix + config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture));
+            args.Add("--ipv4");
+            args.Add(HostVirtualIpv4);
+            args.Add("--tcp-whitelist=" + config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture));
+            args.Add("--tcp-whitelist=" + config.MinecraftPort.ToString(CultureInfo.InvariantCulture));
+            args.Add("--udp-whitelist=" + config.MinecraftPort.ToString(CultureInfo.InvariantCulture));
+            return args;
+        }
+
+        public static List<string> BuildGuestArguments(EasyTierGuestConfig config, int rpcPort)
+        {
+            var args = BuildCommonArguments(config.RoomCode, config.PublicNodes, rpcPort);
+            args.Add("-d");
+            args.Add("--tcp-whitelist=0");
+            args.Add("--udp-whitelist=0");
+            return args;
+        }
+
+        public static int AllocateFreeTcpPort()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                return ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        public static bool CanBindPort(int port)
+        {
+            if (port < 1 || port > 65535)
+            {
+                return false;
+            }
+
+            try
+            {
+                var listener = new TcpListener(IPAddress.Any, port);
+                listener.Start();
+                listener.Stop();
+                return true;
+            }
+            catch (SocketException)
+            {
+                return false;
+            }
+        }
+
+        public static string JoinCommandLine(IList<string> arguments)
+        {
+            var builder = new StringBuilder();
+            for (int i = 0; i < arguments.Count; i++)
+            {
+                if (i > 0)
+                {
+                    builder.Append(' ');
+                }
+
+                builder.Append(QuoteArgument(arguments[i]));
+            }
+
+            return builder.ToString();
+        }
+
+        public static string QuoteArgument(string value)
+        {
+            if (value == null)
+            {
+                value = string.Empty;
+            }
+
+            bool needsQuotes = value.Length == 0;
+            for (int i = 0; !needsQuotes && i < value.Length; i++)
+            {
+                if (char.IsWhiteSpace(value[i]) || value[i] == '"')
+                {
+                    needsQuotes = true;
+                }
+            }
+
+            if (!needsQuotes)
+            {
+                return value;
+            }
+
+            var builder = new StringBuilder();
+            builder.Append('"');
+            int backslashes = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (c == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+
+                if (c == '"')
+                {
+                    builder.Append('\\', (backslashes * 2) + 1);
+                    builder.Append('"');
+                    backslashes = 0;
+                    continue;
+                }
+
+                builder.Append('\\', backslashes);
+                backslashes = 0;
+                builder.Append(c);
+            }
+
+            builder.Append('\\', backslashes * 2);
+            builder.Append('"');
+            return builder.ToString();
+        }
+
+        private static List<string> BuildCommonArguments(ScaffoldingRoomCode roomCode, IList<string> publicNodes, int rpcPort)
+        {
+            var args = new List<string>
+            {
+                "--network-name",
+                roomCode.NetworkName,
+                "--network-secret",
+                roomCode.NetworkSecret,
+            };
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (publicNodes != null)
+            {
+                for (int i = 0; i < publicNodes.Count; i++)
+                {
+                    string node = (publicNodes[i] ?? string.Empty).Trim();
+                    if (node.Length > 0 && seen.Add(node))
+                    {
+                        args.Add("-p");
+                        args.Add(node);
+                    }
+                }
+            }
+
+            for (int i = 0; i < DefaultPublicNodes.Length; i++)
+            {
+                if (seen.Add(DefaultPublicNodes[i]))
+                {
+                    args.Add("-p");
+                    args.Add(DefaultPublicNodes[i]);
+                }
+            }
+
+            args.Add("--no-tun");
+            args.Add("--compression=zstd");
+            args.Add("--multi-thread");
+            args.Add("--latency-first");
+            args.Add("--enable-kcp-proxy");
+            args.Add("-l");
+            args.Add("udp://0.0.0.0:0");
+            args.Add("-l");
+            args.Add("tcp://0.0.0.0:0");
+            args.Add("--p2p-only");
+            args.Add("-r");
+            args.Add(rpcPort.ToString(CultureInfo.InvariantCulture));
+            return args;
+        }
+    }
+
+    public sealed class EasyTierProcessRuntime : IEasyTierRuntime
+    {
+        public const string PathSettingKey = "multiplayer.easyTierPath";
+        public const string DownloadUrlSettingKey = "multiplayer.easyTierDownloadUrl";
+        public const string PublicNodesSettingKey = "multiplayer.publicNodes";
+
+        private readonly SettingsStore _settings;
+        private readonly Downloader _downloader;
+        private readonly string _installDirectory;
+        private readonly SemaphoreSlim _installGate = new SemaphoreSlim(1, 1);
+
+        public EasyTierProcessRuntime(SettingsStore settings, Downloader downloader)
+            : this(settings, downloader, Path.Combine(AppPaths.ConfigDir, "easytier"))
+        {
+        }
+
+        public EasyTierProcessRuntime(SettingsStore settings, Downloader downloader, string installDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(installDirectory))
+            {
+                throw new ArgumentNullException("installDirectory");
+            }
+
+            _settings = settings;
+            _downloader = downloader;
+            _installDirectory = Path.GetFullPath(installDirectory);
+        }
+
+        public string InstallDirectory
+        {
+            get { return _installDirectory; }
+        }
+
+        public bool IsInstalled
+        {
+            get
+            {
+                string corePath;
+                string cliPath;
+                return TryResolveBinaries(out corePath, out cliPath);
+            }
+        }
+
+        public async Task InstallAsync(CancellationToken cancellationToken)
+        {
+            await _installGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (IsInstalled)
+                {
+                    return;
+                }
+
+                string url = ResolveDownloadUrl();
+                if (string.IsNullOrWhiteSpace(url) || _downloader == null)
+                {
+                    throw new MultiplayerException(MultiplayerError.Unsupported, L.MultiplayerUi.BackendUnavailable);
+                }
+
+                Directory.CreateDirectory(_installDirectory);
+                string archivePath = Path.Combine(_installDirectory, "easytier-download.zip");
+                try
+                {
+                    var item = new DownloadItem
+                    {
+                        LocalPath = archivePath,
+                        UseMirror = false,
+                    };
+                    item.Urls.Add(url);
+                    await _downloader.DownloadFileAsync(item, new DownloadOptions(), cancellationToken).ConfigureAwait(false);
+                    ExtractBinariesFromZip(archivePath, _installDirectory);
+                }
+                finally
+                {
+                    if (File.Exists(archivePath))
+                    {
+                        try
+                        {
+                            File.Delete(archivePath);
+                        }
+                        catch (IOException)
+                        {
+                        }
+                    }
+                }
+
+                if (!IsInstalled)
+                {
+                    throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+                }
+            }
+            finally
+            {
+                _installGate.Release();
+            }
+        }
+
+        public Task<IEasyTierInstance> StartHostAsync(EasyTierHostConfig config, CancellationToken cancellationToken)
+        {
+            if (config == null)
+            {
+                throw new ArgumentNullException("config");
+            }
+
+            string corePath;
+            string cliPath;
+            if (!TryResolveBinaries(out corePath, out cliPath))
+            {
+                throw new MultiplayerException(MultiplayerError.Unsupported, L.MultiplayerUi.BackendUnavailable);
+            }
+
+            int rpcPort = EasyTierProtocolHelpers.AllocateFreeTcpPort();
+            var hostConfig = new EasyTierHostConfig
+            {
+                RoomCode = config.RoomCode,
+                ScaffoldingPort = config.ScaffoldingPort,
+                MinecraftPort = config.MinecraftPort,
+                PublicNodes = MergeConfiguredPublicNodes(config.PublicNodes),
+            };
+            List<string> args = EasyTierProtocolHelpers.BuildHostArguments(hostConfig, rpcPort);
+            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, args, rpcPort);
+            return Task.FromResult(instance);
+        }
+
+        public Task<IEasyTierInstance> StartGuestAsync(EasyTierGuestConfig config, CancellationToken cancellationToken)
+        {
+            if (config == null)
+            {
+                throw new ArgumentNullException("config");
+            }
+
+            string corePath;
+            string cliPath;
+            if (!TryResolveBinaries(out corePath, out cliPath))
+            {
+                throw new MultiplayerException(MultiplayerError.Unsupported, L.MultiplayerUi.BackendUnavailable);
+            }
+
+            int rpcPort = EasyTierProtocolHelpers.AllocateFreeTcpPort();
+            var guestConfig = new EasyTierGuestConfig
+            {
+                RoomCode = config.RoomCode,
+                PublicNodes = MergeConfiguredPublicNodes(config.PublicNodes),
+            };
+            List<string> args = EasyTierProtocolHelpers.BuildGuestArguments(guestConfig, rpcPort);
+            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, args, rpcPort);
+            return Task.FromResult(instance);
+        }
+
+        internal static void ExtractBinariesFromZip(string archivePath, string targetDirectory)
+        {
+            string coreFileName = CoreBinaryName();
+            string cliFileName = CliBinaryName();
+            Directory.CreateDirectory(targetDirectory);
+            using (ZipArchive archive = ZipFile.OpenRead(archivePath))
+            {
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name))
+                    {
+                        continue;
+                    }
+
+                    bool isCore = string.Equals(entry.Name, coreFileName, StringComparison.OrdinalIgnoreCase);
+                    bool isCli = string.Equals(entry.Name, cliFileName, StringComparison.OrdinalIgnoreCase);
+                    if (!isCore && !isCli)
+                    {
+                        continue;
+                    }
+
+                    string destination = Path.Combine(targetDirectory, isCore ? coreFileName : cliFileName);
+                    string tempPath = destination + ".tmp";
+                    try
+                    {
+                        entry.ExtractToFile(tempPath, true);
+                        PlatformInfo.SetExecutable(tempPath);
+                        ScaffoldingIdentityStore.ReplaceAtomically(tempPath, destination);
+                    }
+                    finally
+                    {
+                        if (File.Exists(tempPath))
+                        {
+                            try
+                            {
+                                File.Delete(tempPath);
+                            }
+                            catch (IOException)
+                            {
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        internal bool TryResolveBinaries(out string corePath, out string cliPath)
+        {
+            string configured = _settings == null ? null : _settings.GetString(PathSettingKey, null);
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                string trimmed = configured.Trim();
+                if (Directory.Exists(trimmed))
+                {
+                    return TryResolveFromDirectory(trimmed, out corePath, out cliPath);
+                }
+
+                if (File.Exists(trimmed))
+                {
+                    string dir = Path.GetDirectoryName(Path.GetFullPath(trimmed));
+                    string siblingCli = Path.Combine(dir ?? ".", CliBinaryName());
+                    if (File.Exists(siblingCli))
+                    {
+                        corePath = trimmed;
+                        cliPath = siblingCli;
+                        return true;
+                    }
+                }
+
+                corePath = null;
+                cliPath = null;
+                return false;
+            }
+
+            return TryResolveFromDirectory(_installDirectory, out corePath, out cliPath);
+        }
+
+        private static bool TryResolveFromDirectory(string directory, out string corePath, out string cliPath)
+        {
+            string candidateCore = Path.Combine(directory, CoreBinaryName());
+            string candidateCli = Path.Combine(directory, CliBinaryName());
+            if (File.Exists(candidateCore) && File.Exists(candidateCli))
+            {
+                corePath = candidateCore;
+                cliPath = candidateCli;
+                return true;
+            }
+
+            corePath = null;
+            cliPath = null;
+            return false;
+        }
+
+        private string ResolveDownloadUrl()
+        {
+            string configured = _settings == null ? null : _settings.GetString(DownloadUrlSettingKey, null);
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                return configured.Trim();
+            }
+
+            return EasyTierProtocolHelpers.BuildDefaultDownloadUrl(
+                PlatformInfo.IsWindows,
+                PlatformInfo.IsMac,
+                PlatformInfo.IsLinux,
+                PlatformInfo.Arch);
+        }
+
+        private IList<string> MergeConfiguredPublicNodes(IList<string> requested)
+        {
+            var merged = new List<string>();
+            if (requested != null)
+            {
+                merged.AddRange(requested);
+            }
+
+            string raw = _settings == null ? null : _settings.GetString(PublicNodesSettingKey, null);
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                string[] parts = raw.Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string node = parts[i].Trim();
+                    if (node.Length > 0)
+                    {
+                        merged.Add(node);
+                    }
+                }
+            }
+
+            return merged;
+        }
+
+        private static string CoreBinaryName()
+        {
+            return PlatformInfo.IsWindows ? "easytier-core.exe" : "easytier-core";
+        }
+
+        private static string CliBinaryName()
+        {
+            return PlatformInfo.IsWindows ? "easytier-cli.exe" : "easytier-cli";
+        }
+
+        private sealed class EasyTierProcessInstance : IEasyTierInstance
+        {
+            private const int CliTimeoutMilliseconds = 5000;
+
+            private readonly Process _process;
+            private readonly string _cliPath;
+            private readonly int _rpcPort;
+            private bool _disposed;
+
+            private EasyTierProcessInstance(Process process, string cliPath, int rpcPort)
+            {
+                _process = process;
+                _cliPath = cliPath;
+                _rpcPort = rpcPort;
+            }
+
+            public bool IsAlive
+            {
+                get
+                {
+                    if (_disposed)
+                    {
+                        return false;
+                    }
+
+                    try
+                    {
+                        return !_process.HasExited;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            public static EasyTierProcessInstance Start(string corePath, string cliPath, IList<string> arguments, int rpcPort)
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = corePath,
+                    Arguments = EasyTierProtocolHelpers.JoinCommandLine(arguments),
+                    WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(corePath)),
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                Process process = Process.Start(startInfo);
+                if (process == null)
+                {
+                    throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.RequestFailed);
+                }
+
+                process.OutputDataReceived += (sender, args) =>
+                {
+                    if (!string.IsNullOrEmpty(args.Data))
+                    {
+                        Log.Info("easytier: " + args.Data);
+                    }
+                };
+                process.ErrorDataReceived += (sender, args) =>
+                {
+                    if (!string.IsNullOrEmpty(args.Data))
+                    {
+                        Log.Warn("easytier: " + args.Data);
+                    }
+                };
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                return new EasyTierProcessInstance(process, cliPath, rpcPort);
+            }
+
+            public async Task<IList<EasyTierPeer>> GetPeersAsync(CancellationToken cancellationToken)
+            {
+                if (!IsAlive)
+                {
+                    return null;
+                }
+
+                var args = new List<string>
+                {
+                    "-p",
+                    "127.0.0.1:" + _rpcPort.ToString(CultureInfo.InvariantCulture),
+                    "-o",
+                    "json",
+                    "peer",
+                };
+                CliResult result = await RunCliAsync(args, cancellationToken).ConfigureAwait(false);
+                if (!result.Success)
+                {
+                    return null;
+                }
+
+                return EasyTierProtocolHelpers.ParsePeersJson(result.Stdout);
+            }
+
+            public async Task<bool> AddPortForwardsAsync(IList<EasyTierPortForward> forwards, CancellationToken cancellationToken)
+            {
+                if (forwards == null || forwards.Count == 0)
+                {
+                    return true;
+                }
+
+                var pending = new List<EasyTierPortForward>(forwards);
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    for (int i = pending.Count - 1; i >= 0; i--)
+                    {
+                        EasyTierPortForward forward = pending[i];
+                        var args = new List<string>
+                        {
+                            "-p",
+                            "127.0.0.1:" + _rpcPort.ToString(CultureInfo.InvariantCulture),
+                            "port-forward",
+                            "add",
+                            forward.Protocol,
+                            forward.LocalEndpoint,
+                            forward.RemoteEndpoint,
+                        };
+                        CliResult result = await RunCliAsync(args, cancellationToken).ConfigureAwait(false);
+                        if (result.Success)
+                        {
+                            pending.RemoveAt(i);
+                        }
+                    }
+
+                    if (pending.Count == 0)
+                    {
+                        return true;
+                    }
+
+                    await Task.Delay((attempt * 1000) + 500, cancellationToken).ConfigureAwait(false);
+                }
+
+                return false;
+            }
+
+            private Task<CliResult> RunCliAsync(IList<string> arguments, CancellationToken cancellationToken)
+            {
+                return Task.Run(() =>
+                {
+                    var startInfo = new ProcessStartInfo
+                    {
+                        FileName = _cliPath,
+                        Arguments = EasyTierProtocolHelpers.JoinCommandLine(arguments),
+                        WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(_cliPath)),
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                    };
+                    try
+                    {
+                        using (Process cli = Process.Start(startInfo))
+                        {
+                            if (cli == null)
+                            {
+                                return new CliResult(false, string.Empty);
+                            }
+
+                            Task<string> stdoutTask = cli.StandardOutput.ReadToEndAsync();
+                            Task<string> stderrTask = cli.StandardError.ReadToEndAsync();
+                            if (!cli.WaitForExit(CliTimeoutMilliseconds))
+                            {
+                                PlatformInfo.TerminateProcessTree(cli);
+                                return new CliResult(false, string.Empty);
+                            }
+
+                            cancellationToken.ThrowIfCancellationRequested();
+                            string stdout = stdoutTask.GetAwaiter().GetResult();
+                            string stderr = stderrTask.GetAwaiter().GetResult();
+                            if (cli.ExitCode != 0 && !string.IsNullOrWhiteSpace(stderr))
+                            {
+                                Log.Warn("easytier-cli failed: " + stderr.Trim());
+                            }
+
+                            return new CliResult(cli.ExitCode == 0, stdout);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("easytier-cli invocation error: " + ex.Message);
+                        return new CliResult(false, string.Empty);
+                    }
+                }, cancellationToken);
+            }
+
+            public void Dispose()
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                PlatformInfo.TerminateProcessTree(_process);
+                _process.Dispose();
+            }
+
+            private struct CliResult
+            {
+                public CliResult(bool success, string stdout)
+                {
+                    Success = success;
+                    Stdout = stdout;
+                }
+
+                public bool Success { get; private set; }
+
+                public string Stdout { get; private set; }
+            }
+        }
+    }
+}

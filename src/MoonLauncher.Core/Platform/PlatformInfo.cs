@@ -124,5 +124,62 @@ namespace MoonLauncher.Core.Platform
                 ? @"\\?\UNC\" + full.Substring(2)
                 : @"\\?\" + full;
         }
+
+        public static void TerminateProcessTree(System.Diagnostics.Process process)
+        {
+            if (process == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (process.HasExited)
+                {
+                    return;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+
+            if (IsWindows)
+            {
+                try
+                {
+                    var startInfo = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "taskkill",
+                        Arguments = "/PID " + process.Id.ToString() + " /T /F",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    };
+                    using (var killer = System.Diagnostics.Process.Start(startInfo))
+                    {
+                        if (killer != null)
+                        {
+                            killer.WaitForExit(5000);
+                        }
+                    }
+
+                    return;
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            try
+            {
+                process.Kill();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+        }
     }
 }
