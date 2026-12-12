@@ -119,5 +119,59 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal("1.20.1", hit.Id);
             Assert.Null(VersionList.FindById(null, "1.20.1"));
         }
+
+        [Fact]
+        public async Task FreshDiskCacheSkipsNetworkUnlessForceRefreshed()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vlist-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string cachePath = Path.Combine(dir, "manifest.json");
+                var http = new FakeHttpClient();
+                http.Texts[BmclManifest] = ManifestJson;
+                var list = new VersionList(http, null, null, cachePath);
+
+                var first = await list.FetchAsync(false, CancellationToken.None);
+                Assert.Equal(2, first.Count);
+                Assert.Single(http.RequestedUrls);
+
+                var cached = await list.FetchAsync(false, CancellationToken.None);
+                Assert.Equal(2, cached.Count);
+                Assert.Single(http.RequestedUrls);
+
+                var refreshed = await list.FetchAsync(true, CancellationToken.None);
+                Assert.Equal(2, refreshed.Count);
+                Assert.Equal(2, http.RequestedUrls.Count);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public async Task NetworkFailureFallsBackToStaleDiskCache()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vlist-stale-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string cachePath = Path.Combine(dir, "manifest.json");
+                File.WriteAllText(cachePath, ManifestJson);
+                File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow.AddHours(-2));
+
+                var http = new FakeHttpClient();
+                var list = new VersionList(http, null, null, cachePath);
+
+                var entries = await list.FetchAsync(false, CancellationToken.None);
+                Assert.Equal(2, entries.Count);
+                Assert.Equal("1.20.1", entries[0].Id);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

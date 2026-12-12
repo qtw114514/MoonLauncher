@@ -12,34 +12,36 @@ namespace MoonLauncher.Core.Game.Loaders
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
             string path = "v3/versions/loader/" + Uri.EscapeDataString(context.McVersion);
-            Exception lastError = null;
-            foreach (string url in MetaUrls(path, context))
+            var netHttp = context.Http as NetHttpClient;
+            try
             {
-                context.CancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    string text = await context.Http.GetStringAsync(url, context.CancellationToken).ConfigureAwait(false);
-                    JNode root = JNode.Parse(text);
-                    var result = new List<string>();
-                    CollectLoaderVersions(root, result);
-                    if (result.Count > 0)
+                return await SourceRacer.RaceAsync(
+                    MetaUrls(path, context),
+                    async (url, ct) =>
                     {
+                        string text = netHttp != null
+                            ? await netHttp.GetStringOnceAsync(url, ct).ConfigureAwait(false)
+                            : await context.Http.GetStringAsync(url, ct).ConfigureAwait(false);
+                        JNode root = JNode.Parse(text);
+                        var result = new List<string>();
+                        CollectLoaderVersions(root, result);
+                        if (result.Count == 0)
+                        {
+                            throw new FormatException(L.Loaders.ListFailed);
+                        }
+
                         return result;
-                    }
-
-                    lastError = new FormatException(L.Loaders.ListFailed);
-                }
-                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                    },
+                    context.CancellationToken).ConfigureAwait(false);
             }
-
-            throw new System.IO.IOException(L.Http.AllSourcesFailed, lastError);
+            catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new System.IO.IOException(L.Http.AllSourcesFailed, ex);
+            }
         }
 
         public async Task InstallAsync(LoaderInstallContext context)

@@ -475,33 +475,37 @@ namespace MoonLauncher.Core.Game
 
         private async Task<string> GetStringFirstWorking(IList<string> urls, string expectedSha1, CancellationToken cancellationToken)
         {
-            Exception lastError = null;
-            foreach (string url in urls)
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    string text = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-                    if (!string.IsNullOrEmpty(expectedSha1)
-                        && !string.Equals(FileHash.Sha1Hex(System.Text.Encoding.UTF8.GetBytes(text)), expectedSha1, StringComparison.OrdinalIgnoreCase))
+                return await SourceRacer.GetStringAsync(
+                    _http,
+                    urls,
+                    cancellationToken,
+                    text =>
                     {
-                        throw new IOException(L.Game.ChecksumMismatch + " (" + url + ")");
-                    }
+                        if (string.IsNullOrEmpty(text))
+                        {
+                            return false;
+                        }
 
-                    JNode.Parse(text);
-                    return text;
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                        if (!string.IsNullOrEmpty(expectedSha1)
+                            && !string.Equals(FileHash.Sha1Hex(System.Text.Encoding.UTF8.GetBytes(text)), expectedSha1, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return false;
+                        }
+
+                        JNode.Parse(text);
+                        return true;
+                    }).ConfigureAwait(false);
             }
-
-            throw new IOException(L.Http.AllSourcesFailed, lastError);
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new IOException(L.Http.AllSourcesFailed, ex);
+            }
         }
 
         private async Task DownloadIfNeeded(RemoteFile file, IProgress<InstallProgress> progress, string stage, double from, double to, DownloadOptions options, CancellationToken cancellationToken)

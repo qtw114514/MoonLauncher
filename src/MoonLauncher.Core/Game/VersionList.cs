@@ -19,15 +19,21 @@ namespace MoonLauncher.Core.Game
         public string Sha1 { get; set; }
     }
 
-    // version_manifest_v2 的拉取与解析；清单内容不内置，永远从上游实时获取
     public sealed class VersionList
     {
+        private static readonly TimeSpan DiskCacheTtl = TimeSpan.FromMinutes(10);
+
         private readonly IHttpClient _http;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
         private readonly RacingDownloader _racer;
+        private readonly string _cachePath;
 
-        // racer 提供多路竞速；缺省按镜像表顺序逐个降级
         public VersionList(IHttpClient http, MoonLauncher.Core.Settings.Settings settings, RacingDownloader racer)
+            : this(http, settings, racer, null)
+        {
+        }
+
+        public VersionList(IHttpClient http, MoonLauncher.Core.Settings.Settings settings, RacingDownloader racer, string cachePath)
         {
             if (http == null)
             {
@@ -37,11 +43,72 @@ namespace MoonLauncher.Core.Game
             _http = http;
             _settings = settings;
             _racer = racer;
+            _cachePath = cachePath;
         }
 
-        public async Task<List<VersionEntry>> FetchAsync(CancellationToken cancellationToken)
+        public Task<List<VersionEntry>> FetchAsync(CancellationToken cancellationToken)
         {
-            JNode json = await FetchManifestJson(cancellationToken).ConfigureAwait(false);
+            return FetchAsync(false, cancellationToken);
+        }
+
+        public async Task<List<VersionEntry>> FetchAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (!forceRefresh)
+            {
+                List<VersionEntry> cached = TryReadCache(true);
+                if (cached != null)
+                {
+                    return cached;
+                }
+            }
+
+            try
+            {
+                string rawJson = await FetchManifestTextAsync(cancellationToken).ConfigureAwait(false);
+                List<VersionEntry> entries = ParseEntries(JNode.Parse(rawJson));
+                TryWriteCache(rawJson);
+                return entries;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (FormatException)
+            {
+                throw;
+            }
+            catch
+            {
+                List<VersionEntry> stale = TryReadCache(false);
+                if (stale != null)
+                {
+                    return stale;
+                }
+
+                throw;
+            }
+        }
+
+        public static VersionEntry FindById(IList<VersionEntry> entries, string id)
+        {
+            if (entries == null || id == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (string.Equals(entries[i].Id, id, StringComparison.Ordinal))
+                {
+                    return entries[i];
+                }
+            }
+
+            return null;
+        }
+
+        private static List<VersionEntry> ParseEntries(JNode json)
+        {
             var entries = new List<VersionEntry>();
             JNode versions = json != null ? json["versions"] : null;
             if (versions == null || versions.Type != JNodeType.Array)
@@ -65,25 +132,7 @@ namespace MoonLauncher.Core.Game
             return entries;
         }
 
-        public static VersionEntry FindById(IList<VersionEntry> entries, string id)
-        {
-            if (entries == null || id == null)
-            {
-                return null;
-            }
-
-            for (int i = 0; i < entries.Count; i++)
-            {
-                if (string.Equals(entries[i].Id, id, StringComparison.Ordinal))
-                {
-                    return entries[i];
-                }
-            }
-
-            return null;
-        }
-
-        private async Task<JNode> FetchManifestJson(CancellationToken cancellationToken)
+        private async Task<string> FetchManifestTextAsync(CancellationToken cancellationToken)
         {
             List<string> urls = MirrorUrls.VersionManifestUrls(_settings);
             Exception lastError = null;
@@ -93,29 +142,9 @@ namespace MoonLauncher.Core.Game
                 try
                 {
                     await _racer.DownloadAsync(urls, tempPath, null, cancellationToken).ConfigureAwait(false);
-                    return JNode.Parse(File.ReadAllText(tempPath));
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    // 竞速流可能在读完后截断；再按源顺序走一次普通请求
-                    lastError = ex;
-                }
-                finally
-                {
-                    TryDelete(tempPath);
-                }
-            }
-
-            foreach (string url in urls)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    return await _http.GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
+                    string text = File.ReadAllText(tempPath);
+                    JNode.Parse(text);
+                    return text;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -125,9 +154,93 @@ namespace MoonLauncher.Core.Game
                 {
                     lastError = ex;
                 }
+                finally
+                {
+                    TryDelete(tempPath);
+                }
+            }
+
+            try
+            {
+                return await SourceRacer.GetStringAsync(
+                    _http,
+                    urls,
+                    cancellationToken,
+                    text =>
+                    {
+                        if (string.IsNullOrWhiteSpace(text))
+                        {
+                            return false;
+                        }
+
+                        JNode.Parse(text);
+                        return true;
+                    }).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
             }
 
             throw new IOException(L.Http.AllSourcesFailed, lastError);
+        }
+
+        private List<VersionEntry> TryReadCache(bool requireFresh)
+        {
+            if (string.IsNullOrEmpty(_cachePath) || !File.Exists(_cachePath))
+            {
+                return null;
+            }
+
+            try
+            {
+                if (requireFresh && DateTime.UtcNow - File.GetLastWriteTimeUtc(_cachePath) >= DiskCacheTtl)
+                {
+                    return null;
+                }
+
+                string text = File.ReadAllText(_cachePath);
+                List<VersionEntry> entries = ParseEntries(JNode.Parse(text));
+                return entries.Count > 0 ? entries : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void TryWriteCache(string rawJson)
+        {
+            if (string.IsNullOrEmpty(_cachePath) || string.IsNullOrEmpty(rawJson))
+            {
+                return;
+            }
+
+            string tempPath = _cachePath + ".tmp";
+            try
+            {
+                string dir = Path.GetDirectoryName(Path.GetFullPath(_cachePath));
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                File.WriteAllText(tempPath, rawJson);
+                if (File.Exists(_cachePath))
+                {
+                    File.Delete(_cachePath);
+                }
+
+                File.Move(tempPath, _cachePath);
+            }
+            catch
+            {
+                TryDelete(tempPath);
+            }
         }
 
         private static DateTime ParseReleaseTime(string text)

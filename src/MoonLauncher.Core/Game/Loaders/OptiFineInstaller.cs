@@ -30,23 +30,15 @@ namespace MoonLauncher.Core.Game.Loaders
     internal sealed class OptiFineInstaller : ILoaderInstaller
     {
         private const string DownloadsPageUrl = "https://optifine.net/downloads";
+        private const string BmclapiOptiFineListPrefix = "https://bmclapi2.bangbang93.com/optifine/";
 
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
-            string html = await context.GetStringFirstWorkingAsync(new List<string> { DownloadsPageUrl }).ConfigureAwait(false);
-            List<OptiFineVersion> all = ParseDownloadsPage(html);
-            if (all.Count == 0)
+            List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
+            var result = new List<string>(forMc.Count);
+            foreach (OptiFineVersion entry in forMc)
             {
-                throw new InvalidDataException(L.Loaders.DownloadsPageChanged);
-            }
-
-            var result = new List<string>();
-            foreach (OptiFineVersion entry in all)
-            {
-                if (ExtractOptiFineName(entry.FileName, context.McVersion) != null)
-                {
-                    result.Add(entry.Name);
-                }
+                result.Add(entry.Name);
             }
 
             if (result.Count == 0)
@@ -59,22 +51,8 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task InstallAsync(LoaderInstallContext context)
         {
-            string html = await context.GetStringFirstWorkingAsync(new List<string> { DownloadsPageUrl }).ConfigureAwait(false);
-            List<OptiFineVersion> all = ParseDownloadsPage(html);
-            if (all.Count == 0)
-            {
-                throw new InvalidDataException(L.Loaders.DownloadsPageChanged);
-            }
-
+            List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
             OptiFineVersion entry = null;
-            var forMc = new List<OptiFineVersion>();
-            foreach (OptiFineVersion candidate in all)
-            {
-                if (ExtractOptiFineName(candidate.FileName, context.McVersion) != null)
-                {
-                    forMc.Add(candidate);
-                }
-            }
 
             if (context.LoaderVersion != null)
             {
@@ -295,6 +273,124 @@ namespace MoonLauncher.Core.Game.Loaders
             string legacy = JsonFields.String(parent, "minecraftArguments");
             json["minecraftArguments"] = JNode.CreateString(
                 string.IsNullOrEmpty(legacy) ? tweak : legacy + " " + tweak);
+        }
+
+        private static async Task<List<OptiFineVersion>> FetchVersionsForMcAsync(LoaderInstallContext context)
+        {
+            var urls = new List<string>();
+            string bmclUrl = BmclapiOptiFineListPrefix + Uri.EscapeDataString(context.McVersion);
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            bool mirrorEnabled = !officialOnly && MirrorSet.IsMirrorEnabled(bmclUrl, context.Settings);
+            if (officialFirst)
+            {
+                urls.Add(DownloadsPageUrl);
+            }
+
+            if (mirrorEnabled)
+            {
+                urls.Add(bmclUrl);
+            }
+
+            if (!officialFirst)
+            {
+                urls.Add(DownloadsPageUrl);
+            }
+
+            var netHttp = context.Http as NetHttpClient;
+            return await SourceRacer.RaceAsync(
+                urls,
+                async (url, ct) =>
+                {
+                    string text = netHttp != null
+                        ? await netHttp.GetStringOnceAsync(url, ct).ConfigureAwait(false)
+                        : await context.Http.GetStringAsync(url, ct).ConfigureAwait(false);
+                    if (url.StartsWith(BmclapiOptiFineListPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        List<OptiFineVersion> mirrored = ParseBmclapiList(text, context.McVersion);
+                        if (mirrored == null || mirrored.Count == 0)
+                        {
+                            throw new InvalidDataException("empty optifine mirror list");
+                        }
+
+                        return mirrored;
+                    }
+
+                    List<OptiFineVersion> all = ParseDownloadsPage(text);
+                    if (all.Count == 0)
+                    {
+                        throw new InvalidDataException(L.Loaders.DownloadsPageChanged);
+                    }
+
+                    var matched = new List<OptiFineVersion>();
+                    foreach (OptiFineVersion item in all)
+                    {
+                        if (ExtractOptiFineName(item.FileName, context.McVersion) != null)
+                        {
+                            matched.Add(item);
+                        }
+                    }
+
+                    return matched;
+                },
+                context.CancellationToken).ConfigureAwait(false);
+        }
+
+        internal static List<OptiFineVersion> ParseBmclapiList(string jsonText, string mcVersion)
+        {
+            if (string.IsNullOrWhiteSpace(jsonText))
+            {
+                return null;
+            }
+
+            JNode array = JNode.Parse(jsonText);
+            if (array == null || array.Type != JNodeType.Array)
+            {
+                return null;
+            }
+
+            var result = new List<OptiFineVersion>();
+            for (int i = 0; i < array.Count; i++)
+            {
+                JNode item = array.Get(i);
+                if (item == null || item.Type != JNodeType.Object)
+                {
+                    continue;
+                }
+
+                string type = JsonFields.String(item, "type");
+                string patch = JsonFields.String(item, "patch");
+                if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(patch))
+                {
+                    continue;
+                }
+
+                string name = type + "_" + patch;
+                string fileName = JsonFields.String(item, "filename");
+                if (string.IsNullOrWhiteSpace(fileName))
+                {
+                    fileName = "OptiFine_" + mcVersion + "_" + name + ".jar";
+                }
+
+                string forge = JsonFields.String(item, "forge");
+                if (string.IsNullOrWhiteSpace(forge) || string.Equals(forge, "N/A", StringComparison.OrdinalIgnoreCase))
+                {
+                    forge = null;
+                }
+
+                result.Add(new OptiFineVersion
+                {
+                    Name = name,
+                    FileName = fileName,
+                    ForgeCompat = forge,
+                    Preview = fileName.StartsWith("preview_", StringComparison.OrdinalIgnoreCase),
+                });
+            }
+
+            return result;
         }
 
         internal static List<OptiFineVersion> ParseDownloadsPage(string html)

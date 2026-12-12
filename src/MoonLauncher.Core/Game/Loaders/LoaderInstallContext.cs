@@ -96,55 +96,50 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task<string> GetStringFirstWorkingAsync(IList<string> urls)
         {
-            Exception lastError = null;
-            foreach (string url in urls)
+            try
             {
-                CancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    return await Http.GetStringAsync(url, CancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                return await SourceRacer.GetStringAsync(Http, urls, CancellationToken).ConfigureAwait(false);
             }
-
-            throw new IOException(L.Http.AllSourcesFailed, lastError);
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new IOException(L.Http.AllSourcesFailed, ex);
+            }
         }
 
         public async Task<JNode> GetJsonFirstWorkingAsync(IList<string> urls, Func<JNode, bool> validator = null)
         {
-            Exception lastError = null;
-            foreach (string url in urls)
+            var netHttp = Http as NetHttpClient;
+            try
             {
-                CancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    string text = await Http.GetStringAsync(url, CancellationToken).ConfigureAwait(false);
-                    JNode root = JNode.Parse(text);
-                    if (validator != null && !validator(root))
+                return await SourceRacer.RaceAsync(
+                    urls,
+                    async (url, ct) =>
                     {
-                        throw new FormatException(L.Loaders.ProfileMissing);
-                    }
+                        string text = netHttp != null
+                            ? await netHttp.GetStringOnceAsync(url, ct).ConfigureAwait(false)
+                            : await Http.GetStringAsync(url, ct).ConfigureAwait(false);
+                        JNode root = JNode.Parse(text);
+                        if (validator != null && !validator(root))
+                        {
+                            throw new FormatException(L.Loaders.ProfileMissing);
+                        }
 
-                    return root;
-                }
-                catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                        return root;
+                    },
+                    CancellationToken).ConfigureAwait(false);
             }
-
-            throw new IOException(L.Http.AllSourcesFailed, lastError);
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new IOException(L.Http.AllSourcesFailed, ex);
+            }
         }
 
         public void Report(string stage, double ratio)

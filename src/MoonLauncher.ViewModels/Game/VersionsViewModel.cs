@@ -1005,7 +1005,7 @@ namespace MoonLauncher.ViewModels.Game
             IsManifestFailed = false;
             try
             {
-                List<VersionEntry> entries = await _versionList.FetchAsync(CancellationToken.None).ConfigureAwait(false);
+                List<VersionEntry> entries = await _versionList.FetchAsync(forceRefresh, CancellationToken.None).ConfigureAwait(false);
                 _manifest = entries;
                 _manifestFetchedAtUtc = DateTime.UtcNow;
                 ApplyManifestFilter();

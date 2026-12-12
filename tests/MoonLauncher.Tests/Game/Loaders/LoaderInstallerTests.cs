@@ -1070,6 +1070,19 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task OptiFineListUsesBmclapiMirrorWhenAvailable()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/optifine/1.20.1"] =
+                "[{\"type\":\"HD_U\",\"patch\":\"I6\",\"filename\":\"OptiFine_1.20.1_HD_U_I6.jar\",\"forge\":\"47.2.0\"}]";
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            List<string> versions = await installer.ListVersionsAsync(VersionLoader.OptiFine, "1.20.1", CancellationToken.None);
+
+            Assert.Equal(new List<string> { "HD_U_I6" }, versions);
+            Assert.DoesNotContain("https://optifine.net/downloads", _http.RequestedUrls);
+        }
+
+        [Fact]
         public async Task OptiFineDetectsDownloadsPageLayoutChange()
         {
             _http.Texts["https://optifine.net/downloads"] = "<html><h2>Minecraft 1.12.2</h2><p>no rows here</p></html>";

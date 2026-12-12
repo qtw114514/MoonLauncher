@@ -59,13 +59,64 @@ namespace MoonLauncher.Core.Game.Loaders
             Exception lastError = null;
             bool validShapeSeen = false;
 
+            var uncachedSources = new Dictionary<string, LoaderMetadataSource>(StringComparer.OrdinalIgnoreCase);
+            var uncachedUrls = new List<string>(sources.Count);
             for (int i = 0; i < sources.Count; i++)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
-                List<string> mavenVersions;
+                string cached = cache.ReadFresh(sources[i].Url);
+                if (cached != null)
+                {
+                    List<string> cachedVersions = ParseMetadataVersions(cached, context.McVersion, sources[i].BareVersionArray);
+                    if (cachedVersions != null)
+                    {
+                        if (cachedVersions.Count > 0)
+                        {
+                            return FilterForMc(cachedVersions, context);
+                        }
+
+                        validShapeSeen = true;
+                        continue;
+                    }
+                }
+
+                if (!uncachedSources.ContainsKey(sources[i].Url))
+                {
+                    uncachedSources[sources[i].Url] = sources[i];
+                    uncachedUrls.Add(sources[i].Url);
+                }
+            }
+
+            if (uncachedUrls.Count > 0)
+            {
+                var netHttp = context.Http as NetHttpClient;
                 try
                 {
-                    mavenVersions = await FetchSourceVersionsAsync(context, cache, sources[i]).ConfigureAwait(false);
+                    List<string> winner = await SourceRacer.RaceAsync(
+                        uncachedUrls,
+                        async (url, ct) =>
+                        {
+                            LoaderMetadataSource source = uncachedSources[url];
+                            string text = netHttp != null
+                                ? await netHttp.GetStringOnceAsync(url, ct).ConfigureAwait(false)
+                                : await context.Http.GetStringAsync(url, ct).ConfigureAwait(false);
+                            List<string> versions = ParseMetadataVersions(text, context.McVersion, source.BareVersionArray);
+                            if (versions == null)
+                            {
+                                throw new InvalidDataException("invalid loader metadata shape: " + url);
+                            }
+
+                            cache.Write(url, text);
+                            if (versions.Count == 0)
+                            {
+                                validShapeSeen = true;
+                                throw new InvalidDataException("no matching versions in source: " + url);
+                            }
+
+                            return FilterForMc(versions, context);
+                        },
+                        context.CancellationToken).ConfigureAwait(false);
+                    return winner;
                 }
                 catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
                 {
@@ -73,29 +124,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
                 catch (Exception ex)
                 {
-                    // 单源失败换下一个，全部失败再报错
                     lastError = ex;
-                    continue;
                 }
-
-                if (mavenVersions == null)
-                {
-                    // 镜像可能用 200 返回错误页
-                    continue;
-                }
-
-                if (mavenVersions.Count == 0)
-                {
-                    // 形状有效但没有该 MC 的键时继续看下一个源
-                    // BMCLAPI 的 Forge metadata 可能滞后
-                    validShapeSeen = true;
-                    continue;
-                }
-
-                return FilterForMc(mavenVersions, context);
             }
 
-            // 网络源全失败时回退过期缓存
             for (int i = 0; i < sources.Count; i++)
             {
                 string stale = cache.ReadStale(sources[i].Url);
@@ -111,7 +143,6 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
             }
 
-            // 空列表报版本不存在，异常报下载源不可用
             if (validShapeSeen)
             {
                 return new List<string>();
