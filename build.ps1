@@ -186,6 +186,7 @@ switch ($Target) {
     "macos-x64-avalonia" { Build-Avalonia "osx-x64" "macos" "x64" "zip" }
     "linux-x64-avalonia" { Build-Avalonia "linux-x64" "linux" "x64" "targz" }
     default {
+        Build-Wpf
         Build-AllAvalonia
     }
 }

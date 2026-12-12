@@ -175,6 +175,9 @@ case "$target" in
   macos-x64-avalonia) build_avalonia osx-x64 macos x64 zip ;;
   linux-x64-avalonia) build_avalonia linux-x64 linux x64 targz ;;
   *)
+    if [ "$host" = windows ]; then
+      build_wpf
+    fi
     build_all_avalonia
     ;;
 esac
