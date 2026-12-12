@@ -69,6 +69,25 @@ namespace MoonLauncher.Core.Localization
             public static string CoreTitle { get { return Localizer.Get(_culture, "multiplayer.ui.coreTitle"); } }
             public static string CoreDownloadAction { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloadAction"); } }
             public static string CoreDownload { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownload"); } }
+            public static string CoreFileFilter { get { return Localizer.Get(_culture, "multiplayer.ui.coreFileFilter"); } }
+            public static string CoreInstalledTitle { get { return Localizer.Get(_culture, "multiplayer.ui.coreInstalledTitle"); } }
+            public static string CoreInstalledAction { get { return Localizer.Get(_culture, "multiplayer.ui.coreInstalledAction"); } }
+            public static string CoreDownloading { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloading"); } }
+            public static string P2pWaiting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pWaiting"); } }
+            public static string P2pScanning { get { return Localizer.Get(_culture, "multiplayer.ui.p2pScanning"); } }
+            public static string P2pStarting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pStarting"); } }
+            public static string P2pHostOk { get { return Localizer.Get(_culture, "multiplayer.ui.p2pHostOk"); } }
+            public static string P2pGuestConnecting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pGuestConnecting"); } }
+            public static string P2pGuestStarting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pGuestStarting"); } }
+            public static string P2pGuestOk { get { return Localizer.Get(_culture, "multiplayer.ui.p2pGuestOk"); } }
+            public static string P2pException { get { return Localizer.Get(_culture, "multiplayer.ui.p2pException"); } }
+            public static string ReceivedManifests { get { return Localizer.Get(_culture, "multiplayer.ui.receivedManifests"); } }
+            public static string EmptyManifests { get { return Localizer.Get(_culture, "multiplayer.ui.emptyManifests"); } }
+            public static string CopyRoomCode { get { return Localizer.Get(_culture, "multiplayer.ui.copyRoomCode"); } }
+            public static string RoomCodeCopied { get { return Localizer.Get(_culture, "multiplayer.ui.roomCodeCopied"); } }
+            public static string DirectConnectAddress { get { return Localizer.Get(_culture, "multiplayer.ui.directConnectAddress"); } }
+            public static string LogManifestExported { get { return Localizer.Get(_culture, "multiplayer.ui.logManifestExported"); } }
+            public static string LogP2pJoinRequested { get { return Localizer.Get(_culture, "multiplayer.ui.logP2pJoinRequested"); } }
             public static string FriendSearchPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchPlaceholder"); } }
             public static string FriendSearchEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchEmpty"); } }
             public static string FriendOnline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOnline"); } }
