@@ -38,6 +38,8 @@ namespace MoonLauncher.Core.Http
 
         // 失败计数达到该值后候选排尾
         private const int DemoteThreshold = 3;
+        internal static TimeSpan FailureCooldown = TimeSpan.FromSeconds(60);
+        internal static Func<DateTime> UtcNowProvider = () => DateTime.UtcNow;
 
         private const string Bmclapi = "https://bmclapi2.bangbang93.com";
         private const string McimApi = "https://mod.mcimirror.top";
@@ -65,7 +67,7 @@ namespace MoonLauncher.Core.Http
             new MirrorRule("https://edge.forgecdn.net/", McimApi + "/", "MCIM"),
         };
 
-        private static readonly Dictionary<string, int> FailureCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, FailureState> FailureCounts = new Dictionary<string, FailureState>(StringComparer.OrdinalIgnoreCase);
 
         private readonly SettingsStore _settings;
 
@@ -140,9 +142,17 @@ namespace MoonLauncher.Core.Http
 
             lock (FailureCounts)
             {
-                int count;
-                FailureCounts.TryGetValue(host, out count);
-                FailureCounts[host] = count + 1;
+                DateTime now = UtcNowProvider();
+                FailureState state;
+                if (FailureCounts.TryGetValue(host, out state) && !IsExpired(state, now))
+                {
+                    state.Count++;
+                    state.LastFailureUtc = now;
+                }
+                else
+                {
+                    FailureCounts[host] = new FailureState { Count = 1, LastFailureUtc = now };
+                }
             }
         }
 
@@ -269,19 +279,42 @@ namespace MoonLauncher.Core.Http
             return rules;
         }
 
-        private static List<string> DemoteFailingHosts(List<string> urls)
+        public static IList<string> OrderByHealth(IList<string> urls)
         {
-            var normal = new List<string>();
+            if (urls == null || urls.Count <= 1)
+            {
+                return urls == null ? new List<string>() : new List<string>(urls);
+            }
+
+            return DemoteFailingHosts(urls);
+        }
+
+        private static List<string> DemoteFailingHosts(IList<string> urls)
+        {
+            var normal = new List<string>(urls.Count);
             var demoted = new List<string>();
+            DateTime now = UtcNowProvider();
             lock (FailureCounts)
             {
                 foreach (string url in urls)
                 {
                     string host = HostOf(url);
-                    int count;
-                    if (host != null && FailureCounts.TryGetValue(host, out count) && count >= DemoteThreshold)
+                    FailureState state;
+                    if (host != null && FailureCounts.TryGetValue(host, out state))
                     {
-                        demoted.Add(url);
+                        if (IsExpired(state, now))
+                        {
+                            FailureCounts.Remove(host);
+                            normal.Add(url);
+                        }
+                        else if (state.Count >= DemoteThreshold)
+                        {
+                            demoted.Add(url);
+                        }
+                        else
+                        {
+                            normal.Add(url);
+                        }
                     }
                     else
                     {
@@ -292,6 +325,17 @@ namespace MoonLauncher.Core.Http
 
             normal.AddRange(demoted);
             return normal;
+        }
+
+        private static bool IsExpired(FailureState state, DateTime now)
+        {
+            return FailureCooldown > TimeSpan.Zero && now - state.LastFailureUtc >= FailureCooldown;
+        }
+
+        private sealed class FailureState
+        {
+            public int Count;
+            public DateTime LastFailureUtc;
         }
 
         private static string HostOf(string url)

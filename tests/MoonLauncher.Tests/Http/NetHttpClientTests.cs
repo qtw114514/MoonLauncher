@@ -125,6 +125,24 @@ namespace MoonLauncher.Tests.Http
             Assert.True(_server.SawUserAgent(NetHttpClient.UserAgent));
         }
 
+        [Fact]
+        public async Task PartialContentWithoutAcceptRangesHeaderStillReportsAcceptsRanges()
+        {
+            RangeStreamResult result = await _client.OpenRangeStreamAsync(_server.Url + "partial-no-header", 0, 9, CancellationToken.None);
+            using (result.Stream)
+            {
+                Assert.Equal(206, result.StatusCode);
+                Assert.Equal(100, result.TotalLength);
+                Assert.True(result.AcceptsRanges);
+            }
+        }
+
+        [Fact]
+        public void ConnectionLimitIsRaisedAboveLegacyDefault()
+        {
+            Assert.True(ServicePointManager.DefaultConnectionLimit >= 128);
+        }
+
         private sealed class LoopbackServer : IDisposable
         {
             public const int FileLength = 300000;
@@ -252,6 +270,13 @@ namespace MoonLauncher.Tests.Http
                 {
                     response.ContentType = "application/octet-stream";
                     response.OutputStream.Write(FileBytes, 0, FileBytes.Length);
+                }
+                else if (path == "/partial-no-header")
+                {
+                    response.StatusCode = 206;
+                    response.ContentType = "application/octet-stream";
+                    response.AddHeader("Content-Range", "bytes 0-9/100");
+                    response.OutputStream.Write(FileBytes, 0, 10);
                 }
                 else
                 {

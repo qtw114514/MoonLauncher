@@ -16,6 +16,7 @@ namespace MoonLauncher.Core.Http
         public const string UserAgent = "MoonLauncher/0.1.1";
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
+        private const int MinConnectionLimit = 128;
         private const int MaxAttempts = 3;
         private static readonly TimeSpan[] RetryDelays =
         {
@@ -50,6 +51,11 @@ namespace MoonLauncher.Core.Http
             _postClientMode = _clientMode;
             _client = CreateClient(settings, false);
             _postClient = CreateClient(settings, true);
+
+            if (ServicePointManager.DefaultConnectionLimit < MinConnectionLimit)
+            {
+                ServicePointManager.DefaultConnectionLimit = MinConnectionLimit;
+            }
 
             if ((ServicePointManager.SecurityProtocol & SecurityProtocolType.Tls12) != SecurityProtocolType.Tls12)
             {
@@ -148,15 +154,19 @@ namespace MoonLauncher.Core.Http
 
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
-            return WithRetryAsync(async () =>
-            {
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Accept.ParseAdd("application/json");
-                AddHeaders(request, headers);
+            return WithRetryAsync(
+                () => GetJsonOnceAsync(url, headers, cancellationToken),
+                cancellationToken);
+        }
 
-                string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
-                return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
-            }, cancellationToken);
+        internal async Task<JNode> GetJsonOnceAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Accept.ParseAdd("application/json");
+            AddHeaders(request, headers);
+
+            string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
         public Task<string> GetStringAsync(string url)
@@ -167,8 +177,13 @@ namespace MoonLauncher.Core.Http
         public Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
         {
             return WithRetryAsync(
-                () => SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken),
+                () => GetStringOnceAsync(url, cancellationToken),
                 cancellationToken);
+        }
+
+        internal Task<string> GetStringOnceAsync(string url, CancellationToken cancellationToken)
+        {
+            return SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken);
         }
 
         public Task<byte[]> GetBytesAsync(string url)
@@ -178,14 +193,18 @@ namespace MoonLauncher.Core.Http
 
         public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
         {
-            return WithRetryAsync(async () =>
+            return WithRetryAsync(
+                () => GetBytesOnceAsync(url, cancellationToken),
+                cancellationToken);
+        }
+
+        internal async Task<byte[]> GetBytesOnceAsync(string url, CancellationToken cancellationToken)
+        {
+            using (var response = await GetClient(false).SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
             {
-                using (var response = await GetClient(false).SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
-                {
-                    EnsureSuccess(response, url, null);
-                    return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                }
-            }, cancellationToken);
+                EnsureSuccess(response, url, null);
+                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            }
         }
 
         public Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers)
@@ -270,35 +289,32 @@ namespace MoonLauncher.Core.Http
             }, cancellationToken);
         }
 
-        public Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
+        public async Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
         {
-            return WithRetryAsync(async () =>
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            HttpResponseMessage response = null;
+            try
             {
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                HttpResponseMessage response = null;
-                try
+                response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
                 {
-                    response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        int status = (int)response.StatusCode;
-                        throw new HttpStatusException(status, url, null);
-                    }
-
-                    Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                    return (Stream)new ResponseOwnedStream(stream, response, request);
+                    int status = (int)response.StatusCode;
+                    throw new HttpStatusException(status, url, null);
                 }
-                catch
+
+                Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                return new ResponseOwnedStream(stream, response, request);
+            }
+            catch
+            {
+                if (response != null)
                 {
-                    if (response != null)
-                    {
-                        response.Dispose();
-                    }
-
-                    request.Dispose();
-                    throw;
+                    response.Dispose();
                 }
-            }, cancellationToken);
+
+                request.Dispose();
+                throw;
+            }
         }
 
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
@@ -309,7 +325,10 @@ namespace MoonLauncher.Core.Http
         private async Task<RangeStreamResult> OpenRangeStreamCoreAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
             var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Range = new RangeHeaderValue(from, to < 0 ? (long?)null : to);
+            if (from > 0 || to >= 0)
+            {
+                request.Headers.Range = new RangeHeaderValue(from, to < 0 ? (long?)null : to);
+            }
 
             HttpResponseMessage response;
             try
@@ -350,13 +369,16 @@ namespace MoonLauncher.Core.Http
                 totalLength = response.Content.Headers.ContentLength.Value;
             }
 
-            bool acceptsRanges = false;
-            foreach (string value in response.Headers.AcceptRanges)
+            bool acceptsRanges = status == 206 && totalLength > 0;
+            if (!acceptsRanges)
             {
-                if (string.Equals(value, "bytes", StringComparison.OrdinalIgnoreCase))
+                foreach (string value in response.Headers.AcceptRanges)
                 {
-                    acceptsRanges = true;
-                    break;
+                    if (string.Equals(value, "bytes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        acceptsRanges = true;
+                        break;
+                    }
                 }
             }
 
@@ -423,14 +445,9 @@ namespace MoonLauncher.Core.Http
 
         private static bool IsTransient(Exception ex, CancellationToken cancellationToken)
         {
-            if (ex is HttpStatusException)
+            if (ex is HttpStatusException || ex is OperationCanceledException)
             {
                 return false;
-            }
-
-            if (ex is OperationCanceledException)
-            {
-                return !cancellationToken.IsCancellationRequested;
             }
 
             return ex is IOException || ex is HttpRequestException;

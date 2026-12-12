@@ -205,6 +205,35 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void DemotedHostRecoversAfterCooldown()
+        {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            Func<DateTime> originalNow = MirrorRules.UtcNowProvider;
+            TimeSpan originalCooldown = MirrorRules.FailureCooldown;
+            try
+            {
+                MirrorRules.UtcNowProvider = () => now;
+                MirrorRules.FailureCooldown = TimeSpan.FromSeconds(60);
+                for (int i = 0; i < 3; i++)
+                {
+                    MirrorRules.ReportFailure(PistonMetaMirror);
+                }
+
+                IList<string> demoted = new MirrorRules(_settings).Expand(PistonMetaUrl);
+                Assert.Equal(PistonMetaUrl, demoted[0]);
+
+                now = now.AddSeconds(61);
+                IList<string> recovered = new MirrorRules(_settings).Expand(PistonMetaUrl);
+                Assert.Equal(PistonMetaMirror, recovered[0]);
+            }
+            finally
+            {
+                MirrorRules.UtcNowProvider = originalNow;
+                MirrorRules.FailureCooldown = originalCooldown;
+            }
+        }
+
+        [Fact]
         public void CustomRuleRunsBeforeBuiltin()
         {
             SetCustomRules(new[] { new[] { "https://piston-meta.mojang.com/", "https://my-mirror.example.com/", "mine" } });

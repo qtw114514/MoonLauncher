@@ -97,9 +97,35 @@ namespace MoonLauncher.Tests.Http
             await downloader.DownloadAsync(new[] { "slow", "fast" }, dest, null, CancellationToken.None);
             stopwatch.Stop();
 
-            Assert.True(stopwatch.ElapsedMilliseconds > 2000, "next source was not staggered in");
+            Assert.True(stopwatch.ElapsedMilliseconds >= 400, "next source was not staggered in");
+            Assert.True(stopwatch.ElapsedMilliseconds < 2000, "stagger delay took too long");
             Assert.Equal(content, File.ReadAllBytes(dest));
             Assert.True(await Task.WhenAny(slowCancelled.Task, Task.Delay(2000)) == slowCancelled.Task, "losing source was not cancelled");
+        }
+
+        [Fact]
+        public async Task WinnerDoesNotBlockOnUnresponsiveLoser()
+        {
+            byte[] content = { 5, 6, 7 };
+            var stuck = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var downloader = new RacingDownloader((url, ct) =>
+            {
+                if (url == "stuck")
+                {
+                    return stuck.Task;
+                }
+
+                return Task.FromResult<Stream>(new MemoryStream(content));
+            });
+
+            string dest = Path.Combine(_dir, "nonblocking.bin");
+            var stopwatch = Stopwatch.StartNew();
+            await downloader.DownloadAsync(new[] { "stuck", "fast" }, dest, null, CancellationToken.None);
+            stopwatch.Stop();
+
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.True(stopwatch.ElapsedMilliseconds < 1500, "elapsed " + stopwatch.ElapsedMilliseconds);
+            stuck.TrySetResult(new MemoryStream(content));
         }
 
         [Fact]

@@ -10,8 +10,10 @@ namespace MoonLauncher.Core.Http
 {
     public sealed class RacingDownloader
     {
-        public const int StaggerMilliseconds = 2500;
+        public const int StaggerMilliseconds = 600;
         public static readonly TimeSpan DefaultStallTimeout = TimeSpan.FromSeconds(10);
+
+        private static readonly Lazy<NetHttpClient> DefaultClient = new Lazy<NetHttpClient>(() => new NetHttpClient());
 
         public delegate Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken);
 
@@ -44,7 +46,7 @@ namespace MoonLauncher.Core.Http
                 throw new ArgumentException("at least one source url is required", "urls");
             }
 
-            var remaining = new List<string>(urls);
+            var remaining = new List<string>(MirrorRules.OrderByHealth(urls));
             Exception lastError = null;
             while (remaining.Count > 0)
             {
@@ -88,7 +90,7 @@ namespace MoonLauncher.Core.Http
                 throw new ArgumentException("at least one source url is required", "urls");
             }
 
-            var remaining = new List<string>(urls);
+            var remaining = new List<string>(MirrorRules.OrderByHealth(urls));
             Exception lastError = null;
             while (remaining.Count > 0)
             {
@@ -232,6 +234,8 @@ namespace MoonLauncher.Core.Http
                         lastError = done.Exception.GetBaseException();
                     }
 
+                    MirrorRules.ReportFailure(completedUrl);
+
                     if (pending.Count == 0 && next < urls.Count)
                     {
                         delayTask = null;
@@ -253,12 +257,13 @@ namespace MoonLauncher.Core.Http
                 }
 
                 raceCts.Cancel();
-                await CancelLosersAsync(pending).ConfigureAwait(false);
+                DisposeLosersInBackground(pending);
 
                 try
                 {
                     await CopyToFileAsync(winner, tempPath, progress, cancellationToken).ConfigureAwait(false);
                     MoveIntoPlace(tempPath, fullPath);
+                    MirrorRules.ReportSuccess(winnerUrl);
                     return winnerUrl;
                 }
                 catch (OperationCanceledException)
@@ -268,6 +273,7 @@ namespace MoonLauncher.Core.Http
                 }
                 catch (Exception ex)
                 {
+                    MirrorRules.ReportFailure(winnerUrl);
                     TryDelete(tempPath);
                     throw new WinningSourceFailedException(winnerUrl, ex);
                 }
@@ -307,25 +313,32 @@ namespace MoonLauncher.Core.Http
 
         private static Task<Stream> DefaultOpenStream(string url, CancellationToken cancellationToken)
         {
-            return new NetHttpClient().OpenStreamAsync(url, cancellationToken);
+            return DefaultClient.Value.OpenStreamAsync(url, cancellationToken);
         }
 
-        private static async Task CancelLosersAsync(List<KeyValuePair<Task<Stream>, string>> pending)
+        private static void DisposeLosersInBackground(List<KeyValuePair<Task<Stream>, string>> pending)
         {
             foreach (var pair in pending)
             {
-                try
-                {
-                    Task<Stream> task = pair.Key;
-                    if (await Task.WhenAny(task, Task.Delay(2000)).ConfigureAwait(false) == task
-                        && task.Status == TaskStatus.RanToCompletion)
+                pair.Key.ContinueWith(
+                    task =>
                     {
-                        task.Result.Dispose();
-                    }
-                }
-                catch
-                {
-                }
+                        if (task.Status == TaskStatus.RanToCompletion && task.Result != null)
+                        {
+                            try
+                            {
+                                task.Result.Dispose();
+                            }
+                            catch
+                            {
+                            }
+                        }
+                        else if (task.IsFaulted)
+                        {
+                            ObserveFault(task);
+                        }
+                    },
+                    TaskContinuationOptions.ExecuteSynchronously);
             }
         }
 
