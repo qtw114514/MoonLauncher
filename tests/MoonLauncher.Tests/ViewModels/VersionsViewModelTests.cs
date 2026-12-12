@@ -1338,9 +1338,11 @@ namespace MoonLauncher.Tests.ViewModels
 
         private sealed class StrictUiDispatcher : IUiDispatcher, IDisposable
         {
+            private readonly object _gate = new object();
             private readonly System.Collections.Concurrent.BlockingCollection<Action> _queue =
                 new System.Collections.Concurrent.BlockingCollection<Action>();
             private readonly Thread _thread;
+            private bool _disposed;
 
             public StrictUiDispatcher()
             {
@@ -1363,7 +1365,15 @@ namespace MoonLauncher.Tests.ViewModels
 
             public void Post(Action action)
             {
-                _queue.Add(action);
+                lock (_gate)
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    _queue.Add(action);
+                }
             }
 
             public void Send(Action action)
@@ -1377,21 +1387,30 @@ namespace MoonLauncher.Tests.ViewModels
                 using (var done = new ManualResetEventSlim(false))
                 {
                     Exception captured = null;
-                    _queue.Add(() =>
+                    lock (_gate)
                     {
-                        try
+                        if (_disposed)
                         {
-                            action();
+                            return;
                         }
-                        catch (Exception ex)
+
+                        _queue.Add(() =>
                         {
-                            captured = ex;
-                        }
-                        finally
-                        {
-                            done.Set();
-                        }
-                    });
+                            try
+                            {
+                                action();
+                            }
+                            catch (Exception ex)
+                            {
+                                captured = ex;
+                            }
+                            finally
+                            {
+                                done.Set();
+                            }
+                        });
+                    }
+
                     done.Wait();
                     if (captured != null)
                     {
@@ -1402,7 +1421,17 @@ namespace MoonLauncher.Tests.ViewModels
 
             public void Dispose()
             {
-                _queue.CompleteAdding();
+                lock (_gate)
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    _disposed = true;
+                    _queue.CompleteAdding();
+                }
+
                 _thread.Join(2000);
                 _queue.Dispose();
             }
