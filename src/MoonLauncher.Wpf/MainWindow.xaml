@@ -2,246 +2,750 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        xmlns:sys="clr-namespace:System.Windows;assembly=PresentationFramework"
         xmlns:vmgame="clr-namespace:MoonLauncher.ViewModels.Game;assembly=MoonLauncher.ViewModels"
-        xmlns:vmaccounts="clr-namespace:MoonLauncher.ViewModels.Accounts;assembly=MoonLauncher.ViewModels"
         xmlns:vms="clr-namespace:MoonLauncher.ViewModels.Settings;assembly=MoonLauncher.ViewModels"
         xmlns:vmmore="clr-namespace:MoonLauncher.ViewModels.Ui.More;assembly=MoonLauncher.ViewModels"
         xmlns:vmwidgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
-        xmlns:widgetviews="clr-namespace:MoonLauncher.Wpf.Views.Ui.Widgets"
         xmlns:vmcontent="clr-namespace:MoonLauncher.ViewModels.Content;assembly=MoonLauncher.ViewModels"
-        xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
-        xmlns:accounts="clr-namespace:MoonLauncher.Wpf.Views.Accounts"
+        xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
         xmlns:home="clr-namespace:MoonLauncher.Wpf.Views.Home"
         xmlns:settings="clr-namespace:MoonLauncher.Wpf.Views.Settings"
         xmlns:download="clr-namespace:MoonLauncher.Wpf.Views.Download"
         xmlns:content="clr-namespace:MoonLauncher.Wpf.Views.Content"
+        xmlns:multiplayer="clr-namespace:MoonLauncher.Wpf.Views.Multiplayer"
         xmlns:more="clr-namespace:MoonLauncher.Wpf.Views.Ui.More"
+        xmlns:widgetviews="clr-namespace:MoonLauncher.Wpf.Views.Ui.Widgets"
+        xmlns:themes="clr-namespace:MoonLauncher.Wpf.Themes"
+        xmlns:markup="clr-namespace:MoonLauncher.Wpf.Markup"
         Title="{Binding Title}"
-        Width="1280" Height="720" MinWidth="560" MinHeight="480"
-        WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource Brush.Transparent}"
+        Width="1360" Height="800" MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" AllowsTransparency="False"
+        Background="{DynamicResource Brush.Canvas}"
         FontFamily="{DynamicResource FontFamily.Default}">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="60" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="6" />
+        <shell:WindowChrome CaptionHeight="52" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="6" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <DataTemplate DataType="{x:Type vmgame:HomeViewModel}">
-            <home:HomeView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vmgame:VersionsViewModel}">
-            <download:DownloadView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vmcontent:ContentViewModel}">
-            <content:ContentView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vmaccounts:AccountsViewModel}">
-            <accounts:AccountsView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vms:SettingsViewModel}">
-            <settings:SettingsView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vmmore:MoreViewModel}">
-            <more:MoreView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vmwidgets:WidgetsViewModel}">
-            <widgetviews:WidgetsView />
-        </DataTemplate>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Shell.xaml" />
+                <ResourceDictionary Source="Themes/Overlays.xaml" />
+                <ResourceDictionary Source="Themes/Motion.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type vmgame:HomeViewModel}"><home:HomeView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmgame:VersionsViewModel}"><download:DownloadView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmcontent:ContentViewModel}"><content:ContentView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vms:SettingsViewModel}"><settings:SettingsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmmore:MoreViewModel}"><more:MoreView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmwidgets:WidgetsViewModel}"><widgetviews:WidgetsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmmultiplayer:MultiplayerViewModel}"><multiplayer:MultiplayerView /></DataTemplate>
+        </ResourceDictionary>
     </Window.Resources>
     <Window.InputBindings>
-        <KeyBinding Key="K" Modifiers="Control" Command="{Binding OpenSearchCommand}" />
+        <KeyBinding Key="K" Modifiers="Control" Command="{Binding ToggleSearchCommand}" />
         <KeyBinding Key="Escape" Command="{Binding CloseOverlaysCommand}" />
     </Window.InputBindings>
-    <Border Margin="14" CornerRadius="12" BorderBrush="{DynamicResource Brush.LineStrong}"
-            BorderThickness="1" Background="{DynamicResource Brush.Background}" SnapsToDevicePixels="True">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                        <Setter Property="Margin" Value="0" />
-                        <Setter Property="CornerRadius" Value="0" />
-                        <Setter Property="BorderThickness" Value="0" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
-        <Grid ClipToBounds="True">
+
+    <Grid>
+        <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="60" />
+                <RowDefinition Height="52" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1">
-                <Grid Margin="22,0,12,0">
+            <Border Grid.Row="0" Style="{StaticResource Shell.TopBar}" MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Path Style="{DynamicResource Icon.Moon}" Width="22" Height="22" />
-                        <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                   FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                        <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5"
-                                BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                                Background="{DynamicResource Brush.VersionBadgeBackground}">
-                            <TextBlock Text="{Binding VersionText}" FontFamily="{DynamicResource FontFamily.Mono}"
-                                       FontSize="10.5" Foreground="{DynamicResource Brush.VersionBadgeText}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Path Style="{DynamicResource Icon.Moon}" Width="18" Height="18" Margin="0,0,8,0" />
+                        <TextBlock Style="{StaticResource Shell.BrandName}" Text="{Binding Title}" />
+                        <Border Style="{StaticResource Shell.BrandVersion}">
+                            <TextBlock Style="{StaticResource Shell.BrandVersionText}" Text="{Binding VersionText}" />
                         </Border>
                     </StackPanel>
-                    <Border Grid.Column="1" HorizontalAlignment="Center" Padding="4" CornerRadius="20"
-                            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                            Background="{DynamicResource Brush.Card}">
-                        <ItemsControl ItemsSource="{Binding NavItems}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding NavItems}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Shell.NavTab}"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding Key}" Content="{Binding Label}"
+                                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource Shell.CommandTrigger}" Command="{Binding ToggleSearchCommand}"
+                                ToolTip="{Binding SearchTooltip}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{DynamicResource Icon.Search}" Width="13" Height="13" Margin="0,0,8,0"
+                                      Stroke="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding SearchTriggerLabel}" FontSize="12" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource Shell.KeyCap}">
+                                    <TextBlock Style="{StaticResource Shell.KeyCapText}" Text="{Binding SearchShortcutLabel}" />
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Shell.TasksButton}" Command="{Binding ToggleTasksCommand}"
+                                ToolTip="{Binding TasksTooltip}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Grid>
+                                <Path Style="{DynamicResource Icon.Tasks}" Width="16" Height="16" Stroke="{DynamicResource Brush.TextSecondary}" />
+                                <Border Style="{StaticResource Shell.TaskBadge}"
+                                        Visibility="{Binding HasActiveTasks, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource Shell.TaskBadgeText}" Text="{Binding Tasks.ActiveTasks.Count}" />
+                                </Border>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource Shell.TopBarIcon}" Command="{Binding ToggleThemeCommand}"
+                                ToolTip="{Binding ToggleThemeTooltip}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Grid>
+                                <Path Style="{DynamicResource Icon.Sun}" Width="16" Height="16" Stroke="{DynamicResource Brush.TextSecondary}"
+                                      Visibility="{Binding IsDarkTheme, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Path Style="{DynamicResource Icon.MoonOutline}" Width="16" Height="16" Stroke="{DynamicResource Brush.TextSecondary}"
+                                      Visibility="{Binding IsDarkTheme, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            </Grid>
+                        </Button>
+                        <Border Width="1" Height="16" Margin="4,0" Background="{DynamicResource Brush.Line}" VerticalAlignment="Center"
+                                Visibility="{Binding ShowCustomWindowControls, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding ShowCustomWindowControls, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button Style="{StaticResource Shell.WindowButton}" Click="OnMinimizeClick" ToolTip="{Binding MinimizeTooltip}"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Style="{DynamicResource Icon.Minimize}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextSecondary}" />
+                            </Button>
+                            <Button Style="{StaticResource Shell.WindowButton}" Click="OnMaximizeClick" ToolTip="{Binding MaximizeTooltip}"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Style="{DynamicResource Icon.Maximize}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextSecondary}" />
+                            </Button>
+                            <Button Style="{StaticResource Shell.WindowCloseButton}" Click="OnCloseClick" ToolTip="{Binding CloseTooltip}"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextSecondary}" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1">
+                <themes:PageTransitionHost x:Name="PageHost"
+                                           CurrentView="{Binding CurrentView}"
+                                           IsMotionReduced="{Binding Settings.IsMotionReduced}" />
+                <Grid x:Name="TaskDrawerLayer" Style="{StaticResource Overlay.DrawerLayer}" Tag="{Binding IsTaskDrawerOpen}">
+                    <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding CloseTasksCommand}" />
+                    <Border Style="{StaticResource Overlay.Drawer}" Tag="{Binding IsTaskDrawerOpen}">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="54" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Border Style="{StaticResource Overlay.DrawerHeader}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Overlay.DrawerTitle}" Text="{Binding TasksTitle}" />
+                                    <Button Grid.Column="1" Style="{StaticResource Overlay.DrawerClear}"
+                                            Content="{Binding Tasks.ClearEndedText}" Command="{Binding Tasks.ClearEndedCommand}" />
+                                    <Button Grid.Column="2" Style="{StaticResource Overlay.CloseButton}" Command="{Binding CloseTasksCommand}">
+                                        <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Grid Margin="14,12,14,18">
+                                    <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource Overlay.Task}">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Style="{StaticResource Overlay.TaskTitle}" Text="{Binding Title}" />
+                                                                <TextBlock Style="{StaticResource Overlay.TaskDetail}" Text="{Binding Detail}" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="1" Style="{StaticResource Overlay.TaskPercent}" Text="{Binding ProgressText}" />
+                                                        </Grid>
+                                                        <ProgressBar Style="{StaticResource Overlay.TaskProgress}" Minimum="0" Maximum="100" Value="{Binding Progress}" />
+                                                        <TextBlock Style="{StaticResource Overlay.TaskMeta}" Text="{Binding SpeedText}"
+                                                                   Visibility="{Binding HasSpeed, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        <TextBlock Style="{StaticResource Overlay.TaskMeta}" Text="{Binding BytesText}"
+                                                                   Visibility="{Binding HasBytes, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        <TextBlock Style="{StaticResource Overlay.TaskMeta}" Text="{Binding SourceText}" TextWrapping="Wrap"
+                                                                   Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                            <TextBlock Style="{StaticResource Overlay.TaskMeta}" Text="{Binding StatusText}" />
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                                <Button Style="{StaticResource Overlay.TaskAction}" Command="{Binding PauseCommand}"
+                                                                        Visibility="{Binding CanPause, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <Path Style="{DynamicResource Icon.Pause}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                                                </Button>
+                                                                <Button Style="{StaticResource Overlay.TaskAction}" Command="{Binding ResumeCommand}"
+                                                                        Visibility="{Binding CanResume, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <Path Style="{DynamicResource Icon.Play}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                                                </Button>
+                                                                <Button Style="{StaticResource Overlay.TaskAction}" Command="{Binding CancelCommand}"
+                                                                        Visibility="{Binding CanCancel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                                                </Button>
+                                                                <Button Style="{StaticResource Overlay.TaskAction}" Command="{Binding RetryCommand}"
+                                                                        Visibility="{Binding CanRetry, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <Path Style="{DynamicResource Icon.Retry}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Visibility="{Binding Tasks.ActiveTasks.Count, Converter={StaticResource ZeroToVisibilityConverter}}">
+                                        <Border Style="{StaticResource Overlay.EmptyIcon}">
+                                            <Path Style="{DynamicResource Icon.Tasks}" Width="21" Height="21" Fill="{DynamicResource Brush.AccentText}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Tasks.EmptyDrawerTitle}" FontSize="13.5" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" Margin="0,0,0,10" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding Tasks.EmptyDrawerDesc}" FontSize="12" MaxWidth="240" TextWrapping="Wrap"
+                                                   TextAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    </StackPanel>
+                                </Grid>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+                <Border Style="{StaticResource Overlay.Toast}" Tag="{Binding IsToastVisible}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Overlay.ToastIcon}" />
+                        <TextBlock Text="{Binding ToastText}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextPrimary}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="InstallLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Download.IsInstallDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Download.CloseInstallDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Download.IsInstallDialogOpen}" Width="560" MaxHeight="660">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Download.InstallDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Download.CloseInstallDialogCommand}">
+                            <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" />
+                        </Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.DialogBody}">
+                            <StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}">
+                                    <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogLoaderLabel}" />
+                                    <ItemsControl ItemsSource="{Binding Download.InstallLoaderChoices}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Overlay.Loader}" Content="{Binding Label}"
+                                                        Command="{Binding DataContext.Download.SelectLoaderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Visibility="{Binding Download.ShowLoaderVersion, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Download.InstallDialogLoaderVersionLabel}" />
+                                        <ComboBox Style="{StaticResource Overlay.Select}" ItemsSource="{Binding Download.LoaderVersions}"
+                                                  SelectedItem="{Binding Download.SelectedLoaderVersion, Mode=TwoWay}">
+                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding Download.ShowFabricApi, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ToggleButton Style="{StaticResource Overlay.Switch}" IsChecked="{Binding Download.WithFabricApi, Mode=TwoWay}" />
+                                            <TextBlock Text="{Binding Download.InstallDialogFabricApiLabel}" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                       FontSize="13" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="45,4,0,0" Text="{Binding Download.InstallDialogFabricApiHint}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding Download.ShowOptifine, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ToggleButton Style="{StaticResource Overlay.Switch}" IsChecked="{Binding Download.WithOptiFine, Mode=TwoWay}" />
+                                            <TextBlock Text="{Binding Download.InstallDialogOptiFineLabel}" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                       FontSize="13" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="45,4,0,0" Text="{Binding Download.InstallDialogOptiFineHint}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}">
+                                    <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogVersionNameLabel}" />
+                                    <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Download.InstallDialogVersionNameHint}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogTargetLabel}" />
+                                    <Border Style="{StaticResource Overlay.TargetBox}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <Path Style="{DynamicResource Icon.Folder}" Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource Overlay.TargetPath}" Text="{Binding Download.InstallDialogTarget}" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Download.InstallDialogCancelLabel}" Command="{Binding Download.CloseInstallDialogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Download.InstallDialogStartLabel}" Command="{Binding Download.StartInstallCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="ImportLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Content.IsImportDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Content.CloseImportDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Content.IsImportDialogOpen}" Width="440" MaxHeight="420">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Content.ImportDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Content.CloseImportDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Content.ImportPathLabel}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Grid>
+                                    <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Content.ImportPackPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="{Binding Content.ImportPathPlaceholder}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               FontSize="12.5" Foreground="{DynamicResource Brush.TextTertiary}"
+                                               Visibility="{Binding Content.ImportPackPath, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                                </Grid>
+                                <Button Grid.Column="1" Style="{StaticResource Overlay.Button}" VerticalAlignment="Center"
+                                        Content="{Binding Content.ImportBrowseLabel}" Command="{Binding Content.BrowseImportPathCommand}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource Overlay.FieldError}" Text="{Binding Content.ImportPathRequired}"
+                                       Visibility="{Binding Content.HasImportPathError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Content.ImportPathHint}" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Content.ImportCancelLabel}" Command="{Binding Content.CloseImportDialogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Content.ImportConfirmLabel}" Command="{Binding Content.ConfirmImportCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="LogLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding More.IsLogDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding More.CloseLogDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding More.IsLogDialogOpen}" Width="680" MaxHeight="560">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding More.LogDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding More.CloseLogDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" MaxHeight="400" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.DialogBody}">
+                            <Border Style="{StaticResource Overlay.LogBox}"><TextBox Style="{StaticResource Overlay.LogText}" Text="{Binding More.LauncherLogText, Mode=OneWay}" /></Border>
+                        </Border>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding More.CopyDiagnosticsLabel}" Command="{Binding More.CopyLogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding More.DialogCloseLabel}" Command="{Binding More.CloseLogDialogCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="SourcesLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding More.IsSourcesDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding More.CloseSourcesDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding More.IsSourcesDialogOpen}" Width="440">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding More.SourcesDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding More.CloseSourcesDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <ItemsControl ItemsSource="{Binding More.SourceResults}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <ToggleButton Style="{DynamicResource TopTab}" Content="{Binding Label}"
-                                                  IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <Border Style="{StaticResource Overlay.SourceRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding SourceName}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Ellipse Style="{StaticResource Overlay.SourceDot}" />
+                                                <TextBlock Text="{Binding Converter={StaticResource SourceStatusConverter}}" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                           FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Border>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="SearchBox" Width="248" Height="34" Margin="0,0,6,0" Padding="13,0"
-                                CornerRadius="17" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
-                                Background="{DynamicResource Brush.SearchBackground}"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Path Style="{DynamicResource Icon.Search}" Width="14" Height="14"
-                                      Stroke="{DynamicResource Brush.TextDisabled}" VerticalAlignment="Center" />
-                                <TextBox Grid.Column="1" Text="{Binding GlobalSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="{Binding SearchHint}" VerticalContentAlignment="Center"
-                                         Background="{DynamicResource Brush.Transparent}" BorderThickness="0" />
-                            </Grid>
-                        </Border>
-                        <Button Style="{DynamicResource IconButton}" Command="{Binding ShowTasksCommand}"
-                                Visibility="{Binding HasActiveTasks, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Path Style="{DynamicResource Icon.Download}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                        </Button>
-                        <Button Style="{DynamicResource IconButton}" Command="{x:Static sys:SystemCommands.MinimizeWindowCommand}"
-                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Path Style="{DynamicResource Icon.Minimize}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                        </Button>
-                        <Button Style="{DynamicResource IconButton}" Command="{x:Static sys:SystemCommands.MaximizeWindowCommand}"
-                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Path Style="{DynamicResource Icon.Maximize}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                        </Button>
-                        <Button Style="{DynamicResource WindowCloseButton}" Command="{x:Static sys:SystemCommands.CloseWindowCommand}"
-                                CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Path Style="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                        </Button>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Margin="0" Content="{Binding More.DialogCloseLabel}" Command="{Binding More.CloseSourcesDialogCommand}" />
                     </StackPanel>
                 </Grid>
             </Border>
-            <ContentPresenter Grid.Row="1" Content="{Binding CurrentView}" />
-            <Popup IsOpen="{Binding IsSearchOpen}" PlacementTarget="{Binding ElementName=SearchBox}"
-                   Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
-                <Border Width="306" MaxHeight="310" Padding="5" CornerRadius="12"
-                        BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1"
-                        Background="{DynamicResource Brush.Dialog}">
-                    <Grid>
-                        <ListBox ItemsSource="{Binding SearchResults}" Background="{DynamicResource Brush.Transparent}"
-                                 BorderThickness="0" ItemContainerStyle="{DynamicResource ListRowContainer}">
+        </Grid>
+
+        <Grid x:Name="AccountManagerLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Accounts.IsManagerDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Accounts.CloseManagerCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Accounts.IsManagerDialogOpen}" Width="440" MaxHeight="560">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Accounts.ManagerTitleLabel}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Accounts.CloseManagerCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Accounts.Accounts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <Button Style="{StaticResource Overlay.AccountOption}"
+                                                        Command="{Binding DataContext.Accounts.SelectAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                        <Border Style="{StaticResource Overlay.AccountAvatar}">
+                                                            <Grid>
+                                                                <TextBlock Style="{StaticResource Overlay.AccountInitial}" Text="{Binding Initial}"
+                                                                           Visibility="{Binding HasAvatar, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                                                <Image Source="{Binding Avatar, Converter={StaticResource BytesToImageConverter}}" Stretch="Fill"
+                                                                       Visibility="{Binding HasAvatar, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Style="{StaticResource Overlay.AccountName}" Text="{Binding UserName}" />
+                                                            <TextBlock Style="{StaticResource Overlay.AccountType}" Text="{Binding TypeLabel}" />
+                                                            <TextBlock Text="{Binding DataContext.Accounts.ExpiredBadgeLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                       FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Brush.Danger}"
+                                                                       Visibility="{Binding NeedsRelogin, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="2" Text="{Binding DataContext.Accounts.CurrentLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                   Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource Brush.AccentText}"
+                                                                   Visibility="{Binding IsCurrent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    </Grid>
+                                                </Button>
+                                                <Button Grid.Column="1" Style="{StaticResource Overlay.AccountDelete}"
+                                                        Command="{Binding DataContext.Accounts.DeleteAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <Path Style="{DynamicResource Icon.Trash}" Width="15" Height="15" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Text="{Binding Accounts.ManagerNoteLabel}" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <TextBlock Text="{Binding Accounts.EmptyHintLabel}" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}"
+                                           Visibility="{Binding Accounts.Accounts.Count, Converter={StaticResource ZeroToVisibilityConverter}}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Accounts.AddAccountLabel}" Command="{Binding Accounts.OpenAddDialogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Accounts.DoneLabel}" Command="{Binding Accounts.CloseManagerCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="AddAccountLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Accounts.IsAddDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Accounts.CloseAddDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Accounts.IsAddDialogOpen}" Width="440" MaxHeight="620">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Accounts.AddDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Accounts.CloseAddDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Border Style="{StaticResource Overlay.DialogBody}">
+                            <StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}">
+                                    <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Accounts.AddTypeLabel}" />
+                                    <WrapPanel>
+                                        <Button Style="{StaticResource Overlay.AccountKind}" Tag="{Binding Accounts.IsOfflineKind}" Content="{Binding Accounts.TypeOfflineLabel}" Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="offline" />
+                                        <Button Style="{StaticResource Overlay.AccountKind}" Tag="{Binding Accounts.IsMicrosoftKind}" Content="{Binding Accounts.TypeMicrosoftLabel}" Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="microsoft" />
+                                        <Button Style="{StaticResource Overlay.AccountKind}" Tag="{Binding Accounts.IsYggdrasilKind}" Content="{Binding Accounts.TypeYggdrasilLabel}" Command="{Binding Accounts.SelectAddKindCommand}" CommandParameter="yggdrasil" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}" Visibility="{Binding Accounts.IsOfflineKind, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Accounts.OfflineNameLabel}" />
+                                    <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Accounts.OfflineName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}" Visibility="{Binding Accounts.IsMicrosoftKind, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel Visibility="{Binding Accounts.IsWaitingDeviceCode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Accounts.DeviceCodeTitleLabel}" />
+                                        <Border Style="{StaticResource Overlay.TargetBox}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Accounts.ActiveDeviceCode.UserCode}" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Brush.AccentText}" />
+                                                <Button Grid.Column="1" Style="{StaticResource Overlay.MiniButton}" Margin="0" Content="{Binding Accounts.CopyCodeLabel}" Command="{Binding Accounts.CopyUserCodeCommand}" />
+                                                <Button Grid.Column="2" Style="{StaticResource Overlay.MiniButton}" Content="{Binding Accounts.OpenVerificationLabel}" Command="{Binding Accounts.OpenVerificationCommand}" />
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Accounts.ActiveDeviceCode.VerificationUri}" />
+                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Accounts.DeviceCodeHintLabel}" />
+                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Accounts.MicrosoftStatusText}" />
+                                        <Button Style="{StaticResource Overlay.Button}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{Binding Accounts.MicrosoftCancelLabel}" Command="{Binding Accounts.CancelMicrosoftCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}" Visibility="{Binding Accounts.IsYggdrasilKind, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Accounts.BaseUrlLabel}" />
+                                    <TextBox Style="{StaticResource Overlay.Input}" Margin="0,0,0,6" Text="{Binding Accounts.YggdrasilBaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Accounts.UserNameLabel}" />
+                                    <TextBox Style="{StaticResource Overlay.Input}" Margin="0,0,0,6" Text="{Binding Accounts.YggdrasilUserName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Accounts.PasswordLabel}" />
+                                    <PasswordBox Style="{StaticResource Overlay.Password}" PasswordChar="●" markup:PasswordBoxBinding.Password="{Binding Accounts.YggdrasilPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Overlay.FieldError}" Margin="0,10,0,0" Text="{Binding Accounts.AddErrorText}"
+                                           Visibility="{Binding Accounts.HasAddError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Accounts.MicrosoftCancelLabel}" Command="{Binding Accounts.CloseAddDialogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Accounts.AddConfirmLabel}" Command="{Binding Accounts.ConfirmAddCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="CrashLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding More.IsCrashDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding More.CloseCrashDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding More.IsCrashDialogOpen}" Width="560" MaxHeight="560">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding More.CrashDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding More.CloseCrashDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding More.CrashSelectLabel}" />
+                            <ComboBox Style="{StaticResource Overlay.Select}" ItemsSource="{Binding More.CrashReports}" SelectedItem="{Binding More.SelectedCrashReport, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding FileName}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Border Style="{StaticResource Overlay.Note}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Path Style="{DynamicResource Icon.Info}" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0" Stroke="{DynamicResource Brush.AccentText}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding More.CrashNoteText}" Margin="7,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Overlay.Advice}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding More.CrashAdviceTitle}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding More.CrashAdviceText}" FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Padding="6,2" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource Brush.AccentSoft}" BorderBrush="{DynamicResource Brush.AccentBorder}" BorderThickness="1">
+                                        <TextBlock Text="{Binding More.CrashAdviceTag}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Brush.AccentText}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding More.CrashPickLabel}" Command="{Binding More.PickCrashFileCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding More.CrashDoneLabel}" Command="{Binding More.ConfirmCrashAnalysisCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="MirrorLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Settings.IsMirrorDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Settings.CloseMirrorDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Settings.IsMirrorDialogOpen}" Width="440">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Settings.MirrorDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Settings.CloseMirrorDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Settings.MirrorNameLabelText}" />
+                            <Grid Margin="0,0,0,12">
+                                <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Settings.MirrorName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="{Binding Settings.MirrorNamePlaceholderText}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12.5" Foreground="{DynamicResource Brush.TextTertiary}" Visibility="{Binding Settings.MirrorName, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Settings.MirrorUrlLabelText}" />
+                            <Grid>
+                                <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Settings.MirrorUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="{Binding Settings.MirrorUrlPlaceholderText}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12.5" Foreground="{DynamicResource Brush.TextTertiary}" Visibility="{Binding Settings.MirrorUrl, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource Overlay.FieldError}" Text="{Binding Settings.MirrorErrorText}" Visibility="{Binding Settings.HasMirrorUrlError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Border Style="{StaticResource Overlay.Note}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Path Style="{DynamicResource Icon.Info}" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0" Stroke="{DynamicResource Brush.AccentText}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Settings.MirrorNoteText}" Margin="7,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Settings.MirrorCancelLabel}" Command="{Binding Settings.CloseMirrorDialogCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Settings.MirrorAddLabel}" Command="{Binding Settings.ConfirmMirrorCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="InstanceLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Home.IsInstanceDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Home.CloseInstanceDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Home.IsInstanceDialogOpen}" Width="440">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Home.InstanceDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Home.CloseInstanceDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Home.InstanceName}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextPrimary}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                <Ellipse Width="4" Height="4" Fill="{DynamicResource Brush.AccountDot}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Home.InstanceLoaderText}" Margin="5,0,0,0" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <Border Width="2" Height="2" CornerRadius="1" Background="{DynamicResource Brush.TextDisabled}" Margin="7,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Home.InstanceStateText}" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                            </StackPanel>
+                            <Border Style="{StaticResource Overlay.TargetBox}" Margin="0,14,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Path Style="{DynamicResource Icon.Folder}" Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center" Stroke="{DynamicResource Brush.TextTertiary}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Overlay.TargetPath}" Text="{Binding Home.InstancePath}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Home.InstanceOpenFolderLabel}" Command="{Binding Home.OpenInstanceFolderCommand}" />
+                        <Button Style="{StaticResource Overlay.Button}" Content="{Binding Home.InstanceLaunchSettingsLabel}" Command="{Binding Home.OpenInstanceLaunchSettingsCommand}" />
+                        <Button Style="{StaticResource Overlay.Button}" Content="{Binding Home.InstanceDeleteLabel}" Foreground="{DynamicResource Brush.Danger}" Command="{Binding Home.DeleteInstanceCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Home.InstanceCloseLabel}" Command="{Binding Home.CloseInstanceDialogCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="LocalContentLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Content.IsLocalDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Content.CloseLocalDialogCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Content.IsLocalDialogOpen}" Width="560" MaxHeight="560">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Style="{StaticResource Overlay.DialogHeader}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Content.LocalDialogTitle}" />
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Content.CloseLocalDialogCommand}"><Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{DynamicResource Brush.TextTertiary}" /></Button>
+                    </Grid>
+                    <Border Grid.Row="1" Style="{StaticResource Overlay.DialogBody}">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="0" Text="{Binding Content.LocalHintLabel}" />
+                            <ScrollViewer Grid.Row="1" MaxHeight="360" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Content.LocalItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <ToggleButton Style="{StaticResource Overlay.Switch}" IsChecked="{Binding Enabled, Mode=OneWay}"
+                                                              Command="{Binding DataContext.Content.ToggleLocalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource Overlay.AccountName}" Text="{Binding DisplayName}" />
+                                                    <TextBlock Style="{StaticResource Overlay.AccountType}" Text="{Binding FileName}" />
+                                                    <TextBlock Style="{StaticResource Overlay.AccountType}" Text="{Binding Version}" Visibility="{Binding Version, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Style="{StaticResource Overlay.MiniButton}" Margin="0" VerticalAlignment="Center"
+                                                        Content="{Binding DataContext.Content.DeleteLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.Content.DeleteLocalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Grid.Row="1" Text="{Binding Content.LocalEmptyLabel}" Margin="0,12,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}"
+                                       Visibility="{Binding Content.HasNoLocalItems, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,0,20,20">
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Content.LocalRefreshLabel}" Command="{Binding Content.RefreshLocalCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Content.LocalCloseLabel}" Command="{Binding Content.CloseLocalDialogCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="CommandPaletteLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding IsSearchOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding CloseSearchCommand}" />
+            <Border x:Name="CommandPalette" KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Shell.CommandPalette}" Tag="{Binding IsSearchOpen}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="1" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid Margin="16,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Path Style="{DynamicResource Icon.Search}" Width="15" Height="15" VerticalAlignment="Center" Stroke="{DynamicResource Brush.TextTertiary}" />
+                        <Grid Grid.Column="1">
+                            <TextBox x:Name="CommandSearchInput" Style="{StaticResource Shell.CommandInput}"
+                                     Text="{Binding GlobalSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnCommandSearchKeyDown" />
+                            <TextBlock Text="{Binding SearchPlaceholder}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       FontSize="14" Foreground="{DynamicResource Brush.TextTertiary}"
+                                       Visibility="{Binding HasSearchText, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                        </Grid>
+                        <Border Grid.Column="2" Style="{StaticResource Shell.KeyCap}"><TextBlock Style="{StaticResource Shell.KeyCapText}" Text="Esc" /></Border>
+                    </Grid>
+                    <Border Grid.Row="1" Background="{DynamicResource Brush.Line}" />
+                    <Grid Grid.Row="2" Margin="6">
+                        <ListBox x:Name="CommandResultsList" Style="{StaticResource Shell.CommandList}" ItemsSource="{Binding SearchResults}"
+                                 ItemContainerStyle="{StaticResource Shell.CommandListItem}" SelectedItem="{Binding SelectedSearchResult, Mode=TwoWay}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{DynamicResource GhostButton}" HorizontalContentAlignment="Left"
-                                            Command="{Binding DataContext.ExecuteSearchResultCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                        </StackPanel>
+                                    <Button Style="{StaticResource Shell.CommandItem}"
+                                            Command="{Binding DataContext.ExecuteSearchResultCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource Shell.CommandItemName}" Text="{Binding Name}" />
+                                                <TextBlock Style="{StaticResource Shell.CommandItemHint}" Text="{Binding Hint}" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Style="{StaticResource Shell.CommandCategory}" Visibility="{Binding HasCategory, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            </Border>
+                                        </Grid>
                                     </Button>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Text="{Binding SearchEmptyText}" Padding="22,12" HorizontalAlignment="Center"
-                                   Visibility="{Binding IsSearchEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                        <TextBlock Text="{Binding SearchEmptyText}" Padding="24,28" HorizontalAlignment="Center" FontSize="13" Foreground="{DynamicResource Brush.TextTertiary}"
+                                   Visibility="{Binding IsSearchEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
-                </Border>
-            </Popup>
-            <Grid Grid.Row="1" Visibility="{Binding IsTaskDrawerOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <Border Background="{DynamicResource Brush.Scrim}" />
-                <Border Width="400" HorizontalAlignment="Right" BorderBrush="{DynamicResource Brush.Line}"
-                        BorderThickness="1,0,0,0" Background="{DynamicResource Brush.Background}">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="48" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Grid Margin="14,6">
-                            <TextBlock Text="{Binding TasksTitle}" FontSize="15" FontWeight="SemiBold"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextPrimary}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="{Binding TasksTitle}" Style="{DynamicResource GhostButton}"
-                                        Command="{Binding ViewAllTasksCommand}" />
-                                <Button Style="{DynamicResource IconButton}" Command="{Binding CloseTasksCommand}">
-                                    <Path Style="{DynamicResource Icon.Close}" Stroke="{DynamicResource Brush.TextSecondary}" />
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}" Margin="14">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{DynamicResource Style.Card}" Padding="12" Margin="0,0,0,8">
-                                            <StackPanel>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12"
-                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                </Grid>
-                                                <TextBlock Text="{Binding Detail}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource Brush.TextSecondary}" />
-                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,8,0,4" />
-                                                <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <TextBlock Text="{Binding SpeedText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}"
-                                                           Visibility="{Binding HasSpeed, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                <TextBlock Text="{Binding BytesText}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}"
-                                                           Visibility="{Binding HasBytes, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                <TextBlock Text="{Binding SourceText}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}"
-                                                           Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                    <Button Content="{Binding PauseText}" Command="{Binding PauseCommand}" Style="{DynamicResource SmallButton}" />
-                                                    <Button Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" Style="{DynamicResource SmallButton}" />
-                                                    <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" Style="{DynamicResource SmallButton}" />
-                                                    <Button Content="{Binding RetryText}" Command="{Binding RetryCommand}" Style="{DynamicResource SmallButton}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
-            </Grid>
-            <Border Grid.Row="1" Style="{DynamicResource Toast}" HorizontalAlignment="Center"
-                    VerticalAlignment="Bottom" Margin="0,0,0,24" Padding="18,9" MaxWidth="720"
-                    Visibility="{Binding IsToastVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel Orientation="Horizontal">
-                    <Path Style="{DynamicResource Icon.Info}" Stroke="{DynamicResource Brush.Accent}" />
-                    <TextBlock Text="{Binding ToastText}" Margin="8,0,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Brush.TextPrimary}" />
-                </StackPanel>
+                </Grid>
             </Border>
         </Grid>
-    </Border>
+        <Grid x:Name="SystemDialogHost" IsHitTestVisible="False" />
+    </Grid>
 </Window>

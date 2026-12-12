@@ -1,0 +1,335 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Multiplayer.MultiplayerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid Visibility="{Binding IsTaowareSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource Mp.HomeRail}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="28" />
+                        <RowDefinition Height="10" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="34" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource Mp.Title}" Text="{Binding TaowareSectionLabel}" />
+
+                    <Border Grid.Row="2" Style="{StaticResource Mp.CoreCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Mp.CoreSkin}">
+                                <Border Style="{StaticResource Mp.CoreSkinInner}">
+                                    <Path Style="{StaticResource Mp.CoreSkinIcon}" />
+                                </Border>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource Mp.CoreName}" Text="{Binding CoreTitleLabel}" />
+                                <TextBlock Style="{StaticResource Mp.CoreAction}" Text="{Binding CoreDownloadActionLabel}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource Mp.CoreDownload}" ToolTip="{Binding CoreDownloadLabel}">
+                                <Path Style="{StaticResource Mp.CoreDownloadIcon}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource Mp.ListHeadTitle}" Text="{Binding FriendsLabel}" />
+                        <Border Grid.Column="1" Style="{StaticResource Mp.Search}" Margin="10,0,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource Mp.SearchIcon}" />
+                                <Grid Grid.Column="1">
+                                    <TextBox x:Name="FriendSearchInput" Style="{StaticResource Mp.SearchInput}" />
+                                    <TextBlock Style="{StaticResource Mp.Placeholder}" Margin="6,0,0,0" Text="{Binding FriendSearchPlaceholder}"
+                                               Visibility="{Binding Text, ElementName=FriendSearchInput, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Border Grid.Row="6" Style="{StaticResource Mp.FriendList}">
+                        <Grid>
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Friends}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Mp.FriendRow}" Focusable="True">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Width="30" Height="30">
+                                                        <Border Style="{StaticResource Mp.Avatar}">
+                                                            <TextBlock Style="{StaticResource Mp.AvatarLetter}"
+                                                                       Text="{Binding Gamertag, Converter={StaticResource FriendInitialConverter}}" />
+                                                        </Border>
+                                                        <Border Style="{StaticResource Mp.Presence}"
+                                                                Visibility="{Binding IsOnline, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Style="{StaticResource Mp.FriendName}" Text="{Binding Gamertag}" />
+                                                        <TextBlock Style="{StaticResource Mp.FriendSub}"
+                                                                   Text="{Binding IsOnline, Converter={StaticResource FriendPresenceConverter}}" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="2" Style="{StaticResource Mp.FriendGear}"
+                                                            Command="{Binding DataContext.InviteFriendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip="{Binding DataContext.InviteFriendLabel, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                        <Path Style="{StaticResource Mp.GearIcon}" />
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Style="{StaticResource Mp.FriendsEmpty}" Text="{Binding EmptyFriendsLabel}"
+                                       Visibility="{Binding HasFriends, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Border>
+
+                    <Button Grid.Row="8" Style="{StaticResource Mp.Ghost}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Path Style="{StaticResource Mp.GhostIcon}" Margin="0,0,7,0" />
+                            <TextBlock Text="{Binding MultiplayerSettingsLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" Margin="24,18,64,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Mp.Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Mp.CardHead}">
+                            <TextBlock Style="{StaticResource Mp.CardHeadTitle}" Text="{Binding CreateRoomLabel}" />
+                        </Border>
+                        <Border Grid.Row="1" Style="{StaticResource Mp.CardBody}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,13,14">
+                                        <Border Style="{StaticResource Mp.RoomDot}" Margin="0,0,8,0" />
+                                        <TextBlock Style="{StaticResource Mp.RoomState}" Text="{Binding NoInstanceStateLabel}"
+                                                   Visibility="{Binding HasRoom, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                        <TextBlock Style="{StaticResource Mp.RoomState}" Text="{Binding RoomCreatedLabel}"
+                                                   Visibility="{Binding HasRoom, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Mp.RoomNote}" Text="{Binding RoomDisclaimerLabel}" />
+                                </StackPanel>
+                                <Grid Grid.Row="1" Margin="0,18,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                                        <Button Style="{StaticResource Mp.RoomPick}" Margin="0,0,0,7">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Style="{StaticResource Mp.PickerIcon}">
+                                                    <TextBlock Style="{StaticResource Mp.PickerIconText}" Text="F" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource Mp.PickerCaption}" Text="{Binding LaunchInstanceLabel}" />
+                                                    <TextBlock Style="{StaticResource Mp.PickerValue}" Text="{Binding NoInstanceSelectedLabel}" />
+                                                </StackPanel>
+                                                <Path Grid.Column="2" Style="{StaticResource Mp.PickerCaret}" />
+                                            </Grid>
+                                        </Button>
+                                        <Button Style="{StaticResource Mp.Secondary}" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource Mp.Primary}" Content="{Binding CreateRoomLabel}"
+                                            Command="{Binding CreateRoomCommand}" VerticalAlignment="Bottom" Margin="12,0,0,0" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Mp.Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Mp.CardHead}">
+                            <TextBlock Style="{StaticResource Mp.CardHeadTitle}" Text="{Binding JoinRoomLabel}" />
+                        </Border>
+                        <Border Grid.Row="1" Style="{StaticResource Mp.CardBody}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                        <TextBlock Style="{StaticResource Mp.JoinLabel}" Text="{Binding JoinInviteLabel}" Margin="0,0,10,0" />
+                                        <Border Style="{StaticResource Mp.JoinField}">
+                                            <Grid>
+                                                <TextBox x:Name="ActivationUriInput" Style="{StaticResource Mp.JoinInput}"
+                                                         Text="{Binding ActivationUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock Style="{StaticResource Mp.Placeholder}" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                           Text="{Binding JoinInvitePlaceholder}"
+                                                           Visibility="{Binding Text, ElementName=ActivationUriInput, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Mp.JoinHint}" Text="{Binding JoinInviteHintLabel}" />
+                                </StackPanel>
+
+                                <Border Grid.Row="1" Style="{StaticResource Mp.LogPanel}" Margin="0,12,0,0"
+                                        Visibility="{Binding IsConnectionLogExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Mp.LogMuted}" Text="{Binding LogNotConnectedLabel}"
+                                                       Visibility="{Binding HasConnectionLog, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                            <TextBlock Style="{StaticResource Mp.LogLine}" Text="{Binding ConnectionLogText}"
+                                                       Visibility="{Binding HasConnectionLog, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Border>
+
+                                <Grid Grid.Row="2" Margin="0,12,0,0" VerticalAlignment="Bottom">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource Mp.LogButton}" HorizontalAlignment="Left"
+                                            Tag="{Binding IsConnectionLogExpanded}" Command="{Binding ToggleConnectionLogCommand}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Style="{StaticResource Mp.LogIcon}" Margin="0,0,7,0" />
+                                            <TextBlock Text="{Binding ConnectionLogLabel}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                        <Button Style="{StaticResource Mp.RoomPick}" Margin="0,0,0,7">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Style="{StaticResource Mp.PickerIcon}">
+                                                    <TextBlock Style="{StaticResource Mp.PickerIconText}" Text="F" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource Mp.PickerCaption}" Text="{Binding LaunchInstanceLabel}" />
+                                                    <TextBlock Style="{StaticResource Mp.PickerValue}" Text="{Binding NoInstanceSelectedLabel}" />
+                                                </StackPanel>
+                                                <Path Grid.Column="2" Style="{StaticResource Mp.PickerCaret}" />
+                                            </Grid>
+                                        </Button>
+                                        <Button Style="{StaticResource Mp.Primary}" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid Visibility="{Binding IsLanSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Style="{StaticResource Mp.EmptyCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource Mp.EmptyIcon}">
+                        <Path Style="{StaticResource Mp.EmptyGlobeIconPath}" />
+                    </Border>
+                    <TextBlock Style="{StaticResource Mp.EmptyTitle}" Text="{Binding SectionTitle}" />
+                    <TextBlock Style="{StaticResource Mp.EmptyDesc}" Text="{Binding SectionDescription}" />
+                    <Border Style="{StaticResource Mp.EmptyTag}">
+                        <TextBlock Style="{StaticResource Mp.EmptyTagText}" Text="{Binding PlaceholderTagLabel}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Visibility="{Binding IsServerSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Style="{StaticResource Mp.EmptyCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource Mp.EmptyIcon}">
+                        <Path Style="{StaticResource Mp.EmptyServerIconPath}" />
+                    </Border>
+                    <TextBlock Style="{StaticResource Mp.EmptyTitle}" Text="{Binding SectionTitle}" />
+                    <TextBlock Style="{StaticResource Mp.EmptyDesc}" Text="{Binding SectionDescription}" />
+                    <Border Style="{StaticResource Mp.EmptyTag}">
+                        <TextBlock Style="{StaticResource Mp.EmptyTagText}" Text="{Binding PlaceholderTagLabel}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border x:Name="NetworkBar" Style="{StaticResource Mp.Netbar}">
+            <Grid>
+                <Border Style="{StaticResource Mp.NetbarPill}"
+                        RenderTransform="{Binding SelectedSection, Converter={StaticResource NetPillTransformConverter}}" />
+                <StackPanel>
+                    <Button Style="{StaticResource Mp.NetbarButton}" Tag="{Binding IsTaowareSection}"
+                            Command="{Binding SelectSectionCommand}" CommandParameter="taoware" ToolTip="{Binding TaowareSectionLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Mp.NetbarLabel}" Text="{Binding TaowareSectionLabel}" />
+                            <Border Style="{StaticResource Mp.NetbarIconBox}">
+                                <Path Style="{StaticResource Mp.NetbarCubeIcon}" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Mp.NetbarButton}" Tag="{Binding IsLanSection}"
+                            Command="{Binding SelectSectionCommand}" CommandParameter="lan" ToolTip="{Binding LanSectionLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Mp.NetbarLabel}" Text="{Binding LanSectionLabel}" />
+                            <Border Style="{StaticResource Mp.NetbarIconBox}">
+                                <Path Style="{StaticResource Mp.NetbarGlobeIcon}" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Mp.NetbarButton}" Tag="{Binding IsServerSection}" Margin="0"
+                            Command="{Binding SelectSectionCommand}" CommandParameter="server" ToolTip="{Binding ServerSectionLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Mp.NetbarLabel}" Text="{Binding ServerSectionLabel}" />
+                            <Border Style="{StaticResource Mp.NetbarIconBox}">
+                                <Path Style="{StaticResource Mp.NetbarServerIcon}" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

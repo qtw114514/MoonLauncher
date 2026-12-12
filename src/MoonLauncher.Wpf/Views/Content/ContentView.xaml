@@ -1,6 +1,7 @@
 <UserControl x:Class="MoonLauncher.Wpf.Views.Content.ContentView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="clr-namespace:MoonLauncher.Wpf.Themes">
     <Grid Margin="22,18,22,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
@@ -116,18 +117,99 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Details.Description}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
                             <TextBlock Text="{Binding Details.Author}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
-                            <TextBlock Text="{Binding Details.Body}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
-                            <ItemsControl ItemsSource="{Binding Files}">
+                            <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,12,0,0"
+                                    Visibility="{Binding HasDetailsBody, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <themes:MarkdownView Markdown="{Binding Details.Body}"
+                                                     IsExpanded="{Binding IsDetailsBodyExpanded}"
+                                                     CollapsedHeight="220"
+                                                     ToggleLabel="{Binding DetailsBodyToggleLabel}"
+                                                     ToggleCommand="{Binding ToggleDetailsBodyCommand}"
+                                                     LinkCommand="{Binding OpenLinkCommand}" />
+                            </Border>
+                            <StackPanel HorizontalAlignment="Center" Margin="0,12,0,0"
+                                        Visibility="{Binding IsLoadingDetails, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ProgressBar IsIndeterminate="True" Width="180" />
+                                <TextBlock Text="{Binding LoadingLabel}" Margin="0,8,0,0"
+                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Center" Margin="0,12,0,0"
+                                        Visibility="{Binding DetailsLoadFailed, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{Binding DetailErrorText}" TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                <Button Content="{Binding RetryLabel}" Command="{Binding RetryDetailsCommand}"
+                                        Style="{DynamicResource SmallButton}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding DetailFileGroups}" Margin="0,12,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,4">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                                <TextBlock Text="{Binding FileName}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <RadioButton Content="{Binding FileName}" GroupName="InstallFile"
-                                                             IsChecked="{Binding DataContext.SelectedFile, RelativeSource={RelativeSource AncestorType=ItemsControl}, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding}}" />
-                                            </StackPanel>
-                                        </Border>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <Button Style="{DynamicResource GhostButton}" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding ToggleCommand}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Path Width="11" Height="11" VerticalAlignment="Center"
+                                                          Stroke="{DynamicResource Brush.TextTertiary}" RenderTransformOrigin="0.5,0.5">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource Icon.Back}">
+                                                                <Setter Property="RenderTransform">
+                                                                    <Setter.Value>
+                                                                        <RotateTransform Angle="180" />
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                        <Setter Property="RenderTransform">
+                                                                            <Setter.Value>
+                                                                                <RotateTransform Angle="-90" />
+                                                                            </Setter.Value>
+                                                                        </Setter>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0"
+                                                               FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                </Grid>
+                                            </Button>
+                                            <ItemsControl ItemsSource="{Binding Items}"
+                                                          Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,4,0,0">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border Padding="7,3" CornerRadius="6" VerticalAlignment="Center"
+                                                                        Background="{DynamicResource Brush.AccentSoft}">
+                                                                    <TextBlock Text="{Binding TypeLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Entry.DisplayName}" FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                                    <TextBlock Text="{Binding Entry.FileName}" FontSize="11"
+                                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                                </StackPanel>
+                                                                <TextBlock Grid.Column="2" Text="{Binding PublishDateText}" FontSize="11"
+                                                                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                                <RadioButton Grid.Column="3" GroupName="InstallFile" Margin="12,0,0,0"
+                                                                             VerticalAlignment="Center"
+                                                                             IsChecked="{Binding DataContext.SelectedFile, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding Entry}}" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

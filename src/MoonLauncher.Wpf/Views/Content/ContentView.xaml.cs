@@ -13,7 +13,6 @@ namespace MoonLauncher.Wpf.Views.Content
             ResultsScrollViewer.ScrollChanged += OnResultsScrollChanged;
         }
 
-        // AGENTS 5.2 例外：滚动位置是纯视觉状态；接近底部时通知 VM 加载下一页
         private void OnResultsScrollChanged(object sender, ScrollChangedEventArgs args)
         {
             var viewModel = DataContext as ContentViewModel;

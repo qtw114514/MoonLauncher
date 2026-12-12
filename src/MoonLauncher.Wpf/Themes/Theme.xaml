@@ -1,94 +1,387 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:vmui="clr-namespace:MoonLauncher.ViewModels.Ui;assembly=MoonLauncher.ViewModels"
                     xmlns:ml="clr-namespace:MoonLauncher.Wpf.Markup">
     <ml:HexBrushExtension x:Key="Brush.Transparent" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.Canvas" Token="ColorBackground" />
     <ml:HexBrushExtension x:Key="Brush.Background" Token="ColorBackground" />
-    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowPrimary" Token="ColorBackgroundGlowPrimary" />
-    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowSecondary" Token="ColorBackgroundGlowSecondary" />
-    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundStart" Token="ColorTopBarBackgroundStart" />
-    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundEnd" Token="ColorTopBarBackgroundEnd" />
-    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundCompact" Token="ColorTopBarBackgroundCompact" />
+    <ml:HexBrushExtension x:Key="Brush.Sidebar" Token="ColorSidebar" />
     <ml:HexBrushExtension x:Key="Brush.Surface" Token="ColorSurface" />
-    <ml:HexBrushExtension x:Key="Brush.Card" Token="ColorCard" />
+    <ml:HexBrushExtension x:Key="Brush.SurfaceSubtle" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.Card" Token="ColorSurface" />
     <ml:HexBrushExtension x:Key="Brush.ControlHover" Token="ColorControlHover" />
-    <ml:HexBrushExtension x:Key="Brush.CardHover" Token="ColorCardHover" />
+    <ml:HexBrushExtension x:Key="Brush.ControlHoverTransparent" Token="ColorControlHoverTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.ControlPressed" Token="ColorControlPressed" />
+    <ml:HexBrushExtension x:Key="Brush.CardHover" Token="ColorControlHover" />
     <ml:HexBrushExtension x:Key="Brush.Elevated" Token="ColorElevated" />
     <ml:HexBrushExtension x:Key="Brush.Dialog" Token="ColorDialog" />
     <ml:HexBrushExtension x:Key="Brush.Scrim" Token="ColorScrim" />
+    <ml:HexBrushExtension x:Key="Brush.LogBackground" Token="ColorLogBackground" />
+    <ml:HexBrushExtension x:Key="Brush.LogText" Token="ColorLogText" />
     <ml:HexBrushExtension x:Key="Brush.Border" Token="ColorBorder" />
-    <ml:HexBrushExtension x:Key="Brush.ControlBorder" Token="ColorControlBorder" />
+    <ml:HexBrushExtension x:Key="Brush.BorderTransparent" Token="ColorBorderTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.ControlBorder" Token="ColorBorder" />
     <ml:HexBrushExtension x:Key="Brush.Line" Token="ColorLine" />
+    <ml:HexBrushExtension x:Key="Brush.LineSoft" Token="ColorLine" />
     <ml:HexBrushExtension x:Key="Brush.LineStrong" Token="ColorLineStrong" />
-    <ml:HexBrushExtension x:Key="Brush.ControlTrack" Token="ColorControlTrack" />
+    <ml:HexBrushExtension x:Key="Brush.ControlTrack" Token="ColorSwitchTrack" />
     <ml:HexBrushExtension x:Key="Brush.TextPrimary" Token="ColorTextPrimary" />
     <ml:HexBrushExtension x:Key="Brush.TextSecondary" Token="ColorTextSecondary" />
     <ml:HexBrushExtension x:Key="Brush.TextTertiary" Token="ColorTextTertiary" />
     <ml:HexBrushExtension x:Key="Brush.TextDisabled" Token="ColorTextDisabled" />
+    <ml:HexBrushExtension x:Key="Brush.TextDim" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.TextFaint" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.TextMuted" Token="ColorTextTertiary" />
     <ml:HexBrushExtension x:Key="Brush.Accent" Token="ColorAccent" />
     <ml:HexBrushExtension x:Key="Brush.AccentHover" Token="ColorAccentHover" />
     <ml:HexBrushExtension x:Key="Brush.AccentPressed" Token="ColorAccentPressed" />
     <ml:HexBrushExtension x:Key="Brush.AccentSoft" Token="ColorAccentSoft" />
     <ml:HexBrushExtension x:Key="Brush.AccentSoft2" Token="ColorAccentSoft2" />
-    <ml:HexBrushExtension x:Key="Brush.AccentForeground" Token="ColorAccentForeground" />
-    <ml:HexBrushExtension x:Key="Brush.Danger" Token="ColorDanger" />
-    <ml:HexBrushExtension x:Key="Brush.Success" Token="ColorSuccess" />
-    <ml:HexBrushExtension x:Key="Brush.Warning" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.AccentText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.AccentBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.AccentForeground" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.AccentButton" Token="ColorAccent" />
     <ml:HexBrushExtension x:Key="Brush.Selection" Token="ColorSelection" />
     <ml:HexBrushExtension x:Key="Brush.FocusHalo" Token="ColorFocusHalo" />
     <ml:HexBrushExtension x:Key="Brush.InputFocusHalo" Token="ColorInputFocusHalo" />
+    <ml:HexBrushExtension x:Key="Brush.Success" Token="ColorSuccess" />
+    <ml:HexBrushExtension x:Key="Brush.Warning" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.Danger" Token="ColorDanger" />
+    <ml:HexBrushExtension x:Key="Brush.DangerHover" Token="ColorDangerHover" />
+    <ml:HexBrushExtension x:Key="Brush.DangerTransparent" Token="ColorDangerTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.TypeBadgeReleaseBackground" Token="ColorTypeBadgeReleaseBackground" />
+    <ml:HexBrushExtension x:Key="Brush.TypeBadgeBetaBackground" Token="ColorTypeBadgeBetaBackground" />
+    <ml:HexBrushExtension x:Key="Brush.TypeBadgeAlphaBackground" Token="ColorTypeBadgeAlphaBackground" />
     <ml:HexBrushExtension x:Key="Brush.ScrollBar" Token="ColorScrollBar" />
     <ml:HexBrushExtension x:Key="Brush.ScrollBarHover" Token="ColorScrollBarHover" />
+    <ml:HexBrushExtension x:Key="Brush.AvatarBackground" Token="ColorAvatarBackground" />
+    <ml:HexBrushExtension x:Key="Brush.AccountAvatarOffline" Token="ColorAccountOffline" />
+    <ml:HexBrushExtension x:Key="Brush.AccountAvatarMicrosoft" Token="ColorAccountMicrosoft" />
+    <ml:HexBrushExtension x:Key="Brush.AccountAvatarYggdrasil" Token="ColorAccountYggdrasil" />
+    <ml:HexBrushExtension x:Key="Brush.SwitchTrack" Token="ColorSwitchTrack" />
+    <ml:HexBrushExtension x:Key="Brush.SwitchTrackChecked" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.SwitchBorderChecked" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.SwitchThumb" Token="ColorSwitchThumb" />
+    <ml:HexBrushExtension x:Key="Brush.SwitchThumbChecked" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.SliderTrack" Token="ColorSwitchTrack" />
+    <ml:HexBrushExtension x:Key="Brush.SliderFill" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.SliderThumb" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.NoteBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.NoteBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.NoteText" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.NoteStrong" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.NoteWarnBackground" Token="ColorNoteWarnBackground" />
+    <ml:HexBrushExtension x:Key="Brush.NoteWarnBorder" Token="ColorNoteWarnBorder" />
+    <ml:HexBrushExtension x:Key="Brush.NoteWarnText" Token="ColorNoteWarnText" />
+    <ml:HexBrushExtension x:Key="Brush.NoteWarnIcon" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.Moon" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundStart" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundEnd" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.TopBarBackgroundCompact" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.TopBarHighlight" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.TopBarLine" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundWash" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowPrimary" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowSecondary" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowTop" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowLeft" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BackgroundGlowRight" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BrandGlow" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BrandName" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.VersionBadgeText" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.VersionBadgeBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.VersionBadgeBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.VersionBadgeTextBright" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.TabBar" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.TabBarBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.TabPill" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.TabPillBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.TabTextActive" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.SearchBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.SearchHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.SearchFocus" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.SearchFocusBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.SearchPlaceholder" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.SearchKbdBackground" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.KeyboardBackground" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.WindowControlHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.WindowControlActive" Token="ColorControlPressed" />
+    <ml:HexBrushExtension x:Key="Brush.PlayButton" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.PlayButtonHover" Token="ColorAccentHover" />
+    <ml:HexBrushExtension x:Key="Brush.PlayShadow" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BtnPrimary" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.BtnPrimaryHover" Token="ColorAccentHover" />
+    <ml:HexBrushExtension x:Key="Brush.BtnPrimaryText" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.BtnPrimaryBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.BtnPrimaryBorderHover" Token="ColorAccentHover" />
+    <ml:HexBrushExtension x:Key="Brush.PrimaryBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.PrimaryPressedText" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.AccountCard" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.AccountSkinFrame" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.AccountName" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.AccountDot" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.AccountStatus" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.AccountMenuBorder" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.AccountMenuHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.AccountOptionBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.AccountOptionHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.AccountCurrentText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.AccountAvatarText" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.MenuText" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.MenuItemHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.VersionBox" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.VersionCardBackground" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.VersionCardBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.VersionRowHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.VersionActiveRow" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.VersionRowActiveBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.VerName" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.VerNameActive" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.VerSub" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.VerSubActive" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconFabric" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconForge" Token="AccentLava" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconNeoForge" Token="ColorSuccess" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconVanilla" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconOptiFine" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.VersionIconTextShadow" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.GhostBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.GhostBackgroundHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.GhostBorderHover" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.CardSurface" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.CardSurfaceHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.CardBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.CardBorderStrong" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.FieldBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.FieldBackgroundHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.FieldBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.FieldBorderFocus" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.FieldPlaceholder" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.WidgetBackground" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.WidgetBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.NewsTitleText" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.NewsRule" Token="ColorLine" />
+    <ml:HexBrushExtension x:Key="Brush.ListHeadBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.ListHeadHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.ListHeadFocus" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.ListHeadFocusBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.ListHeadPlaceholder" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.DlRail" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.DlRailTop" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.DlListbox" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.DlRowHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.DlTitle" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.DlRowName" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.DlSub" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.DlHint" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.DlSelectText" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadge" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgeBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgeBorderHover" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgeText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgeTextHover" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlGet" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlGetBackgroundHover" Token="ColorAccentSoft2" />
+    <ml:HexBrushExtension x:Key="Brush.DlGetBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlGetBorderHover" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlGetText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlGetTextHover" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlPillActive" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlPillActiveBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlPillActiveText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlPillHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.DlFilterBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlFilterBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlResIcon" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagText" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagSourceBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagSourceBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlTagSourceText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlEmptyIconBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlEmptyIconBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlTasksActive" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlTasksActiveBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlTasksActiveBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DlTasksActiveText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgePop" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgePopBackground" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgePopBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlBadgePopText" Token="ColorOnAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlLoaderBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlLoaderBackgroundHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.DlLoaderActive" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlLoaderActiveBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.DlTargetBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlFactBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.DlNoteBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.DlNoteBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MrLogBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MirrorTagBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.MirrorTagBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MirrorTagText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.SegActive" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.SegActiveText" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.RangeValue" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.SaveIdleDot" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.SaveDone" Token="ColorSuccess" />
+    <ml:HexBrushExtension x:Key="Brush.SaveDoneDot" Token="ColorSuccess" />
+    <ml:HexBrushExtension x:Key="Brush.DrawerBackground" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.DrawerBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DrawerScrim" Token="ColorScrim" />
+    <ml:HexBrushExtension x:Key="Brush.DialogScrim" Token="ColorScrim" />
+    <ml:HexBrushExtension x:Key="Brush.ScrimStrong" Token="ColorScrim" />
+    <ml:HexBrushExtension x:Key="Brush.TaskBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.TaskTrack" Token="ColorSwitchTrack" />
+    <ml:HexBrushExtension x:Key="Brush.TaskProgress" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.ToastBackground" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.ToastBorder" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.ToastWarn" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.NoBlurTopbar" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.NoBlurDialog" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.NoBlurDrawer" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.NoBlurToast" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.NoBlurBackground" Token="ColorBackground" />
+    <ml:HexBrushExtension x:Key="Brush.DockBackground" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.DockBackgroundHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.DockBorderHover" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.DockIconHover" Token="ColorTextPrimary" />
     <ml:HexBrushExtension x:Key="Brush.WindowShadow" Token="ColorWindowShadow" />
     <ml:HexBrushExtension x:Key="Brush.PopupShadow" Token="ColorPopupShadow" />
     <ml:HexBrushExtension x:Key="Brush.DrawerShadow" Token="ColorDrawerShadow" />
-    <ml:HexBrushExtension x:Key="Brush.DockShadow" Token="ColorDockShadow" />
-    <ml:HexBrushExtension x:Key="Brush.TopBarHighlight" Token="ColorTopBarHighlight" />
-    <ml:HexBrushExtension x:Key="Brush.AccentLineTransparent" Token="ColorAccentLineTransparent" />
-    <ml:HexBrushExtension x:Key="Brush.AccentLineSoft" Token="ColorAccentLineSoft" />
-    <ml:HexBrushExtension x:Key="Brush.AccentLineStrong" Token="ColorAccentLineStrong" />
-    <ml:HexBrushExtension x:Key="Brush.BrandGlow" Token="ColorBrandGlow" />
-    <ml:HexBrushExtension x:Key="Brush.VersionBadgeText" Token="ColorVersionBadgeText" />
-    <ml:HexBrushExtension x:Key="Brush.VersionBadgeBackground" Token="ColorVersionBadgeBackground" />
-    <ml:HexBrushExtension x:Key="Brush.TabPillBorder" Token="ColorTabPillBorder" />
-    <ml:HexBrushExtension x:Key="Brush.SearchBackground" Token="ColorSearchBackground" />
-    <ml:HexBrushExtension x:Key="Brush.KeyboardBackground" Token="ColorKeyboardBackground" />
-    <ml:HexBrushExtension x:Key="Brush.DangerHover" Token="ColorDangerHover" />
-    <ml:HexBrushExtension x:Key="Brush.PrimaryBorder" Token="ColorPrimaryBorder" />
-    <ml:HexBrushExtension x:Key="Brush.PrimaryPressedText" Token="ColorPrimaryPressedText" />
-    <ml:HexBrushExtension x:Key="Brush.VersionBox" Token="ColorVersionBox" />
-    <ml:HexBrushExtension x:Key="Brush.VersionRowHover" Token="ColorVersionRowHover" />
-    <ml:HexBrushExtension x:Key="Brush.VersionRowActiveBorder" Token="ColorVersionRowActiveBorder" />
-    <ml:HexBrushExtension x:Key="Brush.VersionBadgeBorder" Token="ColorVersionBadgeBorder" />
-    <ml:HexBrushExtension x:Key="Brush.VersionBadgeTextBright" Token="ColorVersionBadgeTextBright" />
-    <ml:HexBrushExtension x:Key="Brush.AvatarBackground" Token="ColorAvatarBackground" />
-    <ml:HexBrushExtension x:Key="Brush.AccountStatus" Token="ColorAccountStatus" />
-    <ml:HexBrushExtension x:Key="Brush.RoomPickHover" Token="ColorRoomPickHover" />
-    <ml:HexBrushExtension x:Key="Brush.RoomState" Token="ColorRoomState" />
-    <ml:HexBrushExtension x:Key="Brush.RoomText" Token="ColorRoomText" />
-    <ml:HexBrushExtension x:Key="Brush.ConnectionLog" Token="ColorConnectionLog" />
-    <ml:HexBrushExtension x:Key="Brush.NetworkBar" Token="ColorNetworkBar" />
-    <ml:HexBrushExtension x:Key="Brush.NetworkTabText" Token="ColorNetworkTabText" />
-    <ml:HexBrushExtension x:Key="Brush.PlaceholderBorder" Token="ColorPlaceholderBorder" />
-    <ml:HexBrushExtension x:Key="Brush.PlaceholderText" Token="ColorPlaceholderText" />
-    <ml:HexBrushExtension x:Key="Brush.PlaceholderTag" Token="ColorPlaceholderTag" />
-    <ml:HexBrushExtension x:Key="Brush.LogBackground" Token="ColorLogBackground" />
+    <ml:HexBrushExtension x:Key="Brush.DockShadow" Token="ColorPopupShadow" />
+    <ml:HexBrushExtension x:Key="Brush.AccentLineTransparent" Token="ColorTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.AccentLineSoft" Token="ColorLine" />
+    <ml:HexBrushExtension x:Key="Brush.AccentLineStrong" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.RoomPickHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.RoomState" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.RoomText" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.ConnectionLog" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.NetworkBar" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.NetworkTabText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.PlaceholderBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.PlaceholderText" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.PlaceholderTag" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpTitle" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.MpCard" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.MpCardBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MpCardHeadTitle" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.MpCoreCard" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.MpCoreSkinSolid" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpCoreSkin" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.MpCoreName" Token="ColorTextPrimary" />
+    <ml:HexBrushExtension x:Key="Brush.MpAvatar" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.MpPresenceOnline" Token="ColorSuccess" />
+    <ml:HexBrushExtension x:Key="Brush.MpPresenceIdle" Token="ColorWarning" />
+    <ml:HexBrushExtension x:Key="Brush.MpOfflineName" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpFriendSub" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpNote" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpPickerBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpPickerHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.MpPickerHoverBorder" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.MpPickerCaption" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpSecondaryBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpSecondaryHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.MpSecondaryBorderHover" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.MpJoinInputBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpJoinInputHover" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.MpJoinInputFocus" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.MpJoinInputFocusBorder" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.MpFieldPlaceholder" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogText" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogMuted" Token="ColorTextTertiary" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogButtonActiveBackground" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogButtonActiveBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MpLogButtonActiveText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.MpNetBarHoverBackground" Token="ColorDialog" />
+    <ml:HexBrushExtension x:Key="Brush.MpNetBarBorder" Token="ColorBorder" />
+    <ml:HexBrushExtension x:Key="Brush.MpNetBarHoverBorder" Token="ColorLineStrong" />
+    <ml:HexBrushExtension x:Key="Brush.MpNetBarLabel" Token="ColorTextSecondary" />
+    <ml:HexBrushExtension x:Key="Brush.MpNetBarHoverRow" Token="ColorControlHover" />
+    <ml:HexBrushExtension x:Key="Brush.MpEmptyCard" Token="ColorSurface" />
+    <ml:HexBrushExtension x:Key="Brush.MpEmptyIcon" Token="ColorAccentSoft" />
+    <ml:HexBrushExtension x:Key="Brush.MpEmptyTagBackground" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.MpPickerIcon" Token="ColorAccent" />
+    <ml:HexBrushExtension x:Key="Brush.MpCardRule" Token="ColorLine" />
 
-    <ml:ThemeGradientBrushExtension x:Key="Brush.AccentButton"
-                                    StartToken="ColorAccentHover"
-                                    MiddleToken="ColorAccent"
-                                    EndToken="ColorAccentPressed"
-                                    MiddleOffset="0.52" />
-    <ml:ThemeGradientBrushExtension x:Key="Brush.TabPill"
-                                    StartToken="ColorTabPillStart"
-                                    MiddleToken="ColorTabPillStart"
-                                    EndToken="ColorTabPillEnd" />
-    <ml:ThemeGradientBrushExtension x:Key="Brush.Moon"
-                                    StartToken="ColorMoonGradientStart"
-                                    MiddleToken="ColorMoonGradientMiddle"
-                                    EndToken="ColorMoonGradientEnd"
-                                    MiddleOffset="0.55"
-                                    StartPoint="0.1667,0.0833"
-                                    EndPoint="0.8333,0.9167" />
     <ml:ThemeFontFamilyExtension x:Key="FontFamily.Default" Token="FontFamily" />
     <ml:ThemeFontFamilyExtension x:Key="FontFamily.Mono" Token="FontFamilyMono" />
+    <x:StaticExtension x:Key="FontSize.Title" Member="vmui:ThemeTokens.FontSizeTitle" />
+    <x:StaticExtension x:Key="FontSize.SectionTitle" Member="vmui:ThemeTokens.FontSizeSectionTitle" />
+    <x:StaticExtension x:Key="FontSize.CardTitle" Member="vmui:ThemeTokens.FontSizeCardTitle" />
+    <x:StaticExtension x:Key="FontSize.Body" Member="vmui:ThemeTokens.FontSizeBody" />
+    <x:StaticExtension x:Key="FontSize.Control" Member="vmui:ThemeTokens.FontSizeControl" />
+    <x:StaticExtension x:Key="FontSize.Caption" Member="vmui:ThemeTokens.FontSizeCaption" />
+    <x:StaticExtension x:Key="FontSize.Small" Member="vmui:ThemeTokens.FontSizeSmall" />
+    <x:StaticExtension x:Key="FontSize.Micro" Member="vmui:ThemeTokens.FontSizeMicro" />
+    <x:StaticExtension x:Key="FontSize.Brand" Member="vmui:ThemeTokens.FontSizeBrand" />
+    <sys:Double x:Key="FontSize.Tab">13</sys:Double>
+    <sys:Double x:Key="FontSize.Search">12.5</sys:Double>
+    <x:StaticExtension x:Key="FontSize.AccountName" Member="vmui:ThemeTokens.FontSizeAccountName" />
+    <sys:Double x:Key="FontSize.AccountType">11.5</sys:Double>
+    <sys:Double x:Key="FontSize.ListHeadTitle">12</sys:Double>
+    <sys:Double x:Key="FontSize.VerName">13</sys:Double>
+    <sys:Double x:Key="FontSize.VerSub">11.5</sys:Double>
+
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Control" Token="CornerRadiusControl" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Card" Token="CornerRadiusCard" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Modal" Token="CornerRadiusModal" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Nested" Token="CornerRadiusNested" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Button" Token="CornerRadiusButton" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.IconButton" Token="CornerRadiusIconButton" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Dock" Token="CornerRadiusDock" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Pill" Token="CornerRadiusPill" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Tabs" Token="CornerRadiusTabs" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Tab" Token="CornerRadiusTab" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Search" Token="CornerRadiusSearch" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Badge" Token="CornerRadiusBadge" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.ListRow" Token="CornerRadiusListRow" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Progress" Token="CornerRadiusProgress" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Switch" Token="CornerRadiusSwitch" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Toast" Token="CornerRadiusToast" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.NetworkBar" Token="CornerRadiusNetworkBar" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.NetworkTab" Token="CornerRadiusNetworkTab" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Account" Token="CornerRadiusAccount" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.VersionBox" Token="CornerRadiusVersionBox" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Play" Token="CornerRadiusPlay" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.GhostButton" Token="CornerRadiusGhostButton" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.NewsCard" Token="CornerRadiusNewsCard" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.AccountSkin" Token="CornerRadiusAccountSkin" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.VersionIcon" Token="CornerRadiusVersionIcon" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Menu" Token="CornerRadiusMenu" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.FullPill" Token="CornerRadiusFullPill" />
+
+    <sys:Double x:Key="Size.WindowWidth">1360</sys:Double>
+    <sys:Double x:Key="Size.WindowHeight">800</sys:Double>
+    <sys:Double x:Key="Size.WindowMinWidth">960</sys:Double>
+    <sys:Double x:Key="Size.WindowMinHeight">640</sys:Double>
+    <x:StaticExtension x:Key="Size.TopBar" Member="vmui:ThemeTokens.SizeTopBar" />
+    <x:StaticExtension x:Key="Size.TopBarHeight" Member="vmui:ThemeTokens.SizeTopBar" />
+    <x:StaticExtension x:Key="Size.Icon" Member="vmui:ThemeTokens.SizeIcon" />
+    <x:StaticExtension x:Key="Size.Control" Member="vmui:ThemeTokens.SizeControl" />
+    <x:StaticExtension x:Key="Size.ControlSmall" Member="vmui:ThemeTokens.SizeControlSmall" />
+    <x:StaticExtension x:Key="Size.PrimaryButton" Member="vmui:ThemeTokens.SizePrimaryButton" />
+    <x:StaticExtension x:Key="Size.IconButton" Member="vmui:ThemeTokens.SizeIconButton" />
+    <x:StaticExtension x:Key="Size.TabWidth" Member="vmui:ThemeTokens.SizeTabWidth" />
+    <x:StaticExtension x:Key="Size.TabHeight" Member="vmui:ThemeTokens.SizeTabHeight" />
+    <x:StaticExtension x:Key="Size.SwitchWidth" Member="vmui:ThemeTokens.SizeSwitchWidth" />
+    <x:StaticExtension x:Key="Size.SwitchHeight" Member="vmui:ThemeTokens.SizeSwitchHeight" />
+    <x:StaticExtension x:Key="Size.SwitchThumb" Member="vmui:ThemeTokens.SizeSwitchThumb" />
+    <x:StaticExtension x:Key="Size.Dock" Member="vmui:ThemeTokens.SizeDock" />
+    <x:StaticExtension x:Key="Size.ListRow" Member="vmui:ThemeTokens.SizeListRow" />
+    <x:StaticExtension x:Key="Size.ScrollBar" Member="vmui:ThemeTokens.SizeScrollBar" />
+    <x:StaticExtension x:Key="Size.Progress" Member="vmui:ThemeTokens.SizeProgress" />
+    <x:StaticExtension x:Key="Size.ToastMaxWidth" Member="vmui:ThemeTokens.SizeToastMaxWidth" />
+    <x:StaticExtension x:Key="Size.TabPadding" Member="vmui:ThemeTokens.SizeTabPadding" />
+    <x:StaticExtension x:Key="Size.AccountMore" Member="vmui:ThemeTokens.SizeAccountMore" />
+    <x:StaticExtension x:Key="Size.VersionIcon" Member="vmui:ThemeTokens.SizeVersionIcon" />
+    <x:StaticExtension x:Key="Size.VersionGear" Member="vmui:ThemeTokens.SizeVersionGear" />
+    <x:StaticExtension x:Key="Size.ListHeadSearch" Member="vmui:ThemeTokens.SizeListHeadSearch" />
+    <x:StaticExtension x:Key="Size.AccountSkin" Member="vmui:ThemeTokens.SizeAccountSkin" />
+    <x:StaticExtension x:Key="Size.DockButton" Member="vmui:ThemeTokens.SizeDockButton" />
+    <x:StaticExtension x:Key="Size.WindowControl" Member="vmui:ThemeTokens.SizeWindowControl" />
 </ResourceDictionary>

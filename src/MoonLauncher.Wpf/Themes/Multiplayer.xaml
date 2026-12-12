@@ -1,0 +1,575 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:MoonLauncher.Wpf.Converters"
+                    xmlns:ml="clr-namespace:MoonLauncher.Wpf.Markup">
+    <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
+    <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
+    <conv:NetPillTransformConverter x:Key="NetPillTransformConverter" />
+
+    <Style x:Key="Mp.HomeRail" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style x:Key="Mp.Title" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpTitle}" />
+        <Setter Property="Padding" Value="0,0,2,0" />
+    </Style>
+    <Style x:Key="Mp.CoreCard" TargetType="Border">
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpCoreCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style x:Key="Mp.CoreSkin" TargetType="Border">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpCoreSkinSolid}" />
+        <Setter Property="Padding" Value="1" />
+    </Style>
+    <Style x:Key="Mp.CoreSkinInner" TargetType="Border">
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpCoreSkin}" />
+    </Style>
+    <Style x:Key="Mp.CoreSkinIcon" TargetType="Path" BasedOn="{StaticResource Icon.Cube}">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.CoreName" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpCoreName}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Mp.CoreAction" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    </Style>
+    <Style x:Key="Mp.CoreDownload" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Width" Value="27" />
+        <Setter Property="Height" Value="27" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="8" />
+    </Style>
+    <Style x:Key="Mp.CoreDownloadIcon" TargetType="Path" BasedOn="{StaticResource Icon.Download}">
+        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="15" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextDim}" />
+    </Style>
+
+    <Style x:Key="Mp.ListHeadTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.Search" TargetType="Border">
+        <Setter Property="Height" Value="27" />
+        <Setter Property="Padding" Value="9,0" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource Brush.ListHeadBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="IBeam" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ListHeadHover}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.SearchIcon" TargetType="Path" BasedOn="{StaticResource Icon.Search}">
+        <Setter Property="Width" Value="13" />
+        <Setter Property="Height" Value="13" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.InlineTextInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Mp.SearchInput" TargetType="TextBox" BasedOn="{StaticResource Mp.InlineTextInput}">
+        <Setter Property="Margin" Value="6,0,0,0" />
+    </Style>
+    <Style x:Key="Mp.Placeholder" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style x:Key="Mp.FriendList" TargetType="Border">
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource Brush.VersionCardBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style x:Key="Mp.FriendRow" TargetType="Border">
+        <Setter Property="Padding" Value="8,7" />
+        <Setter Property="Margin" Value="0,0,0,3" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.VersionRowHover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionRowActiveBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.Avatar" TargetType="Border">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpAvatar}" />
+    </Style>
+    <Style x:Key="Mp.AvatarLetter" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.Presence" TargetType="Border">
+        <Setter Property="Width" Value="9" />
+        <Setter Property="Height" Value="9" />
+        <Setter Property="CornerRadius" Value="4.5" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpPresenceOnline}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.VersionCardBackground}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,-2,-2" />
+    </Style>
+    <Style x:Key="Mp.FriendName" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.RoomText}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Brush.MpOfflineName}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.FriendSub" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpFriendSub}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Mp.FriendGear" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Opacity" Value="0.55" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="7" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.GearIcon" TargetType="Path" BasedOn="{StaticResource Icon.Gear}">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+    </Style>
+    <Style x:Key="Mp.FriendsEmpty" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextFaint}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Padding" Value="8,22,8,24" />
+    </Style>
+    <Style x:Key="Mp.Ghost" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="11" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpSecondaryBorderHover}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.GhostIcon" TargetType="Path" BasedOn="{StaticResource Icon.Gear}">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="Opacity" Value="0.75" />
+    </Style>
+
+    <Style x:Key="Mp.Card" TargetType="Border">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style x:Key="Mp.CardHead" TargetType="Border">
+        <Setter Property="Padding" Value="20,14" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style x:Key="Mp.CardHeadTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpCardHeadTitle}" />
+    </Style>
+    <Style x:Key="Mp.CardBody" TargetType="Border">
+        <Setter Property="Padding" Value="22,2,22,20" />
+    </Style>
+    <Style x:Key="Mp.RoomDot" TargetType="Border">
+        <Setter Property="Width" Value="5" />
+        <Setter Property="Height" Value="5" />
+        <Setter Property="CornerRadius" Value="2.5" />
+        <Setter Property="Background" Value="{DynamicResource Brush.RoomState}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.RoomState" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.RoomNote" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="LineHeight" Value="21.85" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpNote}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="MaxWidth" Value="620" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="Mp.RoomPick" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="9,0,11,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpPickerBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="11" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpPickerHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpPickerHoverBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.PickerIcon" TargetType="Border">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpPickerIcon}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.PickerIconText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.VersionBadgeTextBright}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.PickerCaption" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpPickerCaption}" />
+    </Style>
+    <Style x:Key="Mp.PickerValue" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.RoomText}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Mp.PickerCaret" TargetType="Path" BasedOn="{StaticResource Icon.CaretDown}">
+        <Setter Property="Width" Value="11" />
+        <Setter Property="Height" Value="11" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+        <Setter Property="Margin" Value="12,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.Secondary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="10" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpSecondaryHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpSecondaryBorderHover}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.Primary" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.PlayButton}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="10" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.PlayButtonHover}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Mp.JoinLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.JoinField" TargetType="Border">
+        <Setter Property="Width" Value="320" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="13,0" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="IBeam" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputHover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpJoinInputFocus}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpJoinInputFocusBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.JoinInput" TargetType="TextBox" BasedOn="{StaticResource Mp.InlineTextInput}">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    </Style>
+    <Style x:Key="Mp.JoinHint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.LogPanel" TargetType="Border">
+        <Setter Property="Height" Value="118" />
+        <Setter Property="Padding" Value="10,12" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpLogBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style x:Key="Mp.LogLine" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="LineHeight" Value="19.95" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogText}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Mp.LogMuted" TargetType="TextBlock" BasedOn="{StaticResource Mp.LogLine}">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogMuted}" />
+    </Style>
+    <Style x:Key="Mp.LogButton" TargetType="Button" BasedOn="{StaticResource Mp.Secondary}">
+        <Setter Property="Padding" Value="13,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpLogButtonActiveBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogButtonActiveBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.MpLogButtonActiveText}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.LogIcon" TargetType="Path" BasedOn="{StaticResource Icon.Terminal}">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="Opacity" Value="0.75" />
+    </Style>
+
+    <Style x:Key="Mp.EmptyCard" TargetType="Border">
+        <Setter Property="MaxWidth" Value="386" />
+        <Setter Property="Padding" Value="32,32,32,28" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,64,24" />
+    </Style>
+    <Style x:Key="Mp.EmptyIcon" TargetType="Border">
+        <Setter Property="Width" Value="52" />
+        <Setter Property="Height" Value="52" />
+        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="Margin" Value="0,0,0,16" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyIcon}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.PlaceholderBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.EmptyGlobeIconPath" TargetType="Path" BasedOn="{StaticResource Icon.Globe}">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.EmptyServerIconPath" TargetType="Path" BasedOn="{StaticResource Icon.Server}">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.EmptyTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpTitle}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,0,13" />
+    </Style>
+    <Style x:Key="Mp.EmptyDesc" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="22.2" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Mp.EmptyTag" TargetType="Border">
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Background" Value="{DynamicResource Brush.MpEmptyTagBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpCardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,16,0,0" />
+    </Style>
+    <Style x:Key="Mp.EmptyTagText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.PlaceholderTag}" />
+    </Style>
+
+    <Style x:Key="Mp.Netbar" TargetType="Border">
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="CornerRadius" Value="21" />
+        <Setter Property="Background" Value="{DynamicResource Brush.NetworkBar}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarHoverBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.NetbarPill" TargetType="Border">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Background" Value="{DynamicResource Brush.TabPill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.TabPillBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style x:Key="Mp.NetbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="16" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverRow}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Brush.NetworkTabText}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.NetbarLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Width" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MpNetBarLabel}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, ElementName=NetworkBar}" Value="True">
+                <Setter Property="Width" Value="78" />
+                <Setter Property="Margin" Value="6,0" />
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Mp.NetbarIconBox" TargetType="Border">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+    <Style x:Key="Mp.NetbarCubeIcon" TargetType="Path" BasedOn="{StaticResource Icon.Cube}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.NetbarGlobeIcon" TargetType="Path" BasedOn="{StaticResource Icon.Globe}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Mp.NetbarServerIcon" TargetType="Path" BasedOn="{StaticResource Icon.Server}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</ResourceDictionary>

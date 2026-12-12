@@ -1,0 +1,276 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:MoonLauncher.Wpf.Converters"
+                    xmlns:ml="clr-namespace:MoonLauncher.Wpf.Markup">
+    <conv:ZeroToVisibilityConverter x:Key="ZeroToVisibilityConverter" />
+    <conv:StringEmptyToVisibilityConverter x:Key="StringEmptyToVisibilityConverter" />
+    <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibilityConverter" />
+    <conv:SourceStatusConverter x:Key="SourceStatusConverter" />
+
+    <ml:HexBrushExtension x:Key="Brush.Canvas" Token="ColorBackground" />
+    <ml:HexBrushExtension x:Key="Brush.Sidebar" Token="ColorSidebar" />
+    <ml:HexBrushExtension x:Key="Brush.SurfaceSubtle" Token="ColorSurfaceSubtle" />
+    <ml:HexBrushExtension x:Key="Brush.ControlHoverTransparent" Token="ColorControlHoverTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.BorderTransparent" Token="ColorBorderTransparent" />
+    <ml:HexBrushExtension x:Key="Brush.ControlPressed" Token="ColorControlPressed" />
+    <ml:HexBrushExtension x:Key="Brush.AccentText" Token="ColorAccentText" />
+    <ml:HexBrushExtension x:Key="Brush.AccentBorder" Token="ColorAccentBorder" />
+    <ml:HexBrushExtension x:Key="Brush.DangerTransparent" Token="ColorDangerTransparent" />
+
+    <Style x:Key="Icon.Tasks" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z" />
+        <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
+    </Style>
+    <Style x:Key="Icon.Sun" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M4.9 4.9 L6.3 6.3 M17.7 17.7 L19.1 19.1 M19.1 4.9 L17.7 6.3 M6.3 17.7 L4.9 19.1" />
+    </Style>
+    <Style x:Key="Icon.MoonOutline" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M20.6 14.4 A8.4 8.4 0 0 1 9.6 3.4 A8.4 8.4 0 1 0 20.6 14.4 Z" />
+    </Style>
+    <Style x:Key="Icon.Pause" TargetType="Path" BasedOn="{StaticResource Icon}">
+        <Setter Property="Data" Value="M9 5 V19 M15 5 V19" />
+    </Style>
+    <Style x:Key="Icon.Retry" TargetType="Path" BasedOn="{StaticResource Icon.Refresh}" />
+
+    <Style x:Key="Shell.TopBar" TargetType="Border">
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style x:Key="Shell.BrandName" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Shell.BrandVersion" TargetType="Border">
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="Margin" Value="8,0,0,0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Shell.BrandVersionText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    </Style>
+
+    <Style x:Key="Shell.NavTab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="6" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Shell.CommandTrigger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="10,0,7,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="6" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shell.TopBarIcon" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="6" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shell.TasksButton" TargetType="Button" BasedOn="{StaticResource Shell.TopBarIcon}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsTaskDrawerOpen}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shell.WindowButton" TargetType="Button" BasedOn="{StaticResource Shell.TopBarIcon}">
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style x:Key="Shell.WindowCloseButton" TargetType="Button" BasedOn="{StaticResource Shell.WindowButton}">
+        <Setter Property="Margin" Value="0" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shell.KeyCap" TargetType="Border">
+        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Shell.KeyCapText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    </Style>
+    <Style x:Key="Shell.TaskBadge" TargetType="Border">
+        <Setter Property="MinWidth" Value="15" />
+        <Setter Property="Height" Value="15" />
+        <Setter Property="Padding" Value="3,0" />
+        <Setter Property="Margin" Value="0,-4,-5,0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style x:Key="Shell.TaskBadgeText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="Shell.CommandPaletteBase" TargetType="Border">
+        <Setter Property="Width" Value="540" />
+        <Setter Property="MaxHeight" Value="440" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Margin" Value="0,80,0,0" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="RenderTransform">
+            <Setter.Value><TranslateTransform Y="-6" /></Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                <Setter Property="RenderTransform"><Setter.Value><TranslateTransform Y="0" /></Setter.Value></Setter>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shell.CommandInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Shell.CommandList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="MaxHeight" Value="364" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style x:Key="Shell.CommandListItem" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="row" Background="{TemplateBinding Background}" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="Stretch" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource Brush.ControlHover}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource Brush.AccentSoft}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Shell.CommandItem" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="ml:CornerRadiusAttachment.Value" Value="6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Shell.CommandItemName" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Shell.CommandItemHint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Margin" Value="0,2,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Shell.CommandCategory" TargetType="Border">
+        <Setter Property="Padding" Value="7,2" />
+        <Setter Property="Margin" Value="10,0,0,0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</ResourceDictionary>

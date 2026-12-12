@@ -11,12 +11,14 @@ using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Multiplayer;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Maintenance;
 using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Accounts;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
@@ -31,10 +33,17 @@ namespace MoonLauncher.Wpf
     {
         public App()
         {
+            var bootSettings = new Settings();
+            ThemeTokens.SetTheme(bootSettings.GetString("ui.theme", ThemeTokens.ThemeLightValue));
+            string savedAccent = bootSettings.GetString("ui.accent", string.Empty);
+            if (!string.IsNullOrEmpty(savedAccent))
+            {
+                ThemeTokens.TrySetAccent(savedAccent);
+            }
+
             InitializeComponent();
         }
 
-        // 组合根：手工组装单例，容器禁止；页面代码后置因此保持只有 InitializeComponent()
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
@@ -61,12 +70,8 @@ namespace MoonLauncher.Wpf
             var launchService = new LaunchService(AppPaths.GameDir, settings);
             launchService.AuthlibInjector = new AuthlibInjector(http, fileDownloader, AppPaths.GameDir, settings);
             var crashAnalyzer = new CrashAnalyzer();
-
-            // 镜像表经 settings 注入各服务（MirrorSet 读 mirrors.* 键）；下载器与安装器共用
             var gameInstaller = new GameInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
             var loaderInstaller = new LoaderInstaller(http, downloader, fileDownloader, AppPaths.GameDir, settings);
-
-            // 版本页 / 账户页的组合根适配；VM 只依赖 ViewModels 里的接口
             var versionList = new VersionList(http, settings, downloader, Path.Combine(AppPaths.ConfigDir, "cache", "version_manifest_v2.json"));
             IAvatarService avatarService = new AvatarService(http, Path.Combine(AppPaths.ConfigDir, "avatars"));
 
@@ -89,6 +94,7 @@ namespace MoonLauncher.Wpf
                 CoreUpdateFacade.CurrentVersionText,
                 CoreUpdateFacade.DetectIdentity("wpf"),
                 requestShutdown);
+            var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
 
             var mainViewModel = new MainViewModel(dispatcher, navigation);
             var accounts = new AccountsViewModel(
@@ -102,6 +108,7 @@ namespace MoonLauncher.Wpf
                 clipboard,
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
+            accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
             var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
             var home = new HomeViewModel(
@@ -123,8 +130,8 @@ namespace MoonLauncher.Wpf
                 taskService,
                 widgetManager);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            home.OpenAccountManagerRequested = () => navigation.NavigateTo(PageKeys.Accounts);
-            home.OpenNewAccountRequested = () => navigation.NavigateTo(PageKeys.Accounts);
+            home.OpenAccountManagerRequested = () => accounts.OpenManager();
+            home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
             installService.IsVersionRunning = home.IsVersionRunning;
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
@@ -167,14 +174,13 @@ namespace MoonLauncher.Wpf
             mainViewModel.RegisterPage(PageKeys.Download, () => versions);
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
             mainViewModel.RegisterPage(PageKeys.Content, () => content);
-            mainViewModel.RegisterPage(PageKeys.Accounts, () => accounts);
             var settingsViewModel = new SettingsViewModel(
                 dispatcher,
                 settings,
                 shell,
                 filePicker,
                 updateFacade,
-                null,
+                javaFacade,
                 navigation,
                 accountService,
                 avatarService,
@@ -199,10 +205,41 @@ namespace MoonLauncher.Wpf
             });
             var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
             mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
+            var multiplayerBackends = new MultiplayerBackendSelector(
+                account => null,
+                account => null);
+            var multiplayer = new MultiplayerViewModel(
+                dispatcher,
+                accountService,
+                multiplayerBackends,
+                clipboard,
+                dialogs,
+                notifications,
+                shell);
+            multiplayer.SelectSection(MultiplayerSection.Taoware);
+            mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
+            navigation.CurrentPageChanged += () =>
+            {
+                if (navigation.CurrentPageKey == PageKeys.Home)
+                {
+                    home.RefreshInstalledVersions();
+                }
+            };
             navigation.NavigateTo(PageKeys.Home);
 
             var window = new MainWindow();
             window.DataContext = mainViewModel;
+            home.AfterLaunchRequested = action => window.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (string.Equals(action, "close", StringComparison.Ordinal))
+                {
+                    window.Close();
+                }
+                else if (!string.Equals(action, "none", StringComparison.Ordinal))
+                {
+                    window.WindowState = WindowState.Minimized;
+                }
+            }));
             EventHandler contentRendered = null;
             contentRendered = (sender, args) =>
             {

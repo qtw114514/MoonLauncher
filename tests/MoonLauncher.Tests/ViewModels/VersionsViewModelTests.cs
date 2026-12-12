@@ -1341,6 +1341,7 @@ namespace MoonLauncher.Tests.ViewModels
             private readonly System.Collections.Concurrent.BlockingCollection<Action> _queue =
                 new System.Collections.Concurrent.BlockingCollection<Action>();
             private readonly Thread _thread;
+            private bool _disposed;
 
             public StrictUiDispatcher()
             {
@@ -1363,11 +1364,19 @@ namespace MoonLauncher.Tests.ViewModels
 
             public void Post(Action action)
             {
-                _queue.Add(action);
+                if (!_disposed)
+                {
+                    _queue.Add(action);
+                }
             }
 
             public void Send(Action action)
             {
+                if (_disposed)
+                {
+                    return;
+                }
+
                 if (IsUiThread)
                 {
                     action();
@@ -1402,6 +1411,7 @@ namespace MoonLauncher.Tests.ViewModels
 
             public void Dispose()
             {
+                _disposed = true;
                 _queue.CompleteAdding();
                 _thread.Join(2000);
                 _queue.Dispose();

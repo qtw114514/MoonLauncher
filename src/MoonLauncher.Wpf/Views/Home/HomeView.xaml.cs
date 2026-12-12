@@ -8,5 +8,11 @@ namespace MoonLauncher.Wpf.Views.Home
         {
             InitializeComponent();
         }
+
+        private void OnGameLogTextChanged(object sender, TextChangedEventArgs args)
+        {
+            GameLogBox.CaretIndex = GameLogBox.Text.Length;
+            GameLogBox.ScrollToEnd();
+        }
     }
 }

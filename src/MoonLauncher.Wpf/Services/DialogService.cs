@@ -1,65 +1,263 @@
+using System;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Wpf.Services
 {
     public sealed class DialogService : IDialogService
     {
-        public Task ShowMessageAsync(string title, string message)
+        public async Task ShowMessageAsync(string title, string message)
         {
-            MessageBox.Show(message ?? string.Empty, title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Information);
-            return Task.CompletedTask;
+            await ShowAsync(title, message, false);
         }
 
         public Task<bool> ShowConfirmAsync(string title, string message)
         {
-            MessageBoxResult result = MessageBox.Show(
-                message ?? string.Empty,
-                title ?? string.Empty,
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            return Task.FromResult(result == MessageBoxResult.Yes);
+            return ShowAsync(title, message, true);
         }
 
         public Task<bool> ShowRetryAsync(string title, string message, string retryText)
         {
-            // WPF 的 MessageBox 按钮文案固定，Yes 视为重试；content 页未在 WPF 组装，此路径不可达
-            MessageBoxResult result = MessageBox.Show(
-                message ?? string.Empty,
-                title ?? string.Empty,
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            return Task.FromResult(result == MessageBoxResult.Yes);
+            return ShowAsync(title, message, false, retryText);
         }
 
-        // 崩溃报告拼成纯文本；原因与建议各成一段
-        public Task ShowCrashAsync(CrashReport report)
+        public async Task ShowCrashAsync(CrashReport report)
         {
+            Window owner = Owner;
+            if (owner != null)
+            {
+                await owner.Dispatcher.InvokeAsync(new Action(() =>
+                {
+                    if (owner.WindowState == WindowState.Minimized)
+                    {
+                        owner.WindowState = WindowState.Normal;
+                    }
+
+                    owner.Activate();
+                }));
+            }
+
             var text = new StringBuilder();
-            for (int i = 0; i < report.Causes.Count; i++)
+            if (report != null)
             {
-                CrashCause cause = report.Causes[i];
-                text.AppendLine("• " + cause.Message);
-                if (!string.IsNullOrEmpty(cause.Details))
+                for (int i = 0; i < report.Causes.Count; i++)
                 {
-                    text.AppendLine("  " + cause.Details);
+                    CrashCause cause = report.Causes[i];
+                    text.AppendLine("• " + cause.Message);
+                    if (!string.IsNullOrEmpty(cause.Details))
+                    {
+                        text.AppendLine("  " + cause.Details);
+                    }
+                }
+
+                if (report.Suggestions.Count > 0)
+                {
+                    text.AppendLine();
+                    for (int i = 0; i < report.Suggestions.Count; i++)
+                    {
+                        text.AppendLine("• " + report.Suggestions[i]);
+                    }
                 }
             }
 
-            if (report.Suggestions.Count > 0)
+            await ShowAsync(report == null ? L.Crash.Title : report.Title, text.ToString(), false);
+        }
+
+        private static Window Owner
+        {
+            get { return Application.Current == null ? null : Application.Current.MainWindow; }
+        }
+
+        private static async Task<bool> ShowAsync(string title, string message, bool confirm, string retryText = null)
+        {
+            Window owner = Owner;
+            if (owner == null)
             {
-                text.AppendLine();
-                for (int i = 0; i < report.Suggestions.Count; i++)
-                {
-                    text.AppendLine("• " + report.Suggestions[i]);
-                }
+                return false;
             }
 
-            MessageBox.Show(text.ToString(), report.Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Error);
-            return Task.CompletedTask;
+            if (!owner.Dispatcher.CheckAccess())
+            {
+                return await owner.Dispatcher.InvokeAsync(() => ShowAsync(title, message, confirm, retryText)).Task.Unwrap();
+            }
+
+            var host = owner.FindName("SystemDialogHost") as Grid;
+            if (host == null)
+            {
+                return false;
+            }
+
+            var viewModel = owner.DataContext as MainViewModel;
+            bool reducedMotion = viewModel != null && viewModel.Settings != null && viewModel.Settings.IsMotionReduced;
+            var result = new TaskCompletionSource<bool>();
+            var layer = new Grid { Background = Resource<Brush>(owner, "Brush.DialogScrim") };
+            var dialog = new Border
+            {
+                Style = Resource<Style>(owner, "Overlay.DialogBase"),
+                Width = 520,
+                MaxHeight = Math.Max(320, owner.ActualHeight - 120),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            KeyboardNavigation.SetTabNavigation(dialog, KeyboardNavigationMode.Cycle);
+            var translate = new TranslateTransform { Y = reducedMotion ? 0 : 6 };
+            dialog.RenderTransform = translate;
+
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var head = new Grid { Style = Resource<Style>(owner, "Overlay.DialogHeader") };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titleText = new TextBlock
+            {
+                Style = Resource<Style>(owner, "Overlay.DialogTitle"),
+                Text = title ?? string.Empty,
+            };
+            var close = new Button { Style = Resource<Style>(owner, "Overlay.CloseButton") };
+            close.Content = Icon(owner, "Icon.Close");
+            close.Click += (sender, args) => CloseDialog(host, layer, result, false);
+            Grid.SetColumn(close, 1);
+            head.Children.Add(titleText);
+            head.Children.Add(close);
+
+            var body = new TextBox
+            {
+                Style = Resource<Style>(owner, "Overlay.SelectableText"),
+                Text = message ?? string.Empty,
+                MaxHeight = 380,
+            };
+            var bodyScroll = new ScrollViewer
+            {
+                Content = body,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(20, 14, 20, 18),
+            };
+            Grid.SetRow(bodyScroll, 1);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(20, 0, 20, 18),
+            };
+            Grid.SetRow(buttons, 2);
+
+            if (confirm)
+            {
+                Button cancel = FooterButton(owner, L.Ui.CommonCancel, false);
+                cancel.Margin = new Thickness(0);
+                cancel.Click += (sender, args) => CloseDialog(host, layer, result, false);
+                buttons.Children.Add(cancel);
+            }
+            else if (retryText != null)
+            {
+                Button closeButton = FooterButton(owner, L.Ui.CommonClose, false);
+                closeButton.Margin = new Thickness(0);
+                closeButton.Click += (sender, args) => CloseDialog(host, layer, result, false);
+                buttons.Children.Add(closeButton);
+            }
+
+            string acceptText = retryText ?? (confirm ? L.Ui.CommonOk : L.Ui.CommonClose);
+            Button ok = FooterButton(owner, acceptText, true);
+            if (!confirm && retryText == null)
+            {
+                ok.Margin = new Thickness(0);
+            }
+
+            ok.Click += (sender, args) => CloseDialog(host, layer, result, true);
+            buttons.Children.Add(ok);
+
+            root.Children.Add(head);
+            root.Children.Add(bodyScroll);
+            root.Children.Add(buttons);
+            dialog.Child = root;
+            dialog.KeyDown += (sender, args) =>
+            {
+                if (args.Key == Key.Escape)
+                {
+                    args.Handled = true;
+                    CloseDialog(host, layer, result, false);
+                }
+            };
+
+            EventHandler ownerClosed = (sender, args) => CloseDialog(host, layer, result, false);
+            owner.Closed += ownerClosed;
+            layer.Children.Add(dialog);
+            host.Children.Add(layer);
+            host.IsHitTestVisible = true;
+
+            var ignored = owner.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!reducedMotion)
+                {
+                    PlayOpenAnimation(layer, dialog, translate);
+                }
+
+                ok.Focus();
+            }), DispatcherPriority.Loaded);
+
+            bool value = await result.Task;
+            owner.Closed -= ownerClosed;
+            return value;
+        }
+
+        private static void PlayOpenAnimation(Grid layer, Border dialog, TranslateTransform translate)
+        {
+            var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+            layer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.14)));
+            dialog.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.15)));
+            translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, TimeSpan.FromSeconds(0.15)) { EasingFunction = easing });
+        }
+
+        private static void CloseDialog(Grid host, Grid layer, TaskCompletionSource<bool> result, bool value)
+        {
+            result.TrySetResult(value);
+            if (layer != null && host.Children.Contains(layer))
+            {
+                host.Children.Remove(layer);
+            }
+
+            host.IsHitTestVisible = host.Children.Count > 0;
+        }
+
+        private static Button FooterButton(Window owner, string text, bool primary)
+        {
+            return new Button
+            {
+                Style = Resource<Style>(owner, primary ? "Overlay.PrimaryButton" : "Overlay.Button"),
+                Content = text,
+            };
+        }
+
+        private static Path Icon(Window owner, string key)
+        {
+            return new Path
+            {
+                Style = Resource<Style>(owner, key),
+                Width = 13,
+                Height = 13,
+                Stroke = Resource<Brush>(owner, "Brush.TextTertiary"),
+            };
+        }
+
+        private static T Resource<T>(Window owner, string key) where T : class
+        {
+            return owner.TryFindResource(key) as T;
         }
     }
 }
