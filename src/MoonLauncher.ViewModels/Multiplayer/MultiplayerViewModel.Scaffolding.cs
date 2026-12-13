@@ -273,6 +273,16 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
             catch (Exception ex)
             {
+                SetError(ex.Message);
+                bool pickFile = await _dialogs.ShowRetryAsync(
+                    L.MultiplayerUi.CoreDownloadFailedTitle,
+                    string.Format(L.MultiplayerUi.CoreDownloadFailedMessage, ex.Message),
+                    L.MultiplayerUi.CoreSelectFile);
+                if (!pickFile)
+                {
+                    return;
+                }
+
                 string picked = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter);
                 if (!string.IsNullOrWhiteSpace(picked))
                 {

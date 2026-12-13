@@ -73,6 +73,9 @@ namespace MoonLauncher.Core.Localization
             public static string CoreInstalledTitle { get { return Localizer.Get(_culture, "multiplayer.ui.coreInstalledTitle"); } }
             public static string CoreInstalledAction { get { return Localizer.Get(_culture, "multiplayer.ui.coreInstalledAction"); } }
             public static string CoreDownloading { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloading"); } }
+            public static string CoreDownloadFailedTitle { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloadFailedTitle"); } }
+            public static string CoreDownloadFailedMessage { get { return Localizer.Get(_culture, "multiplayer.ui.coreDownloadFailedMessage"); } }
+            public static string CoreSelectFile { get { return Localizer.Get(_culture, "multiplayer.ui.coreSelectFile"); } }
             public static string P2pWaiting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pWaiting"); } }
             public static string P2pScanning { get { return Localizer.Get(_culture, "multiplayer.ui.p2pScanning"); } }
             public static string P2pStarting { get { return Localizer.Get(_culture, "multiplayer.ui.p2pStarting"); } }

@@ -54,6 +54,49 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task InstallCoreDownloadFailureOffersFilePicker()
+        {
+            var p2p = new FakeP2pService { IsInstalled = false, InstallException = new InvalidOperationException("network down") };
+            var picker = new FakeFilePicker { SelectedPath = "/tmp/easytier-core" };
+            var dialogs = new FakeDialogs { RetryResult = true };
+            string selectedPath = null;
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), picker, path =>
+            {
+                selectedPath = path;
+                p2p.IsInstalled = true;
+            }, dialogs: dialogs))
+            {
+                await vm.InstallCoreAsync();
+
+                Assert.Equal(1, dialogs.RetryCount);
+                Assert.Contains("network down", dialogs.LastMessage);
+                Assert.Equal(L.MultiplayerUi.CoreSelectFile, dialogs.LastRetryText);
+                Assert.Equal(1, picker.PickCount);
+                Assert.Equal("/tmp/easytier-core", selectedPath);
+                Assert.True(vm.IsCoreInstalled);
+            }
+        }
+
+        [Fact]
+        public async Task InstallCoreDownloadFailureCanCloseWithoutFilePicker()
+        {
+            var p2p = new FakeP2pService { IsInstalled = false, InstallException = new InvalidOperationException("network down") };
+            var picker = new FakeFilePicker { SelectedPath = "/tmp/easytier-core" };
+            var dialogs = new FakeDialogs { RetryResult = false };
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), picker, path => { }, dialogs: dialogs))
+            {
+                await vm.InstallCoreAsync();
+
+                Assert.Equal(1, dialogs.RetryCount);
+                Assert.Equal(0, picker.PickCount);
+                Assert.False(vm.IsCoreInstalled);
+                Assert.True(vm.HasError);
+                Assert.Contains("network down", vm.StatusText);
+                Assert.False(vm.IsBusy);
+            }
+        }
+
+        [Fact]
         public async Task HostStatePopulatesRoomCodeProfilesManifestsAndCopiesRoomCode()
         {
             var p2p = new FakeP2pService { IsInstalled = true };
@@ -147,7 +190,8 @@ namespace MoonLauncher.Tests.ViewModels
             IFilePickerService picker,
             Action<string> corePathSelected,
             FakeClipboard clipboard = null,
-            FakeNotifications notifications = null)
+            FakeNotifications notifications = null,
+            FakeDialogs dialogs = null)
         {
             var version = new InstalledVersion { Id = "1.21.1-fabric", Loader = VersionLoader.Fabric };
             return new MultiplayerViewModel(
@@ -155,7 +199,7 @@ namespace MoonLauncher.Tests.ViewModels
                 _accounts,
                 new MultiplayerBackendSelector(account => null, account => null),
                 clipboard ?? new FakeClipboard(),
-                new FakeDialogs(),
+                dialogs ?? new FakeDialogs(),
                 notifications ?? new FakeNotifications(),
                 new FakeShell(),
                 picker,
@@ -210,11 +254,25 @@ namespace MoonLauncher.Tests.ViewModels
 
         private sealed class FakeDialogs : IDialogService
         {
+            public bool RetryResult { get; set; }
+
+            public int RetryCount { get; private set; }
+
+            public string LastMessage { get; private set; }
+
+            public string LastRetryText { get; private set; }
+
             public Task ShowMessageAsync(string title, string message) { return Task.CompletedTask; }
 
             public Task<bool> ShowConfirmAsync(string title, string message) { return Task.FromResult(true); }
 
-            public Task<bool> ShowRetryAsync(string title, string message, string retryLabel) { return Task.FromResult(false); }
+            public Task<bool> ShowRetryAsync(string title, string message, string retryLabel)
+            {
+                RetryCount++;
+                LastMessage = message;
+                LastRetryText = retryLabel;
+                return Task.FromResult(RetryResult);
+            }
 
             public Task ShowCrashAsync(CrashReport report) { return Task.CompletedTask; }
         }
@@ -241,7 +299,13 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public string SelectedPath { get; set; }
 
-            public Task<string> PickFileAsync(string filter) { return Task.FromResult(SelectedPath); }
+            public int PickCount { get; private set; }
+
+            public Task<string> PickFileAsync(string filter)
+            {
+                PickCount++;
+                return Task.FromResult(SelectedPath);
+            }
 
             public Task<string> PickFolderAsync() { return Task.FromResult(SelectedPath); }
 
