@@ -40,6 +40,8 @@ namespace MoonLauncher.Core.Localization
             public static string Install { get { return Localizer.Get(_culture, "content.ui.install"); } }
             public static string Loading { get { return Localizer.Get(_culture, "content.ui.loading"); } }
             public static string Retry { get { return Localizer.Get(_culture, "content.ui.retry"); } }
+
+            public static string AutoRetrying { get { return Localizer.Get(_culture, "content.ui.autoRetrying"); } }
             public static string DetailBack { get { return Localizer.Get(_culture, "content.ui.detailBack"); } }
             public static string DetailVersionsTitle { get { return Localizer.Get(_culture, "content.ui.detailVersionsTitle"); } }
             public static string DetailBodyExpand { get { return Localizer.Get(_culture, "content.ui.detailBodyExpand"); } }

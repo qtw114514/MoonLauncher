@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 
@@ -12,6 +13,8 @@ namespace MoonLauncher.ViewModels.Content
 {
     public sealed partial class ContentViewModel
     {
+        private const int MaxAutoInstallAttempts = 3;
+
         private bool _isImporting;
         private bool _isImportDialogOpen;
         private string _importPackPath = string.Empty;
@@ -179,7 +182,19 @@ namespace MoonLauncher.ViewModels.Content
 
                     try
                     {
-                        string installedPath = await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint, detailedProgress).ConfigureAwait(false);
+                        string installedPath = await InstallWithAutoRetryAsync(
+                            request,
+                            progress,
+                            detailedProgress,
+                            nextAttempt => context.ReportProgress(
+                                0,
+                                0,
+                                string.Format(L.ContentUi.AutoRetrying, nextAttempt, MaxAutoInstallAttempts),
+                                0,
+                                0,
+                                string.Empty),
+                            context.CancellationToken,
+                            context.Checkpoint).ConfigureAwait(false);
                         string installedId = string.IsNullOrEmpty(installedPath) ? request.VersionId : new DirectoryInfo(installedPath).Name;
                         RunOnUi(() =>
                         {
@@ -211,7 +226,7 @@ namespace MoonLauncher.ViewModels.Content
                         RunOnUi(() =>
                         {
                             SetStatus(StatusKind.InstallFailed);
-                            var ignored = ShowInstallErrorAsync(ex, file, request, displayName, context.TaskId);
+                            var ignored = ShowInstallErrorAsync(ex);
                         });
                         throw;
                     }
@@ -386,26 +401,59 @@ namespace MoonLauncher.ViewModels.Content
             handler(this, EventArgs.Empty);
         }
 
-        private async Task ShowInstallErrorAsync(Exception error, ProjectFileEntry file, ContentInstallRequest request, string displayName, string taskId)
+        private async Task<string> InstallWithAutoRetryAsync(
+            ContentInstallRequest request,
+            IProgress<double> progress,
+            IProgress<ContentDownloadProgress> detailedProgress,
+            Action<int> retrying,
+            CancellationToken cancellationToken,
+            Action checkpoint)
         {
-            bool retry = await _dialogs.ShowRetryAsync(L.Ui.ErrorTitle, DescribeError(error), L.ContentUi.Retry).ConfigureAwait(false);
-            if (!retry)
+            for (int attempt = 1; ; attempt++)
             {
-                return;
-            }
-
-            RunOnUi(() =>
-            {
-                if (_tasks != null)
+                cancellationToken.ThrowIfCancellationRequested();
+                if (checkpoint != null)
                 {
-                    _tasks.Retry(taskId);
-                    return;
+                    checkpoint();
                 }
 
-                ContentTarget target = ProjectType == ContentProjectType.Modpack ? null : SelectedTarget;
-                EndInstall(InstallTargetKey(request, target));
-                Task pending = InstallAsync(file);
-            });
+                try
+                {
+                    return await _installer.InstallAsync(request, progress, cancellationToken, checkpoint, detailedProgress).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (attempt < MaxAutoInstallAttempts && IsTransientInstallError(ex))
+                {
+                    if (retrying != null)
+                    {
+                        retrying(attempt + 1);
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(attempt), cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        private static bool IsTransientInstallError(Exception error)
+        {
+            for (Exception current = error; current != null; current = current.InnerException)
+            {
+                var status = current as HttpStatusException;
+                if (status != null && status.Status >= 400 && status.Status < 500 && status.Status != 408 && status.Status != 429)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private Task ShowInstallErrorAsync(Exception error)
+        {
+            return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, DescribeError(error));
         }
 
         private static string DescribeError(Exception error)
@@ -488,7 +536,7 @@ namespace MoonLauncher.ViewModels.Content
 
             try
             {
-                string installedPath = await _installer.InstallAsync(request, progress, cts.Token).ConfigureAwait(false);
+                string installedPath = await InstallWithAutoRetryAsync(request, progress, null, null, cts.Token, null).ConfigureAwait(false);
                 string installedId = string.IsNullOrEmpty(installedPath) ? request.VersionId : new DirectoryInfo(installedPath).Name;
                 RunOnUi(() =>
                 {
@@ -517,7 +565,7 @@ namespace MoonLauncher.ViewModels.Content
             catch (Exception ex)
             {
                 RunOnUi(() => SetStatus(StatusKind.InstallFailed));
-                await ShowInstallErrorAsync(ex, file, request, displayName, null).ConfigureAwait(false);
+                await ShowInstallErrorAsync(ex).ConfigureAwait(false);
             }
             finally
             {

@@ -608,6 +608,7 @@
       "install": "安装",
       "loading": "正在加载资源…",
       "retry": "重试",
+      "autoRetrying": "下载失败，正在自动重试（{0}/{1}）…",
       "detailBack": "返回",
       "detailVersionsTitle": "版本",
       "detailBodyExpand": "展开全部",

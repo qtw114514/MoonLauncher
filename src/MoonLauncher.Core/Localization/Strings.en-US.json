@@ -608,6 +608,7 @@
       "install": "Install",
       "loading": "Loading resources…",
       "retry": "Retry",
+      "autoRetrying": "Download failed, retrying automatically ({0}/{1})…",
       "detailBack": "Back",
       "detailVersionsTitle": "Versions",
       "detailBodyExpand": "Show more",

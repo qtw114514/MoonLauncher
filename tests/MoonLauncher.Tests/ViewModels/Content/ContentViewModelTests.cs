@@ -687,7 +687,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task InstallFailureRetryReissuesSameFile()
+        public async Task InstallFailureAutomaticallyRetriesWithoutPrompt()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
             provider.Files = new List<ProjectFileEntry>
@@ -700,7 +700,6 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await harness.ViewModel.OpenDetailsAsync(hit);
             VersionPickerItem item = harness.ViewModel.DetailGroups[0].Items[0];
             harness.Installer.FirstError = new InvalidOperationException("下载失败：pack.mrpack");
-            harness.Dialogs.RetryResult = true;
 
             await harness.ViewModel.InstallVersionItemAsync(item);
 
@@ -708,6 +707,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Same(provider.Files[0], harness.Installer.Requests[1].File);
             Assert.True(harness.Installer.Requests[1].CreateInstanceIfMissing);
             Assert.False(harness.ViewModel.IsInstalling);
+            Assert.Null(harness.Dialogs.LastRetryMessage);
+            Assert.Null(harness.Dialogs.LastMessage);
         }
 
         [Fact]
@@ -721,16 +722,17 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var harness = new Harness(provider);
             harness.ViewModel.SelectSection(ContentSection.Modpack);
             await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.Modrinth, ProjectId = "pack", Name = "Pack" });
-            harness.Installer.FirstError = new InvalidOperationException(
+            harness.Installer.Handler = _ => Task.FromException(new InvalidOperationException(
                 "下载失败：pack.mrpack",
-                new IOException("所有下载源都不可用", new System.Net.Http.HttpRequestException("TLS EOF")));
-            harness.Dialogs.RetryResult = false;
+                new IOException("所有下载源都不可用", new System.Net.Http.HttpRequestException("TLS EOF"))));
 
             await harness.ViewModel.InstallVersionItemAsync(harness.ViewModel.DetailGroups[0].Items[0]);
 
-            Assert.NotNull(harness.Dialogs.LastRetryMessage);
-            Assert.Contains("下载失败：pack.mrpack", harness.Dialogs.LastRetryMessage);
-            Assert.Contains("TLS EOF", harness.Dialogs.LastRetryMessage);
+            Assert.Equal(3, harness.Installer.Requests.Count);
+            Assert.Null(harness.Dialogs.LastRetryMessage);
+            Assert.NotNull(harness.Dialogs.LastMessage);
+            Assert.Contains("下载失败：pack.mrpack", harness.Dialogs.LastMessage);
+            Assert.Contains("TLS EOF", harness.Dialogs.LastMessage);
         }
 
         [Fact]
@@ -880,8 +882,10 @@ namespace MoonLauncher.Tests.ViewModels.Content
         {
             var tasks = new TaskService((MoonLauncher.Core.Settings.Settings)null);
             var harness = new Harness(tasks, new FakeProvider(ContentSource.Modrinth));
-            harness.Installer.FirstError = new InvalidOperationException("first attempt failed");
-            harness.Dialogs.RetryResult = false;
+            int calls = 0;
+            harness.Installer.Handler = _ => Interlocked.Increment(ref calls) <= 3
+                ? Task.FromException(new InvalidOperationException("attempt failed"))
+                : Task.CompletedTask;
             harness.ViewModel.SelectedTarget = harness.Targets.ListTargets()[0];
             var file = new ProjectFileEntry { FileName = "sodium.jar", DisplayName = "Sodium" };
 
@@ -889,13 +893,14 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await WaitUntilAsync(() => tasks.GetHistory().Count == 1 && !harness.ViewModel.IsInstalling);
             TaskSnapshot failed = tasks.GetHistory()[0];
             Assert.Equal(TaskState.Failed, failed.State);
+            Assert.Equal(3, harness.Installer.Requests.Count);
 
             tasks.Retry(failed.Id);
-            await WaitUntilAsync(() => harness.Installer.Requests.Count == 2 && tasks.GetHistory().Count == 1 && tasks.GetHistory()[0].State == TaskState.Completed);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 4 && tasks.GetHistory().Count == 1 && tasks.GetHistory()[0].State == TaskState.Completed);
             await WaitUntilAsync(() => !harness.ViewModel.IsInstalling);
 
             await harness.ViewModel.InstallAsync(file);
-            await WaitUntilAsync(() => harness.Installer.Requests.Count == 3);
+            await WaitUntilAsync(() => harness.Installer.Requests.Count == 5);
         }
 
         [Fact]
