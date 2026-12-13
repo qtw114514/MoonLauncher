@@ -19,8 +19,6 @@ namespace MoonLauncher.Core.Localization
             public static string Servers { get { return Localizer.Get(_culture, "versionSettings.sections.servers"); } }
             public static string Advanced { get { return Localizer.Get(_culture, "versionSettings.sections.advanced"); } }
             public static string LaunchLead { get { return Localizer.Get(_culture, "versionSettings.launchLead"); } }
-            public static string PlaceholderTitle { get { return Localizer.Get(_culture, "versionSettings.placeholderTitle"); } }
-            public static string PlaceholderHintFormat { get { return Localizer.Get(_culture, "versionSettings.placeholderHintFormat"); } }
             public static string VersionInfoTitle { get { return Localizer.Get(_culture, "versionSettings.versionInfoTitle"); } }
             public static string MaintenanceTitle { get { return Localizer.Get(_culture, "versionSettings.maintenanceTitle"); } }
             public static string VersionName { get { return Localizer.Get(_culture, "versionSettings.versionName"); } }
@@ -75,6 +73,47 @@ namespace MoonLauncher.Core.Localization
             public static string RenderersLead { get { return Localizer.Get(_culture, "versionSettings.renderersLead"); } }
             public static string DeleteContentTitle { get { return Localizer.Get(_culture, "versionSettings.deleteContentTitle"); } }
             public static string DeleteContentConfirmFormat { get { return Localizer.Get(_culture, "versionSettings.deleteContentConfirmFormat"); } }
+            public static string WorldsLead { get { return Localizer.Get(_culture, "versionSettings.worldsLead"); } }
+            public static string SearchWorldsPlaceholder { get { return Localizer.Get(_culture, "versionSettings.searchWorldsPlaceholder"); } }
+            public static string OpenSavesFolder { get { return Localizer.Get(_culture, "versionSettings.openSavesFolder"); } }
+            public static string OpenWorldFolder { get { return Localizer.Get(_culture, "versionSettings.openWorldFolder"); } }
+            public static string BackupWorld { get { return Localizer.Get(_culture, "versionSettings.backupWorld"); } }
+            public static string WorldBackedUpFormat { get { return Localizer.Get(_culture, "versionSettings.worldBackedUpFormat"); } }
+            public static string WorldVersionUnknown { get { return Localizer.Get(_culture, "versionSettings.worldVersionUnknown"); } }
+            public static string WorldLevelError { get { return Localizer.Get(_culture, "versionSettings.worldLevelError"); } }
+            public static string NoWorlds { get { return Localizer.Get(_culture, "versionSettings.noWorlds"); } }
+            public static string DeleteWorldTitle { get { return Localizer.Get(_culture, "versionSettings.deleteWorldTitle"); } }
+            public static string DeleteWorldConfirmFormat { get { return Localizer.Get(_culture, "versionSettings.deleteWorldConfirmFormat"); } }
+            public static string WorldDeletedFormat { get { return Localizer.Get(_culture, "versionSettings.worldDeletedFormat"); } }
+            public static string WorldNotFound { get { return Localizer.Get(_culture, "versionSettings.worldNotFound"); } }
+            public static string WorldBackupConflict { get { return Localizer.Get(_culture, "versionSettings.worldBackupConflict"); } }
+            public static string ServersLead { get { return Localizer.Get(_culture, "versionSettings.serversLead"); } }
+            public static string AddServer { get { return Localizer.Get(_culture, "versionSettings.addServer"); } }
+            public static string SaveServers { get { return Localizer.Get(_culture, "versionSettings.saveServers"); } }
+            public static string ServerNamePlaceholder { get { return Localizer.Get(_culture, "versionSettings.serverNamePlaceholder"); } }
+            public static string ServerAddressPlaceholder { get { return Localizer.Get(_culture, "versionSettings.serverAddressPlaceholder"); } }
+            public static string NoServers { get { return Localizer.Get(_culture, "versionSettings.noServers"); } }
+            public static string ServersMoveUp { get { return Localizer.Get(_culture, "versionSettings.serversMoveUp"); } }
+            public static string ServersMoveDown { get { return Localizer.Get(_culture, "versionSettings.serversMoveDown"); } }
+            public static string DeleteServerTitle { get { return Localizer.Get(_culture, "versionSettings.deleteServerTitle"); } }
+            public static string DeleteServerConfirmFormat { get { return Localizer.Get(_culture, "versionSettings.deleteServerConfirmFormat"); } }
+            public static string ServersSaved { get { return Localizer.Get(_culture, "versionSettings.serversSaved"); } }
+            public static string ServersInvalidFile { get { return Localizer.Get(_culture, "versionSettings.serversInvalidFile"); } }
+            public static string ServerNameEmptyFormat { get { return Localizer.Get(_culture, "versionSettings.serverNameEmptyFormat"); } }
+            public static string ServerAddressEmpty { get { return Localizer.Get(_culture, "versionSettings.serverAddressEmpty"); } }
+            public static string ServerAddressInvalidFormat { get { return Localizer.Get(_culture, "versionSettings.serverAddressInvalidFormat"); } }
+            public static string ServerAddressErrorFormat { get { return Localizer.Get(_culture, "versionSettings.serverAddressErrorFormat"); } }
+            public static string QuickPlayTitle { get { return Localizer.Get(_culture, "versionSettings.quickPlayTitle"); } }
+            public static string QuickPlayLead { get { return Localizer.Get(_culture, "versionSettings.quickPlayLead"); } }
+            public static string QuickPlayNone { get { return Localizer.Get(_culture, "versionSettings.quickPlayNone"); } }
+            public static string QuickPlaySingleplayer { get { return Localizer.Get(_culture, "versionSettings.quickPlaySingleplayer"); } }
+            public static string QuickPlayMultiplayer { get { return Localizer.Get(_culture, "versionSettings.quickPlayMultiplayer"); } }
+            public static string QuickPlayWorldLabel { get { return Localizer.Get(_culture, "versionSettings.quickPlayWorldLabel"); } }
+            public static string QuickPlayWorldPlaceholder { get { return Localizer.Get(_culture, "versionSettings.quickPlayWorldPlaceholder"); } }
+            public static string QuickPlayWorldHint { get { return Localizer.Get(_culture, "versionSettings.quickPlayWorldHint"); } }
+            public static string QuickPlayAddressLabel { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressLabel"); } }
+            public static string QuickPlayAddressPlaceholder { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressPlaceholder"); } }
+            public static string QuickPlayAddressHint { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressHint"); } }
         }
     }
 }

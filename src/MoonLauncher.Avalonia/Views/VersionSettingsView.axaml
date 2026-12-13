@@ -441,42 +441,54 @@
               </StackPanel>
             </Border>
 
-            <Border Classes="st-card" IsVisible="{Binding IsAdvancedSection}">
+            <Border Classes="st-card" IsVisible="{Binding IsWorldsSection}">
               <StackPanel>
                 <Border Classes="st-card-head">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="4">
-                      <TextBlock Classes="card-head-title" Text="{Binding LocalContent.RenderersTitle}" />
-                      <TextBlock Classes="st-row-hint" Margin="0,0,12,0" Text="{Binding LocalContent.RenderersLead}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="dl-btn" VerticalAlignment="Top"
-                            Content="{Binding LocalContent.RefreshLabel}" Command="{Binding LocalContent.RefreshCommand}" />
-                  </Grid>
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="card-head-title" Text="{Binding SectionOptions[4].Label}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding Worlds.Lead}" TextWrapping="Wrap" />
+                  </StackPanel>
                 </Border>
                 <Border Classes="st-card-body">
-                  <StackPanel Spacing="8">
-                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding LocalContent.IsLoadingRenderers}" />
-                    <TextBlock Classes="dl-field-error" Text="{Binding LocalContent.RenderersError}"
-                               IsVisible="{Binding LocalContent.HasRenderersError}" />
-                    <ItemsControl ItemsSource="{Binding LocalContent.Renderers}">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <Border Classes="input-wrap">
+                        <TextBox Classes="dl-input" Text="{Binding Worlds.SearchText, Mode=TwoWay}"
+                                 Watermark="{Binding Worlds.SearchPlaceholder}" />
+                      </Border>
+                      <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding Worlds.RefreshLabel}" Command="{Binding Worlds.RefreshCommand}" />
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding Worlds.OpenSavesFolderLabel}" Command="{Binding Worlds.OpenSavesFolderCommand}" />
+                    </Grid>
+                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding Worlds.IsLoading}" />
+                    <TextBlock Classes="dl-field-error" Text="{Binding Worlds.Error}"
+                               IsVisible="{Binding Worlds.HasError}" TextWrapping="Wrap" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding Worlds.EmptyText}"
+                               IsVisible="{Binding Worlds.IsEmpty}" />
+                    <ItemsControl ItemsSource="{Binding Worlds.Worlds}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
                           <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
                             <Grid ColumnDefinitions="*,Auto">
-                              <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Brush.TextPrimary}" />
-                                <TextBlock Classes="st-row-hint" Text="{Binding FileName}" />
+                              <StackPanel Spacing="4" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
+                                             Foreground="{DynamicResource Brush.TextPrimary}" TextTrimming="CharacterEllipsis" />
+                                  <Border Classes="vs-badge">
+                                    <TextBlock Classes="vs-badge-text" Text="{Binding VersionText}" />
+                                  </Border>
+                                </StackPanel>
+                                <TextBlock Classes="st-row-hint" Text="{Binding StatusText}" TextWrapping="Wrap" />
                               </StackPanel>
-                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <Border Classes="vs-badge">
-                                  <TextBlock Classes="vs-badge-text" Text="{Binding StatusText}" />
-                                </Border>
-                                <Button Classes="dl-btn" IsEnabled="{Binding CanToggle}"
-                                        Content="{Binding ActionLabel}"
-                                        Command="{Binding $parent[UserControl].DataContext.LocalContent.ToggleRendererCommand}"
-                                        CommandParameter="{Binding}" />
-                              </StackPanel>
+                              <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Classes="dl-btn" Margin="0,0,6,4" Content="{Binding $parent[UserControl].DataContext.Worlds.OpenWorldFolderLabel}"
+                                        Command="{Binding $parent[UserControl].DataContext.Worlds.OpenWorldCommand}" CommandParameter="{Binding}" />
+                                <Button Classes="dl-btn" Margin="0,0,6,4" Content="{Binding $parent[UserControl].DataContext.Worlds.BackupLabel}"
+                                        Command="{Binding $parent[UserControl].DataContext.Worlds.BackupWorldCommand}" CommandParameter="{Binding}" />
+                                <Button Classes="dl-btn danger" Margin="0,0,0,4" Content="{Binding $parent[UserControl].DataContext.Worlds.DeleteLabel}"
+                                        Command="{Binding $parent[UserControl].DataContext.Worlds.DeleteWorldCommand}" CommandParameter="{Binding}" />
+                              </WrapPanel>
                             </Grid>
                           </Border>
                         </DataTemplate>
@@ -487,14 +499,155 @@
               </StackPanel>
             </Border>
 
-            <Border Classes="st-card" Padding="28" IsVisible="{Binding IsPlaceholderSection}">
-              <StackPanel Spacing="8" HorizontalAlignment="Center" MaxWidth="420">
-                <Path Data="{DynamicResource Icon.Info}" Width="24" Height="24" Stretch="Uniform"
-                      Fill="{DynamicResource Brush.TextTertiary}" HorizontalAlignment="Center" />
-                <TextBlock Classes="card-head-title" Text="{Binding PlaceholderTitle}" HorizontalAlignment="Center" />
-                <TextBlock Classes="st-row-hint" Text="{Binding PlaceholderHint}" TextWrapping="Wrap" TextAlignment="Center" />
+            <Border Classes="st-card" IsVisible="{Binding IsServersSection}">
+              <StackPanel>
+                <Border Classes="st-card-head">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="card-head-title" Text="{Binding SectionOptions[5].Label}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding Servers.Lead}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="st-card-body">
+                  <StackPanel Spacing="10">
+                    <WrapPanel Orientation="Horizontal">
+                      <Button Classes="dl-btn" Margin="0,0,8,4" Content="{Binding Servers.AddLabel}" Command="{Binding Servers.AddCommand}" />
+                      <Button Classes="dl-btn" Margin="0,0,8,4" Content="{Binding Servers.RefreshLabel}" Command="{Binding Servers.RefreshCommand}" />
+                      <Button Classes="dl-btn dl-btn-primary" Margin="0,0,8,4" Content="{Binding Servers.SaveLabel}" Command="{Binding Servers.SaveCommand}" />
+                    </WrapPanel>
+                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding Servers.IsLoading}" />
+                    <TextBlock Classes="dl-field-error" Text="{Binding Servers.Error}"
+                               IsVisible="{Binding Servers.HasError}" TextWrapping="Wrap" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding Servers.EmptyText}"
+                               IsVisible="{Binding Servers.IsEmpty}" />
+                    <ItemsControl ItemsSource="{Binding Servers.Servers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="Auto,*,*,Auto">
+                              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Button Classes="dl-btn" Padding="8,0" ToolTip.Tip="{Binding $parent[UserControl].DataContext.Servers.MoveUpLabel}"
+                                        IsEnabled="{Binding CanMoveUp}" Content="↑"
+                                        Command="{Binding $parent[UserControl].DataContext.Servers.MoveUpCommand}" CommandParameter="{Binding}" />
+                                <Button Classes="dl-btn" Padding="8,0" ToolTip.Tip="{Binding $parent[UserControl].DataContext.Servers.MoveDownLabel}"
+                                        IsEnabled="{Binding CanMoveDown}" Content="↓"
+                                        Command="{Binding $parent[UserControl].DataContext.Servers.MoveDownCommand}" CommandParameter="{Binding}" />
+                              </StackPanel>
+                              <Border Grid.Column="1" Classes="input-wrap" Margin="0,0,8,0">
+                                <TextBox Classes="dl-input" Text="{Binding Name, Mode=TwoWay}"
+                                         Watermark="{Binding $parent[UserControl].DataContext.Servers.NamePlaceholder}" />
+                              </Border>
+                              <Border Grid.Column="2" Classes="input-wrap" Margin="0,0,8,0">
+                                <TextBox Classes="dl-input" Text="{Binding Address, Mode=TwoWay}"
+                                         Watermark="{Binding $parent[UserControl].DataContext.Servers.AddressPlaceholder}" />
+                              </Border>
+                              <Button Grid.Column="3" Classes="dl-btn danger" VerticalAlignment="Center"
+                                      Content="{Binding $parent[UserControl].DataContext.Servers.DeleteLabel}"
+                                      Command="{Binding $parent[UserControl].DataContext.Servers.DeleteCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
               </StackPanel>
             </Border>
+
+            <StackPanel Spacing="14" IsVisible="{Binding IsAdvancedSection}">
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="card-head-title" Text="{Binding QuickPlayTitle}" />
+                      <TextBlock Classes="st-row-hint" Text="{Binding QuickPlayLead}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <StackPanel>
+                      <StackPanel Classes="st-field">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-field-label" Text="{Binding QuickPlayTitle}" VerticalAlignment="Center" />
+                          <ComboBox Grid.Column="1" Classes="dl-select" Width="236"
+                                    ItemsSource="{Binding QuickPlayModeOptions}" SelectedValue="{Binding QuickPlayMode, Mode=TwoWay}"
+                                    SelectedValueBinding="{Binding Value}">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </StackPanel>
+                      <StackPanel Classes="st-field" IsVisible="{Binding IsQuickPlaySingleplayer}">
+                        <TextBlock Classes="st-field-label" Text="{Binding QuickPlayWorldLabel}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                          <ComboBox Classes="dl-select" ItemsSource="{Binding Worlds.Worlds}"
+                                    SelectedValueBinding="{Binding DirectoryName}" SelectedValue="{Binding QuickPlayTarget, Mode=TwoWay}"
+                                    PlaceholderText="{Binding QuickPlayWorldPlaceholder}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0"
+                                  Content="{Binding Worlds.RefreshLabel}" Command="{Binding Worlds.RefreshCommand}" />
+                        </Grid>
+                        <TextBlock Classes="st-field-hint" Text="{Binding QuickPlayWorldHint}" />
+                      </StackPanel>
+                      <StackPanel Classes="st-field" IsVisible="{Binding IsQuickPlayMultiplayer}">
+                        <TextBlock Classes="st-field-label" Text="{Binding QuickPlayAddressLabel}" />
+                        <Border Classes="input-wrap">
+                          <TextBox Classes="dl-input mono" Text="{Binding QuickPlayTarget, Mode=TwoWay}"
+                                   Watermark="{Binding QuickPlayAddressPlaceholder}" />
+                        </Border>
+                        <TextBlock Classes="st-field-hint" Text="{Binding QuickPlayAddressHint}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="4">
+                        <TextBlock Classes="card-head-title" Text="{Binding LocalContent.RenderersTitle}" />
+                        <TextBlock Classes="st-row-hint" Margin="0,0,12,0" Text="{Binding LocalContent.RenderersLead}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="dl-btn" VerticalAlignment="Top"
+                              Content="{Binding LocalContent.RefreshLabel}" Command="{Binding LocalContent.RefreshCommand}" />
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <StackPanel Spacing="8">
+                      <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding LocalContent.IsLoadingRenderers}" />
+                      <TextBlock Classes="dl-field-error" Text="{Binding LocalContent.RenderersError}"
+                                 IsVisible="{Binding LocalContent.HasRenderersError}" />
+                      <ItemsControl ItemsSource="{Binding LocalContent.Renderers}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                             Foreground="{DynamicResource Brush.TextPrimary}" />
+                                  <TextBlock Classes="st-row-hint" Text="{Binding FileName}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                  <Border Classes="vs-badge">
+                                    <TextBlock Classes="vs-badge-text" Text="{Binding StatusText}" />
+                                  </Border>
+                                  <Button Classes="dl-btn" IsEnabled="{Binding CanToggle}"
+                                          Content="{Binding ActionLabel}"
+                                          Command="{Binding $parent[UserControl].DataContext.LocalContent.ToggleRendererCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

@@ -12,6 +12,8 @@ using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Nbt;
+using MoonLauncher.Core.Servers;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Tests.Content;
 using MoonLauncher.Tests.Game;
@@ -388,7 +390,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void WorldAndServerSectionsRemainPlaceholdersAndLocalizationRefreshes()
+        public void WorldAndServerSectionsBindAndLocalizationRefreshes()
         {
             InstallVersion("1.20");
             TestHost host = CreateHost();
@@ -398,31 +400,185 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.False(host.VersionSettings.IsOverviewSection);
                 Assert.False(host.VersionSettings.IsLaunchSection);
                 Assert.True(host.VersionSettings.IsModsSection);
-                Assert.False(host.VersionSettings.IsPlaceholderSection);
+                Assert.False(host.VersionSettings.IsWorldsSection);
+                Assert.False(host.VersionSettings.IsServersSection);
 
                 host.VersionSettings.SelectSection("resourcepacks");
                 Assert.True(host.VersionSettings.IsResourcePacksSection);
-                Assert.False(host.VersionSettings.IsPlaceholderSection);
+                Assert.False(host.VersionSettings.IsWorldsSection);
 
                 host.VersionSettings.SelectSection("advanced");
                 Assert.True(host.VersionSettings.IsAdvancedSection);
-                Assert.False(host.VersionSettings.IsPlaceholderSection);
+                Assert.False(host.VersionSettings.IsServersSection);
 
                 host.VersionSettings.SelectSection("worlds");
-                Assert.True(host.VersionSettings.IsPlaceholderSection);
-                Assert.Equal(L.VersionSettings.PlaceholderTitle, host.VersionSettings.PlaceholderTitle);
-                Assert.Contains(L.VersionSettings.Worlds, host.VersionSettings.PlaceholderHint);
+                Assert.True(host.VersionSettings.IsWorldsSection);
+                Assert.False(host.VersionSettings.IsServersSection);
+
+                host.VersionSettings.SelectSection("servers");
+                Assert.True(host.VersionSettings.IsServersSection);
+                Assert.False(host.VersionSettings.IsWorldsSection);
 
                 L.UseCulture("en-US");
                 Assert.Equal("Version settings", host.VersionSettings.Title);
                 Assert.Equal("Mods", host.VersionSettings.SectionOptions[2].Label);
                 Assert.Equal("Renderers", host.VersionSettings.LocalContent.RenderersTitle);
                 Assert.Equal("Follow global", host.VersionSettings.FollowGlobalLabel);
+                Assert.Equal("Open saves folder", host.VersionSettings.Worlds.OpenSavesFolderLabel);
+                Assert.Equal("Add server", host.VersionSettings.Servers.AddLabel);
+                Assert.Equal("Quick Play", host.VersionSettings.QuickPlayTitle);
+                Assert.Equal("Singleplayer world", host.VersionSettings.QuickPlayModeOptions[1].Label);
+
+                L.UseCulture("zh-CN");
+                Assert.Equal("打开存档目录", host.VersionSettings.Worlds.OpenSavesFolderLabel);
+                Assert.Equal("新增服务器", host.VersionSettings.Servers.AddLabel);
+                Assert.Equal("单人世界", host.VersionSettings.QuickPlayModeOptions[1].Label);
             }
             finally
             {
                 L.UseCulture(L.FallbackCulture);
             }
+        }
+
+        [Fact]
+        public async Task WorldsSectionScansSearchesBacksUpAndDeletesWithConfirmation()
+        {
+            string versionDir = InstallVersion("1.20");
+            string saves = Path.Combine(_gameDir, "saves");
+            Directory.CreateDirectory(Path.Combine(saves, "AlphaWorld"));
+            File.WriteAllBytes(Path.Combine(saves, "AlphaWorld", "level.dat"), NbtCodec.WriteGzip(
+                NbtValue.CreateCompound()));
+            Directory.CreateDirectory(Path.Combine(saves, "BetaWorld"));
+
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            await WaitForAsync(() => !vm.Worlds.IsLoading && vm.Worlds.Worlds.Count == 2);
+
+            vm.Worlds.SearchText = "beta";
+            Assert.Single(vm.Worlds.Worlds);
+            Assert.Equal("BetaWorld", vm.Worlds.Worlds[0].DirectoryName);
+            Assert.Equal(L.VersionSettings.WorldVersionUnknown, vm.Worlds.Worlds[0].VersionText);
+
+            vm.Worlds.SearchText = string.Empty;
+            vm.Worlds.OpenSavesFolderCommand.Execute(null);
+            Assert.Single(host.Shell.OpenedFolders);
+            Assert.Equal(saves, host.Shell.OpenedFolders[0]);
+
+            WorldItemViewModel beta = vm.Worlds.Worlds.Single(w => w.DirectoryName == "BetaWorld");
+            vm.Worlds.OpenWorldCommand.Execute(beta);
+            Assert.Equal(Path.Combine(saves, "BetaWorld"), host.Shell.OpenedFolders[1]);
+
+            string toast = null;
+            vm.ToastRequested = message => toast = message;
+            await RunCommandAsync(vm.Worlds.BackupWorldCommand, beta);
+            string backups = Path.Combine(versionDir, "backups");
+            Assert.True(Directory.Exists(backups));
+            Assert.Single(Directory.GetFiles(backups, "*.zip"));
+            Assert.Contains("BetaWorld", toast);
+
+            host.Dialogs.ConfirmResult = false;
+            await RunCommandAsync(vm.Worlds.DeleteWorldCommand, beta);
+            Assert.True(Directory.Exists(beta.Entry.DirectoryPath));
+
+            host.Dialogs.ConfirmResult = true;
+            host.Shell.RecycleResult = true;
+            await RunCommandAsync(vm.Worlds.DeleteWorldCommand, beta);
+            Assert.Equal(1, host.Shell.RecycleCalls);
+            Assert.Single(vm.Worlds.Worlds);
+            Assert.Equal("AlphaWorld", vm.Worlds.Worlds[0].DirectoryName);
+        }
+
+        [Fact]
+        public async Task ServersSectionAddsEditsReordersValidatesAndSaves()
+        {
+            InstallVersion("1.20");
+            string serversPath = Path.Combine(_gameDir, "servers.dat");
+            var doc = ServerListDocument.CreateEmpty();
+            var first = ServerEntry.Create("First", "one.example.com:25565");
+            first.Tag["icon"] = NbtValue.CreateString("aW1hZ2U=");
+            doc.Add(first);
+            doc.Add(ServerEntry.Create("Second", "two.example.com"));
+            new ServerListService().Save(serversPath, doc);
+
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            await WaitForAsync(() => !vm.Servers.IsLoading && vm.Servers.Servers.Count == 2);
+
+            ServerItemViewModel second = vm.Servers.Servers[1];
+            vm.Servers.MoveUpCommand.Execute(second);
+            Assert.Equal("Second", vm.Servers.Servers[0].Name);
+            second.Name = "Renamed";
+            second.Address = "invalid address with spaces";
+
+            await RunCommandAsync(vm.Servers.SaveCommand, null);
+            Assert.True(vm.Servers.HasError);
+            Assert.Equal(serversPath, vm.Servers.FilePath);
+
+            second.Address = "renamed.example.com:19132";
+            vm.Servers.AddCommand.Execute(null);
+            ServerItemViewModel added = vm.Servers.Servers[2];
+            added.Name = "Third";
+            added.Address = "127.0.0.1";
+            await RunCommandAsync(vm.Servers.SaveCommand, null);
+
+            Assert.False(vm.Servers.HasError);
+            ServerListDocument reloaded = new ServerListService().Load(serversPath);
+            Assert.Equal(new[] { "Renamed", "First", "Third" }, reloaded.Servers.Select(s => s.Name).ToArray());
+            Assert.Equal("aW1hZ2U=", reloaded.Servers[1].Tag["icon"].StringValue);
+            Assert.Empty(Directory.GetFiles(_gameDir, "servers.dat.tmp-*"));
+
+            host.Dialogs.ConfirmResult = true;
+            await RunCommandAsync(vm.Servers.DeleteCommand, vm.Servers.Servers[0]);
+            Assert.Collection(vm.Servers.Servers,
+                s => Assert.Equal("First", s.Name),
+                s => Assert.Equal("Third", s.Name));
+        }
+
+        [Fact]
+        public void QuickPlaySettingsPersistToInstanceStoreAndSwitchVersions()
+        {
+            InstallVersion("1.20");
+            InstallVersion("1.20.1");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            Assert.Equal(string.Empty, vm.QuickPlayMode);
+            vm.QuickPlayMode = "singleplayer";
+            vm.QuickPlayTarget = "MyWorld";
+            vm.QuickPlayMode = "multiplayer";
+            vm.QuickPlayTarget = "mc.example.com:25565";
+            vm.OnNavigatedFrom();
+
+            using (var store = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                Assert.Equal("multiplayer", store.QuickPlayMode);
+                Assert.Equal("mc.example.com:25565", store.QuickPlayTarget);
+            }
+
+            vm.OpenVersion(host.Home.Versions.Single(v => v.Id == "1.20.1"));
+            Assert.Equal(string.Empty, vm.QuickPlayMode);
+            vm.QuickPlayMode = "invalid-mode";
+            Assert.Equal(string.Empty, vm.QuickPlayMode);
+
+            vm.QuickPlayMode = "none";
+            Assert.Equal(string.Empty, vm.QuickPlayMode);
+        }
+
+        private static async Task WaitForAsync(Func<bool> condition)
+        {
+            for (int i = 0; i < 200 && !condition(); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(condition(), "Timed out waiting for condition");
+        }
+
+        private static async Task RunCommandAsync(AsyncRelayCommand command, object parameter)
+        {
+            Assert.True(command.CanExecute(parameter));
+            command.Execute(parameter);
+            await WaitForAsync(() => !command.IsRunning);
         }
 
         [Fact]
@@ -640,10 +796,19 @@ namespace MoonLauncher.Tests.ViewModels
         private sealed class FakeShellService : IShellService
         {
             public readonly List<string> OpenedFolders = new List<string>();
+            public bool RecycleResult;
+            public int RecycleCalls;
             public void OpenUrl(string url) { }
             public void OpenFolder(string path) { OpenedFolders.Add(path); }
             public Task<bool> RegisterProtocolAsync(string scheme) { return Task.FromResult(false); }
-            public bool TryMoveToRecycle(string path) { return false; }
+            public bool TryMoveToRecycle(string path)
+            {
+                RecycleCalls++;
+                if (!RecycleResult) return false;
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+                else if (File.Exists(path)) File.Delete(path);
+                return true;
+            }
         }
 
         private sealed class FakeDialogService : IDialogService

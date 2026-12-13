@@ -136,7 +136,7 @@ namespace MoonLauncher.Core.Settings
             set { SetText("gameArgs", value); }
         }
 
-        // 预留给后续 QuickPlay / GC 设置页，本阶段只读写不生成启动参数
+        // Quick Play 模式（singleplayer / multiplayer）与目标；启动时由 QuickPlayService 做版本门控与校验
         public string QuickPlayMode
         {
             get { return GetText("quickPlayMode"); }

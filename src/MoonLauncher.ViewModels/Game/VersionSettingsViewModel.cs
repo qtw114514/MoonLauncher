@@ -56,7 +56,10 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IList<SettingOption> _javaModeOptions;
         private readonly IList<SettingOption> _memoryModeOptions;
         private readonly IList<SettingOption> _windowModeOptions;
+        private readonly IList<SettingOption> _quickPlayModeOptions;
         private readonly VersionContentViewModel _content;
+        private readonly VersionWorldsViewModel _worlds;
+        private readonly VersionServersViewModel _servers;
 
         private InstanceSettingsStore _store;
         private string _versionId;
@@ -78,6 +81,8 @@ namespace MoonLauncher.ViewModels.Game
         private string _windowTitle = string.Empty;
         private string _jvmArgs = string.Empty;
         private string _gameArgs = string.Empty;
+        private string _quickPlayMode = string.Empty;
+        private string _quickPlayTarget = string.Empty;
 
         private string _memoryMbText = string.Empty;
         private string _memoryError;
@@ -163,6 +168,12 @@ namespace MoonLauncher.ViewModels.Game
                 new SettingOption(WindowedMode, () => L.VersionSettings.Windowed),
                 new SettingOption(FullscreenMode, () => L.VersionSettings.Fullscreen),
             };
+            _quickPlayModeOptions = new List<SettingOption>
+            {
+                new SettingOption(QuickPlayService.ModeNone, () => L.VersionSettings.QuickPlayNone),
+                new SettingOption(QuickPlayService.ModeSingleplayer, () => L.VersionSettings.QuickPlaySingleplayer),
+                new SettingOption(QuickPlayService.ModeMultiplayer, () => L.VersionSettings.QuickPlayMultiplayer),
+            };
 
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
             BackCommand = new RelayCommand(NavigateBack, null);
@@ -177,16 +188,23 @@ namespace MoonLauncher.ViewModels.Game
             DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => HasVersion && _installService != null && !IsBusy);
             _content = new VersionContentViewModel(dispatcher, repo, settings, dialogs, shell);
             _content.ToastRequested = Notify;
+            _worlds = new VersionWorldsViewModel(repo, settings, dialogs, shell);
+            _worlds.ToastRequested = Notify;
+            _servers = new VersionServersViewModel(repo, settings, dialogs);
+            _servers.ToastRequested = Notify;
 
             SelectVersion(_home.SelectedVersion);
         }
 
         public VersionContentViewModel LocalContent { get { return _content; } }
+        public VersionWorldsViewModel Worlds { get { return _worlds; } }
+        public VersionServersViewModel Servers { get { return _servers; } }
         public IList<SettingOption> SectionOptions { get { return _sections; } }
         public IList<SettingOption> IsolationOptions { get { return _isolationOptions; } }
         public IList<SettingOption> JavaModeOptions { get { return _javaModeOptions; } }
         public IList<SettingOption> MemoryModeOptions { get { return _memoryModeOptions; } }
         public IList<SettingOption> WindowModeOptions { get { return _windowModeOptions; } }
+        public IList<SettingOption> QuickPlayModeOptions { get { return _quickPlayModeOptions; } }
 
         public RelayCommand SelectSectionCommand { get; private set; }
         public RelayCommand BackCommand { get; private set; }
@@ -218,9 +236,8 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("IsModsSection");
                 RaisePropertyChanged("IsResourcePacksSection");
                 RaisePropertyChanged("IsAdvancedSection");
-                RaisePropertyChanged("IsPlaceholderSection");
-                RaisePropertyChanged("PlaceholderTitle");
-                RaisePropertyChanged("PlaceholderHint");
+                RaisePropertyChanged("IsWorldsSection");
+                RaisePropertyChanged("IsServersSection");
                 for (int i = 0; i < _sections.Count; i++)
                 {
                     _sections[i].IsSelected = string.Equals(_sections[i].Value, value, StringComparison.Ordinal);
@@ -245,13 +262,8 @@ namespace MoonLauncher.ViewModels.Game
         public bool IsModsSection { get { return SelectedSection == ModsSection; } }
         public bool IsResourcePacksSection { get { return SelectedSection == ResourcePacksSection; } }
         public bool IsAdvancedSection { get { return SelectedSection == AdvancedSection; } }
-        public bool IsPlaceholderSection
-        {
-            get
-            {
-                return SelectedSection == WorldsSection || SelectedSection == ServersSection;
-            }
-        }
+        public bool IsWorldsSection { get { return SelectedSection == WorldsSection; } }
+        public bool IsServersSection { get { return SelectedSection == ServersSection; } }
 
         public string Title { get { return L.VersionSettings.Title; } }
         public string Subtitle { get { return L.VersionSettings.Subtitle; } }
@@ -291,19 +303,62 @@ namespace MoonLauncher.ViewModels.Game
         public string JvmArgsLabel { get { return L.SettingsUi.JvmArguments; } }
         public string GameArgsLabel { get { return L.SettingsUi.GameArguments; } }
         public string AppendArgsHint { get { return L.VersionSettings.AppendArgsHint; } }
+        public string QuickPlayTitle { get { return L.VersionSettings.QuickPlayTitle; } }
+        public string QuickPlayLead { get { return L.VersionSettings.QuickPlayLead; } }
+        public string QuickPlayWorldLabel { get { return L.VersionSettings.QuickPlayWorldLabel; } }
+        public string QuickPlayWorldPlaceholder { get { return L.VersionSettings.QuickPlayWorldPlaceholder; } }
+        public string QuickPlayWorldHint { get { return L.VersionSettings.QuickPlayWorldHint; } }
+        public string QuickPlayAddressLabel { get { return L.VersionSettings.QuickPlayAddressLabel; } }
+        public string QuickPlayAddressPlaceholder { get { return L.VersionSettings.QuickPlayAddressPlaceholder; } }
+        public string QuickPlayAddressHint { get { return L.VersionSettings.QuickPlayAddressHint; } }
+        public bool IsQuickPlaySingleplayer { get { return string.Equals(_quickPlayMode, QuickPlayService.ModeSingleplayer, StringComparison.Ordinal); } }
+        public bool IsQuickPlayMultiplayer { get { return string.Equals(_quickPlayMode, QuickPlayService.ModeMultiplayer, StringComparison.Ordinal); } }
 
-        public string PlaceholderTitle
+        public string QuickPlayMode
         {
-            get { return HasVersion ? L.VersionSettings.PlaceholderTitle : L.VersionSettings.NoVersion; }
+            get { return _quickPlayMode ?? string.Empty; }
+            set
+            {
+                // ComboBox 初始化/刷新时会短暂回写 null，不能当作“无”清空已保存的目标
+                if (value == null) return;
+                string normalized = NormalizeQuickPlayMode(value);
+                if (string.Equals(_quickPlayMode, normalized, StringComparison.Ordinal)) return;
+
+                _quickPlayMode = normalized;
+                if (!_isLoading && _store != null)
+                {
+                    _store.QuickPlayMode = normalized.Length == 0 ? null : normalized;
+                    if (normalized.Length == 0)
+                    {
+                        _quickPlayTarget = string.Empty;
+                        _store.QuickPlayTarget = null;
+                        RaisePropertyChanged("QuickPlayTarget");
+                    }
+                }
+
+                RaisePropertyChanged("QuickPlayMode");
+                RaisePropertyChanged("IsQuickPlaySingleplayer");
+                RaisePropertyChanged("IsQuickPlayMultiplayer");
+            }
         }
 
-        public string PlaceholderHint
+        public string QuickPlayTarget
         {
-            get
+            get { return _quickPlayTarget ?? string.Empty; }
+            set
             {
-                SettingOption selected = FindSectionOption(SelectedSection);
-                string name = selected == null ? string.Empty : selected.Label;
-                return string.Format(L.VersionSettings.PlaceholderHintFormat, name);
+                // 未匹配任何世界的下拉框会回写 null；多人地址或已有目标不应被误清空
+                if (value == null) return;
+                string normalized = value.Trim();
+                if (string.Equals(_quickPlayTarget, normalized, StringComparison.Ordinal)) return;
+
+                _quickPlayTarget = normalized;
+                if (!_isLoading && _store != null)
+                {
+                    _store.QuickPlayTarget = normalized.Length == 0 ? null : normalized;
+                }
+
+                RaisePropertyChanged("QuickPlayTarget");
             }
         }
 
@@ -878,7 +933,10 @@ namespace MoonLauncher.ViewModels.Game
         private void RefreshLocalContentTarget(bool force)
         {
             string isolation = string.IsNullOrWhiteSpace(_isolation) ? GlobalIsolation : _isolation;
-            _content.SetTarget(_version == null ? null : _version.Id, isolation, Loader, force);
+            string versionId = _version == null ? null : _version.Id;
+            _content.SetTarget(versionId, isolation, Loader, force);
+            _worlds.SetTarget(versionId, isolation, Loader, force);
+            _servers.SetTarget(versionId, isolation, Loader, force);
         }
 
         private void LoadStore()
@@ -904,6 +962,8 @@ namespace MoonLauncher.ViewModels.Game
                 _windowTitle = snapshot.WindowTitle ?? string.Empty;
                 _jvmArgs = snapshot.JvmArgs ?? string.Empty;
                 _gameArgs = snapshot.GameArgs ?? string.Empty;
+                _quickPlayMode = NormalizeQuickPlayMode(snapshot.QuickPlayMode);
+                _quickPlayTarget = snapshot.QuickPlayTarget ?? string.Empty;
                 _memoryMbText = (_memoryMb ?? GlobalMemoryMb).ToString(CultureInfo.InvariantCulture);
                 _windowWidthText = (_windowWidth ?? GlobalWindowWidth).ToString(CultureInfo.InvariantCulture);
                 _windowHeightText = (_windowHeight ?? GlobalWindowHeight).ToString(CultureInfo.InvariantCulture);
@@ -928,6 +988,8 @@ namespace MoonLauncher.ViewModels.Game
             _windowTitle = string.Empty;
             _jvmArgs = string.Empty;
             _gameArgs = string.Empty;
+            _quickPlayMode = string.Empty;
+            _quickPlayTarget = string.Empty;
             _memoryMbText = GlobalMemoryMb.ToString(CultureInfo.InvariantCulture);
             _windowWidthText = GlobalWindowWidth.ToString(CultureInfo.InvariantCulture);
             _windowHeightText = GlobalWindowHeight.ToString(CultureInfo.InvariantCulture);
@@ -1295,8 +1357,23 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("WindowTitle");
             RaisePropertyChanged("JvmArgs");
             RaisePropertyChanged("GameArgs");
+            RaisePropertyChanged("QuickPlayMode");
+            RaisePropertyChanged("QuickPlayTarget");
+            RaisePropertyChanged("IsQuickPlaySingleplayer");
+            RaisePropertyChanged("IsQuickPlayMultiplayer");
             RaisePropertyChanged("CanEditLaunchSettings");
             ClearJavaCommand.RaiseCanExecuteChanged();
+        }
+
+        private static string NormalizeQuickPlayMode(string value)
+        {
+            if (string.Equals(value, QuickPlayService.ModeSingleplayer, StringComparison.Ordinal)
+                || string.Equals(value, QuickPlayService.ModeMultiplayer, StringComparison.Ordinal))
+            {
+                return value;
+            }
+
+            return string.Empty;
         }
 
         private void NavigateBack()
@@ -1371,8 +1448,14 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("JvmArgsLabel");
             RaisePropertyChanged("GameArgsLabel");
             RaisePropertyChanged("AppendArgsHint");
-            RaisePropertyChanged("PlaceholderTitle");
-            RaisePropertyChanged("PlaceholderHint");
+            RaisePropertyChanged("QuickPlayTitle");
+            RaisePropertyChanged("QuickPlayLead");
+            RaisePropertyChanged("QuickPlayWorldLabel");
+            RaisePropertyChanged("QuickPlayWorldPlaceholder");
+            RaisePropertyChanged("QuickPlayWorldHint");
+            RaisePropertyChanged("QuickPlayAddressLabel");
+            RaisePropertyChanged("QuickPlayAddressPlaceholder");
+            RaisePropertyChanged("QuickPlayAddressHint");
             RaisePropertyChanged("VersionLoaderLabel");
             RaisePropertyChanged("VersionStateText");
             RaisePropertyChanged("GlobalIsolationText");
@@ -1387,7 +1470,10 @@ namespace MoonLauncher.ViewModels.Game
             RefreshOptionLabels(_javaModeOptions);
             RefreshOptionLabels(_memoryModeOptions);
             RefreshOptionLabels(_windowModeOptions);
+            RefreshOptionLabels(_quickPlayModeOptions);
             _content.RefreshLocalized();
+            _worlds.RefreshLocalized();
+            _servers.RefreshLocalized();
         }
 
         private static void RefreshOptionLabels(IList<SettingOption> options)

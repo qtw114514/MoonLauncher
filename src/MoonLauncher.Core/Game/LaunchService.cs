@@ -32,6 +32,11 @@ namespace MoonLauncher.Core.Game
 
         public string ExtraGameArgs { get; set; }
 
+        // 由 QuickPlayService 校验后传入；BuildArguments 作为独立参数追加到游戏参数中
+        public string QuickPlayMode { get; set; }
+
+        public string QuickPlayTarget { get; set; }
+
         public string LauncherName { get; set; }
 
         public string LauncherVersion { get; set; }
@@ -196,6 +201,20 @@ namespace MoonLauncher.Core.Game
             }
 
             AddSplitArguments(gameArguments, options.ExtraGameArgs);
+            if (!string.IsNullOrEmpty(options.QuickPlayTarget) && QuickPlayService.IsSupportedRelease(info))
+            {
+                if (string.Equals(options.QuickPlayMode, QuickPlayService.ModeSingleplayer, StringComparison.Ordinal))
+                {
+                    gameArguments.Add("--quickPlaySingleplayer");
+                    gameArguments.Add(options.QuickPlayTarget);
+                }
+                else if (string.Equals(options.QuickPlayMode, QuickPlayService.ModeMultiplayer, StringComparison.Ordinal))
+                {
+                    gameArguments.Add("--quickPlayMultiplayer");
+                    gameArguments.Add(options.QuickPlayTarget);
+                }
+            }
+
             if (!string.IsNullOrEmpty(options.WindowTitle) && !gameArguments.Contains("--title"))
             {
                 gameArguments.Add("--title");

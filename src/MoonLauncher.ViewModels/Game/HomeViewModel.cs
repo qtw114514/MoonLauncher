@@ -1599,6 +1599,9 @@ namespace MoonLauncher.ViewModels.Game
             string java = await ResolveJavaAsync(info, instance == null ? null : instance.JavaPath, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: Java resolved");
             MoonLauncher.Core.Logging.Log.Info("launch: building launch options");
+            IList<string> quickPlayArgs = version == null
+                ? new List<string>()
+                : QuickPlayService.ResolveArguments(_repo, _settings, version.Id, info, instance);
             var options = new LaunchOptions
             {
                 MemoryMb = ResolveMemoryMb(instance),
@@ -1616,6 +1619,8 @@ namespace MoonLauncher.ViewModels.Game
                 ExtraGameArgs = JoinArguments(
                     _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
                     instance == null ? null : instance.GameArgs),
+                QuickPlayMode = quickPlayArgs.Count == 2 ? instance.QuickPlayMode : null,
+                QuickPlayTarget = quickPlayArgs.Count == 2 ? quickPlayArgs[1] : null,
             };
             MoonLauncher.Core.Logging.Log.Info("launch: launch options built");
             return new LaunchPlan { Info = info, Session = session, Java = java, Options = options };

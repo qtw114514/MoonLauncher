@@ -69,7 +69,7 @@ namespace MoonLauncher.Tests.Avalonia
                     window.Show();
 
                     var combos = view.GetVisualDescendants().OfType<ComboBox>().ToList();
-                    Assert.Equal(5, combos.Count);
+                    Assert.Equal(7, combos.Count);
                     Assert.Equal("all", combos[0].SelectedValue);
                     Assert.Equal("custom", combos[1].SelectedValue);
                     Assert.Equal("manual", combos[2].SelectedValue);
@@ -173,9 +173,101 @@ namespace MoonLauncher.Tests.Avalonia
             }
         }
 
+        [AvaloniaFact]
+        public async Task WorldsServersAndQuickPlayBindInView()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vs-phase5-view-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                EnsureResources();
+                var repo = new GameRepo(Path.Combine(dir, "game"));
+                string versionDir = repo.VersionDir("1.20.1");
+                Directory.CreateDirectory(versionDir);
+                File.WriteAllText(repo.VersionJsonPath("1.20.1"), "{\"id\":\"1.20.1\",\"type\":\"release\"}");
+
+                string worldDir = Path.Combine(versionDir, "saves", "Survival");
+                Directory.CreateDirectory(worldDir);
+                var data = MoonLauncher.Core.Nbt.NbtValue.CreateCompound();
+                data["LevelName"] = MoonLauncher.Core.Nbt.NbtValue.CreateString("生存世界");
+                data["Version"] = MoonLauncher.Core.Nbt.NbtValue.CreateCompound();
+                data["Version"]["Name"] = MoonLauncher.Core.Nbt.NbtValue.CreateString("1.20.1");
+                var root = MoonLauncher.Core.Nbt.NbtValue.CreateCompound();
+                root["Data"] = data;
+                File.WriteAllBytes(Path.Combine(worldDir, "level.dat"), MoonLauncher.Core.Nbt.NbtCodec.WriteGzip(root));
+
+                var serverDoc = MoonLauncher.Core.Servers.ServerListDocument.CreateEmpty();
+                serverDoc.Add(MoonLauncher.Core.Servers.ServerEntry.Create("Hypixel", "mc.hypixel.net"));
+                new MoonLauncher.Core.Servers.ServerListService().Save(Path.Combine(versionDir, "servers.dat"), serverDoc);
+
+                using (var settings = new CoreSettings(Path.Combine(dir, "settings.json")))
+                using (var store = new InstanceSettingsStore(repo, "1.20.1"))
+                {
+                    store.Isolation = "all";
+                    store.QuickPlayMode = "multiplayer";
+                    store.QuickPlayTarget = "mc.example.com:25565";
+                    store.SaveNow();
+
+                    var accountStore = new AccountStore(settings, new PlainCipher(), Path.Combine(dir, "accounts.json"));
+                    var http = new FakeHttpClient();
+                    var home = new HomeViewModel(
+                        new InlineDispatcher(), repo, new AccountService(accountStore), new MicrosoftAuth(http),
+                        new LaunchService(repo.GameDir), new JavaManager(http, new Downloader(http, settings), Path.Combine(dir, "java"), settings, null),
+                        new CrashAnalyzer(), settings, new FakeDialogs(), new FakePicker());
+                    var vm = new VersionSettingsViewModel(
+                        new InlineDispatcher(), repo, settings, home, null, new FakeDialogs(), new FakePicker());
+                    var view = new VersionSettingsView { DataContext = vm };
+                    var window = new Window { Content = view, Width = 1100, Height = 700 };
+                    window.Show();
+                    vm.OnNavigatedTo();
+                    await WaitForIdle(vm);
+
+                    vm.SelectSection("worlds");
+                    window.UpdateLayout();
+                    var worldList = view.GetVisualDescendants().OfType<ItemsControl>()
+                        .Single(i => !(i is ComboBox) && ReferenceEquals(i.ItemsSource, vm.Worlds.Worlds));
+                    Assert.Single(vm.Worlds.Worlds);
+                    Assert.Contains(worldList.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "生存世界");
+                    Assert.Contains(worldList.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1.20.1");
+
+                    vm.SelectSection("servers");
+                    window.UpdateLayout();
+                    var serverList = view.GetVisualDescendants().OfType<ItemsControl>()
+                        .Single(i => !(i is ComboBox) && ReferenceEquals(i.ItemsSource, vm.Servers.Servers));
+                    var nameBox = serverList.GetVisualDescendants().OfType<TextBox>().First(t => t.Text == "Hypixel");
+                    nameBox.Text = "Hypixel Updated";
+                    Assert.Equal("Hypixel Updated", vm.Servers.Servers[0].Name);
+                    vm.Servers.SaveCommand.Execute(null);
+                    await WaitFor(() => !vm.Servers.IsSaving);
+                    Assert.False(vm.Servers.HasError);
+
+                    vm.SelectSection("advanced");
+                    window.UpdateLayout();
+                    var combos = view.GetVisualDescendants().OfType<ComboBox>().ToList();
+                    var modeCombo = combos.Single(c => ReferenceEquals(c.ItemsSource, vm.QuickPlayModeOptions));
+                    Assert.Equal("multiplayer", modeCombo.SelectedValue);
+                    var texts = view.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text ?? "<null>").ToArray();
+                    Assert.True(texts.Contains("mc.example.com:25565"), string.Join(" | ", texts));
+
+                    modeCombo.SelectedValue = "singleplayer";
+                    Assert.True(vm.IsQuickPlaySingleplayer);
+                    var worldCombo = combos.Single(c => ReferenceEquals(c.ItemsSource, vm.Worlds.Worlds));
+                    worldCombo.SelectedValue = "Survival";
+                    Assert.Equal("Survival", vm.QuickPlayTarget);
+
+                    window.Close();
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+
         private static async Task WaitForIdle(VersionSettingsViewModel vm)
         {
-            for (int i = 0; i < 200 && (vm.LocalContent.IsLoadingMods || vm.LocalContent.IsLoadingPacks); i++)
+            for (int i = 0; i < 200 && (vm.LocalContent.IsLoadingMods || vm.LocalContent.IsLoadingPacks
+                || vm.Worlds.IsLoading || vm.Servers.IsLoading); i++)
             {
                 Dispatcher.UIThread.RunJobs();
                 await Task.Delay(10);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
@@ -9,6 +10,7 @@ using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Settings;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels.Game;
@@ -143,6 +145,78 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(L.Ui.ScriptExportWarning, confirmed.Item2);
             Assert.NotNull(picker.SavedDefaultName);
             Assert.Empty(dialogs.Messages);
+        }
+
+        [Fact]
+        public async Task ExportScriptIncludesQuickPlayOnlyForSupportedReleaseAndValidTarget()
+        {
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            string output = Path.Combine(_dir, "launch-quickplay");
+            var picker = new FakeFilePickerService { SaveResult = output };
+            var http = new FakeHttpClient();
+            var java = new JavaManager(
+                http,
+                new Downloader(http, null),
+                Path.Combine(_dir, "java"),
+                null,
+                () => Task.FromResult("java"));
+            HomeViewModel viewModel = CreateViewModel(dialogs, picker, installVersion: true, addAccount: true, java: java);
+
+            string gameDir = Path.Combine(_dir, "game");
+            string versionJson = Path.Combine(gameDir, "versions", "1.20", "1.20.json");
+            File.WriteAllText(versionJson,
+                "{\"id\":\"1.20\",\"type\":\"release\",\"mainClass\":\"Main\",\"libraries\":[],\"arguments\":{\"game\":[]}}");
+            string worldDir = Path.Combine(gameDir, "saves", "Survival World");
+            Directory.CreateDirectory(worldDir);
+            using (var store = new InstanceSettingsStore(new GameRepo(gameDir), "1.20"))
+            {
+                store.QuickPlayMode = "singleplayer";
+                store.QuickPlayTarget = "Survival World";
+                store.SaveNow();
+            }
+
+            // 1.20 正式版低于 1.20.1，不附加 Quick Play
+            await viewModel.ExportScriptAsync();
+            Assert.True(File.Exists(output), viewModel.StatusText);
+            Assert.DoesNotContain("quickPlaySingleplayer", File.ReadAllText(output));
+
+            // 1.20.1 且世界存在：脚本包含独立参数
+            string dir1201 = Path.Combine(gameDir, "versions", "1.20.1");
+            Directory.CreateDirectory(dir1201);
+            versionJson = Path.Combine(dir1201, "1.20.1.json");
+            File.WriteAllText(versionJson,
+                "{\"id\":\"1.20.1\",\"type\":\"release\",\"mainClass\":\"Main\",\"libraries\":[],\"arguments\":{\"game\":[]}}");
+            viewModel.RefreshInstalledVersions();
+            viewModel.SelectedVersion = viewModel.Versions.Single(v => v.Id == "1.20.1");
+            using (var store = new InstanceSettingsStore(new GameRepo(gameDir), "1.20.1"))
+            {
+                store.QuickPlayMode = "singleplayer";
+                store.QuickPlayTarget = "Survival World";
+                store.SaveNow();
+            }
+            File.Delete(output);
+            await viewModel.ExportScriptAsync();
+            Assert.True(File.Exists(output), viewModel.StatusText);
+            string script = File.ReadAllText(output);
+            Assert.Contains("quickPlaySingleplayer", script);
+            Assert.Contains("Survival World", script);
+
+            // 快照版本即使 id 为 1.21 也不附加
+            File.WriteAllText(versionJson,
+                "{\"id\":\"1.21\",\"type\":\"snapshot\",\"mainClass\":\"Main\",\"libraries\":[],\"arguments\":{\"game\":[]}}");
+            File.Delete(output);
+            await viewModel.ExportScriptAsync();
+            Assert.True(File.Exists(output), viewModel.StatusText);
+            Assert.DoesNotContain("quickPlaySingleplayer", File.ReadAllText(output));
+
+            // 目标世界被删除后不附加
+            File.WriteAllText(versionJson,
+                "{\"id\":\"1.20.1\",\"type\":\"release\",\"mainClass\":\"Main\",\"libraries\":[],\"arguments\":{\"game\":[]}}");
+            Directory.Delete(worldDir, true);
+            File.Delete(output);
+            await viewModel.ExportScriptAsync();
+            Assert.True(File.Exists(output), viewModel.StatusText);
+            Assert.DoesNotContain("quickPlaySingleplayer", File.ReadAllText(output));
         }
 
         [Fact]
