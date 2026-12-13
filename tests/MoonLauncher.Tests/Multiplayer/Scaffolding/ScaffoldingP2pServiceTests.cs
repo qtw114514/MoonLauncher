@@ -211,6 +211,25 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
             Assert.True(runtime.IsInstalled);
         }
 
+        [Fact]
+        public void EasyTierArgumentsSupportPinnedReleaseV245()
+        {
+            ScaffoldingRoomCode roomCode = ScaffoldingRoomCode.Create();
+            var hostArguments = EasyTierProtocolHelpers.BuildHostArguments(new EasyTierHostConfig
+            {
+                RoomCode = roomCode,
+                ScaffoldingPort = 13448,
+                MinecraftPort = 25565,
+            }, 19011);
+            var guestArguments = EasyTierProtocolHelpers.BuildGuestArguments(new EasyTierGuestConfig
+            {
+                RoomCode = roomCode,
+            }, 19012);
+
+            Assert.DoesNotContain("--p2p-only", hostArguments);
+            Assert.DoesNotContain("--p2p-only", guestArguments);
+        }
+
         private static void WriteZipEntry(ZipArchive zip, string entryName, string content)
         {
             ZipArchiveEntry entry = zip.CreateEntry(entryName);

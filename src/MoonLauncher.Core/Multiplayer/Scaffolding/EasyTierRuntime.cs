@@ -453,7 +453,6 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             args.Add("udp://0.0.0.0:0");
             args.Add("-l");
             args.Add("tcp://0.0.0.0:0");
-            args.Add("--p2p-only");
             args.Add("-r");
             args.Add(rpcPort.ToString(CultureInfo.InvariantCulture));
             return args;
