@@ -10,18 +10,21 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Game
 {
+    [Collection("MirrorHealth")]
     public class JavaOfficialRuntimeTests : IDisposable
     {
         private readonly string _dir;
 
         public JavaOfficialRuntimeTests()
         {
+            MirrorRules.ResetFailureCounts();
             _dir = Path.Combine(Path.GetTempPath(), "ml-java-official-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
         }
 
         public void Dispose()
         {
+            MirrorRules.ResetFailureCounts();
             try { Directory.Delete(_dir, true); } catch { }
         }
 

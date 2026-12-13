@@ -375,7 +375,9 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal("1.20.1", call.Item2);
             Assert.Equal("0.15.0", call.Item3);
             Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
-            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack"), "mods", "a.jar")));
+            Assert.False(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.Equal("all", ContentDirResolver.ResolveIsolation(_repo, null, "Cool Pack"));
             Assert.Contains("\"id\":\"Cool Pack\"", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
             Assert.False(Directory.Exists(_repo.VersionDir("1.20.1-fabric-0.15.0")));
             Assert.True(_repo.IsInstalled("1.20.1"));
@@ -432,7 +434,8 @@ namespace MoonLauncher.Tests.Content
             Assert.Equal(_repo.VersionDir("Cool Pack (1)"), installed);
             Assert.True(File.Exists(_repo.VersionJsonPath("Cool Pack (1)")));
             Assert.DoesNotContain("fabric", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
-            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack (1)"), "mods", "a.jar")));
+            Assert.False(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
             Assert.Contains(_repo.ListInstalled(), version => version.Id == "1.20.1");
         }
 
@@ -457,7 +460,34 @@ namespace MoonLauncher.Tests.Content
 
             Assert.Single(installer.InstallCalls);
             Assert.False(Directory.Exists(_repo.VersionDir("Cool Pack")));
-            Assert.True(_repo.IsInstalled("1.20.1"));
+            Assert.False(Directory.Exists(_repo.VersionDir("1.20.1")));
+            Assert.False(_repo.IsInstalled("1.20.1"));
+        }
+
+        [Fact]
+        public async Task LocalModpackImportCreatesIsolatedUniqueInstance()
+        {
+            ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
+            ContentTestFiles.WriteVersion(_repo, "Cool Pack", string.Empty);
+            byte[] modBytes = Encoding.UTF8.GetBytes("local mod");
+            byte[] packBytes = FabricPackZip(modBytes);
+            string packPath = Path.Combine(_dir, "local.mrpack");
+            File.WriteAllBytes(packPath, packBytes);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/a.jar"] = modBytes;
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+            };
+            var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
+
+            ImportedPack imported = await service.ImportLocalModpackAsync(packPath, null, null, CancellationToken.None);
+
+            Assert.Equal("Cool Pack (1)", imported.VersionId);
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack (1)"), "mods", "a.jar")));
+            Assert.Equal("all", ContentDirResolver.ResolveIsolation(_repo, null, "Cool Pack (1)"));
+            Assert.False(Directory.Exists(_repo.VersionDir("1.20.1-fabric-0.15.0")));
         }
 
         [Fact]

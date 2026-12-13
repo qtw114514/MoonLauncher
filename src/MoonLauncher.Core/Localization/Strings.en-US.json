@@ -563,7 +563,8 @@
       "stageExtract": "Extracting override files",
       "stageResolve": "Fetching CurseForge file info",
       "stageDownload": "Downloading modpack files ({0}/{1})",
-      "unknownFileCategory": "Cannot determine the content category for modpack file \"{0}\". Import aborted"
+      "unknownFileCategory": "Cannot determine the content category for modpack file \"{0}\". Import aborted",
+      "notEnoughDiskSpace": "Not enough free disk space to install this modpack (at least {0} MB required, {1} MB available)"
     },
     "downloadFailed": "Download failed: {0}",
     "export": {
@@ -684,13 +685,14 @@
       },
       "importDialogTitle": "Import modpack file",
       "importPathLabel": "Modpack path",
-      "importPathHint": "Supports Modrinth .mrpack, MultiMC / CurseForge ZIP, and archives with launch configs.",
+      "importPathHint": "Supports Modrinth .mrpack and CurseForge ZIP modpacks. Creates an isolated instance by default without touching existing saves.",
       "importPathPlaceholder": "e.g. D:\\Downloads\\example.mrpack",
       "importPathRequired": "Enter a modpack file path first",
       "importBrowse": "Browse…",
       "noWorldsHint": "The selected instance has no worlds yet. Create one in game before installing data packs",
       "importCancel": "Cancel",
       "importConfirm": "Import",
+      "updateModpack": "Update selected instance instead of creating a new one",
       "detailTitle": "Resource details",
       "detailDownloads": "Downloads",
       "detailVersions": "Game version",

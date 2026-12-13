@@ -12,6 +12,7 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Game
 {
+    [Collection("MirrorHealth")]
     public class JavaManagerTests : IDisposable
     {
         private readonly string _dir;
@@ -19,6 +20,7 @@ namespace MoonLauncher.Tests.Game
 
         public JavaManagerTests()
         {
+            MirrorRules.ResetFailureCounts();
             _dir = Path.Combine(Path.GetTempPath(), "ml-javamgr-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
             _javaRoot = Path.Combine(_dir, "java");
@@ -26,6 +28,7 @@ namespace MoonLauncher.Tests.Game
 
         public void Dispose()
         {
+            MirrorRules.ResetFailureCounts();
             try
             {
                 Directory.Delete(_dir, true);

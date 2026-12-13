@@ -111,6 +111,8 @@ namespace MoonLauncher.Core.Localization
 
             public static string ImportConfirm { get { return Localizer.Get(_culture, "content.ui.importConfirm"); } }
 
+            public static string UpdateModpack { get { return Localizer.Get(_culture, "content.ui.updateModpack"); } }
+
             public static string InstallTo { get { return Localizer.Get(_culture, "content.ui.installTo"); } }
             public static string TargetHint { get { return Localizer.Get(_culture, "content.ui.targetHint"); } }
             public static string TargetHintModpack { get { return Localizer.Get(_culture, "content.ui.targetHintModpack"); } }

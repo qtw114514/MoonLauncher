@@ -10,6 +10,7 @@ using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Settings;
 
 namespace MoonLauncher.Core.Content
 {
@@ -270,53 +271,12 @@ namespace MoonLauncher.Core.Content
                 return _repo.VersionDir(direct.VersionId);
             }
 
-            if (string.IsNullOrEmpty(info.McVersion))
-            {
-                throw new InvalidOperationException(L.Content.Pack.McUnknown);
-            }
-
-            string targetId = existing != null || Directory.Exists(_repo.VersionDir(desired))
-                ? UniqueInstanceId(desired)
-                : desired;
-            string cleanupId = null;
-            bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
+            string targetId = null;
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
             try
             {
-                IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
-                    ? null
-                    : new ProgressSink<InstallProgressInfo>(p =>
-                    {
-                        double ratio = ModpackDownloadPhaseEnd + Math.Max(0, Math.Min(1, p.Ratio)) * (ModpackGameInstallPhaseEnd - ModpackDownloadPhaseEnd);
-                        if (progress != null)
-                        {
-                            progress.Report(ratio);
-                        }
-
-                        if (detailedProgress != null)
-                        {
-                            detailedProgress.Report(new ContentDownloadProgress
-                            {
-                                Ratio = ratio,
-                                SpeedBytesPerSecond = p.SpeedBytesPerSecond,
-                                ReceivedBytes = p.ReceivedBytes,
-                                TotalBytes = p.TotalBytes,
-                                SourceName = p.SourceName,
-                            });
-                        }
-                    });
-                string createdId = await _installService.InstallAsync(
-                    info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
-                cleanupId = createdId;
-                if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
-                {
-                    _repo.SetInternalDependency(info.McVersion, true);
-                }
-
-                if (!string.Equals(createdId, targetId, StringComparison.Ordinal))
-                {
-                    RenameInstance(createdId, targetId);
-                    cleanupId = targetId;
-                }
+                targetId = await CreateModpackInstanceAsync(
+                    info, desired, progress, detailedProgress, ModpackDownloadPhaseEnd, checkpoint, cancellationToken).ConfigureAwait(false);
 
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
                 ImportedPack imported = await importer.ImportAsync(temp, targetId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
@@ -326,12 +286,166 @@ namespace MoonLauncher.Core.Content
             }
             catch
             {
-                if (cleanupId != null)
+                if (targetId != null)
                 {
-                    TryDeleteDirectory(_repo.VersionDir(cleanupId));
+                    CleanupFailedInstance(targetId, info.McVersion, baseAlreadyInstalled);
                 }
 
                 throw;
+            }
+        }
+
+        public async Task<ImportedPack> ImportLocalModpackAsync(
+            string packPath,
+            string preferredName,
+            IProgress<double> progress,
+            CancellationToken cancellationToken,
+            Action checkpoint = null)
+        {
+            if (string.IsNullOrEmpty(packPath) || !File.Exists(packPath))
+            {
+                throw new FileNotFoundException(L.Content.Pack.Invalid, packPath);
+            }
+
+            if (_installService == null)
+            {
+                throw new InvalidOperationException(L.Content.Pack.McUnknown);
+            }
+
+            var importer = new ModpackImporter(
+                _repo,
+                _downloader,
+                new CurseForgeProvider(_http, GetCurseForgeKey, _settings),
+                _settings);
+            ModpackInfo info = ModpackImporter.ReadInfo(packPath);
+            string rawName = !string.IsNullOrWhiteSpace(preferredName)
+                ? preferredName
+                : (!string.IsNullOrWhiteSpace(info.Name) ? info.Name : Path.GetFileNameWithoutExtension(packPath));
+            string desired = SanitizeInstanceId(rawName);
+            string targetId = null;
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
+            try
+            {
+                targetId = await CreateModpackInstanceAsync(
+                    info, desired, progress, null, 0.0, checkpoint, cancellationToken).ConfigureAwait(false);
+
+                ReportPhase(progress, null, ModpackGameInstallPhaseEnd);
+                ImportedPack imported = await importer.ImportAsync(packPath, targetId, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, null)).ConfigureAwait(false);
+                ReportPhase(progress, null, 1.0);
+                return imported;
+            }
+            catch
+            {
+                if (targetId != null)
+                {
+                    CleanupFailedInstance(targetId, info.McVersion, baseAlreadyInstalled);
+                }
+
+                throw;
+            }
+        }
+
+        private async Task<string> CreateModpackInstanceAsync(
+            ModpackInfo info,
+            string desired,
+            IProgress<double> progress,
+            IProgress<ContentDownloadProgress> detailedProgress,
+            double phaseStart,
+            Action checkpoint,
+            CancellationToken cancellationToken)
+        {
+            if (_installService == null || string.IsNullOrEmpty(info.McVersion))
+            {
+                throw new InvalidOperationException(L.Content.Pack.McUnknown);
+            }
+
+            string targetId = Directory.Exists(_repo.VersionDir(desired)) ? UniqueInstanceId(desired) : desired;
+            bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
+            IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
+                ? null
+                : new ProgressSink<InstallProgressInfo>(p =>
+                {
+                    double ratio = phaseStart + Math.Max(0, Math.Min(1, p.Ratio)) * (ModpackGameInstallPhaseEnd - phaseStart);
+                    if (progress != null)
+                    {
+                        progress.Report(ratio);
+                    }
+
+                    if (detailedProgress != null)
+                    {
+                        detailedProgress.Report(new ContentDownloadProgress
+                        {
+                            Ratio = ratio,
+                            SpeedBytesPerSecond = p.SpeedBytesPerSecond,
+                            ReceivedBytes = p.ReceivedBytes,
+                            TotalBytes = p.TotalBytes,
+                            SourceName = p.SourceName,
+                        });
+                    }
+                });
+            string createdId = await _installService.InstallAsync(
+                info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
+            if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+            {
+                _repo.SetInternalDependency(info.McVersion, true);
+            }
+
+            if (!string.Equals(createdId, targetId, StringComparison.Ordinal))
+            {
+                RenameInstance(createdId, targetId);
+            }
+
+            using (var store = new InstanceSettingsStore(_repo, targetId))
+            {
+                store.Isolation = "all";
+                store.SaveNow();
+            }
+
+            return targetId;
+        }
+
+        private void CleanupFailedInstance(string instanceId, string mcVersion, bool baseAlreadyInstalled)
+        {
+            TryDeleteDirectory(_repo.VersionDir(instanceId));
+            if (baseAlreadyInstalled || string.IsNullOrEmpty(mcVersion) || string.Equals(mcVersion, instanceId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string baseJson = _repo.VersionJsonPath(mcVersion);
+            if (!File.Exists(baseJson))
+            {
+                return;
+            }
+
+            try
+            {
+                JNode json = JNode.Parse(File.ReadAllText(baseJson));
+                if (!JsonFields.Bool(json, GameRepo.InternalDependencyProperty, false))
+                {
+                    return;
+                }
+
+                foreach (string dir in Directory.GetDirectories(_repo.VersionsDir))
+                {
+                    string otherJson = Path.Combine(dir, Path.GetFileName(dir) + ".json");
+                    if (!File.Exists(otherJson))
+                    {
+                        continue;
+                    }
+
+                    JNode other = JNode.Parse(File.ReadAllText(otherJson));
+                    if (string.Equals(JsonFields.String(other, "inheritsFrom"), mcVersion, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+                }
+
+                TryDeleteDirectory(_repo.VersionDir(mcVersion));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("cleanup orphaned base version failed: " + ex.Message);
             }
         }
 

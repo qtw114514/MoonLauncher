@@ -51,6 +51,12 @@ namespace MoonLauncher.Core.Content
             }
         }
 
+        private const int MaxEntries = 20000;
+        private const long MaxTotalUncompressedBytes = 20L * 1024 * 1024 * 1024;
+        private const int MaxManifestBytes = 16 * 1024 * 1024;
+        private const int MaxIconBytes = 1024 * 1024;
+        private const long MinFreeDiskBytes = 256L * 1024 * 1024;
+
         private static readonly string[] IconEntryNames = { "icon.png", "pack.png", "overrides/pack.png" };
 
         public static byte[] ReadIcon(string packPath)
@@ -64,10 +70,11 @@ namespace MoonLauncher.Core.Content
             {
                 using (ZipArchive zip = ZipFile.OpenRead(packPath))
                 {
+                    string prefix = FindManifestPrefix(zip) ?? string.Empty;
                     foreach (string name in IconEntryNames)
                     {
-                        ZipArchiveEntry entry = zip.GetEntry(name);
-                        if (entry == null)
+                        ZipArchiveEntry entry = zip.GetEntry(prefix + name);
+                        if (entry == null || entry.Length > MaxIconBytes)
                         {
                             continue;
                         }
@@ -76,7 +83,25 @@ namespace MoonLauncher.Core.Content
                         using (Stream stream = entry.Open())
                         using (var memory = new MemoryStream())
                         {
-                            stream.CopyTo(memory);
+                            var buffer = new byte[8192];
+                            int total = 0;
+                            while (total <= MaxIconBytes)
+                            {
+                                int read = stream.Read(buffer, 0, Math.Min(buffer.Length, MaxIconBytes + 1 - total));
+                                if (read <= 0)
+                                {
+                                    break;
+                                }
+
+                                memory.Write(buffer, 0, read);
+                                total += read;
+                            }
+
+                            if (total > MaxIconBytes)
+                            {
+                                continue;
+                            }
+
                             bytes = memory.ToArray();
                         }
 
@@ -156,15 +181,11 @@ namespace MoonLauncher.Core.Content
             try
             {
                 Directory.CreateDirectory(stagingDir);
-                int downloaded;
-                if (info.Format == ModpackFormat.Modrinth)
-                {
-                    downloaded = await DownloadModrinthFilesAsync(parsed.Files, target, stagingDir, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    downloaded = await DownloadCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
-                }
+                List<PackDownload> downloads = info.Format == ModpackFormat.Modrinth
+                    ? PlanModrinthFiles(parsed.Files, target, stagingDir)
+                    : await PlanCurseForgeFilesAsync(parsed.Files, target, stagingDir, progress, cancellationToken).ConfigureAwait(false);
+                EnsureDiskSpace(stagingDir, downloads, parsed);
+                int downloaded = await DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
 
                 if (progress != null)
                 {
@@ -172,8 +193,8 @@ namespace MoonLauncher.Core.Content
                 }
 
                 int overridden = ExtractOverrides(packPath, parsed, target, stagingDir, cancellationToken);
-                List<string> previousManaged = ReadManagedFiles(targetVersionId);
-                CommitStagedFiles(stagingDir, previousManaged, targetVersionId);
+                Dictionary<string, string> previousManaged = ReadManagedFiles(targetVersionId);
+                CommitStagedFiles(stagingDir, downloads, previousManaged, targetVersionId);
                 WriteRecord(targetVersionId, info);
                 TryWriteInstanceIcon(packPath, targetVersionId);
 
@@ -396,36 +417,44 @@ namespace MoonLauncher.Core.Content
         private int ExtractOverrides(string packPath, ParsedPack parsed, InstalledVersion targetVersion, string stagingDir, CancellationToken cancellationToken)
         {
             int count = 0;
+            var prefixes = new List<string>(parsed.OverridePrefixes);
+            prefixes.Sort((left, right) => left.Length.CompareTo(right.Length));
             using (ZipArchive zip = ZipFile.OpenRead(packPath))
             {
-                foreach (ZipArchiveEntry entry in zip.Entries)
+                foreach (string prefix in prefixes)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    string fullName = NormalizePath(entry.FullName);
-                    if (fullName.Length == 0 || fullName.EndsWith("/", StringComparison.Ordinal))
+                    var matches = new List<KeyValuePair<ZipArchiveEntry, string>>();
+                    foreach (ZipArchiveEntry entry in zip.Entries)
                     {
-                        continue;
-                    }
+                        string fullName = NormalizePath(entry.FullName);
+                        if (fullName.Length == 0 || fullName.EndsWith("/", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
 
-                    foreach (string prefix in parsed.OverridePrefixes)
-                    {
                         if (!fullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                         {
                             continue;
                         }
 
-                        string relative = fullName.Substring(prefix.Length);
+                        string relative = StripMinecraftPrefix(fullName.Substring(prefix.Length));
                         if (!IsSafeRelative(relative))
                         {
                             throw new InvalidOperationException(
                                 string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, fullName));
                         }
 
-                        string target = ToStagingPath(ResolvePackPath(relative, targetVersion), stagingDir);
+                        matches.Add(new KeyValuePair<ZipArchiveEntry, string>(entry, relative));
+                    }
+
+                    matches.Sort((left, right) => string.CompareOrdinal(left.Value, right.Value));
+                    foreach (KeyValuePair<ZipArchiveEntry, string> match in matches)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        string target = ToStagingPath(ResolvePackPath(match.Value, targetVersion), stagingDir);
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
-                        entry.ExtractToFile(target, true);
+                        match.Key.ExtractToFile(target, true);
                         count++;
-                        break;
                     }
                 }
             }
@@ -433,7 +462,15 @@ namespace MoonLauncher.Core.Content
             return count;
         }
 
-        private Task<int> DownloadModrinthFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
+        private static string StripMinecraftPrefix(string relative)
+        {
+            const string prefix = ".minecraft/";
+            return relative.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? relative.Substring(prefix.Length)
+                : relative;
+        }
+
+        private List<PackDownload> PlanModrinthFiles(List<PackFileRef> files, InstalledVersion target, string stagingDir)
         {
             var downloads = new List<PackDownload>(files.Count);
             foreach (PackFileRef file in files)
@@ -443,6 +480,7 @@ namespace MoonLauncher.Core.Content
                 {
                     Path = path,
                     Sha1 = file.Sha1,
+                    Sha512 = file.Sha512,
                     Size = file.Size,
                     DisplayName = Path.GetFileName(path),
                 };
@@ -450,10 +488,10 @@ namespace MoonLauncher.Core.Content
                 downloads.Add(download);
             }
 
-            return DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken);
+            return downloads;
         }
 
-        private async Task<int> DownloadCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
+        private async Task<List<PackDownload>> PlanCurseForgeFilesAsync(List<PackFileRef> files, InstalledVersion target, string stagingDir, IProgress<string> progress, CancellationToken cancellationToken)
         {
             if (_curseForge == null)
             {
@@ -471,7 +509,7 @@ namespace MoonLauncher.Core.Content
 
             if (required.Count == 0)
             {
-                return 0;
+                return new List<PackDownload>();
             }
 
             if (progress != null)
@@ -509,10 +547,16 @@ namespace MoonLauncher.Core.Content
                         string.Format(CultureInfo.CurrentCulture, L.Content.Pack.NoDownloadUrl, file.FileId));
                 }
 
+                if (!IsSafeFileName(entry.FileName))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, entry.FileName));
+                }
+
                 string folder = ResolveCurseForgeFolder(file, entry, classIds, instanceGameDir);
                 var download = new PackDownload
                 {
-                    Path = ToStagingPath(Path.Combine(folder, Path.GetFileName(entry.FileName)), stagingDir),
+                    Path = ToStagingPath(Path.Combine(folder, entry.FileName), stagingDir),
                     Sha1 = entry.Sha1,
                     Size = entry.Size,
                     DisplayName = entry.FileName,
@@ -522,7 +566,7 @@ namespace MoonLauncher.Core.Content
                 downloads.Add(download);
             }
 
-            return await DownloadFilesAsync(downloads, progress, checkpoint, fileProgress, cancellationToken).ConfigureAwait(false);
+            return downloads;
         }
 
         private async Task<Dictionary<string, int>> TryGetProjectClassIdsAsync(List<string> projectIds, CancellationToken cancellationToken)
@@ -574,9 +618,50 @@ namespace MoonLauncher.Core.Content
                 string.Format(CultureInfo.CurrentCulture, L.Content.Pack.UnknownFileCategory, entry.FileName ?? file.FileId));
         }
 
+        private static void EnsureDiskSpace(string stagingDir, List<PackDownload> downloads, ParsedPack parsed)
+        {
+            var seen = new HashSet<string>(Platform.PlatformInfo.PathComparer);
+            long required = 0;
+            foreach (PackDownload download in downloads)
+            {
+                if (seen.Add(download.Path) && download.Size > 0)
+                {
+                    required += download.Size;
+                }
+            }
+
+            required += parsed.OverrideUncompressedBytes;
+            required += MinFreeDiskBytes;
+            string root = Path.GetPathRoot(Path.GetFullPath(stagingDir));
+            if (string.IsNullOrEmpty(root))
+            {
+                return;
+            }
+
+            var drive = new DriveInfo(root);
+            if (drive.AvailableFreeSpace < required)
+            {
+                throw new IOException(string.Format(
+                    CultureInfo.CurrentCulture,
+                    L.Content.Pack.NotEnoughDiskSpace,
+                    (required / 1048576L).ToString(CultureInfo.InvariantCulture),
+                    (drive.AvailableFreeSpace / 1048576L).ToString(CultureInfo.InvariantCulture)));
+            }
+        }
+
         private async Task<int> DownloadFilesAsync(List<PackDownload> files, IProgress<string> progress, Action checkpoint, IProgress<double> fileProgress, CancellationToken cancellationToken)
         {
-            if (files.Count == 0)
+            var unique = new List<PackDownload>(files.Count);
+            var seenPaths = new HashSet<string>(Platform.PlatformInfo.PathComparer);
+            foreach (PackDownload file in files)
+            {
+                if (seenPaths.Add(file.Path))
+                {
+                    unique.Add(file);
+                }
+            }
+
+            if (unique.Count == 0)
             {
                 return 0;
             }
@@ -592,7 +677,7 @@ namespace MoonLauncher.Core.Content
             using (var semaphore = new SemaphoreSlim(threads))
             {
                 var tasks = new List<Task>(files.Count);
-                foreach (PackDownload file in files)
+                foreach (PackDownload file in unique)
                 {
                     try
                     {
@@ -604,7 +689,7 @@ namespace MoonLauncher.Core.Content
                     }
 
                     tasks.Add(DownloadPlannedFileAsync(
-                        file, files.Count, progress, checkpoint, fileProgress, semaphore,
+                        file, unique.Count, progress, checkpoint, fileProgress, semaphore,
                         progressGate, errorGate, errors, () => ++done, cancellationToken));
                 }
 
@@ -647,7 +732,7 @@ namespace MoonLauncher.Core.Content
             try
             {
                 await DownloadWithFallbackAsync(
-                    file.Urls, file.Path, file.Sha1, file.Size, file.DisplayName, checkpoint, cancellationToken).ConfigureAwait(false);
+                    file.Urls, file.Path, file.Sha1, file.Sha512, file.Size, file.DisplayName, checkpoint, cancellationToken).ConfigureAwait(false);
                 lock (progressGate)
                 {
                     int done = completed();
@@ -697,12 +782,25 @@ namespace MoonLauncher.Core.Content
             return Path.Combine(stagingDir, fullFinalPath.Substring(gameRoot.Length));
         }
 
-        private void CommitStagedFiles(string stagingDir, List<string> previousManaged, string targetVersionId)
+        private void CommitStagedFiles(string stagingDir, List<PackDownload> downloads, Dictionary<string, string> previousManaged, string targetVersionId)
         {
             string stagingRoot = Path.GetFullPath(stagingDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
+            string gameRoot = Path.GetFullPath(_repo.GameDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
             string backupDir = Path.Combine(Path.GetDirectoryName(stagingRoot.TrimEnd(Path.DirectorySeparatorChar)), "backup");
+            var stagedHashes = new Dictionary<string, string>(Platform.PlatformInfo.PathComparer);
+            foreach (PackDownload download in downloads)
+            {
+                string full = Path.GetFullPath(download.Path);
+                if (full.StartsWith(stagingRoot, Platform.PlatformInfo.PathComparison))
+                {
+                    stagedHashes[NormalizePath(full.Substring(stagingRoot.Length))] = download.Sha1;
+                }
+            }
+
             var newRelativeSet = new HashSet<string>(Platform.PlatformInfo.PathComparer);
+            var newHashes = new Dictionary<string, string>(Platform.PlatformInfo.PathComparer);
             var newRelativeList = new List<string>();
             var commits = new List<PackCommit>();
             try
@@ -711,9 +809,38 @@ namespace MoonLauncher.Core.Content
                 {
                     string relative = source.Substring(stagingRoot.Length);
                     string normalizedRel = NormalizePath(relative);
+                    if (!IsSafeRelative(normalizedRel))
+                    {
+                        continue;
+                    }
+
+                    string finalPath = Path.Combine(_repo.GameDir, relative);
+                    string previousHash = null;
+                    bool wasManaged = previousManaged != null && previousManaged.TryGetValue(normalizedRel, out previousHash);
+                    if (wasManaged && !File.Exists(finalPath))
+                    {
+                        Log.Info("keep user-deleted pack file absent: " + normalizedRel);
+                        continue;
+                    }
+
+                    if (wasManaged && !string.IsNullOrEmpty(previousHash) && FileHash.Sha1File(finalPath) != previousHash)
+                    {
+                        newRelativeSet.Add(normalizedRel);
+                        newRelativeList.Add(normalizedRel);
+                        newHashes[normalizedRel] = previousHash;
+                        Log.Info("keep user-modified pack file: " + normalizedRel);
+                        continue;
+                    }
+
                     newRelativeSet.Add(normalizedRel);
                     newRelativeList.Add(normalizedRel);
-                    string finalPath = Path.Combine(_repo.GameDir, relative);
+                    string stagedHash;
+                    if (!stagedHashes.TryGetValue(normalizedRel, out stagedHash) || string.IsNullOrEmpty(stagedHash))
+                    {
+                        stagedHash = FileHash.Sha1File(source);
+                    }
+
+                    newHashes[normalizedRel] = stagedHash;
                     var commit = new PackCommit { FinalPath = finalPath };
                     if (File.Exists(finalPath))
                     {
@@ -726,16 +853,14 @@ namespace MoonLauncher.Core.Content
                     commits.Add(commit);
                     Directory.CreateDirectory(Path.GetDirectoryName(finalPath));
                     commit.Installed = true;
-                    File.Copy(source, finalPath, true);
+                    MoveFile(source, finalPath);
                 }
 
                 if (previousManaged != null)
                 {
-                    string gameRoot = Path.GetFullPath(_repo.GameDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                        + Path.DirectorySeparatorChar;
-                    for (int i = 0; i < previousManaged.Count; i++)
+                    foreach (KeyValuePair<string, string> pair in previousManaged)
                     {
-                        string oldRel = NormalizePath(previousManaged[i]);
+                        string oldRel = NormalizePath(pair.Key);
                         if (!IsSafeRelative(oldRel))
                         {
                             continue;
@@ -751,6 +876,11 @@ namespace MoonLauncher.Core.Content
 
                             string oldFull = Path.GetFullPath(Path.Combine(_repo.GameDir, candidateRel.Replace('/', Path.DirectorySeparatorChar)));
                             if (!oldFull.StartsWith(gameRoot, Platform.PlatformInfo.PathComparison) || !File.Exists(oldFull))
+                            {
+                                continue;
+                            }
+
+                            if (!string.IsNullOrEmpty(pair.Value) && FileHash.Sha1File(oldFull) != pair.Value)
                             {
                                 continue;
                             }
@@ -783,7 +913,7 @@ namespace MoonLauncher.Core.Content
                 }
 
                 commits.Add(managedCommit);
-                WriteManagedFiles(targetVersionId, newRelativeList);
+                WriteManagedFiles(targetVersionId, newRelativeList, newHashes);
             }
             catch
             {
@@ -792,14 +922,35 @@ namespace MoonLauncher.Core.Content
             }
         }
 
+        private static void MoveFile(string source, string dest)
+        {
+            if (File.Exists(dest))
+            {
+                try
+                {
+                    File.Replace(source, dest, null);
+                    return;
+                }
+                catch (PlatformNotSupportedException)
+                {
+                }
+                catch (IOException)
+                {
+                    File.Delete(dest);
+                }
+            }
+
+            File.Move(source, dest);
+        }
+
         private string ManagedFilesPath(string versionId)
         {
             return Path.Combine(_repo.VersionDir(versionId), ".moonlauncher-modpack-files.json");
         }
 
-        private List<string> ReadManagedFiles(string versionId)
+        private Dictionary<string, string> ReadManagedFiles(string versionId)
         {
-            var result = new List<string>();
+            var result = new Dictionary<string, string>(Platform.PlatformInfo.PathComparer);
             string path = ManagedFilesPath(versionId);
             if (!File.Exists(path))
             {
@@ -814,10 +965,27 @@ namespace MoonLauncher.Core.Content
                 {
                     for (int i = 0; i < files.Count; i++)
                     {
-                        string rel = files.Get(i) == null ? null : files.Get(i).AsString();
-                        if (!string.IsNullOrEmpty(rel))
+                        JNode entry = files.Get(i);
+                        if (entry == null)
                         {
-                            result.Add(rel);
+                            continue;
+                        }
+
+                        if (entry.Type == JNodeType.String)
+                        {
+                            string legacy = entry.AsString();
+                            if (!string.IsNullOrEmpty(legacy))
+                            {
+                                result[legacy] = null;
+                            }
+                        }
+                        else if (entry.Type == JNodeType.Object)
+                        {
+                            string rel = JsonFields.String(entry, "path");
+                            if (!string.IsNullOrEmpty(rel))
+                            {
+                                result[rel] = JsonFields.String(entry, "sha1");
+                            }
                         }
                     }
                 }
@@ -830,7 +998,7 @@ namespace MoonLauncher.Core.Content
             return result;
         }
 
-        private void WriteManagedFiles(string versionId, List<string> managed)
+        private void WriteManagedFiles(string versionId, List<string> managed, Dictionary<string, string> hashes)
         {
             string path = ManagedFilesPath(versionId);
             string temp = path + ".tmp";
@@ -839,7 +1007,15 @@ namespace MoonLauncher.Core.Content
             var array = JNode.CreateArray();
             for (int i = 0; i < managed.Count; i++)
             {
-                array.Add(JNode.CreateString(managed[i]));
+                var entry = JNode.CreateObject();
+                entry["path"] = JNode.CreateString(managed[i]);
+                string hash;
+                if (hashes.TryGetValue(managed[i], out hash) && !string.IsNullOrEmpty(hash))
+                {
+                    entry["sha1"] = JNode.CreateString(hash);
+                }
+
+                array.Add(entry);
             }
 
             root["files"] = array;
@@ -894,8 +1070,7 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // 多候选与重试由 Downloader 负责；DownloadFailed 的包装与显示名保持不变
-        private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, long size, string displayName, Action checkpoint, CancellationToken cancellationToken)
+        private async Task DownloadWithFallbackAsync(List<string> urls, string path, string sha1, string sha512, long size, string displayName, Action checkpoint, CancellationToken cancellationToken)
         {
             var item = new DownloadItem
             {
@@ -917,7 +1092,8 @@ namespace MoonLauncher.Core.Content
                 try
                 {
                     await _downloader.DownloadFileAsync(item, OptionsFor(checkpoint), cancellationToken).ConfigureAwait(false);
-                    if (FileHash.Matches(path, sha1, size))
+                    if (string.IsNullOrEmpty(sha512)
+                        || string.Equals(FileHash.Sha512File(path), sha512, StringComparison.OrdinalIgnoreCase))
                     {
                         return;
                     }
@@ -988,10 +1164,18 @@ namespace MoonLauncher.Core.Content
 
             try
             {
-                JNode list = _settings.GetNode("packs.installed");
-                if (list == null || list.Type != JNodeType.Array)
+                JNode existing = _settings.GetNode("packs.installed");
+                var list = JNode.CreateArray();
+                if (existing != null && existing.Type == JNodeType.Array)
                 {
-                    list = JNode.CreateArray();
+                    for (int i = 0; i < existing.Count; i++)
+                    {
+                        JNode item = existing.Get(i);
+                        if (item != null && !string.Equals(JsonFields.String(item, "versionId"), versionId, StringComparison.Ordinal))
+                        {
+                            list.Add(item);
+                        }
+                    }
                 }
 
                 var record = JNode.CreateObject();
@@ -1025,39 +1209,116 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        // ---------------- 解析 ----------------
-
         private static ParsedPack Parse(ZipArchive zip)
         {
-            if (zip.GetEntry("modrinth.index.json") != null)
+            if (zip.Entries.Count > MaxEntries)
             {
-                return ParseModrinth(zip);
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
             }
 
-            ZipArchiveEntry manifest = zip.GetEntry("manifest.json");
-            if (manifest != null)
+            long totalLength = 0;
+            foreach (ZipArchiveEntry entry in zip.Entries)
             {
-                JNode json = ReadEntryJson(manifest);
-                if (json != null && string.Equals(JsonFields.String(json, "manifestType"), "minecraftModpack", StringComparison.OrdinalIgnoreCase))
+                totalLength += Math.Max(0, entry.Length);
+                if (totalLength > MaxTotalUncompressedBytes)
                 {
-                    return ParseCurseForge(zip, json);
+                    throw new InvalidOperationException(L.Content.Pack.Invalid);
                 }
             }
 
-            throw new InvalidOperationException(L.Content.Pack.Invalid);
+            string prefix = FindManifestPrefix(zip);
+            if (prefix == null)
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            ParsedPack parsed = null;
+            if (zip.GetEntry(prefix + "modrinth.index.json") != null)
+            {
+                parsed = ParseModrinth(zip, prefix);
+            }
+            else
+            {
+                ZipArchiveEntry manifest = zip.GetEntry(prefix + "manifest.json");
+                if (manifest != null)
+                {
+                    JNode json = ReadEntryJson(manifest);
+                    if (string.Equals(JsonFields.String(json, "manifestType"), "minecraftModpack", StringComparison.OrdinalIgnoreCase))
+                    {
+                        parsed = ParseCurseForge(zip, prefix, json);
+                    }
+                }
+            }
+
+            if (parsed == null)
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                string fullName = NormalizePath(entry.FullName);
+                foreach (string overridePrefix in parsed.OverridePrefixes)
+                {
+                    if (fullName.StartsWith(overridePrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        parsed.OverrideUncompressedBytes += Math.Max(0, entry.Length);
+                        break;
+                    }
+                }
+            }
+
+            return parsed;
         }
 
-        private static ParsedPack ParseModrinth(ZipArchive zip)
+        private static string FindManifestPrefix(ZipArchive zip)
         {
-            JNode json = ReadEntryJson(zip.GetEntry("modrinth.index.json"));
+            if (zip.GetEntry("modrinth.index.json") != null || zip.GetEntry("manifest.json") != null)
+            {
+                return string.Empty;
+            }
+
+            string found = null;
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                string full = NormalizePath(entry.FullName);
+                int slash = full.IndexOf('/');
+                if (slash <= 0 || full.IndexOf('/', slash + 1) >= 0)
+                {
+                    continue;
+                }
+
+                string leaf = full.Substring(slash + 1);
+                if (!string.Equals(leaf, "modrinth.index.json", StringComparison.Ordinal)
+                    && !string.Equals(leaf, "manifest.json", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string candidate = full.Substring(0, slash + 1);
+                if (found != null && !string.Equals(found, candidate, StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                found = candidate;
+            }
+
+            return found;
+        }
+
+        private static ParsedPack ParseModrinth(ZipArchive zip, string prefix)
+        {
+            JNode json = ReadEntryJson(zip.GetEntry(prefix + "modrinth.index.json"));
             string game = JsonFields.String(json, "game");
-            if (game != null && game != "minecraft")
+            if ((game != null && game != "minecraft") || JsonFields.Long(json, "formatVersion", 1) != 1)
             {
                 throw new InvalidOperationException(L.Content.Pack.Invalid);
             }
 
             var parsed = new ParsedPack
             {
+                EntryPrefix = prefix,
                 Info = new ModpackInfo
                 {
                     Format = ModpackFormat.Modrinth,
@@ -1066,8 +1327,8 @@ namespace MoonLauncher.Core.Content
                     Summary = JsonFields.String(json, "summary"),
                 },
             };
-            parsed.OverridePrefixes.Add("overrides/");
-            parsed.OverridePrefixes.Add("client-overrides/");
+            parsed.OverridePrefixes.Add(prefix + "overrides/");
+            parsed.OverridePrefixes.Add(prefix + "client-overrides/");
 
             JNode dependencies = json["dependencies"];
             parsed.Info.McVersion = JsonFields.String(dependencies, "minecraft");
@@ -1112,6 +1373,7 @@ namespace MoonLauncher.Core.Content
                     {
                         Path = path,
                         Sha1 = JsonFields.String(file["hashes"], "sha1"),
+                        Sha512 = JsonFields.String(file["hashes"], "sha512"),
                         Size = JsonFields.Long(file, "fileSize", -1),
                     };
                     JNode downloads = file["downloads"];
@@ -1140,10 +1402,11 @@ namespace MoonLauncher.Core.Content
             return parsed;
         }
 
-        private static ParsedPack ParseCurseForge(ZipArchive zip, JNode json)
+        private static ParsedPack ParseCurseForge(ZipArchive zip, string prefix, JNode json)
         {
             var parsed = new ParsedPack
             {
+                EntryPrefix = prefix,
                 Info = new ModpackInfo
                 {
                     Format = ModpackFormat.CurseForge,
@@ -1231,7 +1494,7 @@ namespace MoonLauncher.Core.Content
                     string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, overrides));
             }
 
-            parsed.OverridePrefixes.Add(overrides + "/");
+            parsed.OverridePrefixes.Add(prefix + overrides + "/");
             return parsed;
         }
 
@@ -1243,7 +1506,6 @@ namespace MoonLauncher.Core.Content
             new KeyValuePair<string, VersionLoader>("quilt-loader", VersionLoader.Quilt),
         };
 
-        // 个别清单把加载器版本写成 1.20.1-47.2.0
         private static string StripMcPrefix(string version, string mcVersion)
         {
             if (version != null && mcVersion != null && version.StartsWith(mcVersion + "-", StringComparison.Ordinal))
@@ -1256,6 +1518,11 @@ namespace MoonLauncher.Core.Content
 
         private static JNode ReadEntryJson(ZipArchiveEntry entry)
         {
+            if (entry == null || entry.Length > MaxManifestBytes)
+            {
+                throw new InvalidOperationException(L.Content.Pack.Invalid);
+            }
+
             string text;
             using (var reader = new StreamReader(entry.Open()))
             {
@@ -1271,7 +1538,13 @@ namespace MoonLauncher.Core.Content
             return json;
         }
 
-        // 越界路径（..、绝对路径、盘符）拒绝导入
+        private static readonly HashSet<string> ReservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        };
+
         internal static bool IsSafeRelative(string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -1280,14 +1553,53 @@ namespace MoonLauncher.Core.Content
             }
 
             string normalized = NormalizePath(path);
-            if (normalized.StartsWith("/", StringComparison.Ordinal) || normalized.Contains(":"))
+            if (normalized.StartsWith("/", StringComparison.Ordinal))
             {
                 return false;
             }
 
-            foreach (string segment in normalized.Split('/'))
+            string[] segments = normalized.Split('/');
+            for (int i = 0; i < segments.Length; i++)
             {
-                if (segment == "..")
+                if (!IsSafeSegment(segments[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal static bool IsSafeFileName(string fileName)
+        {
+            return !string.IsNullOrEmpty(fileName)
+                && fileName.IndexOf('/') < 0
+                && fileName.IndexOf('\\') < 0
+                && IsSafeSegment(fileName);
+        }
+
+        private static bool IsSafeSegment(string segment)
+        {
+            if (segment.Length == 0
+                || segment == "."
+                || segment == ".."
+                || segment.EndsWith(".", StringComparison.Ordinal)
+                || segment.EndsWith(" ", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            int dot = segment.IndexOf('.');
+            string stem = dot < 0 ? segment : segment.Substring(0, dot);
+            if (ReservedNames.Contains(stem))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < segment.Length; i++)
+            {
+                char c = segment[i];
+                if (c < 32 || c == '<' || c == '>' || c == ':' || c == '"' || c == '|' || c == '?' || c == '*')
                 {
                     return false;
                 }
@@ -1314,6 +1626,7 @@ namespace MoonLauncher.Core.Content
             internal string Path;
             internal readonly List<string> Urls = new List<string>();
             internal string Sha1;
+            internal string Sha512;
             internal long Size;
             internal string DisplayName;
         }
@@ -1323,6 +1636,7 @@ namespace MoonLauncher.Core.Content
             internal string Path;
             internal readonly List<string> Downloads = new List<string>();
             internal string Sha1;
+            internal string Sha512;
             internal long Size;
             internal string ProjectId;
             internal string FileId;
@@ -1332,6 +1646,8 @@ namespace MoonLauncher.Core.Content
         private sealed class ParsedPack
         {
             internal ModpackInfo Info;
+            internal string EntryPrefix = string.Empty;
+            internal long OverrideUncompressedBytes;
             internal readonly List<PackFileRef> Files = new List<PackFileRef>();
             internal readonly List<string> OverridePrefixes = new List<string>();
         }

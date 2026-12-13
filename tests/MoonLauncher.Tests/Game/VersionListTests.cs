@@ -8,8 +8,14 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Game
 {
+    [Collection("MirrorHealth")]
     public class VersionListTests
     {
+        public VersionListTests()
+        {
+            MirrorRules.ResetFailureCounts();
+        }
+
         private const string BmclManifest = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
         private const string OfficialManifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 

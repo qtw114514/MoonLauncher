@@ -808,5 +808,130 @@ namespace MoonLauncher.Tests.Content
             fake.PostResponses["https://api.curseforge.com/v1/mods"] = JNode.Parse("{\"data\":[{\"id\":101,\"classId\":9999}]}");
             await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
         }
+
+        [Fact]
+        public async Task WrapperFolderPackStripsMinecraftPrefixAndAppliesClientOverridesLast()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string packPath = Path.Combine(_dir, "wrapped.mrpack");
+            WritePack(
+                packPath,
+                "MyPack/modrinth.index.json",
+                MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("MyPack/overrides/.minecraft/config/a.cfg", "base"),
+                new KeyValuePair<string, string>("MyPack/client-overrides/config/a.cfg", "client"),
+                new KeyValuePair<string, string>("MyPack/overrides/config/b.cfg", "b"));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.Equal(3, result.OverriddenFiles);
+            Assert.Equal("client", File.ReadAllText(Path.Combine(gameDir, "config", "a.cfg")));
+            Assert.Equal("b", File.ReadAllText(Path.Combine(gameDir, "config", "b.cfg")));
+            Assert.False(Directory.Exists(Path.Combine(gameDir, ".minecraft")));
+        }
+
+        [Theory]
+        [InlineData("overrides/config/CON.txt")]
+        [InlineData("overrides/config/foo.")]
+        [InlineData("overrides/config/COM1.jar")]
+        [InlineData("overrides/config/a//b.cfg")]
+        public async Task UnsafeWindowsPathsAreRejected(string entryName)
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string packPath = Path.Combine(_dir, "unsafe.mrpack");
+            WritePack(packPath, "modrinth.index.json", MinimalIndex("1.20.1"), new KeyValuePair<string, string>(entryName, "x"));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task DownloadWithoutHashOrSizeSucceeds()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            byte[] bytes = Encoding.UTF8.GetBytes("no hash mod");
+            string index = "{\"name\":\"p\",\"versionId\":\"1\",\"dependencies\":{\"minecraft\":\"1.20.1\"},"
+                + "\"files\":[{\"path\":\"mods/nohash.jar\",\"downloads\":[\"https://cdn.test/nohash.jar\"]}]}";
+            string packPath = Path.Combine(_dir, "nohash.mrpack");
+            WritePack(packPath, "modrinth.index.json", index);
+            var fake = new FakeHttpClient();
+            fake.Blobs["https://cdn.test/nohash.jar"] = bytes;
+            var importer = new ModpackImporter(repo, new Downloader(fake, null), null, null);
+
+            ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
+
+            Assert.Equal(1, result.DownloadedFiles);
+            Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(gameDir, "mods", "nohash.jar")));
+        }
+
+        [Fact]
+        public async Task UpdatePreservesUserModifiedAndDeletedFiles()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string packV1 = Path.Combine(_dir, "user-v1.mrpack");
+            WritePack(
+                packV1,
+                "modrinth.index.json",
+                MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/config/keep.cfg", "v1"),
+                new KeyValuePair<string, string>("overrides/config/edit.cfg", "orig"),
+                new KeyValuePair<string, string>("overrides/config/delete.cfg", "del"));
+            string packV2 = Path.Combine(_dir, "user-v2.mrpack");
+            WritePack(
+                packV2,
+                "modrinth.index.json",
+                MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/config/keep.cfg", "v2"),
+                new KeyValuePair<string, string>("overrides/config/edit.cfg", "changed"),
+                new KeyValuePair<string, string>("overrides/config/delete.cfg", "del2"));
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            await importer.ImportAsync(packV1, "1.20.1", null, CancellationToken.None);
+            File.WriteAllText(Path.Combine(gameDir, "config", "edit.cfg"), "mine");
+            File.Delete(Path.Combine(gameDir, "config", "delete.cfg"));
+
+            await importer.ImportAsync(packV2, "1.20.1", null, CancellationToken.None);
+
+            Assert.Equal("v2", File.ReadAllText(Path.Combine(gameDir, "config", "keep.cfg")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(gameDir, "config", "edit.cfg")));
+            Assert.False(File.Exists(Path.Combine(gameDir, "config", "delete.cfg")));
+
+            string packV3 = Path.Combine(_dir, "user-v3.mrpack");
+            WritePack(packV3, "modrinth.index.json", MinimalIndex("1.20.1"),
+                new KeyValuePair<string, string>("overrides/config/keep.cfg", "v3"));
+            await importer.ImportAsync(packV3, "1.20.1", null, CancellationToken.None);
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(gameDir, "config", "edit.cfg")));
+        }
+
+        [Fact]
+        public async Task ReimportReplacesInstalledPackRecord()
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string settingsPath = Path.Combine(_dir, "records.json");
+            var settings = new MoonLauncher.Core.Settings.Settings(settingsPath);
+            string packV1 = Path.Combine(_dir, "rec-v1.mrpack");
+            WritePack(packV1, "modrinth.index.json", "{\"name\":\"p\",\"versionId\":\"1.0.0\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":[]}");
+            string packV2 = Path.Combine(_dir, "rec-v2.mrpack");
+            WritePack(packV2, "modrinth.index.json", "{\"name\":\"p\",\"versionId\":\"2.0.0\",\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":[]}");
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, settings);
+
+            await importer.ImportAsync(packV1, "1.20.1", null, CancellationToken.None);
+            await importer.ImportAsync(packV2, "1.20.1", null, CancellationToken.None);
+
+            JNode records = settings.GetNode("packs.installed");
+            Assert.Equal(1, records.Count);
+            Assert.Equal("2.0.0", records.Get(0)["packVersion"].AsString());
+        }
     }
 }
