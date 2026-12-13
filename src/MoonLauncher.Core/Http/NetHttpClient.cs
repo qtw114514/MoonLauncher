@@ -228,7 +228,20 @@ namespace MoonLauncher.Core.Http
 
         internal async Task<byte[]> GetBytesOnceAsync(string url, CancellationToken cancellationToken)
         {
-            using (var response = await GetClient(false).SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
+            try
+            {
+                return await GetBytesCoreAsync(url, GetClient(false), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTlsHandshakeFailure(ex) && string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warn("TLS handshake failed in system proxy mode, retrying with direct connection: " + ex.Message);
+                return await GetBytesCoreAsync(url, GetDirectClient(), cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task<byte[]> GetBytesCoreAsync(string url, HttpClient client, CancellationToken cancellationToken)
+        {
+            using (var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
             {
                 EnsureSuccess(response, url, null);
                 return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);

@@ -22,6 +22,12 @@ namespace MoonLauncher.Tests.Avalonia
         }
     }
 
+    [CollectionDefinition("AvaloniaHeadless", DisableParallelization = true)]
+    public sealed class AvaloniaHeadlessCollection
+    {
+    }
+
+    [Collection("AvaloniaHeadless")]
     public sealed class ImageDecoderTests
     {
         [AvaloniaFact]

@@ -410,7 +410,7 @@ namespace MoonLauncher.Tests.Http
         [Fact]
         public async Task BatchClampsConfiguredConcurrencyToOneHundredTwentyEight()
         {
-            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 60 };
+            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 500 };
             var items = new List<DownloadItem>();
             for (int i = 0; i < 140; i++)
             {

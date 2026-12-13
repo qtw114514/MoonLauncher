@@ -143,6 +143,56 @@ namespace MoonLauncher.Tests.Accounts
                 new MicrosoftAccount { Uuid = "abc" }, new CancellationToken(true)));
         }
 
+        [Fact]
+        public async Task MicrosoftUsesAuthenticatedProfileEndpointWhenTokenAvailable()
+        {
+            const string liveSkin = "https://textures.minecraft.net/texture/live";
+            var fake = new FakeHttpClient();
+            byte[] png = { 41, 42, 43 };
+            fake.Texts["https://api.minecraftservices.com/minecraft/profile"] =
+                "{\"skins\":[{\"url\":\"https://textures.minecraft.net/texture/old\",\"state\":\"INACTIVE\"},{\"url\":\"" + liveSkin + "\",\"state\":\"ACTIVE\"}]}";
+            fake.Blobs[liveSkin] = png;
+            var service = new AvatarService(fake, _dir);
+
+            byte[] result = await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid, AccessToken = "mc-token" }, CancellationToken.None);
+
+            Assert.Equal(png, result);
+            Assert.Equal("https://api.minecraftservices.com/minecraft/profile", fake.RequestedUrls[0]);
+            Assert.DoesNotContain("https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid, fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task MicrosoftFallsBackToSessionServerWhenLiveProfileUnavailable()
+        {
+            var fake = new FakeHttpClient();
+            byte[] png = { 51, 52, 53 };
+            fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            fake.Blobs[SkinUrl] = png;
+            var service = new AvatarService(fake, _dir);
+
+            byte[] result = await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid, AccessToken = "expired" }, CancellationToken.None);
+
+            Assert.Equal(png, result);
+            Assert.Equal(3, fake.RequestedUrls.Count);
+        }
+
+        [Fact]
+        public async Task FreshCacheSkipsNetwork()
+        {
+            var account = new MicrosoftAccount { Uuid = Uuid };
+            byte[] png = { 61, 62, 63 };
+            var online = new FakeHttpClient();
+            online.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            online.Blobs[SkinUrl] = png;
+            await new AvatarService(online, _dir).GetAvatarAsync(account, CancellationToken.None);
+
+            var offline = new FakeHttpClient();
+            byte[] cached = await new AvatarService(offline, _dir).GetAvatarAsync(account, CancellationToken.None);
+
+            Assert.Equal(png, cached);
+            Assert.Empty(offline.RequestedUrls);
+        }
+
         private static string ProfileJson(string skinUrl)
         {
             string textures = "{\"textures\":{\"SKIN\":{\"url\":\"" + skinUrl + "\"}}}";

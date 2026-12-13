@@ -6,12 +6,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Accounts
 {
     public sealed class AvatarService : IAvatarService
     {
         private const string MojangProfileUrl = "https://sessionserver.mojang.com/session/minecraft/profile/";
+        private const string MinecraftProfileUrl = "https://api.minecraftservices.com/minecraft/profile";
+        private static readonly TimeSpan CacheFreshFor = TimeSpan.FromHours(24);
+        private static readonly TimeSpan ProfileTimeout = TimeSpan.FromSeconds(10);
 
         private readonly IHttpClient _http;
         private readonly string _cacheDirectory;
@@ -31,6 +35,14 @@ namespace MoonLauncher.Core.Accounts
 
         public async Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
         {
+            string cachedSkinPath = CachePath(account, ".skin.png");
+            string cachedAvatarPath = CachePath(account, ".avatar.png");
+            byte[] fresh = ReadFresh(cachedSkinPath) ?? ReadFresh(cachedAvatarPath);
+            if (fresh != null)
+            {
+                return fresh;
+            }
+
             string profileUrl = GetProfileUrl(account);
             if (profileUrl == null)
             {
@@ -40,25 +52,93 @@ namespace MoonLauncher.Core.Accounts
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                JNode profile = await _http.GetJsonAsync(profileUrl).ConfigureAwait(false);
-                string skinUrl = ReadSkinUrl(profile);
+                string skinUrl = null;
+                var microsoft = account as MicrosoftAccount;
+                if (microsoft != null && !string.IsNullOrEmpty(microsoft.AccessToken))
+                {
+                    try
+                    {
+                        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                        {
+                            timeout.CancelAfter(ProfileTimeout);
+                            JNode liveProfile = await _http.GetJsonAsync(
+                                MinecraftProfileUrl,
+                                new System.Collections.Generic.Dictionary<string, string> { { "Authorization", "Bearer " + microsoft.AccessToken } },
+                                timeout.Token).ConfigureAwait(false);
+                            skinUrl = ReadActiveSkinUrl(liveProfile);
+                        }
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("live minecraft profile fetch failed, falling back to session server: " + ex.Message);
+                    }
+                }
+
+                if (string.IsNullOrEmpty(skinUrl))
+                {
+                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                    {
+                        timeout.CancelAfter(ProfileTimeout);
+                        JNode profile = await _http.GetJsonAsync(profileUrl, timeout.Token).ConfigureAwait(false);
+                        skinUrl = ReadSkinUrl(profile);
+                    }
+                }
+
                 if (!string.IsNullOrEmpty(skinUrl))
                 {
                     byte[] skin = await _http.GetBytesAsync(skinUrl).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (skin != null && skin.Length > 0)
                     {
-                        TryWrite(CachePath(account, ".skin.png"), skin);
+                        TryWrite(cachedSkinPath, skin);
                         return skin;
                     }
                 }
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("avatar fetch failed for " + account.Kind + ": " + ex.Message);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return TryRead(CachePath(account, ".skin.png")) ?? TryRead(CachePath(account, ".avatar.png"));
+            return TryRead(cachedSkinPath) ?? TryRead(cachedAvatarPath);
+        }
+
+        internal static string ReadActiveSkinUrl(JNode profile)
+        {
+            JNode skins = profile == null ? null : profile["skins"];
+            if (skins == null || skins.Type != JNodeType.Array)
+            {
+                return null;
+            }
+
+            string fallback = null;
+            for (int i = 0; i < skins.Count; i++)
+            {
+                JNode skin = skins.Get(i);
+                string url = AuthErrors.Str(skin == null ? null : skin["url"]);
+                if (string.IsNullOrEmpty(url))
+                {
+                    continue;
+                }
+
+                if (string.Equals(AuthErrors.Str(skin["state"]), "ACTIVE", StringComparison.Ordinal))
+                {
+                    return url;
+                }
+
+                fallback = fallback ?? url;
+            }
+
+            return fallback;
         }
 
         public byte[] GetCustomAvatar(IAccount account)
@@ -193,6 +273,25 @@ namespace MoonLauncher.Core.Accounts
             if (handler != null)
             {
                 handler(account);
+            }
+        }
+
+        private static byte[] ReadFresh(string path)
+        {
+            if (path == null || !File.Exists(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                return DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < CacheFreshFor
+                    ? File.ReadAllBytes(path)
+                    : null;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

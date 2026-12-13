@@ -26,6 +26,7 @@ using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Tests.Avalonia
 {
+    [Collection("AvaloniaHeadless")]
     public sealed class VersionSettingsViewTests
     {
         [AvaloniaFact]
