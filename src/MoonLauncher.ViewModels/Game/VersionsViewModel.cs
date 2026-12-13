@@ -13,7 +13,7 @@ using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.ViewModels.Game
 {
-    public sealed class VersionsViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    public sealed class VersionsViewModel : LocalizedViewModelBase, ISectionAwareViewModel, IPageLifecycle
     {
         private const string FilterAll = "all";
         private const string FilterRelease = "release";
@@ -389,6 +389,22 @@ namespace MoonLauncher.ViewModels.Game
             if (_content != null)
             {
                 _content.PropertyChanged += OnContentPropertyChanged;
+            }
+        }
+
+        public void OnNavigatedTo()
+        {
+            if (Content != null)
+            {
+                Content.OnNavigatedTo();
+            }
+        }
+
+        public void OnNavigatedFrom()
+        {
+            if (Content != null)
+            {
+                Content.OnNavigatedFrom();
             }
         }
 

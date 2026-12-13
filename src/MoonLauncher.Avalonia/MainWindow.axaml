@@ -327,6 +327,9 @@
               <TextBlock Classes="dl-field-error" IsVisible="{Binding Content.HasImportPathError}"
                          Text="{Binding Content.ImportPathRequired}" />
               <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportPathHint}" />
+              <CheckBox Margin="0,8,0,0" Content="{Binding Content.UpdateModpackLabel}"
+                        IsChecked="{Binding Content.ImportIntoSelectedInstance, Mode=TwoWay}"
+                        IsEnabled="{Binding Content.CanImportIntoSelectedInstance}" />
             </StackPanel>
           </Border>
 

@@ -108,6 +108,8 @@ namespace MoonLauncher.ViewModels.Content
     {
         Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken);
 
+        Task<ImportedPack> ImportAsNewInstanceAsync(string packPath, string preferredName, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null);
+
         Task<MrpackExportResult> ExportAsync(string versionId, ModpackInfo info, string outputPath, IProgress<string> progress, CancellationToken cancellationToken);
     }
 
@@ -255,8 +257,9 @@ namespace MoonLauncher.ViewModels.Content
     {
         private readonly ModpackImporter _importer;
         private readonly ModpackExporter _exporter;
+        private readonly ContentDownloadService _downloader;
 
-        public CoreModpackService(ModpackImporter importer, ModpackExporter exporter)
+        public CoreModpackService(ModpackImporter importer, ModpackExporter exporter, ContentDownloadService downloader = null)
         {
             if (importer == null)
             {
@@ -270,11 +273,22 @@ namespace MoonLauncher.ViewModels.Content
 
             _importer = importer;
             _exporter = exporter;
+            _downloader = downloader;
         }
 
         public Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken)
         {
             return _importer.ImportAsync(packPath, targetVersionId, progress, cancellationToken);
+        }
+
+        public Task<ImportedPack> ImportAsNewInstanceAsync(string packPath, string preferredName, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
+        {
+            if (_downloader == null)
+            {
+                throw new InvalidOperationException(L.Content.Pack.McUnknown);
+            }
+
+            return _downloader.ImportLocalModpackAsync(packPath, preferredName, progress, cancellationToken, checkpoint);
         }
 
         public Task<MrpackExportResult> ExportAsync(string versionId, ModpackInfo info, string outputPath, IProgress<string> progress, CancellationToken cancellationToken)

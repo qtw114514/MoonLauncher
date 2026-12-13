@@ -12,7 +12,7 @@ using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Content
 {
-    public sealed partial class ContentViewModel : LocalizedViewModelBase, ISectionAwareViewModel
+    public sealed partial class ContentViewModel : LocalizedViewModelBase, ISectionAwareViewModel, IPageLifecycle
     {
         private readonly List<IContentProvider> _providers;
         private readonly IContentQueryTranslator _translator;
@@ -219,7 +219,7 @@ namespace MoonLauncher.ViewModels.Content
             ToggleDetailsBodyCommand = new RelayCommand(ToggleDetailsBody, null);
             OpenLinkCommand = new RelayCommand(parameter => OpenSafeLink(parameter as string), null);
             OpenMcmodWebsiteCommand = new RelayCommand(OpenMcmodWebsite, () => McmodIntro != null && !string.IsNullOrEmpty(McmodIntro.Url) && _shell != null);
-            ImportModpackCommand = new AsyncRelayCommand(ImportModpackAsync, () => SelectedTarget != null && !IsImporting);
+            ImportModpackCommand = new AsyncRelayCommand(ImportModpackAsync, () => !IsImporting);
             OpenImportDialogCommand = new RelayCommand(OpenImportDialog, null);
             CloseImportDialogCommand = new RelayCommand(CloseImportDialog, null);
             BrowseImportPathCommand = new AsyncRelayCommand(BrowseImportPathAsync, null);
@@ -257,7 +257,7 @@ namespace MoonLauncher.ViewModels.Content
                 new CoreContentTargetService(repo, settings),
                 new CoreContentInstaller(downloader),
                 new CoreContentLocalService(),
-                new CoreModpackService(importer, exporter),
+                new CoreModpackService(importer, exporter, downloader),
                 new CoreMcmodIntroService(mcmod),
                 filePicker,
                 dialogs,
@@ -401,6 +401,24 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        public bool ImportIntoSelectedInstance
+        {
+            get { return _importIntoSelectedInstance; }
+            set
+            {
+                bool next = value && CanImportIntoSelectedInstance;
+                if (_importIntoSelectedInstance == next)
+                {
+                    return;
+                }
+
+                _importIntoSelectedInstance = next;
+                RaisePropertyChanged("ImportIntoSelectedInstance");
+            }
+        }
+
+        public bool CanImportIntoSelectedInstance { get { return SelectedTarget != null; } }
+
         public string ImportDialogTitle { get { return L.ContentUi.ImportDialogTitle; } }
         public string ImportPathLabel { get { return L.ContentUi.ImportPathLabel; } }
         public string ImportPathHint { get { return L.ContentUi.ImportPathHint; } }
@@ -409,6 +427,7 @@ namespace MoonLauncher.ViewModels.Content
         public string ImportBrowseLabel { get { return L.ContentUi.ImportBrowse; } }
         public string ImportCancelLabel { get { return L.ContentUi.ImportCancel; } }
         public string ImportConfirmLabel { get { return L.ContentUi.ImportConfirm; } }
+        public string UpdateModpackLabel { get { return L.ContentUi.UpdateModpack; } }
         public AsyncRelayCommand ExportModpackCommand { get; private set; }
         public AsyncRelayCommand RefreshTargetsCommand { get; private set; }
         public AsyncRelayCommand RefreshLocalCommand { get; private set; }
@@ -713,7 +732,13 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 _selectedTarget = value;
+                if (value == null)
+                {
+                    ImportIntoSelectedInstance = false;
+                }
+
                 RaisePropertyChanged("SelectedTarget");
+                RaisePropertyChanged("CanImportIntoSelectedInstance");
                 InstallCommand.RaiseCanExecuteChanged();
                 InstallVersionItemCommand.RaiseCanExecuteChanged();
                 ImportModpackCommand.RaiseCanExecuteChanged();
@@ -1469,8 +1494,9 @@ namespace MoonLauncher.ViewModels.Content
 
                 ProjectDetails details = detailsTask.Result;
                 List<ProjectFileEntry> files = filesTask.Result;
-                IList<VersionGroup> groups = VersionGroup.Build(files, SelectedTarget);
-                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, SelectedTarget == null ? null : SelectedTarget.McVersion);
+                ContentTarget pinTarget = IsModpackSection ? null : SelectedTarget;
+                IList<VersionGroup> groups = VersionGroup.Build(files, pinTarget);
+                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, pinTarget == null ? null : pinTarget.McVersion);
                 ProjectFileEntry defaultFile = IsModpackSection || SelectedTarget == null
                     ? (files.Count > 0 ? files[0] : null)
                     : ContentCompatibility.SelectBestCompatible(files, ProjectType, SelectedTarget.McVersion, SelectedTarget.Loader);
@@ -1588,6 +1614,15 @@ namespace MoonLauncher.ViewModels.Content
         public string GetSourceLabel(ContentSource source)
         {
             return source == ContentSource.CurseForge ? L.ContentUi.CurseForge : L.ContentUi.Modrinth;
+        }
+
+        public void OnNavigatedTo()
+        {
+            RefreshTargets();
+        }
+
+        public void OnNavigatedFrom()
+        {
         }
 
         public void RefreshTargets()

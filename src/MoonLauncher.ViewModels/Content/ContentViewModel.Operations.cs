@@ -16,6 +16,7 @@ namespace MoonLauncher.ViewModels.Content
         private bool _isImportDialogOpen;
         private string _importPackPath = string.Empty;
         private bool _hasImportPathError;
+        private bool _importIntoSelectedInstance;
         private bool _isExporting;
         private string _operationProgress = string.Empty;
         private string _exportName = string.Empty;
@@ -178,14 +179,22 @@ namespace MoonLauncher.ViewModels.Content
 
                     try
                     {
-                        await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint, detailedProgress).ConfigureAwait(false);
+                        string installedPath = await _installer.InstallAsync(request, progress, context.CancellationToken, context.Checkpoint, detailedProgress).ConfigureAwait(false);
+                        string installedId = string.IsNullOrEmpty(installedPath) ? request.VersionId : new DirectoryInfo(installedPath).Name;
                         RunOnUi(() =>
                         {
                             UpdateInstallTaskProgress(context.TaskId, 100);
                             SetStatus(StatusKind.InstallSucceeded, displayName);
                             try
                             {
-                                RefreshLocalContent();
+                                if (request.Type == ContentProjectType.Modpack)
+                                {
+                                    HandleModpackInstalled(installedId);
+                                }
+                                else
+                                {
+                                    RefreshLocalContent();
+                                }
                             }
                             catch (Exception)
                             {
@@ -479,14 +488,22 @@ namespace MoonLauncher.ViewModels.Content
 
             try
             {
-                await _installer.InstallAsync(request, progress, cts.Token).ConfigureAwait(false);
+                string installedPath = await _installer.InstallAsync(request, progress, cts.Token).ConfigureAwait(false);
+                string installedId = string.IsNullOrEmpty(installedPath) ? request.VersionId : new DirectoryInfo(installedPath).Name;
                 RunOnUi(() =>
                 {
                     InstallPercent = 100;
                     SetStatus(StatusKind.InstallSucceeded, displayName);
                     try
                     {
-                        RefreshLocalContent();
+                        if (request.Type == ContentProjectType.Modpack)
+                        {
+                            HandleModpackInstalled(installedId);
+                        }
+                        else
+                        {
+                            RefreshLocalContent();
+                        }
                     }
                     catch (Exception)
                     {
@@ -514,6 +531,31 @@ namespace MoonLauncher.ViewModels.Content
             }
         }
 
+        private void HandleModpackInstalled(string versionId)
+        {
+            if (!IsModpackSection)
+            {
+                return;
+            }
+
+            RefreshTargets();
+            _selectedGameVersion = _gameVersions[0];
+            RaisePropertyChanged("SelectedGameVersion");
+            if (string.IsNullOrEmpty(versionId))
+            {
+                return;
+            }
+
+            for (int i = 0; i < Targets.Count; i++)
+            {
+                if (string.Equals(Targets[i].Id, versionId, StringComparison.Ordinal))
+                {
+                    SelectedTarget = Targets[i];
+                    break;
+                }
+            }
+        }
+
         public async Task ImportModpackAsync()
         {
             if (IsImporting)
@@ -534,6 +576,8 @@ namespace MoonLauncher.ViewModels.Content
         {
             ImportPackPath = string.Empty;
             HasImportPathError = false;
+            ImportIntoSelectedInstance = false;
+            RaisePropertyChanged("CanImportIntoSelectedInstance");
             IsImportDialogOpen = true;
         }
 
@@ -568,14 +612,10 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             IsImportDialogOpen = false;
-            if (ToastRequested != null)
+            if (ImportIntoSelectedInstance && SelectedTarget != null)
             {
-                ToastRequested(L.ContentUi.ImportAddedToast);
-            }
-
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
+                await ImportModpackIntoTargetAsync(packPath, SelectedTarget.Id).ConfigureAwait(false);
+                return;
             }
 
             await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
@@ -583,10 +623,129 @@ namespace MoonLauncher.ViewModels.Content
 
         private async Task ImportModpackFromPathAsync(string packPath)
         {
-            ContentTarget target = SelectedTarget;
-            if (target == null)
+            if (IsImporting)
             {
-                await ShowError(L.ContentUi.SelectTarget).ConfigureAwait(false);
+                return;
+            }
+
+            string targetKey = "modpack-import\n" + Path.GetFullPath(packPath);
+            if (!TryBeginInstall(targetKey))
+            {
+                await ShowError(L.Tasks.DuplicateTarget).ConfigureAwait(false);
+                return;
+            }
+
+            string title = string.Format(L.Tasks.InstallContentFormat, Path.GetFileNameWithoutExtension(packPath));
+            if (_tasks != null)
+            {
+                try
+                {
+                    string taskId = _tasks.Start(title, async context =>
+                    {
+                        try
+                        {
+                            ImportedPack imported = await _modpacks.ImportAsNewInstanceAsync(
+                                packPath,
+                                null,
+                                new InlineProgress<double>(ratio =>
+                                {
+                                    int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
+                                    context.ReportProgress(percent, 0, L.ContentUi.Installing, 0, 0, string.Empty);
+                                    RunOnUi(() => UpdateInstallTaskProgress(context.TaskId, percent));
+                                }),
+                                context.CancellationToken,
+                                context.Checkpoint).ConfigureAwait(false);
+                            RunOnUi(() =>
+                            {
+                                UpdateInstallTaskProgress(context.TaskId, 100);
+                                SetStatus(StatusKind.ImportSucceeded, string.IsNullOrEmpty(imported.Name) ? imported.VersionId : imported.Name);
+                                HandleModpackInstalled(imported.VersionId);
+                            });
+                        }
+                        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                        {
+                            RunOnUi(() => SetStatus(StatusKind.Cancelled));
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            RunOnUi(() =>
+                            {
+                                SetStatus(StatusKind.ImportFailed);
+                                var ignored = ShowError(DescribeImportError(ex));
+                            });
+                            throw;
+                        }
+                    }, L.ContentUi.Installing);
+                    lock (_installGate)
+                    {
+                        _installTaskIds.Add(taskId);
+                    }
+
+                    TrackInstallTask(taskId, targetKey, () => EndInstall(targetKey));
+                    if (ToastRequested != null)
+                    {
+                        ToastRequested(L.ContentUi.ImportAddedToast);
+                    }
+
+                    if (OpenTaskDrawerRequested != null)
+                    {
+                        OpenTaskDrawerRequested();
+                    }
+                }
+                catch
+                {
+                    EndInstall(targetKey);
+                    throw;
+                }
+
+                return;
+            }
+
+            IsImporting = true;
+            InstallPercent = 0;
+            OperationProgress = string.Empty;
+            var cts = new CancellationTokenSource();
+            _installCts = cts;
+            try
+            {
+                ImportedPack result = await _modpacks.ImportAsNewInstanceAsync(
+                    packPath,
+                    null,
+                    new InlineProgress<double>(ratio => RunOnUi(() => InstallPercent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100))),
+                    cts.Token).ConfigureAwait(false);
+                SetStatus(StatusKind.ImportSucceeded, string.IsNullOrEmpty(result.Name) ? result.VersionId : result.Name);
+                HandleModpackInstalled(result.VersionId);
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                SetStatus(StatusKind.Cancelled);
+            }
+            catch (Exception ex)
+            {
+                SetStatus(StatusKind.ImportFailed);
+                await ShowError(DescribeImportError(ex)).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (ReferenceEquals(_installCts, cts))
+                {
+                    _installCts = null;
+                    RunOnUi(() =>
+                    {
+                        IsImporting = false;
+                        EndInstall(targetKey);
+                    });
+                }
+
+                cts.Dispose();
+            }
+        }
+
+        private async Task ImportModpackIntoTargetAsync(string packPath, string targetId)
+        {
+            if (IsImporting)
+            {
                 return;
             }
 
@@ -598,12 +757,12 @@ namespace MoonLauncher.ViewModels.Content
             var progress = new Progress<string>(value => RunOnUi(() => OperationProgress = value));
             try
             {
-                ImportedPack result = await _modpacks.ImportAsync(packPath, target.Id, progress, CancellationToken.None).ConfigureAwait(false);
-                string name = result == null || string.IsNullOrEmpty(result.Name) ? target.Id : result.Name;
+                ImportedPack result = await _modpacks.ImportAsync(packPath, targetId, progress, CancellationToken.None).ConfigureAwait(false);
+                string name = result == null || string.IsNullOrEmpty(result.Name) ? targetId : result.Name;
                 RunOnUi(() =>
                 {
                     SetStatus(StatusKind.ImportSucceeded, name);
-                    RefreshLocalContent();
+                    HandleModpackInstalled(targetId);
                 });
             }
             catch (OperationCanceledException)

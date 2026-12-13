@@ -162,7 +162,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         {
             var harness = new Harness(new FakeProvider(ContentSource.Modrinth));
             harness.Picker.FileResult = "broken.mrpack";
-            harness.Modpacks.ImportHandler = (path, target, progress, ct) =>
+            harness.Modpacks.NewInstanceHandler = (path, ct) =>
                 Task.FromException<ImportedPack>(new InvalidOperationException("bad pack"));
 
             await harness.ViewModel.ImportModpackAsync();
@@ -170,7 +170,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal("bad pack", harness.Dialogs.LastMessage);
             Assert.Equal(L.ContentUi.ImportFailed, harness.ViewModel.StatusText);
             Assert.False(harness.ViewModel.IsImporting);
-            Assert.Equal("target-1", harness.Modpacks.ImportTarget);
+            Assert.Equal("broken.mrpack", harness.Modpacks.NewInstancePackPath);
         }
 
         [Fact]
@@ -370,7 +370,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task DetailGroupsPinCurrentInstanceGroup()
+        public async Task ModpackDetailGroupsKeepLatestRemoteVersionAtTop()
         {
             var provider = new FakeProvider(ContentSource.CurseForge);
             provider.Files = new List<ProjectFileEntry>
@@ -386,9 +386,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
             await harness.ViewModel.OpenDetailsAsync(new SearchHit { Source = ContentSource.CurseForge, ProjectId = "1738031", Name = "Souls of Lunareth" });
 
             Assert.Equal(3, harness.ViewModel.DetailGroups.Count);
-            Assert.Equal(VersionLoader.Fabric, harness.ViewModel.DetailGroups[0].Loader);
-            Assert.Equal("1.20.1", harness.ViewModel.DetailGroups[0].McVersion);
-            Assert.Equal("Fabric 版", harness.ViewModel.DetailGroups[0].Items[0].Name);
+            Assert.Equal("1.21.1", harness.ViewModel.DetailFileGroups[0].GroupKey);
+            Assert.True(harness.ViewModel.DetailFileGroups[0].IsExpanded);
+            Assert.False(harness.ViewModel.DetailFileGroups[1].IsExpanded);
         }
 
         [Fact]
@@ -1097,11 +1097,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
-        public async Task ConfirmImportWithPathImportsIntoSelectedTarget()
+        public async Task ConfirmImportWithPathCreatesNewInstanceByDefault()
         {
             var harness = new Harness();
             ContentTarget target = harness.Targets.ListTargets()[0];
             harness.ViewModel.SelectedTarget = target;
+            harness.Modpacks.NewInstanceResult = new ImportedPack { Name = "Imported", VersionId = target.Id };
             string toast = null;
             bool drawerOpened = false;
             harness.ViewModel.ToastRequested = message => toast = message;
@@ -1113,9 +1114,42 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
             Assert.False(harness.ViewModel.IsImportDialogOpen);
             Assert.False(harness.ViewModel.HasImportPathError);
+            Assert.Equal("C:/packs/example.mrpack", harness.Modpacks.NewInstancePackPath);
+            Assert.Null(harness.Modpacks.ImportTarget);
+            Assert.Null(toast);
+            Assert.False(drawerOpened);
+            Assert.Equal(target.Id, harness.ViewModel.SelectedTarget.Id);
+            Assert.Equal(string.Empty, harness.ViewModel.SelectedGameVersion.Value);
+        }
+
+        [Fact]
+        public async Task ConfirmImportWithUpdateSelectedCheckedImportsIntoTarget()
+        {
+            var harness = new Harness();
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            harness.ViewModel.OpenImportDialog();
+            harness.ViewModel.ImportPackPath = "C:/packs/example.mrpack";
+            harness.ViewModel.ImportIntoSelectedInstance = true;
+
+            await harness.ViewModel.ConfirmImportAsync();
+
+            Assert.False(harness.ViewModel.IsImportDialogOpen);
             Assert.Equal(target.Id, harness.Modpacks.ImportTarget);
-            Assert.False(string.IsNullOrEmpty(toast));
-            Assert.True(drawerOpened);
+            Assert.Null(harness.Modpacks.NewInstancePackPath);
+        }
+
+        [Fact]
+        public void OnNavigatedToRefreshesTargetsWithoutLockingVersionFilter()
+        {
+            var harness = new Harness();
+            Assert.DoesNotContain(harness.ViewModel.GameVersions, option => option.Value == "1.21.4");
+            harness.Targets.Result.Add(new ContentTarget { Id = "new-pack", McVersion = "1.21.4", Loader = VersionLoader.Fabric });
+
+            harness.ViewModel.OnNavigatedTo();
+
+            Assert.Contains(harness.ViewModel.GameVersions, option => option.Value == "1.21.4");
+            Assert.Equal(string.Empty, harness.ViewModel.SelectedGameVersion.Value);
         }
 
 
@@ -1656,8 +1690,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
         private sealed class FakeModpackService : IModpackService
         {
-            public Func<string, string, IProgress<string>, CancellationToken, Task<ImportedPack>> ImportHandler;
+            public Func<string, CancellationToken, Task<ImportedPack>> NewInstanceHandler;
             public string ImportTarget { get; private set; }
+            public string NewInstancePackPath { get; private set; }
+            public CancellationToken NewInstanceToken { get; private set; }
+            public ImportedPack NewInstanceResult { get; set; }
             public string ExportTarget { get; private set; }
             public string ExportOutput { get; private set; }
             public ModpackInfo ExportInfo { get; private set; }
@@ -1666,12 +1703,19 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken)
             {
                 ImportTarget = targetVersionId;
-                if (ImportHandler != null)
+                return Task.FromResult(new ImportedPack { Name = "Imported" });
+            }
+
+            public Task<ImportedPack> ImportAsNewInstanceAsync(string packPath, string preferredName, IProgress<double> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
+                NewInstancePackPath = packPath;
+                NewInstanceToken = cancellationToken;
+                if (NewInstanceHandler != null)
                 {
-                    return ImportHandler(packPath, targetVersionId, progress, cancellationToken);
+                    return NewInstanceHandler(packPath, cancellationToken);
                 }
 
-                return Task.FromResult(new ImportedPack { Name = "Imported" });
+                return Task.FromResult(NewInstanceResult ?? new ImportedPack { Name = "NewPack", VersionId = "NewPack" });
             }
 
             public Task<MrpackExportResult> ExportAsync(string versionId, ModpackInfo info, string outputPath, IProgress<string> progress, CancellationToken cancellationToken)

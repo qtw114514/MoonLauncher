@@ -339,6 +339,9 @@
                             <TextBlock Style="{StaticResource Overlay.FieldError}" Text="{Binding Content.ImportPathRequired}"
                                        Visibility="{Binding Content.HasImportPathError, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <TextBlock Style="{StaticResource Overlay.FieldHint}" Text="{Binding Content.ImportPathHint}" />
+                            <CheckBox Margin="0,8,0,0" Content="{Binding Content.UpdateModpackLabel}"
+                                      IsChecked="{Binding Content.ImportIntoSelectedInstance, Mode=TwoWay}"
+                                      IsEnabled="{Binding Content.CanImportIntoSelectedInstance}" />
                         </StackPanel>
                     </Border>
                     <StackPanel Grid.Row="2" Style="{StaticResource Overlay.DialogFooter}">
