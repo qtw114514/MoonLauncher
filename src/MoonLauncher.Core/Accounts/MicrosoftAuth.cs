@@ -15,7 +15,7 @@ namespace MoonLauncher.Core.Accounts
         public const string TokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
         public const string XblUrl = "https://user.auth.xboxlive.com/user/authenticate";
         public const string XstsUrl = "https://xsts.auth.xboxlive.com/xsts/authorize";
-        public const string McLoginUrl = "https://api.minecraftservices.com/launcher/login";
+        public const string McLoginUrl = "https://api.minecraftservices.com/authentication/login_with_xbox";
         public const string EntitlementsUrl = "https://api.minecraftservices.com/entitlements/mcstore";
         public const string ProfileUrl = "https://api.minecraftservices.com/minecraft/profile";
 

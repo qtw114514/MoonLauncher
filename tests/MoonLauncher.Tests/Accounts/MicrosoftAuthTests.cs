@@ -410,6 +410,12 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
+        public void UsesCurrentMinecraftXboxLoginEndpoint()
+        {
+            Assert.Equal("https://api.minecraftservices.com/authentication/login_with_xbox", MicrosoftAuth.McLoginUrl);
+        }
+
+        [Fact]
         public async Task BeginRetriesTransientSslErrorAndSucceeds()
         {
             var http = new FakeAccountHttp();
