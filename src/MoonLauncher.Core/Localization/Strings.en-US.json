@@ -283,7 +283,7 @@
       "sslCertificateError": "TLS certificate validation failed. Check your system clock, system proxy, or antivirus HTTPS interception",
       "proxyConnectionError": "Could not connect to the proxy server or Microsoft sign-in service. Check your system proxy or switch to Direct in Settings",
       "timeoutError": "Connection to Microsoft sign-in timed out. Check your network or proxy settings and try again",
-      "sslHandshakeError": "Failed to establish a secure connection to Microsoft sign-in, possibly due to a system proxy, network fluctuation, or security software. Switch proxy or try again later"
+      "sslHandshakeError": "Failed to establish a secure connection to Microsoft sign-in. A proxy node or TUN mode is likely dropping the TLS handshake. Switch nodes or choose Direct in Settings and try again"
     },
     "yggdrasil": {
       "emptyInput": "Please fill in the authentication server address, account, and password",

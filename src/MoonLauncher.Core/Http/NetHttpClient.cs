@@ -4,10 +4,12 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Authentication;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Http
 {
@@ -28,6 +30,7 @@ namespace MoonLauncher.Core.Http
         private readonly TimeSpan _timeout;
         private HttpClient _client;
         private HttpClient _postClient;
+        private HttpClient _directClient;
         private string _clientMode;
         private string _postClientMode;
 
@@ -108,6 +111,28 @@ namespace MoonLauncher.Core.Http
             return client;
         }
 
+        private HttpClient GetDirectClient()
+        {
+            lock (_clientGate)
+            {
+                if (_directClient == null)
+                {
+                    _directClient = new HttpClient(new HttpClientHandler
+                    {
+                        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                        UseCookies = false,
+                        UseProxy = false,
+                    })
+                    {
+                        Timeout = _timeout,
+                    };
+                    _directClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+                }
+
+                return _directClient;
+            }
+        }
+
         private static string ProxyMode(MoonLauncher.Core.Settings.Settings settings)
         {
             string mode = settings == null ? "system" : settings.GetString("network.proxy", "system");
@@ -161,11 +186,13 @@ namespace MoonLauncher.Core.Http
 
         internal async Task<JNode> GetJsonOnceAsync(string url, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("application/json");
-            AddHeaders(request, headers);
-
-            string text = await SendForTextAsync(request, true, cancellationToken).ConfigureAwait(false);
+            string text = await SendForTextWithFallbackAsync(() =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Accept.ParseAdd("application/json");
+                AddHeaders(request, headers);
+                return request;
+            }, true, cancellationToken, false).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -183,7 +210,8 @@ namespace MoonLauncher.Core.Http
 
         internal Task<string> GetStringOnceAsync(string url, CancellationToken cancellationToken)
         {
-            return SendForTextAsync(new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken);
+            return SendForTextWithFallbackAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken, false);
         }
 
         public Task<byte[]> GetBytesAsync(string url)
@@ -214,12 +242,16 @@ namespace MoonLauncher.Core.Http
 
         public async Task<JNode> PostJsonAsync(string url, JNode body, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
-            var content = new StringContent(body.Serialize(), Encoding.UTF8, "application/json");
-            var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
-            request.Headers.Accept.ParseAdd("application/json");
-            AddHeaders(request, headers);
-
-            string text = await SendForTextAsync(request, true, cancellationToken, GetClient(true)).ConfigureAwait(false);
+            string text = await SendForTextWithFallbackAsync(() =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new StringContent(body.Serialize(), Encoding.UTF8, "application/json"),
+                };
+                request.Headers.Accept.ParseAdd("application/json");
+                AddHeaders(request, headers);
+                return request;
+            }, true, cancellationToken, true).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -230,12 +262,16 @@ namespace MoonLauncher.Core.Http
 
         public async Task<JNode> PostFormAsync(string url, Dictionary<string, string> form, Dictionary<string, string> headers, CancellationToken cancellationToken)
         {
-            var content = new FormUrlEncodedContent(form ?? new Dictionary<string, string>());
-            var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
-            request.Headers.Accept.ParseAdd("application/json");
-            AddHeaders(request, headers);
-
-            string text = await SendForTextAsync(request, true, cancellationToken, GetClient(true)).ConfigureAwait(false);
+            string text = await SendForTextWithFallbackAsync(() =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new FormUrlEncodedContent(form ?? new Dictionary<string, string>()),
+                };
+                request.Headers.Accept.ParseAdd("application/json");
+                AddHeaders(request, headers);
+                return request;
+            }, true, cancellationToken, true).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -397,6 +433,43 @@ namespace MoonLauncher.Core.Http
 
             Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
             return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
+        }
+
+        private async Task<string> SendForTextWithFallbackAsync(
+            Func<HttpRequestMessage> requestFactory,
+            bool detailedErrors,
+            CancellationToken cancellationToken,
+            bool post)
+        {
+            try
+            {
+                return await SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, GetClient(post)).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTlsHandshakeFailure(ex) && string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warn("TLS handshake failed in system proxy mode, retrying with direct connection: " + ex.Message);
+                return await SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, GetDirectClient()).ConfigureAwait(false);
+            }
+        }
+
+        internal static bool IsTlsHandshakeFailure(Exception ex)
+        {
+            for (Exception current = ex; current != null; current = current.InnerException)
+            {
+                if (current is AuthenticationException && current.InnerException is IOException)
+                {
+                    return true;
+                }
+
+                if (current is IOException
+                    && (current.Message.IndexOf("unexpected EOF", StringComparison.OrdinalIgnoreCase) >= 0
+                        || current.Message.IndexOf("response ended prematurely", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken, HttpClient client = null)
