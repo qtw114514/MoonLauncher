@@ -103,7 +103,8 @@
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
                         IsVisible="{Binding ShowCustomWindowControls}">
               <Button Classes="win-btn" Click="OnMinimizeClick" ToolTip.Tip="{Binding MinimizeTooltip}">
-                <Path Classes="win-icon" Data="{DynamicResource Icon.Minimize}" />
+                <Path Classes="win-icon" Data="{DynamicResource Icon.Minimize}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Button>
               <Button Classes="win-btn" Click="OnMaximizeClick" ToolTip.Tip="{Binding MaximizeTooltip}">
                 <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />

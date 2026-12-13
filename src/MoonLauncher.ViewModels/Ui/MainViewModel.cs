@@ -79,6 +79,7 @@ namespace MoonLauncher.ViewModels.Ui
             {
                 new NavigationEntry(PageKeys.Home, () => L.Ui.NavHome, NavigateFromEntry),
                 new NavigationEntry(PageKeys.Download, () => L.Ui.NavDownload, NavigateFromEntry),
+                new NavigationEntry(PageKeys.Multiplayer, () => L.Ui.NavMultiplayer, NavigateFromEntry),
                 new NavigationEntry(PageKeys.Settings, () => L.Ui.NavSettings, NavigateFromEntry),
                 new NavigationEntry(PageKeys.More, () => L.Ui.NavMore, NavigateFromEntry),
             };
@@ -584,6 +585,7 @@ namespace MoonLauncher.ViewModels.Ui
                 new GlobalSearchEntry(PageKeys.Home, null, () => L.Ui.HomeLaunch, () => L.Ui.SearchLaunchHint, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Download, "game", () => L.Ui.NavDownload, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Download, "mod", () => L.Ui.NavContent, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Multiplayer, null, () => L.Ui.NavMultiplayer, () => L.MultiplayerUi.TaowareDescription, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Widgets, null, () => L.Widgets.Title, () => L.Widgets.Subtitle, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.More, "maintenance", () => L.Ui.NavMore, () => L.Ui.SearchMoreHint, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(null, null, () => L.Ui.TasksTitle, () => L.Ui.TopbarTasks, () => L.Ui.SearchGroupPages, () => IsTaskDrawerOpen = true),

@@ -47,7 +47,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
         }
 
-        private async Task CreateRoomAsync()
+        private async Task CreateBackendRoomAsync()
         {
             if (Backend == null)
             {
@@ -163,20 +163,23 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
         }
 
-        private async Task ActivateInviteAsync()
+        internal async Task ActivateInviteAsync()
         {
-            MultiplayerInvite invite;
-            if (!MoonLauncherUriParser.TryParse(ActivationUri.Trim(), out invite))
+            await JoinP2pRoomAsync().ConfigureAwait(false);
+        }
+
+        internal async Task CloseRoomAsync()
+        {
+            if (IsP2pSessionActive)
             {
-                SetError(L.MultiplayerUi.InvalidInvite);
+                await CloseP2pRoomAsync().ConfigureAwait(false);
                 return;
             }
 
-            PendingInvite = invite;
-            await AcceptInviteAsync(invite).ConfigureAwait(false);
+            await CloseBackendRoomAsync().ConfigureAwait(false);
         }
 
-        private async Task CloseRoomAsync()
+        private async Task CloseBackendRoomAsync()
         {
             if (Backend == null || CurrentRoom == null)
             {
@@ -230,6 +233,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         private void CopyInvite()
         {
+            if (HasP2pRoomCode)
+            {
+                _clipboard.SetText(P2pRoomCode);
+                _notifications.Show(L.MultiplayerUi.CopyRoomCode, L.MultiplayerUi.RoomCodeCopied);
+                return;
+            }
+
             if (!HasInviteUri)
             {
                 return;

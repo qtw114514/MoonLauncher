@@ -75,6 +75,7 @@ namespace MoonLauncher.Core.Game
             {
                 string targetId = string.IsNullOrEmpty(safeCustomId) ? mcVersion : safeCustomId;
                 await _gameInstaller.InstallAsync(mcVersion, targetId, coreProgress, cancellationToken, checkpoint).ConfigureAwait(false);
+                _repo.SetInternalDependency(targetId, false);
                 return targetId;
             }
 
