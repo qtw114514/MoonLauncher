@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.ViewModels.Accounts
 {
@@ -675,6 +676,7 @@ namespace MoonLauncher.ViewModels.Accounts
             }
             catch (Exception ex)
             {
+                Log.Warn("microsoft login failed: " + ex);
                 RunOnUi(() =>
                 {
                     StatusText = ex.Message;

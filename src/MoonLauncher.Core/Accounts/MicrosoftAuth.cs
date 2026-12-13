@@ -23,6 +23,7 @@ namespace MoonLauncher.Core.Accounts
         public const string DeviceGrantType = "urn:ietf:params:oauth:grant-type:device_code";
 
         private const double DefaultMcTokenLifetimeSeconds = 86400;
+        private const int MaxNetworkAttempts = 3;
 
         private readonly IHttpClient _http;
 
@@ -101,7 +102,9 @@ namespace MoonLauncher.Core.Accounts
 
                 try
                 {
-                    token = await _http.PostFormAsync(TokenUrl, form, null, cancellationToken).ConfigureAwait(false);
+                    token = await SendWithRetryAsync(
+                        () => _http.PostFormAsync(TokenUrl, form, null, cancellationToken),
+                        cancellationToken).ConfigureAwait(false);
                 }
                 catch (HttpStatusException ex)
                 {
@@ -122,11 +125,6 @@ namespace MoonLauncher.Core.Accounts
                             throw new AccountAuthException(
                                 string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
                     }
-                }
-                catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
-                {
-                    throw new AccountAuthException(
-                        string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
                 }
             }
 
@@ -161,7 +159,9 @@ namespace MoonLauncher.Core.Accounts
             JNode token;
             try
             {
-                token = await _http.PostFormAsync(TokenUrl, form, null, cancellationToken).ConfigureAwait(false);
+                token = await SendWithRetryAsync(
+                    () => _http.PostFormAsync(TokenUrl, form, null, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
@@ -173,10 +173,6 @@ namespace MoonLauncher.Core.Accounts
 
                 throw new AccountAuthException(
                     string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
-            }
-            catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
-            {
-                throw new AccountAuthException(string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
             }
 
             var next = new MicrosoftAccount
@@ -381,19 +377,39 @@ namespace MoonLauncher.Core.Accounts
                 string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
         }
 
+        private static async Task<T> SendWithRetryAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    return await action().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (attempt < MaxNetworkAttempts && AuthErrors.IsNetworkError(ex))
+                {
+                    Log.Warn("microsoft auth network error, retrying (" + attempt + "/" + MaxNetworkAttempts + "): " + ex.Message);
+                    await Task.Delay(TimeSpan.FromSeconds(attempt), cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
+                {
+                    throw new AccountAuthException(
+                        string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.DescribeNetworkError(ex)), false, ex);
+                }
+            }
+        }
+
         private async Task<JNode> PostForm(string url, Dictionary<string, string> form, Func<HttpStatusException, AccountAuthException> mapError, CancellationToken cancellationToken)
         {
             try
             {
-                return await _http.PostFormAsync(url, form, null, cancellationToken).ConfigureAwait(false);
+                return await SendWithRetryAsync(
+                    () => _http.PostFormAsync(url, form, null, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
                 throw mapError(ex);
-            }
-            catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
-            {
-                throw new AccountAuthException(string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
             }
         }
 
@@ -402,16 +418,14 @@ namespace MoonLauncher.Core.Accounts
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await _http.PostJsonAsync(url, body, null, cancellationToken).ConfigureAwait(false);
+                return await SendWithRetryAsync(
+                    () => _http.PostJsonAsync(url, body, null, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
                 throw new AccountAuthException(
                     string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
-            }
-            catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
-            {
-                throw new AccountAuthException(string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
             }
         }
 
@@ -420,16 +434,14 @@ namespace MoonLauncher.Core.Accounts
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await _http.GetJsonAsync(url, BearerHeaders(bearerToken), cancellationToken).ConfigureAwait(false);
+                return await SendWithRetryAsync(
+                    () => _http.GetJsonAsync(url, BearerHeaders(bearerToken), cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (HttpStatusException ex)
             {
                 throw new AccountAuthException(
                     string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
-            }
-            catch (Exception ex) when (AuthErrors.IsNetworkError(ex))
-            {
-                throw new AccountAuthException(string.Format(L.Accounts.Microsoft.RequestFailed, ex.Message), false, ex);
             }
         }
 

@@ -90,6 +90,26 @@ namespace MoonLauncher.Core.Localization
                 {
                     get { return Localizer.Get(_culture, "accounts.microsoft.requestFailed"); }
                 }
+
+                public static string SslCertificateError
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.sslCertificateError"); }
+                }
+
+                public static string ProxyConnectionError
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.proxyConnectionError"); }
+                }
+
+                public static string TimeoutError
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.timeoutError"); }
+                }
+
+                public static string SslHandshakeError
+                {
+                    get { return Localizer.Get(_culture, "accounts.microsoft.sslHandshakeError"); }
+                }
             }
 
             public static class Yggdrasil

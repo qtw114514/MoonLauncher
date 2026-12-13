@@ -409,6 +409,55 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Empty(http.RequestedUrls);
         }
 
+        [Fact]
+        public async Task BeginRetriesTransientSslErrorAndSucceeds()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, new System.Net.Http.HttpRequestException(
+                "The SSL connection could not be established, see inner exception."));
+            http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
+                + "\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":0,\"expires_in\":900}");
+
+            DeviceCode code = await new MicrosoftAuth(http).BeginAsync("client-id-1", CancellationToken.None);
+
+            Assert.Equal("ABCD-EFGH", code.UserCode);
+            Assert.Equal(2, http.RequestedUrls.Count);
+        }
+
+        [Fact]
+        public async Task PersistentSslCertificateErrorReturnsReadableCause()
+        {
+            var http = new FakeAccountHttp();
+            for (int i = 0; i < 3; i++)
+            {
+                http.Enqueue(MicrosoftAuth.DeviceCodeUrl, new System.Net.Http.HttpRequestException(
+                    "The SSL connection could not be established, see inner exception.",
+                    new System.Security.Authentication.AuthenticationException("The remote certificate is invalid")));
+            }
+
+            AccountAuthException ex = await Assert.ThrowsAsync<AccountAuthException>(
+                () => new MicrosoftAuth(http).BeginAsync("client-id-1", CancellationToken.None));
+
+            Assert.Contains(L.Accounts.Microsoft.SslCertificateError, ex.Message);
+            Assert.DoesNotContain("see inner exception", ex.Message);
+            Assert.Equal(3, http.RequestedUrls.Count);
+        }
+
+        [Fact]
+        public async Task CompleteContinuesPollingAfterTransientNetworkError()
+        {
+            var http = HttpThroughXsts();
+            http.Enqueue(MicrosoftAuth.EntitlementsUrl, "{\"items\":[{}]}");
+            http.Enqueue(MicrosoftAuth.ProfileUrl, "{\"id\":\"" + ProfileId + "\",\"name\":\"Notch\"}");
+            http.Enqueue(MicrosoftAuth.TokenUrl, new System.Net.Http.HttpRequestException("TLS handshake reset"));
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-access\",\"refresh_token\":\"ms-refresh\"}");
+            var auth = new MicrosoftAuth(http);
+
+            MicrosoftAccount account = await auth.CompleteAsync(NewCode(), null, CancellationToken.None);
+
+            Assert.Equal("Notch", account.UserName);
+        }
+
         private static DeviceCode NewCode()
         {
             return new DeviceCode

@@ -279,7 +279,11 @@
       "adultVerification": "该账号需要完成成人身份验证后才能登录 Xbox Live",
       "childAccount": "这是未成年人账号，需要家长把它加入 Microsoft 家庭组后才能登录",
       "xstsRejected": "Xbox Live 拒绝了授权（{0}）",
-      "requestFailed": "微软登录请求失败：{0}"
+      "requestFailed": "微软登录请求失败：{0}",
+      "sslCertificateError": "安全证书校验失败，请检查系统时间，或检查系统代理、安全软件是否拦截了 HTTPS 连接",
+      "proxyConnectionError": "无法连接到代理服务器或微软登录服务，请检查系统代理是否正常工作，或在设置中切换为直连后重试",
+      "timeoutError": "连接微软登录服务超时，请检查网络或代理设置后重试",
+      "sslHandshakeError": "与微软登录服务建立安全连接失败，可能是系统代理、网络波动或安全软件拦截导致，请切换代理或稍后重试"
     },
     "yggdrasil": {
       "emptyInput": "请填写认证服务器地址、账号和密码",

@@ -279,7 +279,11 @@
       "adultVerification": "This account requires adult identity verification before signing in to Xbox Live",
       "childAccount": "This is a child account. A parent must add it to a Microsoft family group before it can sign in",
       "xstsRejected": "Xbox Live rejected the authorization ({0})",
-      "requestFailed": "Microsoft sign-in request failed: {0}"
+      "requestFailed": "Microsoft sign-in request failed: {0}",
+      "sslCertificateError": "TLS certificate validation failed. Check your system clock, system proxy, or antivirus HTTPS interception",
+      "proxyConnectionError": "Could not connect to the proxy server or Microsoft sign-in service. Check your system proxy or switch to Direct in Settings",
+      "timeoutError": "Connection to Microsoft sign-in timed out. Check your network or proxy settings and try again",
+      "sslHandshakeError": "Failed to establish a secure connection to Microsoft sign-in, possibly due to a system proxy, network fluctuation, or security software. Switch proxy or try again later"
     },
     "yggdrasil": {
       "emptyInput": "Please fill in the authentication server address, account, and password",

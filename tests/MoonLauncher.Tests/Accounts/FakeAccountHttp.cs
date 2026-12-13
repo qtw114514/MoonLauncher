@@ -28,6 +28,11 @@ namespace MoonLauncher.Tests.Accounts
             EnqueueObject(url, error);
         }
 
+        public void Enqueue(string url, Exception error)
+        {
+            EnqueueObject(url, error);
+        }
+
         public Task<JNode> GetJsonAsync(string url)
         {
             return GetJsonAsync(url, null);
@@ -133,7 +138,7 @@ namespace MoonLauncher.Tests.Accounts
             }
 
             response = queue.Dequeue();
-            var error = response as HttpStatusException;
+            var error = response as Exception;
             if (error != null)
             {
                 throw error;
