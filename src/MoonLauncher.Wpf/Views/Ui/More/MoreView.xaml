@@ -7,49 +7,68 @@
             <Setter Property="Margin" Value="0,0,0,14" />
         </Style>
         <Style x:Key="MoreCardHeader" TargetType="Border">
-            <Setter Property="Padding" Value="18,13" />
+            <Setter Property="Padding" Value="20,14" />
             <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
         </Style>
         <Style x:Key="MoreCardBody" TargetType="Border">
-            <Setter Property="Padding" Value="18,6,18,16" />
+            <Setter Property="Padding" Value="20,12,20,18" />
+        </Style>
+        <Style x:Key="MorePageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="LineHeight" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        </Style>
+        <Style x:Key="MorePageSubtitle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,3,0,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
         </Style>
         <Style x:Key="MoreSectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
         </Style>
         <Style x:Key="MoreToolRow" TargetType="Border">
             <Setter Property="Padding" Value="0,12" />
             <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
         </Style>
         <Style x:Key="MoreToolTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="LineHeight" Value="19" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
         </Style>
         <Style x:Key="MoreDescription" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,3,0,0" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="19" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
         </Style>
         <Style x:Key="MoreFaqButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
             <Setter Property="Width" Value="Auto" />
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="12,11" />
+            <Setter Property="Padding" Value="8,12" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
         </Style>
     </UserControl.Resources>
     <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding IsMoreHomeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <StackPanel MaxWidth="980" Margin="24,20,24,20">
+            <StackPanel MaxWidth="920" Margin="24,18,24,28">
                 <StackPanel Margin="2,0,2,16">
-                    <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                    <TextBlock Text="{Binding Subtitle}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    <TextBlock Style="{StaticResource MorePageTitle}" Text="{Binding Title}" />
+                    <TextBlock Style="{StaticResource MorePageSubtitle}" Text="{Binding Subtitle}" />
                 </StackPanel>
                 <Border Style="{StaticResource MoreCard}">
                     <StackPanel>
@@ -58,7 +77,7 @@
                         </Border>
                         <Border Style="{StaticResource MoreCardBody}">
                             <StackPanel>
-                                <Border Style="{StaticResource MoreToolRow}">
+                                <Border Style="{StaticResource MoreToolRow}" Padding="0,4,0,12" BorderThickness="0">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
@@ -91,7 +110,7 @@
                                                 Margin="18,0,0,0" VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
-                                <Border Style="{StaticResource MoreToolRow}" BorderThickness="0">
+                                <Border Style="{StaticResource MoreToolRow}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
@@ -112,7 +131,7 @@
                             <TextBlock Style="{StaticResource MoreSectionTitle}" Text="{Binding WidgetsEntryTitle}" />
                         </Border>
                         <Border Style="{StaticResource MoreCardBody}">
-                            <Grid Margin="0,10,0,4">
+                            <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource MoreDescription}" Margin="0" Text="{Binding WidgetsEntryDescription}" VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Content="{Binding WidgetsEntryButtonText}" Command="{Binding OpenWidgetsCommand}"
@@ -128,28 +147,30 @@
                         </Border>
                         <Border Style="{StaticResource MoreCardBody}">
                             <StackPanel>
-                                <Grid Margin="0,12,0,8">
+                                <Grid Margin="0,4,0,16">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="56" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource Brush.AccentSoft}"
-                                            BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1">
-                                        <Path Style="{DynamicResource Icon.Moon}" Width="34" Height="34" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Border Width="56" Height="56" CornerRadius="12" Background="{DynamicResource Brush.AccentSoft}"
+                                            BorderBrush="{DynamicResource Brush.AccentBorder}" BorderThickness="1" VerticalAlignment="Top">
+                                        <Path Style="{DynamicResource Icon.Moon}" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding AboutName}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                        <TextBlock Text="{Binding AboutMeta}" Margin="0,3,0,6" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                        <TextBlock Text="{Binding AboutIntro}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <TextBlock Text="{Binding AboutName}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding AboutMeta}" Margin="0,2,0,0" FontSize="12" LineHeight="18" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <TextBlock Text="{Binding AboutIntro}" Margin="0,8,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                                   FontSize="12.5" LineHeight="21" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
                                     </StackPanel>
                                 </Grid>
-                                <WrapPanel>
-                                    <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" Margin="0,0,8,8" />
-                                    <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,8" />
-                                    <Button Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" Margin="0,0,8,8"
+                                <WrapPanel Margin="0,2,0,0">
+                                    <Button Content="{Binding ProjectHomeButtonText}" Command="{Binding OpenProjectCommand}" Margin="0,0,8,6" />
+                                    <Button Content="{Binding CheckUpdateButtonText}" Command="{Binding CheckUpdateCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,6" />
+                                    <Button Content="{Binding CancelUpdateCheckText}" Command="{Binding CancelUpdateCheckCommand}" Margin="0,0,8,6"
                                             Visibility="{Binding IsCheckingUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <Button Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}" Margin="0,0,8,8"
+                                    <Button Content="{Binding ApplyUpdateButtonText}" Command="{Binding ApplyUpdateCommand}" Margin="0,0,8,6"
                                             Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" Margin="0,0,8,8" />
+                                    <Button Content="{Binding OpenDataDirectoryButtonText}" Command="{Binding OpenDataDirectoryCommand}" Margin="0,0,8,6" />
+                                    <TextBlock Text="{Binding UpdateStatusText}" Margin="4,0,0,6" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{DynamicResource Brush.TextSecondary}" />
                                 </WrapPanel>
-                                <TextBlock Text="{Binding UpdateStatusText}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -159,7 +180,7 @@
                         <Border Style="{StaticResource MoreCardHeader}">
                             <TextBlock Style="{StaticResource MoreSectionTitle}" Text="{Binding FaqTitle}" />
                         </Border>
-                        <Border Style="{StaticResource MoreCardBody}" Padding="8,6,8,10">
+                        <Border Style="{StaticResource MoreCardBody}">
                             <ItemsControl ItemsSource="{Binding FaqItems}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -170,24 +191,51 @@
                                                     <Grid>
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding Question}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                                        <Path Grid.Column="1" Width="15" Height="15" Margin="12,0,0,0"
-                                                              Stroke="{DynamicResource Brush.TextSecondary}" RenderTransformOrigin="0.5,0.5">
+                                                        <Path Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center"
+                                                              RenderTransformOrigin="0.5,0.5">
                                                             <Path.Style>
                                                                 <Style TargetType="Path" BasedOn="{StaticResource Icon.Plus}">
+                                                                    <Setter Property="Stroke" Value="{DynamicResource Brush.TextTertiary}" />
+                                                                    <Setter Property="RenderTransform">
+                                                                        <Setter.Value><RotateTransform Angle="0" /></Setter.Value>
+                                                                    </Setter>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                                                            <Setter Property="Stroke" Value="{DynamicResource Brush.AccentText}" />
                                                                             <Setter Property="RenderTransform">
                                                                                 <Setter.Value><RotateTransform Angle="45" /></Setter.Value>
                                                                             </Setter>
                                                                         </DataTrigger>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding IsOpen}" Value="True" />
+                                                                                <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <MultiDataTrigger.EnterActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                                                                                         From="0" To="45" Duration="0:0:0.15" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </MultiDataTrigger.EnterActions>
+                                                                            <MultiDataTrigger.ExitActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                                                                                         From="45" To="0" Duration="0:0:0.15" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </MultiDataTrigger.ExitActions>
+                                                                        </MultiDataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Path.Style>
                                                         </Path>
                                                     </Grid>
                                                 </Button>
-                                                <TextBlock Text="{Binding Answer}" Padding="12,0,12,14" TextWrapping="Wrap" LineHeight="20"
-                                                           Foreground="{DynamicResource Brush.TextSecondary}"
+                                                <TextBlock Text="{Binding Answer}" Margin="2,0,36,12" TextWrapping="Wrap"
+                                                           FontSize="12.5" LineHeight="21" Foreground="{DynamicResource Brush.TextSecondary}"
                                                            Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                             </StackPanel>
                                         </Border>
@@ -203,10 +251,11 @@
                             <TextBlock Style="{StaticResource MoreSectionTitle}" Text="{Binding AcknowledgementsTitle}" />
                         </Border>
                         <Border Style="{StaticResource MoreCardBody}">
-                            <StackPanel Margin="0,10,0,0">
-                                <TextBlock Text="{Binding AcknowledgementsProjects}" TextWrapping="Wrap" LineHeight="21"
-                                           Foreground="{DynamicResource Brush.TextSecondary}" />
-                                <TextBlock Text="{Binding LegalText}" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="11"
+                            <StackPanel>
+                                <TextBlock Text="{Binding AcknowledgementsProjects}" TextWrapping="Wrap"
+                                           FontSize="12.5" LineHeight="21" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                <TextBlock Text="{Binding LegalText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                           FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5" LineHeight="19"
                                            Foreground="{DynamicResource Brush.TextTertiary}" />
                             </StackPanel>
                         </Border>
@@ -216,11 +265,11 @@
         </ScrollViewer>
         <Grid Visibility="{Binding DataContext.IsTasksVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibilityConverter}}"
               DataContext="{Binding DataContext.Tasks, RelativeSource={RelativeSource AncestorType=Window}}">
-            <StackPanel MaxWidth="980" Margin="24,20,24,20">
+            <StackPanel MaxWidth="920" Margin="24,18,24,28">
                 <Grid Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
-                        <TextBlock Text="{Binding Description}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
+                        <TextBlock Text="{Binding Title}" FontSize="20" LineHeight="26" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <TextBlock Text="{Binding Description}" Margin="0,3,0,0" FontSize="12.5" LineHeight="18" Foreground="{DynamicResource Brush.TextTertiary}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                         <Button Content="{Binding DataContext.BackToMoreButtonText, RelativeSource={RelativeSource AncestorType=UserControl}}"

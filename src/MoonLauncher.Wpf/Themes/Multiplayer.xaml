@@ -6,6 +6,33 @@
     <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
     <conv:NetPillTransformConverter x:Key="NetPillTransformConverter" />
 
+    <Style x:Key="Mp.Page" TargetType="Grid">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform">
+            <Setter.Value><TranslateTransform X="0" Y="0" /></Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Visibility, RelativeSource={RelativeSource Self}}" Value="Visible" />
+                    <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.26">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.Y)" From="7" To="0" Duration="0:0:0.26">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="Mp.HomeRail" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
@@ -183,11 +210,18 @@
         <Setter Property="Width" Value="24" />
         <Setter Property="Height" Value="24" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Opacity" Value="0.55" />
+        <Setter Property="Opacity" Value="0" />
         <Setter Property="ml:CornerRadiusAttachment.Value" Value="7" />
         <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                <Setter Property="Opacity" Value="0.72" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                <Setter Property="Opacity" Value="0.72" />
+            </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="Background" Value="{DynamicResource Brush.CardSurfaceHover}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -195,6 +229,44 @@
         <Setter Property="Width" Value="14" />
         <Setter Property="Height" Value="14" />
         <Setter Property="Stroke" Value="{DynamicResource Brush.TextFaint}" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value><RotateTransform Angle="0" /></Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="Stroke" Value="{DynamicResource Brush.TextPrimary}" />
+                <Setter Property="RenderTransform">
+                    <Setter.Value><RotateTransform Angle="35" /></Setter.Value>
+                </Setter>
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True" />
+                    <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                             From="0" To="35" Duration="0:0:0.3">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                             From="35" To="0" Duration="0:0:0.3">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
+            </MultiDataTrigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="Mp.FriendsEmpty" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="11.5" />
@@ -391,6 +463,29 @@
         <Setter Property="Background" Value="{DynamicResource Brush.MpLogBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogBorder}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="RenderTransform">
+            <Setter.Value><TranslateTransform X="0" Y="0" /></Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsConnectionLogExpanded}" Value="True" />
+                    <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.24">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.Y)" From="-5" To="0" Duration="0:0:0.24">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+            </MultiDataTrigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="Mp.LogLine" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
@@ -497,6 +592,10 @@
                 <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverBackground}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarHoverBorder}" />
             </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpNetBarHoverBorder}" />
+            </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="Mp.NetbarPill" TargetType="Border">
@@ -524,26 +623,130 @@
                 <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverRow}" />
                 <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
             </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.MpNetBarHoverRow}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            </Trigger>
             <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                 <Setter Property="Foreground" Value="{DynamicResource Brush.NetworkTabText}" />
             </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                    <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.NetworkTabText}" />
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="Mp.NetbarLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="Width" Value="0" />
         <Setter Property="Margin" Value="0" />
         <Setter Property="Opacity" Value="0" />
+        <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.MpNetBarLabel}" />
+        <Setter Property="RenderTransform">
+            <Setter.Value><TranslateTransform X="6" Y="0" /></Setter.Value>
+        </Setter>
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsMouseOver, ElementName=NetworkBar}" Value="True">
                 <Setter Property="Width" Value="78" />
                 <Setter Property="Margin" Value="6,0" />
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="RenderTransform">
+                    <Setter.Value><TranslateTransform X="0" Y="0" /></Setter.Value>
+                </Setter>
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=NetworkBar}" Value="True">
+                <Setter Property="Width" Value="78" />
+                <Setter Property="Margin" Value="6,0" />
+                <Setter Property="Opacity" Value="1" />
+                <Setter Property="RenderTransform">
+                    <Setter.Value><TranslateTransform X="0" Y="0" /></Setter.Value>
+                </Setter>
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsMouseOver, ElementName=NetworkBar}" Value="True" />
+                    <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Width" From="0" To="78" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <ThicknessAnimation Storyboard.TargetProperty="Margin" From="0" To="6,0" Duration="0:0:0.32">
+                                <ThicknessAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></ThicknessAnimation.EasingFunction>
+                            </ThicknessAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.24" />
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="6" To="0" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Width" From="78" To="0" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <ThicknessAnimation Storyboard.TargetProperty="Margin" From="6,0" To="0" Duration="0:0:0.32">
+                                <ThicknessAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></ThicknessAnimation.EasingFunction>
+                            </ThicknessAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.24" />
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="0" To="6" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=NetworkBar}" Value="True" />
+                    <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Width" From="0" To="78" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <ThicknessAnimation Storyboard.TargetProperty="Margin" From="0" To="6,0" Duration="0:0:0.32">
+                                <ThicknessAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></ThicknessAnimation.EasingFunction>
+                            </ThicknessAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.24" />
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="6" To="0" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Width" From="78" To="0" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <ThicknessAnimation Storyboard.TargetProperty="Margin" From="6,0" To="0" Duration="0:0:0.32">
+                                <ThicknessAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></ThicknessAnimation.EasingFunction>
+                            </ThicknessAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.24" />
+                            <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="0" To="6" Duration="0:0:0.32">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="Mp.NetbarIconBox" TargetType="Border">

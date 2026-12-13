@@ -252,6 +252,9 @@
     <ml:HexBrushExtension x:Key="Brush.PopupShadow" Token="ColorPopupShadow" />
     <ml:HexBrushExtension x:Key="Brush.DrawerShadow" Token="ColorDrawerShadow" />
     <ml:HexBrushExtension x:Key="Brush.DockShadow" Token="ColorPopupShadow" />
+    <DropShadowEffect x:Key="Shadow.Popup" BlurRadius="24" ShadowDepth="8" Direction="270" RenderingBias="Quality" Color="{Binding Source={StaticResource Brush.PopupShadow}, Path=Color}" />
+    <DropShadowEffect x:Key="Shadow.Dialog" BlurRadius="40" ShadowDepth="16" Direction="270" RenderingBias="Quality" Color="{Binding Source={StaticResource Brush.DrawerShadow}, Path=Color}" />
+    <DropShadowEffect x:Key="Shadow.Drawer" BlurRadius="28" ShadowDepth="10" Direction="180" RenderingBias="Quality" Color="{Binding Source={StaticResource Brush.DrawerShadow}, Path=Color}" />
     <ml:HexBrushExtension x:Key="Brush.AccentLineTransparent" Token="ColorTransparent" />
     <ml:HexBrushExtension x:Key="Brush.AccentLineSoft" Token="ColorLine" />
     <ml:HexBrushExtension x:Key="Brush.AccentLineStrong" Token="ColorLineStrong" />

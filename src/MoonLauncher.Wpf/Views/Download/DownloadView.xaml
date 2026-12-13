@@ -15,14 +15,19 @@
         <conv:FirstGameVersionConverter x:Key="FirstGameVersionConverter" />
         <Style x:Key="DownloadNavButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="38" />
-            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="10,0" />
             <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
@@ -31,21 +36,42 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Content.GameSection.IsSelected}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+        <Style x:Key="DownloadTransferButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
         </Style>
         <Style x:Key="DownloadFilterItem" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="Padding" Value="11,5" />
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="DownloadListItem" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,0,0,7" />
+            <Setter Property="Margin" Value="0,0,0,2" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
@@ -101,23 +127,125 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="DownloadEmptyState" TargetType="StackPanel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="DownloadEmptyIcon" TargetType="Border">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="DownloadLoadingSpinner" TargetType="Path">
+            <Setter Property="Data" Value="M14,2 A12,12 0 1 1 2,14" />
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Fill" Value="{DynamicResource Brush.Transparent}" />
+            <Setter Property="Stroke" Value="{DynamicResource Brush.Accent}" />
+            <Setter Property="StrokeThickness" Value="2.6" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <RotateTransform Angle="0" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard x:Name="DownloadSpinnerAnimation">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                                 From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <StopStoryboard BeginStoryboardName="DownloadSpinnerAnimation" />
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="DetailGroupButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="8,6" />
         </Style>
         <Style x:Key="DetailTypeBadge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="7,2" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+            <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeReleaseBackground}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBeta}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeBetaBackground}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAlpha}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.TypeBadgeAlphaBackground}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="ReleaseTypeBadge" TargetType="Border" BasedOn="{StaticResource DetailTypeBadge}" />
-        <Style x:Key="BetaTypeBadge" TargetType="Border" BasedOn="{StaticResource DetailTypeBadge}">
-            <Setter Property="Background" Value="{DynamicResource Brush.ControlTrack}" />
+        <Style x:Key="DetailTypeBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBeta}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAlpha}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="AlphaTypeBadge" TargetType="Border" BasedOn="{StaticResource DetailTypeBadge}">
-            <Setter Property="Background" Value="{DynamicResource Brush.DangerHover}" />
+        <Style x:Key="DownloadDetailSurface" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <TranslateTransform Y="12" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Content.IsDetailsOpen}" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="RenderTransform">
+                        <Setter.Value>
+                            <TranslateTransform Y="0" />
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Content.IsDetailsOpen}" Value="True" />
+                        <Condition Binding="{Binding DataContext.Settings.IsMotionReduced, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <MultiDataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18" />
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.Y)" From="12" To="0" Duration="0:0:0.2">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiDataTrigger.EnterActions>
+                </MultiDataTrigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
     <Grid>
@@ -133,23 +261,25 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="{Binding DownloadPageTitle}" Margin="10,2,10,12" FontSize="17"
+                <TextBlock Text="{Binding DownloadPageTitle}" Margin="10,2,10,12" FontSize="15"
                            FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <TextBlock Text="{Binding DownloadGroupGame}" Margin="10,4,10,6" FontSize="11"
+                        <TextBlock Text="{Binding DownloadGroupGame}" Margin="10,4,10,6" FontSize="11.5"
                                    FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextTertiary}" />
                         <Button Style="{StaticResource GameDownloadNavButton}"
                                 Command="{Binding SelectDownloadSectionCommand}"
                                 CommandParameter="{Binding Content.GameSection.Value}">
                             <StackPanel Orientation="Horizontal">
-                                <Path Style="{DynamicResource Icon.Cube}" Width="17" Height="17"
-                                      Stroke="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                <Path Style="{DynamicResource Icon.Cube}" Width="16" Height="16"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding DownloadMinecraftLabel}" Margin="9,0,0,0"
-                                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                           VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{Binding DownloadGroupResources}" Margin="10,12,10,6" FontSize="11"
+                        <TextBlock Text="{Binding DownloadGroupResources}" Margin="10,14,10,4" FontSize="11.5"
                                    FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextTertiary}" />
                         <ItemsControl ItemsSource="{Binding Content.ResourceSections}">
                             <ItemsControl.ItemTemplate>
@@ -159,10 +289,11 @@
                                             CommandParameter="{Binding Value}">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Style="{Binding Value, Converter={StaticResource SectionIconConverter}}"
-                                                  Width="17" Height="17" Stroke="{DynamicResource Brush.TextSecondary}"
+                                                  Width="16" Height="16"
+                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                   VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding Label}" Margin="9,0,0,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>
@@ -177,20 +308,20 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Border Height="1" Background="{DynamicResource Brush.Line}" Margin="0,0,0,12" />
-                    <Button Grid.Row="1" Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left"
+                    <Button Grid.Row="1" Style="{StaticResource DownloadTransferButton}"
                             Command="{Binding Content.OpenImportDialogCommand}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Style="{DynamicResource Icon.Download}" Width="16" Height="16"
-                                  Stroke="{DynamicResource Brush.TextSecondary}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Path Style="{DynamicResource Icon.Import}" Width="14" Height="14"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             <TextBlock Text="{Binding Content.ImportModpackFileLabel}" Margin="7,0,0,0"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Row="2" Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left"
+                    <Button Grid.Row="2" Style="{StaticResource DownloadTransferButton}"
                             Margin="0,6,0,0" Command="{Binding Content.ExportModpackCommand}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Style="{DynamicResource Icon.External}" Width="16" Height="16"
-                                  Stroke="{DynamicResource Brush.TextSecondary}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Path Style="{DynamicResource Icon.Export}" Width="14" Height="14"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             <TextBlock Text="{Binding Content.ExportModpackLabel}" Margin="7,0,0,0"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -210,10 +341,10 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Bottom">
-                        <TextBlock Text="{Binding DownloadTitle}" FontSize="21" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding DownloadTitle}" FontSize="20" FontWeight="SemiBold"
                                    Foreground="{DynamicResource Brush.TextPrimary}" />
-                        <TextBlock Text="{Binding DownloadSubtitle}" Margin="0,3,0,0" FontSize="12"
-                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                        <TextBlock Text="{Binding DownloadSubtitle}" Margin="0,3,0,0" FontSize="12.5"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" />
                     </StackPanel>
                     <Border Grid.Column="1" Width="240" Height="32" Padding="10,0" CornerRadius="6"
                             BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
@@ -329,30 +460,37 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding IsGameEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Path Style="{DynamicResource Icon.Search}" Width="28" Height="28"
-                                      Stroke="{DynamicResource Brush.TextDisabled}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding NoSearchResultsText}" Margin="0,12,0,0" FontSize="15"
+                                <Border Style="{StaticResource DownloadEmptyIcon}">
+                                    <Path Style="{DynamicResource Icon.Search}" Width="19" Height="19"
+                                          Stroke="{DynamicResource Brush.AccentText}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding NoSearchResultsText}" FontSize="13.5"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource Brush.TextPrimary}" />
-                                <TextBlock Text="{Binding NoSearchResultsHint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                           TextAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <TextBlock Text="{Binding NoSearchResultsHint}" Margin="0,8,0,0" FontSize="12"
+                                           TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextSecondary}" />
                             </StackPanel>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding ShowManifestFailure, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Path Style="{DynamicResource Icon.Search}" Width="28" Height="28"
-                                      Stroke="{DynamicResource Brush.TextDisabled}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding StatusText}" Margin="0,12,0,10" TextWrapping="Wrap"
-                                           TextAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <Border Style="{StaticResource DownloadEmptyIcon}">
+                                    <Path Style="{DynamicResource Icon.Search}" Width="19" Height="19"
+                                          Stroke="{DynamicResource Brush.AccentText}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap"
+                                           TextAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
                                 <Button Content="{Binding RefreshManifestLabel}" Command="{Binding RefreshManifestCommand}"
-                                        Style="{DynamicResource SmallButton}" HorizontalAlignment="Center" />
+                                        Style="{DynamicResource SmallButton}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                             </StackPanel>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding IsLoadingManifest, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <ProgressBar IsIndeterminate="True" Width="180" />
-                                <TextBlock Text="{Binding ManifestLoadingLabel}" Margin="0,10,0,0"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <Path Style="{StaticResource DownloadLoadingSpinner}" />
+                                <TextBlock Text="{Binding ManifestLoadingLabel}" Margin="0,8,0,0" FontSize="12"
+                                           TextAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -406,8 +544,13 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding Content.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="{Binding Content.SearchPlaceholder}" />
+                                <Grid>
+                                    <TextBox Text="{Binding Content.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="{Binding Content.SearchPlaceholder}" Margin="10,0"
+                                               VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Foreground="{DynamicResource Brush.TextTertiary}"
+                                               Visibility="{Binding Content.SearchText, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
+                                </Grid>
                                 <Button Grid.Column="1" Content="{Binding Content.SearchLabel}"
                                         Command="{Binding Content.SearchCommand}" Style="{DynamicResource PrimaryButton}"
                                         Margin="8,0,0,0" />
@@ -473,8 +616,9 @@
                                      ScrollViewer.ScrollChanged="OnResultsScrollChanged">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{DynamicResource GhostButton}" Padding="12"
+                                        <Button Style="{DynamicResource GhostButton}" Padding="10" MinHeight="0"
                                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Top"
                                                 Command="{Binding DataContext.Content.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <Grid>
@@ -482,11 +626,12 @@
                                                     <ColumnDefinition Width="44" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Width="44" Height="44" CornerRadius="9" ClipToBounds="True"
-                                                        Background="{DynamicResource Brush.AccentSoft}">
+                                                <Border Width="44" Height="44" CornerRadius="8" ClipToBounds="True"
+                                                        VerticalAlignment="Top" Background="{DynamicResource Brush.SurfaceSubtle}"
+                                                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
                                                     <Grid>
                                                         <Path Style="{Binding DataContext.Content.SelectedSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource SectionIconConverter}}"
-                                                              Width="22" Height="22" Stroke="{DynamicResource Brush.Accent}"
+                                                              Width="21" Height="21" Stroke="{DynamicResource Brush.AccentText}"
                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
                                                               Visibility="{Binding HasIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
                                                         <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
@@ -500,34 +645,45 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                        <Grid VerticalAlignment="Center">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource Brush.TextPrimary}" />
-                                                            <TextBlock Text="{Binding Author}" Margin="8,0,0,0" FontSize="11.5"
-                                                                       VerticalAlignment="Center"
+                                                            <TextBlock Grid.Column="1" Text="{Binding Author}" Margin="8,0,0,0" FontSize="12"
+                                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                        </StackPanel>
+                                                        </Grid>
                                                         <Border Grid.Column="1" Padding="6,2" CornerRadius="5"
-                                                                Background="{DynamicResource Brush.AccentSoft}">
+                                                                Background="{DynamicResource Brush.AccentSoft}"
+                                                                BorderBrush="{DynamicResource Brush.AccentBorder}" BorderThickness="1"
+                                                                VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Source, Converter={StaticResource ContentSourceLabelConverter}}"
-                                                                       FontSize="10.5" Foreground="{DynamicResource Brush.Accent}" />
+                                                                       FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11"
+                                                                       FontWeight="Medium" Foreground="{DynamicResource Brush.AccentText}" />
                                                         </Border>
                                                     </Grid>
-                                                    <TextBlock Text="{Binding Description}" Margin="0,3,0,0"
-                                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                    <TextBlock Text="{Binding Description}" Margin="0,2,0,0" FontSize="12.5"
+                                                               LineHeight="19" MaxHeight="38" TextWrapping="Wrap"
+                                                               TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource Brush.TextSecondary}" />
-                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                                         <TextBlock Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}"
-                                                                   FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                        <TextBlock Text="·" Margin="8,0" FontSize="11"
+                                                                   FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5"
+                                                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                        <TextBlock Text="·" Margin="8,0" FontSize="11.5" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource Brush.TextDisabled}" />
                                                         <TextBlock Text="{Binding Downloads, Converter={StaticResource DownloadsTextConverter}}"
-                                                                   FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                        <TextBlock Text="·" Margin="8,0" FontSize="11"
+                                                                   FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5"
+                                                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                        <TextBlock Text="·" Margin="8,0" FontSize="11.5" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource Brush.TextDisabled}"
                                                                    Visibility="{Binding UpdatedText, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
-                                                        <TextBlock Text="{Binding UpdatedText}" FontSize="11"
+                                                        <TextBlock Text="{Binding UpdatedText}" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                                   FontSize="11.5" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource Brush.TextTertiary}"
                                                                    Visibility="{Binding UpdatedText, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
                                                     </StackPanel>
@@ -537,39 +693,44 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding Content.IsResultEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Path Style="{DynamicResource Icon.Search}" Width="28" Height="28"
-                                      Stroke="{DynamicResource Brush.TextDisabled}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding Content.EmptySearchLabel}" Margin="0,12,0,0"
-                                           FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                <Border Style="{StaticResource DownloadEmptyIcon}">
+                                    <Path Style="{DynamicResource Icon.Search}" Width="19" Height="19"
+                                          Stroke="{DynamicResource Brush.AccentText}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding Content.EmptySearchLabel}" FontSize="13.5"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource Brush.TextPrimary}" />
-                                <TextBlock Text="{Binding Content.EmptySearchHint}" Margin="0,6,0,0"
+                                <TextBlock Text="{Binding Content.EmptySearchHint}" Margin="0,8,0,0" FontSize="12"
                                            TextWrapping="Wrap" TextAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                                           Foreground="{DynamicResource Brush.TextSecondary}" />
                             </StackPanel>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding Content.ShowInitialLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <ProgressBar IsIndeterminate="True" Width="180" />
-                                <TextBlock Text="{Binding Content.LoadingLabel}" Margin="0,10,0,0"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <Path Style="{StaticResource DownloadLoadingSpinner}" />
+                                <TextBlock Text="{Binding Content.LoadingLabel}" Margin="0,8,0,0" FontSize="12"
+                                           TextAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
                             </StackPanel>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                            <StackPanel Style="{StaticResource DownloadEmptyState}"
                                         Visibility="{Binding Content.ShowSearchFailure, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Path Style="{DynamicResource Icon.Search}" Width="28" Height="28"
-                                      Stroke="{DynamicResource Brush.TextDisabled}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding Content.SourceErrorText}" Margin="0,12,0,10"
+                                <Border Style="{StaticResource DownloadEmptyIcon}">
+                                    <Path Style="{DynamicResource Icon.Search}" Width="19" Height="19"
+                                          Stroke="{DynamicResource Brush.AccentText}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding Content.SourceErrorText}" FontSize="13.5" FontWeight="SemiBold"
                                            TextWrapping="Wrap" TextAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                                           Foreground="{DynamicResource Brush.TextPrimary}" />
                                 <Button Style="{DynamicResource SmallButton}" Content="{Binding Content.RetryLabel}"
-                                        Command="{Binding Content.SearchCommand}" HorizontalAlignment="Center" />
+                                        Command="{Binding Content.SearchCommand}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <Border Grid.Row="0" Grid.RowSpan="2" Background="{DynamicResource Brush.Dialog}"
-                            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1" CornerRadius="12"
+                    <Border Grid.Row="0" Grid.RowSpan="2" Style="{StaticResource DownloadDetailSurface}"
                             Visibility="{Binding Content.IsDetailsOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
-                            IsHitTestVisible="{Binding Content.IsDetailsOpen}">
+                            IsHitTestVisible="{Binding Content.IsDetailsOpen}" IsEnabled="{Binding Content.IsDetailsOpen}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -586,17 +747,18 @@
                                 <Button Style="{DynamicResource SmallButton}" VerticalAlignment="Center"
                                         Command="{Binding Content.CloseDetailsCommand}">
                                     <StackPanel Orientation="Horizontal">
-                                        <Path Style="{DynamicResource Icon.Back}" Width="14" Height="14"
+                                        <Path Style="{DynamicResource Icon.ArrowLeft}" Width="14" Height="14"
                                               Stroke="{DynamicResource Brush.TextSecondary}" />
                                         <TextBlock Text="{Binding Content.DetailBackLabel}" Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                                <Border Grid.Column="1" Width="44" Height="44" Margin="14,0,0,0" CornerRadius="9"
-                                        ClipToBounds="True" Background="{DynamicResource Brush.AccentSoft}">
+                                <Border Grid.Column="1" Width="44" Height="44" Margin="14,0,0,0" CornerRadius="8"
+                                        ClipToBounds="True" Background="{DynamicResource Brush.SurfaceSubtle}"
+                                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
                                     <Grid>
                                         <Path Style="{Binding Content.SelectedSection, Converter={StaticResource SectionIconConverter}}"
-                                              Width="22" Height="22" Stroke="{DynamicResource Brush.Accent}"
+                                              Width="21" Height="21" Stroke="{DynamicResource Brush.AccentText}"
                                               HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Visibility="{Binding Content.HasDetailsIcon, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
                                         <Image Source="{Binding Content.DetailsIcon, Converter={StaticResource BytesToImageConverter}}"
@@ -605,10 +767,10 @@
                                     </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="2" Margin="12,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Content.SelectedResult.Name}" FontSize="17"
+                                    <TextBlock Text="{Binding Content.SelectedResult.Name}" FontSize="16"
                                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource Brush.TextPrimary}" />
-                                    <TextBlock Margin="0,2,0,0" FontSize="11.5"
+                                    <TextBlock Margin="0,2,0,0" FontSize="12"
                                                Foreground="{DynamicResource Brush.TextTertiary}">
                                         <TextBlock.Text>
                                             <MultiBinding Converter="{StaticResource DetailByLineConverter}">
@@ -622,7 +784,7 @@
                                     <Button Style="{DynamicResource SmallButton}" Margin="0,0,8,0"
                                             Command="{Binding Content.LoadMcmodIntroCommand}">
                                         <StackPanel Orientation="Horizontal">
-                                            <Path Style="{DynamicResource Icon.Info}" Width="14" Height="14"
+                                            <Path Style="{DynamicResource Icon.Book}" Width="14" Height="14"
                                                   Stroke="{DynamicResource Brush.TextSecondary}" />
                                             <TextBlock Text="{Binding Content.McmodIntroLabel}" Margin="6,0,0,0"
                                                        VerticalAlignment="Center" />
@@ -631,7 +793,7 @@
                                     <Button Style="{DynamicResource SmallButton}"
                                             Command="{Binding Content.OpenProjectWebsiteCommand}">
                                         <StackPanel Orientation="Horizontal">
-                                            <Path Style="{DynamicResource Icon.External}" Width="14" Height="14"
+                                            <Path Style="{DynamicResource Icon.ExternalLink}" Width="14" Height="14"
                                                   Stroke="{DynamicResource Brush.TextSecondary}" />
                                             <TextBlock Text="{Binding Content.OpenWebsiteLabel}" Margin="6,0,0,0"
                                                        VerticalAlignment="Center" />
@@ -644,8 +806,9 @@
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="18,14,18,24">
                                     <TextBlock Text="{Binding Content.SelectedResult.Description}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Brush.TextSecondary}" />
-                                    <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,14,0,0">
+                                               FontSize="13" LineHeight="21" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    <Border Style="{DynamicResource Style.Nested}" Padding="0" Margin="0,14,0,0"
+                                            ClipToBounds="True">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -653,40 +816,55 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <StackPanel Margin="0,0,10,0">
-                                                <TextBlock Text="{Binding Content.DetailDownloadsLabel}" FontSize="10.5"
-                                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <TextBlock Text="{Binding Content.SelectedResult.Downloads, Converter={StaticResource DownloadsTextConverter}}"
-                                                           Margin="0,3,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" Margin="10,0">
-                                                <TextBlock Text="{Binding Content.DetailVersionsLabel}" FontSize="10.5"
-                                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <TextBlock Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}"
-                                                           Margin="0,3,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2" Margin="10,0">
-                                                <TextBlock Text="{Binding Content.DetailLoaderLabel}" FontSize="10.5"
-                                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <TextBlock Margin="0,3,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Brush.TextPrimary}">
-                                                    <TextBlock.Text>
-                                                        <MultiBinding Converter="{StaticResource FirstNonEmptyConverter}">
-                                                            <Binding Path="Content.SelectedResult.LoaderLabel" />
-                                                            <Binding Path="Content.SelectedLoader.Label" />
-                                                        </MultiBinding>
-                                                    </TextBlock.Text>
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="3" Margin="10,0,0,0">
-                                                <TextBlock Text="{Binding Content.DetailUpdatedLabel}" FontSize="10.5"
-                                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                                                <TextBlock Text="{Binding Content.SelectedResult.UpdatedText}"
-                                                           Margin="0,3,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
-                                            </StackPanel>
+                                            <Border Padding="12,10">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Content.DetailDownloadsLabel}" FontSize="11.5"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                    <TextBlock Text="{Binding Content.SelectedResult.Downloads, Converter={StaticResource DownloadsTextConverter}}"
+                                                               Margin="0,2,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                               FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Column="1" Padding="12,10" BorderBrush="{DynamicResource Brush.Line}"
+                                                    BorderThickness="1,0,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Content.DetailVersionsLabel}" FontSize="11.5"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                    <TextBlock Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}"
+                                                               Margin="0,2,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                               FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Column="2" Padding="12,10" BorderBrush="{DynamicResource Brush.Line}"
+                                                    BorderThickness="1,0,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Content.DetailLoaderLabel}" FontSize="11.5"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                    <TextBlock Margin="0,2,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                               FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Brush.TextPrimary}">
+                                                        <TextBlock.Text>
+                                                            <MultiBinding Converter="{StaticResource FirstNonEmptyConverter}">
+                                                                <Binding Path="Content.SelectedResult.LoaderLabel" />
+                                                                <Binding Path="Content.SelectedLoader.Label" />
+                                                            </MultiBinding>
+                                                        </TextBlock.Text>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Column="3" Padding="12,10" BorderBrush="{DynamicResource Brush.Line}"
+                                                    BorderThickness="1,0,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Content.DetailUpdatedLabel}" FontSize="11.5"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                                    <TextBlock Text="{Binding Content.SelectedResult.UpdatedText}"
+                                                               Margin="0,2,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
+                                                               FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                </StackPanel>
+                                            </Border>
                                         </Grid>
                                     </Border>
                                     <Border Style="{DynamicResource Style.Nested}" Padding="12" Margin="0,14,0,0"
@@ -703,11 +881,11 @@
                                                              ToggleCommand="{Binding Content.ToggleDetailsBodyCommand}"
                                                              LinkCommand="{Binding Content.OpenLinkCommand}" />
                                     </Border>
-                                    <StackPanel HorizontalAlignment="Center" Margin="0,14,0,0"
+                                    <StackPanel Style="{StaticResource DownloadEmptyState}" Margin="0,14,0,0"
                                                 Visibility="{Binding Content.IsLoadingDetails, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <ProgressBar IsIndeterminate="True" Width="180" />
-                                        <TextBlock Text="{Binding Content.LoadingLabel}" Margin="0,10,0,0"
-                                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <Path Style="{StaticResource DownloadLoadingSpinner}" />
+                                        <TextBlock Text="{Binding Content.LoadingLabel}" Margin="0,8,0,0" FontSize="12"
+                                                   TextAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
                                     </StackPanel>
                                     <StackPanel HorizontalAlignment="Center" Margin="0,14,0,0"
                                                 Visibility="{Binding Content.DetailsLoadFailed, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -766,21 +944,8 @@
                                                                             <ColumnDefinition Width="*" />
                                                                             <ColumnDefinition Width="Auto" />
                                                                         </Grid.ColumnDefinitions>
-                                                                        <Border VerticalAlignment="Center" Margin="0,0,10,0">
-                                                                            <Border.Style>
-                                                                                <Style TargetType="Border" BasedOn="{StaticResource DetailTypeBadge}">
-                                                                                    <Style.Triggers>
-                                                                                        <DataTrigger Binding="{Binding IsBeta}" Value="True">
-                                                                                            <Setter Property="Background" Value="{DynamicResource Brush.ControlTrack}" />
-                                                                                        </DataTrigger>
-                                                                                        <DataTrigger Binding="{Binding IsAlpha}" Value="True">
-                                                                                            <Setter Property="Background" Value="{DynamicResource Brush.DangerHover}" />
-                                                                                        </DataTrigger>
-                                                                                    </Style.Triggers>
-                                                                                </Style>
-                                                                            </Border.Style>
-                                                                            <TextBlock Text="{Binding TypeLabel}" FontSize="10.5" FontWeight="SemiBold"
-                                                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                                        <Border Style="{StaticResource DetailTypeBadge}" Margin="0,0,10,0">
+                                                                            <TextBlock Text="{Binding TypeLabel}" Style="{StaticResource DetailTypeBadgeText}" />
                                                                         </Border>
                                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"

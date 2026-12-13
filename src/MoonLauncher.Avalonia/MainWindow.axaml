@@ -429,7 +429,8 @@
                                 <TextBlock Classes="acct-opt-initial" Text="{Binding Initial}"
                                            IsVisible="{Binding HasAvatar, Converter={StaticResource BoolNotConverter}}" />
                                 <Image Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}"
-                                       IsVisible="{Binding HasAvatar}" Stretch="Fill" />
+                                       IsVisible="{Binding HasAvatar}" Stretch="Fill"
+                                       RenderOptions.BitmapInterpolationMode="None" />
                               </Panel>
                             </Border>
                             <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="1">

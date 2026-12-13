@@ -463,8 +463,8 @@ namespace MoonLauncher.ViewModels.Ui
         public const double FontSizeButtonSmall = 12.5;
         public const double FontSizeBrand = 14;
         public const double FontSizeAccountName = 13.5;
-        public const string FontFamily = "Segoe UI, Microsoft YaHei UI, Microsoft YaHei";
-        public const string FontFamilyMono = "Consolas, Microsoft YaHei UI";
+        public const string FontFamily = "PingFang SC, Microsoft YaHei UI, Segoe UI, Helvetica Neue, sans-serif";
+        public const string FontFamilyMono = "SF Mono, Menlo, Consolas, monospace";
 
         public const double NotificationSeconds = 2.8;
         public const double ToastSeconds = NotificationSeconds;

@@ -397,27 +397,21 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid x:Name="root">
-                        <ToggleButton x:Name="toggle" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" ClickMode="Press" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusControl}">
+                            <Grid>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" IsHitTestVisible="False" />
+                                <Path Width="9" Height="6" Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" Fill="{DynamicResource Brush.TextSecondary}" Stretch="Uniform" />
+                            </Grid>
+                        </Border>
+                        <ToggleButton x:Name="toggle" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource Brush.Transparent}" BorderThickness="0" ClickMode="Press" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusControl}">
-                                        <Grid>
-                                            <Border x:Name="focus" Margin="-3" BorderBrush="{DynamicResource Brush.InputFocusHalo}" BorderThickness="2" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusControl}" Opacity="0" />
-                                            <Path Width="9" Height="6" Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" Fill="{DynamicResource Brush.TextSecondary}" Stretch="Uniform" />
-                                        </Grid>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-                                            <Setter TargetName="focus" Property="Opacity" Value="1" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
+                                    <Border Background="{TemplateBinding Background}" />
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <ContentPresenter x:Name="content" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" IsHitTestVisible="False" />
                         <Popup x:Name="popup" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" PopupAnimation="Slide">
-                            <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,4,0,0" Padding="5" Background="{DynamicResource Brush.Dialog}" BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusNested}">
+                            <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,4,0,0" Padding="5" Background="{DynamicResource Brush.Dialog}" BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusNested}" Effect="{DynamicResource Shadow.Popup}">
                                 <ScrollViewer CanContentScroll="True">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
@@ -426,8 +420,15 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="toggle" Property="Background" Value="{DynamicResource Brush.ControlHover}" />
-                            <Setter TargetName="toggle" Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource Brush.Surface}" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="root" Property="Opacity" Value="0.45" />
@@ -460,6 +461,80 @@
                             <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSize.Control}" />
+        <Setter Property="Effect" Value="{DynamicResource Shadow.Popup}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusMenu}" Padding="{TemplateBinding Padding}" Effect="{TemplateBinding Effect}">
+                        <ScrollViewer CanContentScroll="True">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+        <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.MenuText}" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Margin" Value="4,1" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Default}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSize.Control}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Grid>
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusListRow}" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentStringFormat="{TemplateBinding HeaderStringFormat}" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                                <Path x:Name="submenuArrow" Grid.Column="1" Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Data="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z" Fill="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" />
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" Placement="Right" PopupAnimation="Fade">
+                            <Border Margin="4,0,0,0" Padding="5" Background="{DynamicResource Brush.Dialog}" BorderBrush="{DynamicResource Brush.LineStrong}" BorderThickness="1" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusMenu}" Effect="{DynamicResource Shadow.Popup}">
+                                <ScrollViewer CanContentScroll="True">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Role" Value="SubmenuHeader">
+                            <Setter TargetName="submenuArrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource Brush.MenuItemHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+                        </Trigger>
+                        <Trigger Property="IsSubmenuOpen" Value="True">
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource Brush.MenuItemHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextDisabled}" />
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -602,6 +677,8 @@
     </Style>
     <Style TargetType="ScrollBar">
         <Setter Property="Width" Value="{DynamicResource Size.ScrollBar}" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
         <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -727,7 +804,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusToast}" Padding="{TemplateBinding Padding}">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ml:ThemeCornerRadius Token=CornerRadiusToast}" Padding="{TemplateBinding Padding}" Effect="{DynamicResource Shadow.Popup}">
                         <ContentPresenter />
                     </Border>
                 </ControlTemplate>
@@ -741,5 +818,6 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.ToastBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{ml:ThemeCornerRadius Token=CornerRadiusToast}" />
+        <Setter Property="Effect" Value="{DynamicResource Shadow.Popup}" />
     </Style>
 </ResourceDictionary>

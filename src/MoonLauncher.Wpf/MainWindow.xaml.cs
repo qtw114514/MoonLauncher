@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.Wpf.Themes;
 
 namespace MoonLauncher.Wpf
 {
@@ -15,11 +19,20 @@ namespace MoonLauncher.Wpf
         private readonly Dictionary<string, IInputElement> _dialogReturnFocus = new Dictionary<string, IInputElement>();
         private readonly List<INotifyPropertyChanged> _dialogSources = new List<INotifyPropertyChanged>();
         private MainViewModel _dialogMain;
+        private CancellationTokenSource _prewarmCts;
 
         public MainWindow()
         {
             InitializeComponent();
             DataContextChanged += OnDataContextChanged;
+            Loaded += OnWindowLoaded;
+            ThemeTokens.ThemeChanged += OnThemeChanged;
+            UpdateShadowColors();
+        }
+
+        private void OnWindowLoaded(object sender, RoutedEventArgs args)
+        {
+            SchedulePagePrewarm();
         }
 
         private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs args)
@@ -28,6 +41,10 @@ namespace MoonLauncher.Wpf
             if (viewModel != null)
             {
                 HookDialogFocus(viewModel);
+                if (IsLoaded)
+                {
+                    SchedulePagePrewarm();
+                }
             }
         }
 
@@ -341,6 +358,93 @@ namespace MoonLauncher.Wpf
             }
 
             return false;
+        }
+
+        protected override void OnClosed(EventArgs args)
+        {
+            ThemeTokens.ThemeChanged -= OnThemeChanged;
+            if (_prewarmCts != null)
+            {
+                _prewarmCts.Cancel();
+                _prewarmCts.Dispose();
+                _prewarmCts = null;
+            }
+
+            base.OnClosed(args);
+        }
+
+        private void SchedulePagePrewarm()
+        {
+            var viewModel = DataContext as MainViewModel;
+            if (viewModel == null || PageHost == null)
+            {
+                return;
+            }
+
+            if (_prewarmCts != null)
+            {
+                _prewarmCts.Cancel();
+                _prewarmCts.Dispose();
+            }
+
+            _prewarmCts = new CancellationTokenSource();
+            var ignored = PrewarmPagesAsync(viewModel, _prewarmCts.Token);
+        }
+
+        private async Task PrewarmPagesAsync(MainViewModel viewModel, CancellationToken ct)
+        {
+            string[] pageKeys =
+            {
+                PageKeys.Download,
+                PageKeys.Settings,
+                PageKeys.More,
+            };
+
+            try
+            {
+                await Task.Delay(180, ct);
+                for (int i = 0; i < pageKeys.Length; i++)
+                {
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    await Dispatcher.InvokeAsync(new Action(() => { }), DispatcherPriority.Background);
+                    object page = viewModel.GetOrCreatePage(pageKeys[i]);
+                    if (page != null)
+                    {
+                        await PageHost.PrewarmAsync(page, ct);
+                    }
+
+                    await Task.Delay(60, ct);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        private void OnThemeChanged(object sender, EventArgs args)
+        {
+            UpdateShadowColors();
+        }
+
+        private void UpdateShadowColors()
+        {
+            UpdateShadowColor("Shadow.Popup", "Brush.PopupShadow");
+            UpdateShadowColor("Shadow.Dialog", "Brush.DrawerShadow");
+            UpdateShadowColor("Shadow.Drawer", "Brush.DrawerShadow");
+        }
+
+        private void UpdateShadowColor(string shadowKey, string brushKey)
+        {
+            var effect = TryFindResource(shadowKey) as DropShadowEffect;
+            var brush = TryFindResource(brushKey) as SolidColorBrush;
+            if (effect != null && brush != null && !effect.IsFrozen)
+            {
+                effect.SetCurrentValue(DropShadowEffect.ColorProperty, brush.Color);
+            }
         }
 
         private void OnMinimizeClick(object sender, RoutedEventArgs args)

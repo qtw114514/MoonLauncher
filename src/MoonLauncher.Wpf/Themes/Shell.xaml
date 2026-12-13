@@ -7,32 +7,6 @@
     <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibilityConverter" />
     <conv:SourceStatusConverter x:Key="SourceStatusConverter" />
 
-    <ml:HexBrushExtension x:Key="Brush.Canvas" Token="ColorBackground" />
-    <ml:HexBrushExtension x:Key="Brush.Sidebar" Token="ColorSidebar" />
-    <ml:HexBrushExtension x:Key="Brush.SurfaceSubtle" Token="ColorSurfaceSubtle" />
-    <ml:HexBrushExtension x:Key="Brush.ControlHoverTransparent" Token="ColorControlHoverTransparent" />
-    <ml:HexBrushExtension x:Key="Brush.BorderTransparent" Token="ColorBorderTransparent" />
-    <ml:HexBrushExtension x:Key="Brush.ControlPressed" Token="ColorControlPressed" />
-    <ml:HexBrushExtension x:Key="Brush.AccentText" Token="ColorAccentText" />
-    <ml:HexBrushExtension x:Key="Brush.AccentBorder" Token="ColorAccentBorder" />
-    <ml:HexBrushExtension x:Key="Brush.DangerTransparent" Token="ColorDangerTransparent" />
-
-    <Style x:Key="Icon.Tasks" TargetType="Path" BasedOn="{StaticResource Icon}">
-        <Setter Property="Data" Value="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z" />
-        <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
-        <Setter Property="Stroke" Value="{DynamicResource Brush.Transparent}" />
-    </Style>
-    <Style x:Key="Icon.Sun" TargetType="Path" BasedOn="{StaticResource Icon}">
-        <Setter Property="Data" Value="M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M4.9 4.9 L6.3 6.3 M17.7 17.7 L19.1 19.1 M19.1 4.9 L17.7 6.3 M6.3 17.7 L4.9 19.1" />
-    </Style>
-    <Style x:Key="Icon.MoonOutline" TargetType="Path" BasedOn="{StaticResource Icon}">
-        <Setter Property="Data" Value="M20.6 14.4 A8.4 8.4 0 0 1 9.6 3.4 A8.4 8.4 0 1 0 20.6 14.4 Z" />
-    </Style>
-    <Style x:Key="Icon.Pause" TargetType="Path" BasedOn="{StaticResource Icon}">
-        <Setter Property="Data" Value="M9 5 V19 M15 5 V19" />
-    </Style>
-    <Style x:Key="Icon.Retry" TargetType="Path" BasedOn="{StaticResource Icon.Refresh}" />
-
     <Style x:Key="Shell.TopBar" TargetType="Border">
         <Setter Property="Height" Value="52" />
         <Setter Property="Padding" Value="16,0" />
@@ -77,10 +51,12 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
                 <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
                 <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
             </Trigger>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -89,6 +65,24 @@
                 <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsSelected}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsSelected}" Value="True" />
+                    <Condition Binding="{Binding IsPressed, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -108,6 +102,7 @@
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -121,9 +116,12 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.ControlPressed}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -132,7 +130,26 @@
             <DataTrigger Binding="{Binding IsTaskDrawerOpen}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
             </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsTaskDrawerOpen}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsTaskDrawerOpen}" Value="True" />
+                    <Condition Binding="{Binding IsPressed, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft2}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="Shell.WindowButton" TargetType="Button" BasedOn="{StaticResource Shell.TopBarIcon}">
@@ -141,9 +158,17 @@
     </Style>
     <Style x:Key="Shell.WindowCloseButton" TargetType="Button" BasedOn="{StaticResource Shell.WindowButton}">
         <Setter Property="Margin" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.DangerTransparent}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderTransparent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -189,6 +214,7 @@
         <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Effect" Value="{DynamicResource Shadow.Dialog}" />
         <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="RenderTransform">
             <Setter.Value><TranslateTransform Y="-6" /></Setter.Value>
@@ -200,8 +226,8 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="Shell.CommandInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="Height" Value="30" />
-        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
         <Setter Property="BorderThickness" Value="0" />
@@ -257,6 +283,11 @@
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="Shell.CommandItemHint" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11.5" />

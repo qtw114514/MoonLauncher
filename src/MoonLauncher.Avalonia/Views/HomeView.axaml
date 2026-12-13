@@ -13,7 +13,8 @@
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       IsVisible="{Binding HasSelectedAccountAvatar, Converter={StaticResource BoolNotConverter}}" />
                 <Image Source="{Binding SelectedAccountAvatar, Converter={StaticResource BytesToBitmapConverter}}"
-                       IsVisible="{Binding HasSelectedAccountAvatar}" Stretch="Fill" />
+                       IsVisible="{Binding HasSelectedAccountAvatar}" Stretch="Fill"
+                       RenderOptions.BitmapInterpolationMode="None" />
               </Panel>
             </Border>
             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
@@ -218,7 +219,8 @@
                       </ContextMenu>
                     </Grid.ContextMenu>
                     <Border Classes="acct-menu-avatar" ClipToBounds="True">
-                      <Image Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}" Stretch="Fill" />
+                      <Image Source="{Binding Avatar, Converter={StaticResource BytesToBitmapConverter}}" Stretch="Fill"
+                             RenderOptions.BitmapInterpolationMode="None" />
                     </Border>
                     <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="1">
                       <TextBlock Classes="acct-opt-name" Text="{Binding UserName}" />
