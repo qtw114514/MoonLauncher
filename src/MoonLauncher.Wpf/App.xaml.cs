@@ -223,7 +223,7 @@ namespace MoonLauncher.Wpf
                 scaffoldingP2p,
                 new ScaffoldingModListExporter(),
                 () => home.SelectedVersion,
-                () => settings.GetString("launch.isolation", ContentDirs.DefaultIsolation),
+                version => ContentDirResolver.ResolveIsolation(gameRepo, settings, version == null ? null : version.Id),
                 home.LaunchAsync,
                 path => settings.Set(EasyTierProcessRuntime.PathSettingKey, path),
                 gameRepo);

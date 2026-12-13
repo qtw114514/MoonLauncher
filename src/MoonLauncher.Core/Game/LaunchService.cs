@@ -449,11 +449,8 @@ namespace MoonLauncher.Core.Game
 
         private string ResolveGameDirectory(GameRepo repo, VersionInfo info)
         {
-            string isolation = _settings == null
-                ? ContentDirs.DefaultIsolation
-                : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
             VersionLoader loader = GameRepo.DetectLoader(info.Json, repo.VersionsDir);
-            return ContentDirs.GetGameDir(repo, info.Id, loader, isolation);
+            return ContentDirResolver.GetGameDir(repo, _settings, info.Id, loader);
         }
 
         private Dictionary<string, string> BuildVariables(GameRepo repo, VersionInfo info, IGameSession session, LaunchOptions options, string nativesDir, string classpath)

@@ -198,19 +198,13 @@ namespace MoonLauncher.Core.Content
             return null;
         }
 
-        private string Isolation()
-        {
-            return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
-        }
-
         private List<string> Collect(InstalledVersion target)
         {
             var list = new List<string>();
-            string isolation = Isolation();
-            CollectFiles(ContentDirs.GetModsDir(_repo, target.Id, target.Loader, isolation), "mods", false, list);
-            CollectFiles(ContentDirs.GetResourcePacksDir(_repo, target.Id, target.Loader, isolation), "resourcepacks", false, list);
-            CollectFiles(ContentDirs.GetShaderPacksDir(_repo, target.Id, target.Loader, isolation), "shaderpacks", false, list);
-            CollectFiles(ContentDirs.GetConfigDir(_repo, target.Id, target.Loader, isolation), "config", true, list);
+            CollectFiles(ContentDirResolver.GetModsDir(_repo, _settings, target.Id, target.Loader), "mods", false, list);
+            CollectFiles(ContentDirResolver.GetResourcePacksDir(_repo, _settings, target.Id, target.Loader), "resourcepacks", false, list);
+            CollectFiles(ContentDirResolver.GetShaderPacksDir(_repo, _settings, target.Id, target.Loader), "shaderpacks", false, list);
+            CollectFiles(ContentDirResolver.GetConfigDir(_repo, _settings, target.Id, target.Loader), "config", true, list);
             list.Sort(StringComparer.OrdinalIgnoreCase);
             return list;
         }
@@ -257,7 +251,7 @@ namespace MoonLauncher.Core.Content
 
         private string FullPath(InstalledVersion target, string relative)
         {
-            string gameDir = ContentDirs.GetGameDir(_repo, target.Id, target.Loader, Isolation());
+            string gameDir = ContentDirResolver.GetGameDir(_repo, _settings, target.Id, target.Loader);
             return Path.Combine(gameDir, relative.Replace('/', Path.DirectorySeparatorChar));
         }
 

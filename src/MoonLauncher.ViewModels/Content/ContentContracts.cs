@@ -161,8 +161,7 @@ namespace MoonLauncher.ViewModels.Content
         public List<ContentWorld> ListWorlds(string versionId)
         {
             // 版本隔离开启时游戏读写 versions/<id>/saves，存档列表要与启动目录一致
-            string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
-            string gameDir = ContentDirs.GetGameDir(_repo, versionId, LoaderOf(versionId), isolation);
+            string gameDir = ContentDirResolver.GetGameDir(_repo, _settings, versionId);
             List<string> names = Datapacks.ListWorlds(gameDir);
             var worlds = new List<ContentWorld>(names.Count);
             for (int i = 0; i < names.Count; i++)
@@ -177,31 +176,19 @@ namespace MoonLauncher.ViewModels.Content
             return worlds;
         }
 
-        private VersionLoader LoaderOf(string versionId)
-        {
-            List<InstalledVersion> installed = _repo.ListInstalled();
-            for (int i = 0; i < installed.Count; i++)
-            {
-                if (string.Equals(installed[i].Id, versionId, StringComparison.Ordinal))
-                {
-                    return installed[i].Loader;
-                }
-            }
-
-            return VersionLoader.Vanilla;
-        }
-
         public string GetLocalDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDirectory)
         {
-            string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
+            VersionLoader effectiveLoader = string.IsNullOrEmpty(versionId)
+                ? loader
+                : ContentDirResolver.DetectLoader(_repo, versionId, loader);
             switch (type)
             {
                 case ContentProjectType.Mod:
-                    return ContentDirs.GetModsDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetModsDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.ResourcePack:
-                    return ContentDirs.GetResourcePacksDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetResourcePacksDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.Shader:
-                    return ContentDirs.GetShaderPacksDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetShaderPacksDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.DataPack:
                     return string.IsNullOrEmpty(worldDirectory) ? null : Path.Combine(worldDirectory, "datapacks");
                 default:

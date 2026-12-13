@@ -44,10 +44,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidDataException(L.Loaders.FabricApiNoMatch);
             }
 
-            string isolation = _settings == null
-                ? ContentDirs.DefaultIsolation
-                : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
-            string modsDir = ContentDirs.GetModsDir(_repo, versionId, VersionLoader.Fabric, isolation);
+            string modsDir = ContentDirResolver.GetModsDir(_repo, _settings, versionId, VersionLoader.Fabric);
             Directory.CreateDirectory(modsDir);
 
             RemoteFile remote = RemoteFile.Create(

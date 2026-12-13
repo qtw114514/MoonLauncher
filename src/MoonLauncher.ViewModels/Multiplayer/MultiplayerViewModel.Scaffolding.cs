@@ -16,7 +16,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private readonly IScaffoldingModListExporter _modListExporter;
         private readonly IFilePickerService _filePicker;
         private readonly Func<InstalledVersion> _selectedVersion;
-        private readonly Func<string> _isolation;
+        private readonly Func<InstalledVersion, string> _isolation;
         private readonly Func<Task> _launchGame;
         private readonly Action<string> _corePathSelected;
         private readonly GameRepo _gameRepo;
@@ -443,7 +443,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             SetStatus(StatusKind.Accepting);
             try
             {
-                ScaffoldingModListPayload payload = _modListExporter.Export(_gameRepo, _selectedInstance, _isolation());
+                ScaffoldingModListPayload payload = _modListExporter.Export(_gameRepo, _selectedInstance, _isolation(_selectedInstance));
                 AppendLog(L.MultiplayerUi.LogManifestExported);
                 await _p2p.JoinRoomAsync(ActivationUri.Trim(), AccountName, payload, CancellationToken.None);
                 ApplyP2pState(_p2p.CurrentState);

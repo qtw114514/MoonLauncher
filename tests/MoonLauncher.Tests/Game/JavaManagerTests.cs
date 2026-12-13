@@ -97,6 +97,56 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task VersionForcedPathTakesPriorityOverGlobalSetting()
+        {
+            string globalExe = Path.Combine(_dir, "global-java", "javaw.exe");
+            string versionExe = Path.Combine(_dir, "version-java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(globalExe));
+            Directory.CreateDirectory(Path.GetDirectoryName(versionExe));
+            File.WriteAllText(globalExe, "global");
+            File.WriteAllText(versionExe, "version");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-priority.json"));
+            settings.Set("launch.javaPath", globalExe);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
+            var info = VersionInfo.FromJson("1.20.4", JNode.Parse("{\"id\":\"1.20.4\",\"javaVersion\":{\"majorVersion\":21}}"));
+
+            string resolved = await manager.ResolveAsync(info, null, CancellationToken.None, forcedJavaPath: versionExe);
+
+            Assert.Equal(versionExe, resolved);
+        }
+
+        [Fact]
+        public async Task VersionForcedPathKeepsFileAndVersionValidation()
+        {
+            string globalExe = Path.Combine(_dir, "global-valid", "javaw.exe");
+            string versionExe = Path.Combine(_dir, "version-old", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(globalExe));
+            Directory.CreateDirectory(Path.GetDirectoryName(versionExe));
+            File.WriteAllText(globalExe, "global");
+            File.WriteAllText(versionExe, "version");
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-validate.json"));
+            settings.Set("launch.javaPath", globalExe);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("1.8.0_392"),
+            };
+            var info = VersionInfo.FromJson("1.20.4", JNode.Parse("{\"id\":\"1.20.4\",\"javaVersion\":{\"majorVersion\":17}}"));
+
+            InvalidOperationException missing = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None, forcedJavaPath: versionExe + ".missing"));
+            Assert.Equal(string.Format(L.Game.JavaPathInvalid, versionExe + ".missing"), missing.Message);
+
+            InvalidOperationException incompatible = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None, forcedJavaPath: versionExe));
+            Assert.Equal(string.Format(L.Game.JavaVersionIncompatible, "1.8.0_392", 17), incompatible.Message);
+        }
+
+        [Fact]
         public async Task AlreadyDownloadedRuntimeIsReused()
         {
             string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";

@@ -9,7 +9,7 @@ using MoonLauncher.Core.Platform;
 
 namespace MoonLauncher.Core.Settings
 {
-    public sealed class Settings
+    public sealed class Settings : IDisposable
     {
         private const int SaveDelayMilliseconds = 500;
 
@@ -241,6 +241,21 @@ namespace MoonLauncher.Core.Settings
             catch (Exception ex)
             {
                 Log.Warn(L.Settings.SaveFailed + ": " + ex.Message);
+            }
+        }
+
+        public void Dispose()
+        {
+            Timer timer;
+            lock (_gate)
+            {
+                timer = _saveTimer;
+                _saveTimer = null;
+            }
+
+            if (timer != null)
+            {
+                timer.Dispose();
             }
         }
 

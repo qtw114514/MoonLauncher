@@ -61,7 +61,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             IScaffoldingP2pService p2p,
             IScaffoldingModListExporter modListExporter,
             Func<InstalledVersion> selectedVersion,
-            Func<string> isolation,
+            Func<InstalledVersion, string> isolation,
             Func<Task> launchGame,
             Action<string> corePathSelected,
             GameRepo gameRepo)

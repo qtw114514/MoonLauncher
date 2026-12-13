@@ -12,6 +12,7 @@ using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.Widgets;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
@@ -1442,11 +1443,11 @@ namespace MoonLauncher.ViewModels.Game
             return L.Launch.StartFailed;
         }
 
-        private async Task<string> ResolveJavaAsync(VersionInfo info, CancellationToken cancellationToken)
+        private async Task<string> ResolveJavaAsync(VersionInfo info, string versionJavaPath, CancellationToken cancellationToken)
         {
             if (_tasks == null)
             {
-                return await _java.ResolveAsync(info, new LaunchStageProgress(this), cancellationToken).ConfigureAwait(false);
+                return await _java.ResolveAsync(info, new LaunchStageProgress(this), cancellationToken, forcedJavaPath: versionJavaPath).ConfigureAwait(false);
             }
 
             var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1481,7 +1482,7 @@ namespace MoonLauncher.ViewModels.Game
                 {
                     using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.CancellationToken))
                     {
-                        string java = await _java.ResolveAsync(info, stageProgress, linked.Token, downloadProgress, context.Checkpoint).ConfigureAwait(false);
+                        string java = await _java.ResolveAsync(info, stageProgress, linked.Token, downloadProgress, context.Checkpoint, forcedJavaPath: versionJavaPath).ConfigureAwait(false);
                         completion.TrySetResult(java);
                     }
                 }
@@ -1538,32 +1539,47 @@ namespace MoonLauncher.ViewModels.Game
                 await _installService.RepairVersionAsync(SelectedVersion.Id, repairProgress, cancellationToken).ConfigureAwait(false);
             }
 
+            InstanceSettings instance = SelectedVersion == null
+                ? null
+                : new InstanceSettingsStore(_repo, SelectedVersion.Id).Read();
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
             MoonLauncher.Core.Logging.Log.Info("launch: opening account session");
             IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: account session opened");
             MoonLauncher.Core.Logging.Log.Info("launch: resolving Java");
-            string java = await ResolveJavaAsync(info, cancellationToken).ConfigureAwait(false);
+            string java = await ResolveJavaAsync(info, instance == null ? null : instance.JavaPath, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: Java resolved");
             MoonLauncher.Core.Logging.Log.Info("launch: building launch options");
             var options = new LaunchOptions
             {
-                MemoryMb = ResolveMemoryMb(),
-                WindowWidth = _settings == null ? DefaultWindowWidth : _settings.GetInt("launch.windowWidth", DefaultWindowWidth),
-                WindowHeight = _settings == null ? DefaultWindowHeight : _settings.GetInt("launch.windowHeight", DefaultWindowHeight),
-                Fullscreen = _settings != null && _settings.GetBool("launch.fullscreen", false),
-                WindowTitle = ResolveWindowTitle(),
-                ExtraJvmArgs = _settings == null ? string.Empty : _settings.GetString("launch.jvmArgs", string.Empty),
-                ExtraGameArgs = _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
+                MemoryMb = ResolveMemoryMb(instance),
+                WindowWidth = instance != null && instance.WindowWidth.HasValue
+                    ? instance.WindowWidth.Value
+                    : (_settings == null ? DefaultWindowWidth : _settings.GetInt("launch.windowWidth", DefaultWindowWidth)),
+                WindowHeight = instance != null && instance.WindowHeight.HasValue
+                    ? instance.WindowHeight.Value
+                    : (_settings == null ? DefaultWindowHeight : _settings.GetInt("launch.windowHeight", DefaultWindowHeight)),
+                Fullscreen = ResolveFullscreen(instance),
+                WindowTitle = ResolveWindowTitle(instance),
+                ExtraJvmArgs = JoinArguments(
+                    _settings == null ? string.Empty : _settings.GetString("launch.jvmArgs", string.Empty),
+                    instance == null ? null : instance.JvmArgs),
+                ExtraGameArgs = JoinArguments(
+                    _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
+                    instance == null ? null : instance.GameArgs),
             };
             MoonLauncher.Core.Logging.Log.Info("launch: launch options built");
             return new LaunchPlan { Info = info, Session = session, Java = java, Options = options };
         }
 
-        private int ResolveMemoryMb()
+        private int ResolveMemoryMb(InstanceSettings instance)
         {
-            int manual = _settings == null ? DefaultMemoryMb : _settings.GetInt("launch.memoryMb", DefaultMemoryMb);
-            bool automatic = _settings == null || _settings.GetBool("launch.memoryAuto", true);
+            int manual = instance != null && instance.MemoryMb.HasValue
+                ? instance.MemoryMb.Value
+                : (_settings == null ? DefaultMemoryMb : _settings.GetInt("launch.memoryMb", DefaultMemoryMb));
+            bool automatic = instance != null && instance.MemoryAuto.HasValue
+                ? instance.MemoryAuto.Value
+                : (_settings == null || _settings.GetBool("launch.memoryAuto", true));
             if (!automatic)
             {
                 return manual;
@@ -1589,20 +1605,51 @@ namespace MoonLauncher.ViewModels.Game
             return estimate;
         }
 
-        private string ResolveWindowTitle()
+        private bool ResolveFullscreen(InstanceSettings instance)
         {
-            if (_settings == null || SelectedVersion == null)
+            bool? overridden = instance == null ? null : instance.FullscreenOverride;
+            if (overridden.HasValue)
+            {
+                return overridden.Value;
+            }
+
+            return _settings != null && _settings.GetBool("launch.fullscreen", false);
+        }
+
+        private string ResolveWindowTitle(InstanceSettings instance)
+        {
+            if (SelectedVersion == null)
             {
                 return string.Empty;
             }
 
-            string title = _settings.GetString("launch.windowTitle", string.Empty);
+            string title = instance == null ? null : instance.WindowTitle;
+            if (string.IsNullOrEmpty(title) && _settings != null)
+            {
+                title = _settings.GetString("launch.windowTitle", string.Empty);
+            }
+
             if (string.IsNullOrEmpty(title))
             {
                 return string.Empty;
             }
 
             return title.Replace("{version}", SelectedVersion.Id);
+        }
+
+        private static string JoinArguments(string globalArgs, string instanceArgs)
+        {
+            if (string.IsNullOrWhiteSpace(instanceArgs))
+            {
+                return globalArgs ?? string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(globalArgs))
+            {
+                return instanceArgs;
+            }
+
+            return globalArgs.TrimEnd() + " " + instanceArgs;
         }
 
         private Task ShowError(string message)

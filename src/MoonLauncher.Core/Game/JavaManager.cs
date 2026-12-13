@@ -68,7 +68,8 @@ namespace MoonLauncher.Core.Game
             IProgress<DownloadProgress> downloadProgress = null,
             Action checkpoint = null,
             bool respectForcedPath = true,
-            bool verifyRuntimeContent = false)
+            bool verifyRuntimeContent = false,
+            string forcedJavaPath = null)
         {
             if (version == null)
             {
@@ -77,7 +78,9 @@ namespace MoonLauncher.Core.Game
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            string forced = respectForcedPath && _settings != null ? _settings.GetString("launch.javaPath", null) : null;
+            string forced = !string.IsNullOrWhiteSpace(forcedJavaPath)
+                ? forcedJavaPath
+                : (respectForcedPath && _settings != null ? _settings.GetString("launch.javaPath", null) : null);
             if (!string.IsNullOrWhiteSpace(forced))
             {
                 string full = forced.Trim().Trim('"');

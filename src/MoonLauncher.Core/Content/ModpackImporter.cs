@@ -383,19 +383,14 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private string Isolation()
-        {
-            return _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
-        }
-
         private string GetInstanceGameDir(InstalledVersion target)
         {
-            return ContentDirs.GetGameDir(_repo, target.Id, target.Loader, Isolation());
+            return ContentDirResolver.GetGameDir(_repo, _settings, target.Id, target.Loader);
         }
 
         private string GetModsDir(InstalledVersion target)
         {
-            return ContentDirs.GetModsDir(_repo, target.Id, target.Loader, Isolation());
+            return ContentDirResolver.GetModsDir(_repo, _settings, target.Id, target.Loader);
         }
 
         private int ExtractOverrides(string packPath, ParsedPack parsed, InstalledVersion targetVersion, string stagingDir, CancellationToken cancellationToken)

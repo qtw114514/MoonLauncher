@@ -249,6 +249,198 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task PrepareLaunchAppliesInstanceOverridesAndAppendsArguments()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(Path.Combine(gameDir, "versions", "1.20"));
+            File.WriteAllText(
+                Path.Combine(gameDir, "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"minecraftArguments\":\"--username ${auth_player_name} --gameDir \\\"${game_directory}\\\"\",\"libraries\":[],\"javaVersion\":{\"majorVersion\":21}}");
+
+            string globalJava = Path.Combine(_dir, "global-java", "javaw.exe");
+            string instanceJava = Path.Combine(_dir, "instance-java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(globalJava));
+            Directory.CreateDirectory(Path.GetDirectoryName(instanceJava));
+            File.WriteAllText(globalJava, "global");
+            File.WriteAllText(instanceJava, "instance");
+
+            using (var global = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json")))
+            {
+                global.Set("launch.javaPath", globalJava);
+                global.Set("launch.memoryAuto", false);
+                global.Set("launch.memoryMb", 2048);
+                global.Set("launch.fullscreen", true);
+                global.Set("launch.windowWidth", 1280);
+                global.Set("launch.windowHeight", 720);
+                global.Set("launch.windowTitle", "Global {version}");
+                global.Set("launch.jvmArgs", "-Dglobal=1");
+                global.Set("launch.gameArgs", "--globalGame one");
+                global.SaveNow();
+            }
+
+            using (var instance = new MoonLauncher.Core.Settings.InstanceSettingsStore(new GameRepo(gameDir), "1.20"))
+            {
+                instance.JavaPath = instanceJava;
+                instance.MemoryAuto = false;
+                instance.MemoryMb = 6144;
+                instance.WindowMode = "windowed";
+                instance.WindowWidth = 1920;
+                instance.WindowHeight = 1080;
+                instance.WindowTitle = "Instance {version}";
+                instance.JvmArgs = "-Dinstance=1";
+                instance.GameArgs = "--instanceGame two";
+                instance.QuickPlayMode = "singleplayer";
+                instance.Gc = "zgc";
+                instance.SaveNow();
+            }
+
+            var http = new FakeHttpClient();
+            var java = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
+            HomeViewModel viewModel = CreateViewModel(
+                new FakeDialogService(), new FakeFilePickerService(), installVersion: false, addAccount: true, java: java);
+
+            object plan = await InvokePrepareLaunchAsync(viewModel);
+            var options = (LaunchOptions)GetPlanProperty(plan, "Options");
+
+            Assert.Equal(instanceJava, (string)GetPlanProperty(plan, "Java"));
+            Assert.Equal(6144, options.MemoryMb);
+            Assert.False(options.Fullscreen);
+            Assert.Equal(1920, options.WindowWidth);
+            Assert.Equal(1080, options.WindowHeight);
+            Assert.Equal("Instance 1.20", options.WindowTitle);
+            Assert.Equal("-Dglobal=1 -Dinstance=1", options.ExtraJvmArgs);
+            Assert.Equal("--globalGame one --instanceGame two", options.ExtraGameArgs);
+
+            var launcher = new LaunchService(gameDir);
+            List<string> args = launcher.BuildArguments(
+                (VersionInfo)GetPlanProperty(plan, "Info"),
+                (IGameSession)GetPlanProperty(plan, "Session"),
+                options);
+            Assert.Contains("-Xmx6144m", args);
+            Assert.Contains("-Dglobal=1", args);
+            Assert.Contains("-Dinstance=1", args);
+            Assert.Contains("--globalGame", args);
+            Assert.Contains("--instanceGame", args);
+            Assert.Equal(1920, int.Parse(args[args.IndexOf("--width") + 1]));
+            Assert.Equal(1080, int.Parse(args[args.IndexOf("--height") + 1]));
+            Assert.Equal("Instance 1.20", args[args.IndexOf("--title") + 1]);
+            Assert.DoesNotContain(args, a => a.IndexOf("zgc", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.DoesNotContain(args, a => a.IndexOf("quickPlay", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        [Fact]
+        public async Task PrepareLaunchFallsBackToGlobalWhenInstanceValuesAreMissing()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(Path.Combine(gameDir, "versions", "1.20"));
+            File.WriteAllText(
+                Path.Combine(gameDir, "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"libraries\":[]}");
+
+            string globalJava = Path.Combine(_dir, "global-java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(globalJava));
+            File.WriteAllText(globalJava, "global");
+
+            using (var global = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json")))
+            {
+                global.Set("launch.javaPath", globalJava);
+                global.Set("launch.memoryAuto", false);
+                global.Set("launch.memoryMb", 3072);
+                global.Set("launch.fullscreen", true);
+                global.Set("launch.windowTitle", "Global {version}");
+                global.Set("launch.jvmArgs", "-DglobalOnly=1");
+                global.SaveNow();
+            }
+
+            using (var instance = new MoonLauncher.Core.Settings.InstanceSettingsStore(new GameRepo(gameDir), "1.20"))
+            {
+                instance.WindowMode = "windowed";
+                instance.SaveNow();
+            }
+
+            var http = new FakeHttpClient();
+            using (var sharedSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json")))
+            {
+                var java = new JavaManager(http, new Downloader(http, sharedSettings), Path.Combine(_dir, "java"), sharedSettings, null)
+                {
+                    ProbeVersionOverride = _ => Task.FromResult("17.0.9"),
+                };
+                HomeViewModel viewModel = CreateViewModel(
+                    new FakeDialogService(), new FakeFilePickerService(), installVersion: false, addAccount: true, java: java);
+
+                object plan = await InvokePrepareLaunchAsync(viewModel);
+                var options = (LaunchOptions)GetPlanProperty(plan, "Options");
+
+                Assert.Equal(globalJava, (string)GetPlanProperty(plan, "Java"));
+                Assert.Equal(3072, options.MemoryMb);
+                Assert.False(options.Fullscreen);
+                Assert.Equal(1280, options.WindowWidth);
+                Assert.Equal(720, options.WindowHeight);
+                Assert.Equal("Global 1.20", options.WindowTitle);
+                Assert.Equal("-DglobalOnly=1", options.ExtraJvmArgs);
+                Assert.Equal(string.Empty, options.ExtraGameArgs);
+            }
+        }
+
+        [Fact]
+        public async Task ExportScriptUsesInstanceLaunchOverrides()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(Path.Combine(gameDir, "versions", "1.20"));
+            File.WriteAllText(
+                Path.Combine(gameDir, "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"libraries\":[]}");
+            string instanceJava = Path.Combine(_dir, "instance-java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(instanceJava));
+            File.WriteAllText(instanceJava, "instance");
+
+            using (var instance = new MoonLauncher.Core.Settings.InstanceSettingsStore(new GameRepo(gameDir), "1.20"))
+            {
+                instance.JavaPath = instanceJava;
+                instance.MemoryAuto = false;
+                instance.MemoryMb = 5120;
+                instance.WindowTitle = "Script {version}";
+                instance.SaveNow();
+            }
+
+            var http = new FakeHttpClient();
+            var java = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("8.0.1"),
+            };
+            var dialogs = new FakeDialogService { ConfirmResult = true };
+            var picker = new FakeFilePickerService { SaveResult = Path.Combine(_dir, "launch-script.txt") };
+            HomeViewModel viewModel = CreateViewModel(
+                dialogs, picker, installVersion: false, addAccount: true, java: java);
+
+            await viewModel.ExportScriptAsync();
+
+            string script = File.ReadAllText(picker.SaveResult);
+            Assert.Contains("-Xmx5120m", script);
+            Assert.Contains("--title", script);
+            Assert.Contains("Script 1.20", script);
+            Assert.Contains(instanceJava, script);
+        }
+
+        private static async Task<object> InvokePrepareLaunchAsync(HomeViewModel viewModel)
+        {
+            System.Reflection.MethodInfo prepare = typeof(HomeViewModel).GetMethod(
+                "PrepareLaunchAsync",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Task task = (Task)prepare.Invoke(viewModel, new object[] { CancellationToken.None, false });
+            await task.ConfigureAwait(false);
+            return task.GetType().GetProperty("Result").GetValue(task);
+        }
+
+        private static object GetPlanProperty(object plan, string name)
+        {
+            return plan.GetType().GetProperty(name).GetValue(plan);
+        }
+
+        [Fact]
         public void AccountManagerCommandClosesMenuAndRequestsDialog()
         {
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false);

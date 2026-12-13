@@ -303,7 +303,7 @@ namespace MoonLauncher.Tests.ViewModels
                 p2p,
                 exporter,
                 () => version,
-                () => "none",
+                _ => "none",
                 () => Task.CompletedTask,
                 corePathSelected,
                 _gameRepo);

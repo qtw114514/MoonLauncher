@@ -630,7 +630,9 @@ namespace MoonLauncher.Core.Content
 
         private string GetTargetDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDir)
         {
-            string isolation = _settings == null ? ContentDirs.DefaultIsolation : _settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
+            VersionLoader effectiveLoader = string.IsNullOrEmpty(versionId)
+                ? loader
+                : ContentDirResolver.DetectLoader(_repo, versionId, loader);
             switch (type)
             {
                 case ContentProjectType.Mod:
@@ -639,11 +641,11 @@ namespace MoonLauncher.Core.Content
                         throw new ArgumentNullException("versionId");
                     }
 
-                    return ContentDirs.GetModsDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetModsDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.ResourcePack:
-                    return ContentDirs.GetResourcePacksDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetResourcePacksDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.Shader:
-                    return ContentDirs.GetShaderPacksDir(_repo, versionId, loader, isolation);
+                    return ContentDirResolver.GetShaderPacksDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.DataPack:
                     if (string.IsNullOrEmpty(worldDir))
                     {
