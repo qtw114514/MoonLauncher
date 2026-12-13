@@ -163,6 +163,18 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void JavaObjectUrlsUsePistonDataForOfficialHost()
+        {
+            List<string> urls = MoonLauncher.Core.Game.MirrorUrls.SamePathOnManifestMirrors(
+                "https://piston-data.mojang.com/v1/objects/abcd/ADDITIONAL_LICENSE_INFO",
+                null);
+
+            Assert.Contains("https://bmclapi2.bangbang93.com/v1/objects/abcd/ADDITIONAL_LICENSE_INFO", urls);
+            Assert.Contains("https://piston-data.mojang.com/v1/objects/abcd/ADDITIONAL_LICENSE_INFO", urls);
+            Assert.DoesNotContain("https://piston-meta.mojang.com/v1/objects/abcd/ADDITIONAL_LICENSE_INFO", urls);
+        }
+
+        [Fact]
         public void CustomMirrorsAreStoredAndInsertedAfterFirstBuiltin()
         {
             string path = Path.Combine(_dir, "settings.json");

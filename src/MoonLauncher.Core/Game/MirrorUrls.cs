@@ -33,10 +33,14 @@ namespace MoonLauncher.Core.Game
             int schemeEnd = officialUrl.IndexOf("://", StringComparison.Ordinal);
             int pathStart = schemeEnd >= 0 ? officialUrl.IndexOf('/', schemeEnd + 3) : -1;
             string path = pathStart >= 0 ? officialUrl.Substring(pathStart) : string.Empty;
+            string officialHost = path.StartsWith("/v1/objects/", StringComparison.Ordinal)
+                ? "https://piston-data.mojang.com"
+                : null;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string source in MirrorSet.Sources(MirrorSet.GroupVersionManifest, settings))
             {
-                AddDistinct(urls, seen, source.TrimEnd('/') + path);
+                string baseUrl = officialHost != null && IsOfficialManifestHost(source) ? officialHost : source;
+                AddDistinct(urls, seen, baseUrl.TrimEnd('/') + path);
             }
 
             AddDistinct(urls, seen, officialUrl);
@@ -75,6 +79,12 @@ namespace MoonLauncher.Core.Game
             }
 
             return urls;
+        }
+
+        private static bool IsOfficialManifestHost(string url)
+        {
+            return url.IndexOf("mojang.com", StringComparison.OrdinalIgnoreCase) >= 0
+                || url.IndexOf("minecraft.net", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static void AddDistinct(List<string> urls, HashSet<string> seen, string url)

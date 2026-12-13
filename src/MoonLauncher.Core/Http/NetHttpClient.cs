@@ -226,17 +226,9 @@ namespace MoonLauncher.Core.Http
                 cancellationToken);
         }
 
-        internal async Task<byte[]> GetBytesOnceAsync(string url, CancellationToken cancellationToken)
+        internal Task<byte[]> GetBytesOnceAsync(string url, CancellationToken cancellationToken)
         {
-            try
-            {
-                return await GetBytesCoreAsync(url, GetClient(false), cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (IsTlsHandshakeFailure(ex) && string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
-            {
-                Log.Warn("TLS handshake failed in system proxy mode, retrying with direct connection: " + ex.Message);
-                return await GetBytesCoreAsync(url, GetDirectClient(), cancellationToken).ConfigureAwait(false);
-            }
+            return WithDirectFallbackAsync(client => GetBytesCoreAsync(url, client, cancellationToken));
         }
 
         private static async Task<byte[]> GetBytesCoreAsync(string url, HttpClient client, CancellationToken cancellationToken)
@@ -300,51 +292,59 @@ namespace MoonLauncher.Core.Http
             string tempPath = fullPath + ".mltmp";
             return WithRetryAsync(async () =>
             {
-                try
+                await WithDirectFallbackAsync(async client =>
                 {
-                    using (var response = await GetClient(false).GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                    try
                     {
-                        EnsureSuccessPlain(response, url);
-                        using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                        using (var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
+                        using (var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                         {
-                            var buffer = new byte[1 << 16];
-                            long total = 0;
-                            while (true)
+                            EnsureSuccessPlain(response, url);
+                            using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                            using (var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
                             {
-                                int read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
-                                if (read <= 0)
+                                var buffer = new byte[1 << 16];
+                                long total = 0;
+                                while (true)
                                 {
-                                    break;
-                                }
+                                    int read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+                                    if (read <= 0)
+                                    {
+                                        break;
+                                    }
 
-                                await target.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                                total += read;
-                                if (progress != null)
-                                {
-                                    progress.Report(total);
+                                    await target.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                                    total += read;
+                                    if (progress != null)
+                                    {
+                                        progress.Report(total);
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    MoveIntoPlace(tempPath, fullPath);
-                }
-                catch
-                {
-                    TryDelete(tempPath);
-                    throw;
-                }
+                        MoveIntoPlace(tempPath, fullPath);
+                    }
+                    catch
+                    {
+                        TryDelete(tempPath);
+                        throw;
+                    }
+                }).ConfigureAwait(false);
             }, cancellationToken);
         }
 
-        public async Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
+        public Task<Stream> OpenStreamAsync(string url, CancellationToken cancellationToken)
+        {
+            return WithDirectFallbackAsync(client => OpenStreamCoreAsync(url, cancellationToken, client));
+        }
+
+        private static async Task<Stream> OpenStreamCoreAsync(string url, CancellationToken cancellationToken, HttpClient client)
         {
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             HttpResponseMessage response = null;
             try
             {
-                response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     int status = (int)response.StatusCode;
@@ -368,10 +368,10 @@ namespace MoonLauncher.Core.Http
 
         public Task<RangeStreamResult> OpenRangeStreamAsync(string url, long from, long to, CancellationToken cancellationToken)
         {
-            return OpenRangeStreamCoreAsync(url, from, to, cancellationToken);
+            return WithDirectFallbackAsync(client => OpenRangeStreamCoreAsync(url, from, to, cancellationToken, client));
         }
 
-        private async Task<RangeStreamResult> OpenRangeStreamCoreAsync(string url, long from, long to, CancellationToken cancellationToken)
+        private static async Task<RangeStreamResult> OpenRangeStreamCoreAsync(string url, long from, long to, CancellationToken cancellationToken, HttpClient client)
         {
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             if (from > 0 || to >= 0)
@@ -382,7 +382,7 @@ namespace MoonLauncher.Core.Http
             HttpResponseMessage response;
             try
             {
-                response = await GetClient(false).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             }
             catch
             {
@@ -448,21 +448,63 @@ namespace MoonLauncher.Core.Http
             return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
         }
 
-        private async Task<string> SendForTextWithFallbackAsync(
+        private Task<string> SendForTextWithFallbackAsync(
             Func<HttpRequestMessage> requestFactory,
             bool detailedErrors,
             CancellationToken cancellationToken,
             bool post)
         {
+            return WithDirectFallbackAsync(client => SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, client), post);
+        }
+
+        private async Task<T> WithDirectFallbackAsync<T>(Func<HttpClient, Task<T>> action, bool post = false)
+        {
             try
             {
-                return await SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, GetClient(post)).ConfigureAwait(false);
+                return await action(GetClient(post)).ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsTlsHandshakeFailure(ex) && string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
+            catch (Exception ex) when (ShouldRetryWithDirectConnection(ex))
             {
-                Log.Warn("TLS handshake failed in system proxy mode, retrying with direct connection: " + ex.Message);
-                return await SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, GetDirectClient()).ConfigureAwait(false);
+                Log.Warn("system proxy request failed, retrying with direct connection: " + ex.Message);
+                return await action(GetDirectClient()).ConfigureAwait(false);
             }
+        }
+
+        private async Task WithDirectFallbackAsync(Func<HttpClient, Task> action)
+        {
+            try
+            {
+                await action(GetClient(false)).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ShouldRetryWithDirectConnection(ex))
+            {
+                Log.Warn("system proxy request failed, retrying with direct connection: " + ex.Message);
+                await action(GetDirectClient()).ConfigureAwait(false);
+            }
+        }
+
+        private bool ShouldRetryWithDirectConnection(Exception ex)
+        {
+            if (!string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return IsTlsHandshakeFailure(ex) || IsConnectionRefused(ex);
+        }
+
+        internal static bool IsConnectionRefused(Exception ex)
+        {
+            for (Exception current = ex; current != null; current = current.InnerException)
+            {
+                var socket = current as System.Net.Sockets.SocketException;
+                if (socket != null && socket.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         internal static bool IsTlsHandshakeFailure(Exception ex)

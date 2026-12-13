@@ -106,6 +106,79 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public void DetectsProxyConnectionRefused()
+        {
+            var refused = new HttpRequestException(
+                "由于目标计算机积极拒绝，无法连接。 (127.0.0.1:7897)",
+                new System.Net.Sockets.SocketException(10061));
+
+            Assert.True(NetHttpClient.IsConnectionRefused(refused));
+            Assert.False(NetHttpClient.IsConnectionRefused(new TimeoutException()));
+            Assert.False(NetHttpClient.IsConnectionRefused(new HttpStatusException(429, "https://example.com", null)));
+        }
+
+        [Fact]
+        public async System.Threading.Tasks.Task OpenRangeStreamRetriesDirectAfterUnexpectedEof()
+        {
+            var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            byte[] payload = System.Text.Encoding.UTF8.GetBytes("java-runtime-binary");
+            var server = System.Threading.Tasks.Task.Run(async () =>
+            {
+                using (var first = await listener.AcceptTcpClientAsync())
+                {
+                    var buffer = new byte[1024];
+                    await first.GetStream().ReadAsync(buffer, 0, buffer.Length);
+                }
+
+                using (var second = await listener.AcceptTcpClientAsync())
+                {
+                    var buffer = new byte[4096];
+                    var stream = second.GetStream();
+                    int total = 0;
+                    while (true)
+                    {
+                        int read = await stream.ReadAsync(buffer, total, buffer.Length - total);
+                        if (read <= 0) break;
+                        total += read;
+                        if (System.Text.Encoding.ASCII.GetString(buffer, 0, total).Contains("\r\n\r\n")) break;
+                    }
+
+                    byte[] response = System.Text.Encoding.ASCII.GetBytes(
+                        "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes 0-" + (payload.Length - 1) + "/" + payload.Length
+                        + "\r\nContent-Length: " + payload.Length + "\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(response, 0, response.Length);
+                    await stream.WriteAsync(payload, 0, payload.Length);
+                }
+            });
+
+            try
+            {
+                var client = new NetHttpClient(TimeSpan.FromSeconds(5), NewSettings("system"));
+                var result = await client.OpenRangeStreamAsync(
+                    "http://127.0.0.1:" + port + "/v1/objects/java",
+                    0,
+                    -1,
+                    System.Threading.CancellationToken.None);
+                Assert.Equal(206, result.StatusCode);
+                Assert.NotNull(result.Stream);
+                using (result.Stream)
+                using (var output = new MemoryStream())
+                {
+                    await result.Stream.CopyToAsync(output);
+                    Assert.Equal(payload, output.ToArray());
+                }
+
+                await server;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        [Fact]
         public async System.Threading.Tasks.Task PostFormRetriesOnceAfterUnexpectedEof()
         {
             var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
