@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using MoonLauncher.Core.Logging;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Multiplayer;
@@ -192,9 +193,9 @@ namespace MoonLauncher.Wpf.Themes
                 ? "(UIElement.RenderTransform).(TranslateTransform.X)"
                 : "(UIElement.RenderTransform).(TranslateTransform.Y)";
             var storyboard = new Storyboard();
-            AddAnimation(storyboard, from, "UIElement.Opacity", 1, 0, _exitDuration, 0.4, 0, 1, 1);
+            AddAnimation(storyboard, from, "(UIElement.Opacity)", 1, 0, _exitDuration, 0.4, 0, 1, 1);
             AddAnimation(storyboard, from, offsetPath, 0, direction != 0 ? exitEndX : 0, _exitDuration, 0.4, 0, 1, 1);
-            AddAnimation(storyboard, to, "UIElement.Opacity", 0, 1, _enterDuration, 0.16, 1, 0.3, 1);
+            AddAnimation(storyboard, to, "(UIElement.Opacity)", 0, 1, _enterDuration, 0.16, 1, 0.3, 1);
             AddAnimation(storyboard, to, offsetPath, direction != 0 ? enterStartX : enterStartY, 0, _enterDuration, 0.16, 1, 0.3, 1);
             _activeStoryboard = storyboard;
 
@@ -206,11 +207,22 @@ namespace MoonLauncher.Wpf.Themes
             catch (OperationCanceledException)
             {
             }
+            catch (Exception ex)
+            {
+                Log.Warn("page transition animation failed: " + ex.Message);
+            }
             finally
             {
                 if (!ct.IsCancellationRequested && version == _transitionVersion)
                 {
-                    storyboard.Remove(this);
+                    try
+                    {
+                        storyboard.Remove(this);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+
                     ResetHidden(from);
                     ResetVisible(to);
                     _transitionFromView = null;
