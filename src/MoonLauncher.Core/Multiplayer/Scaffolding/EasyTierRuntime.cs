@@ -92,7 +92,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
     internal static class EasyTierProtocolHelpers
     {
-        public const string DefaultReleaseVersion = "v2.4.5";
+        public const string DefaultReleaseVersion = "v2.7.1";
         public const string HostVirtualIpv4 = "10.144.144.1";
         public const string HostnamePrefix = "scaffolding-mc-server-";
 
@@ -288,26 +288,33 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 + ".zip";
         }
 
-        public static List<string> BuildHostArguments(EasyTierHostConfig config, int rpcPort)
+        public static string BuildHostConfig(EasyTierHostConfig config)
         {
-            var args = BuildCommonArguments(config.RoomCode, config.PublicNodes, rpcPort);
-            args.Add("--hostname");
-            args.Add(HostnamePrefix + config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture));
-            args.Add("--ipv4");
-            args.Add(HostVirtualIpv4);
-            args.Add("--tcp-whitelist=" + config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture));
-            args.Add("--tcp-whitelist=" + config.MinecraftPort.ToString(CultureInfo.InvariantCulture));
-            args.Add("--udp-whitelist=" + config.MinecraftPort.ToString(CultureInfo.InvariantCulture));
-            return args;
+            var builder = new StringBuilder();
+            builder.Append("hostname = ").AppendLine(QuoteToml(HostnamePrefix + config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture)));
+            builder.Append("ipv4 = ").AppendLine(QuoteToml(HostVirtualIpv4));
+            AppendCommonConfig(builder);
+            builder.Append("tcp_whitelist = [")
+                .Append(QuoteToml(config.ScaffoldingPort.ToString(CultureInfo.InvariantCulture)))
+                .Append(", ")
+                .Append(QuoteToml(config.MinecraftPort.ToString(CultureInfo.InvariantCulture)))
+                .AppendLine("]");
+            builder.Append("udp_whitelist = [")
+                .Append(QuoteToml(config.MinecraftPort.ToString(CultureInfo.InvariantCulture)))
+                .AppendLine("]");
+            AppendConfigTables(builder, config.RoomCode, config.PublicNodes);
+            return builder.ToString();
         }
 
-        public static List<string> BuildGuestArguments(EasyTierGuestConfig config, int rpcPort)
+        public static string BuildGuestConfig(EasyTierGuestConfig config)
         {
-            var args = BuildCommonArguments(config.RoomCode, config.PublicNodes, rpcPort);
-            args.Add("-d");
-            args.Add("--tcp-whitelist=0");
-            args.Add("--udp-whitelist=0");
-            return args;
+            var builder = new StringBuilder();
+            builder.AppendLine("dhcp = true");
+            AppendCommonConfig(builder);
+            builder.AppendLine("tcp_whitelist = [\"0\"]");
+            builder.AppendLine("udp_whitelist = [\"0\"]");
+            AppendConfigTables(builder, config.RoomCode, config.PublicNodes);
+            return builder.ToString();
         }
 
         public static int AllocateFreeTcpPort()
@@ -411,16 +418,13 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             return builder.ToString();
         }
 
-        private static List<string> BuildCommonArguments(ScaffoldingRoomCode roomCode, IList<string> publicNodes, int rpcPort)
+        private static void AppendCommonConfig(StringBuilder builder)
         {
-            var args = new List<string>
-            {
-                "--network-name",
-                roomCode.NetworkName,
-                "--network-secret",
-                roomCode.NetworkSecret,
-            };
+            builder.AppendLine("listeners = [\"udp://0.0.0.0:0\", \"tcp://0.0.0.0:0\"]");
+        }
 
+        private static void AppendConfigTables(StringBuilder builder, ScaffoldingRoomCode roomCode, IList<string> publicNodes)
+        {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (publicNodes != null)
             {
@@ -429,8 +433,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     string node = (publicNodes[i] ?? string.Empty).Trim();
                     if (node.Length > 0 && seen.Add(node))
                     {
-                        args.Add("-p");
-                        args.Add(node);
+                        builder.AppendLine().AppendLine("[[peer]]");
+                        builder.Append("uri = ").AppendLine(QuoteToml(node));
                     }
                 }
             }
@@ -439,23 +443,50 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 if (seen.Add(DefaultPublicNodes[i]))
                 {
-                    args.Add("-p");
-                    args.Add(DefaultPublicNodes[i]);
+                    builder.AppendLine().AppendLine("[[peer]]");
+                    builder.Append("uri = ").AppendLine(QuoteToml(DefaultPublicNodes[i]));
                 }
             }
 
-            args.Add("--no-tun");
-            args.Add("--compression=zstd");
-            args.Add("--multi-thread");
-            args.Add("--latency-first");
-            args.Add("--enable-kcp-proxy");
-            args.Add("-l");
-            args.Add("udp://0.0.0.0:0");
-            args.Add("-l");
-            args.Add("tcp://0.0.0.0:0");
-            args.Add("-r");
-            args.Add(rpcPort.ToString(CultureInfo.InvariantCulture));
-            return args;
+            builder.AppendLine().AppendLine("[network_identity]");
+            builder.Append("network_name = ").AppendLine(QuoteToml(roomCode.NetworkName));
+            builder.Append("network_secret = ").AppendLine(QuoteToml(roomCode.NetworkSecret));
+            builder.AppendLine().AppendLine("[flags]");
+            builder.AppendLine("no_tun = true");
+            builder.AppendLine("data_compress_algo = \"Zstd\"");
+            builder.AppendLine("multi_thread = true");
+            builder.AppendLine("latency_first = true");
+            builder.AppendLine("enable_kcp_proxy = true");
+        }
+
+        private static string QuoteToml(string value)
+        {
+            var builder = new StringBuilder("\"");
+            foreach (char c in value ?? string.Empty)
+            {
+                switch (c)
+                {
+                    case '\\': builder.Append("\\\\"); break;
+                    case '"': builder.Append("\\\""); break;
+                    case '\b': builder.Append("\\b"); break;
+                    case '\t': builder.Append("\\t"); break;
+                    case '\n': builder.Append("\\n"); break;
+                    case '\f': builder.Append("\\f"); break;
+                    case '\r': builder.Append("\\r"); break;
+                    default:
+                        if (c < 0x20 || c == 0x7f)
+                        {
+                            builder.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            builder.Append(c);
+                        }
+                        break;
+                }
+            }
+
+            return builder.Append('"').ToString();
         }
     }
 
@@ -578,8 +609,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 MinecraftPort = config.MinecraftPort,
                 PublicNodes = MergeConfiguredPublicNodes(config.PublicNodes),
             };
-            List<string> args = EasyTierProtocolHelpers.BuildHostArguments(hostConfig, rpcPort);
-            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, args, rpcPort);
+            string configText = EasyTierProtocolHelpers.BuildHostConfig(hostConfig);
+            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, configText, rpcPort, _installDirectory);
             return Task.FromResult(instance);
         }
 
@@ -603,8 +634,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 RoomCode = config.RoomCode,
                 PublicNodes = MergeConfiguredPublicNodes(config.PublicNodes),
             };
-            List<string> args = EasyTierProtocolHelpers.BuildGuestArguments(guestConfig, rpcPort);
-            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, args, rpcPort);
+            string configText = EasyTierProtocolHelpers.BuildGuestConfig(guestConfig);
+            IEasyTierInstance instance = EasyTierProcessInstance.Start(corePath, cliPath, configText, rpcPort, _installDirectory);
             return Task.FromResult(instance);
         }
 
@@ -765,13 +796,15 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
             private readonly Process _process;
             private readonly string _cliPath;
+            private readonly string _configPath;
             private readonly int _rpcPort;
             private bool _disposed;
 
-            private EasyTierProcessInstance(Process process, string cliPath, int rpcPort)
+            private EasyTierProcessInstance(Process process, string cliPath, string configPath, int rpcPort)
             {
                 _process = process;
                 _cliPath = cliPath;
+                _configPath = configPath;
                 _rpcPort = rpcPort;
             }
 
@@ -795,8 +828,23 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 }
             }
 
-            public static EasyTierProcessInstance Start(string corePath, string cliPath, IList<string> arguments, int rpcPort)
+            public static EasyTierProcessInstance Start(
+                string corePath,
+                string cliPath,
+                string configText,
+                int rpcPort,
+                string configDirectory)
             {
+                Directory.CreateDirectory(configDirectory);
+                string configPath = Path.Combine(configDirectory, "runtime-" + Guid.NewGuid().ToString("N") + ".toml");
+                File.WriteAllText(configPath, configText, new UTF8Encoding(false));
+                var arguments = new List<string>
+                {
+                    "-c",
+                    configPath,
+                    "-r",
+                    rpcPort.ToString(CultureInfo.InvariantCulture),
+                };
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = corePath,
@@ -807,9 +855,20 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                 };
-                Process process = Process.Start(startInfo);
+                Process process;
+                try
+                {
+                    process = Process.Start(startInfo);
+                }
+                catch
+                {
+                    DeleteConfigFile(configPath);
+                    throw;
+                }
+
                 if (process == null)
                 {
+                    DeleteConfigFile(configPath);
                     throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.RequestFailed);
                 }
 
@@ -829,7 +888,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 };
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
-                return new EasyTierProcessInstance(process, cliPath, rpcPort);
+                return new EasyTierProcessInstance(process, cliPath, configPath, rpcPort);
             }
 
             public async Task<IList<EasyTierPeer>> GetPeersAsync(CancellationToken cancellationToken)
@@ -961,6 +1020,24 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 _disposed = true;
                 PlatformInfo.TerminateProcessTree(_process);
                 _process.Dispose();
+                DeleteConfigFile(_configPath);
+            }
+
+            private static void DeleteConfigFile(string path)
+            {
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
             }
 
             private struct CliResult

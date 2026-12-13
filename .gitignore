@@ -11,6 +11,8 @@ TestResults/
 
 # 测试输出与覆盖率
 test-output/
+.interop-v271/
+.interop-v271-minimal/
 *.coverage
 *.coveragexml
 coverage.*.xml

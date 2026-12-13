@@ -227,22 +227,30 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
         }
 
         [Fact]
-        public void EasyTierArgumentsSupportPinnedReleaseV245()
+        public void EasyTierConfigsSupportEditablePortForwards()
         {
             ScaffoldingRoomCode roomCode = ScaffoldingRoomCode.Create();
-            var hostArguments = EasyTierProtocolHelpers.BuildHostArguments(new EasyTierHostConfig
+            string hostConfig = EasyTierProtocolHelpers.BuildHostConfig(new EasyTierHostConfig
             {
                 RoomCode = roomCode,
                 ScaffoldingPort = 13448,
                 MinecraftPort = 25565,
-            }, 19011);
-            var guestArguments = EasyTierProtocolHelpers.BuildGuestArguments(new EasyTierGuestConfig
+            });
+            string guestConfig = EasyTierProtocolHelpers.BuildGuestConfig(new EasyTierGuestConfig
             {
                 RoomCode = roomCode,
-            }, 19012);
+                PublicNodes = new List<string> { "tcp://node.example:11010" },
+            });
 
-            Assert.DoesNotContain("--p2p-only", hostArguments);
-            Assert.DoesNotContain("--p2p-only", guestArguments);
+            Assert.Contains("hostname = \"scaffolding-mc-server-13448\"", hostConfig);
+            Assert.Contains("ipv4 = \"10.144.144.1\"", hostConfig);
+            Assert.Contains("tcp_whitelist = [\"13448\", \"25565\"]", hostConfig);
+            Assert.Contains("network_name = \"" + roomCode.NetworkName + "\"", hostConfig);
+            Assert.Contains("dhcp = true", guestConfig);
+            Assert.Contains("tcp_whitelist = [\"0\"]", guestConfig);
+            Assert.Contains("uri = \"tcp://node.example:11010\"", guestConfig);
+            Assert.DoesNotContain("--p2p-only", hostConfig);
+            Assert.DoesNotContain("--p2p-only", guestConfig);
         }
 
         private static void WriteZipEntry(ZipArchive zip, string entryName, string content)
