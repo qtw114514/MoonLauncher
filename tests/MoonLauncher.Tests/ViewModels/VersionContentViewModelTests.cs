@@ -126,7 +126,9 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.False(vm.Renderers.Single(r => r.Kind == RendererKind.Iris).IsInstalled);
 
             vm.ToggleRendererCommand.Execute(sodium);
-            await WaitFor(() => !sodium.IsEnabled);
+            await WaitFor(() => !vm.ToggleRendererCommand.IsRunning
+                && !vm.IsLoadingMods
+                && !vm.IsLoadingRenderers);
 
             Assert.False(sodium.IsEnabled);
             Assert.Equal(L.VersionSettings.DisabledStatus, sodium.StatusText);

@@ -668,22 +668,24 @@ namespace MoonLauncher.Tests.ViewModels
             TestHost host = CreateHost();
             VersionSettingsViewModel vm = host.VersionSettings;
 
-            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            WaitFor(() => !vm.LocalContent.IsLoadingMods
+                && vm.LocalContent.Mods.Count == 1
+                && vm.LocalContent.Mods[0].FileName == "global.jar");
             Assert.Equal(Path.Combine(_gameDir, "mods"), vm.LocalContent.ModsDirectory);
-            Assert.Equal("global.jar", Assert.Single(vm.LocalContent.Mods).FileName);
 
             vm.OpenVersion(host.Home.Versions.Single(v => v.Id == "Fabric-1.20"));
-            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            WaitFor(() => !vm.LocalContent.IsLoadingMods
+                && vm.LocalContent.Mods.Count == 1
+                && vm.LocalContent.Mods[0].FileName == "fabric.jar");
             Assert.Equal(Path.Combine(fabricDir, "mods"), vm.LocalContent.ModsDirectory);
-            Assert.Equal("fabric.jar", Assert.Single(vm.LocalContent.Mods).FileName);
             Assert.True(vm.LocalContent.Renderers.All(r => !r.IsInstalled));
 
-            // 在启动设置中关闭隔离后，本地内容立即切回共享目录
             host.Dialogs.ConfirmResult = true;
             vm.Isolation = "none";
-            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            WaitFor(() => !vm.LocalContent.IsLoadingMods
+                && vm.LocalContent.Mods.Count == 1
+                && vm.LocalContent.Mods[0].FileName == "global.jar");
             Assert.Equal(Path.Combine(_gameDir, "mods"), vm.LocalContent.ModsDirectory);
-            Assert.Equal("global.jar", Assert.Single(vm.LocalContent.Mods).FileName);
         }
 
         private string InstallVersion(string id)
