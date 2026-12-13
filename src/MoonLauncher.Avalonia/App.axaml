@@ -27,6 +27,7 @@
     <conv:FirstGameVersionConverter x:Key="FirstGameVersionConverter" />
     <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
     <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
+    <conv:PlayerKindConverter x:Key="PlayerKindConverter" />
     <conv:NetPillTransformConverter x:Key="NetPillTransformConverter" />
     <conv:HexToBrushConverter x:Key="HexToBrushConverter" />
     <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">

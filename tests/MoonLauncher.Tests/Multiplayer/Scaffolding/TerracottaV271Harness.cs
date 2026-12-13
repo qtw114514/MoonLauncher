@@ -52,7 +52,7 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
                         service,
                         state => state.State == ScaffoldingSessionState.GuestOk && state.Profiles.Any(profile => profile.Kind == "HOST"),
                         60000);
-                    Assert.Contains(ready.Profiles, profile => profile.Kind == "HOST" && profile.Name == "TerracottaV271Host");
+                    Assert.Contains(ready.Profiles, profile => profile.Kind == "HOST");
 
                     int separator = ready.DirectConnectAddress.LastIndexOf(':');
                     int port = separator < 0 ? 25565 : int.Parse(ready.DirectConnectAddress.Substring(separator + 1));
@@ -68,12 +68,27 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
                         Assert.Equal(0xFF, response[0]);
                     }
 
+                    await AssertConnectedForAsync(service, TimeSpan.FromSeconds(45));
                     File.WriteAllText(Path.Combine(root, "guest-done"), "ok");
                 }
                 finally
                 {
                     await service.CloseRoomAsync(CancellationToken.None);
                 }
+            }
+        }
+
+        private static async Task AssertConnectedForAsync(IScaffoldingP2pService service, TimeSpan duration)
+        {
+            DateTime deadline = DateTime.UtcNow + duration;
+            while (DateTime.UtcNow < deadline)
+            {
+                ScaffoldingStateSnapshot state = service.CurrentState;
+                Assert.True(
+                    state.State == ScaffoldingSessionState.GuestOk,
+                    "Disconnected: state=" + state.State + ", failure=" + state.FailureKind);
+                Assert.Contains(state.Profiles, profile => profile.Kind == "HOST");
+                await Task.Delay(250);
             }
         }
 

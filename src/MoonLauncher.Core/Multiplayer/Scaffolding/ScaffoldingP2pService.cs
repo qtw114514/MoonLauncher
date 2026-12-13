@@ -734,17 +734,20 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 {
                     await Task.Delay(_options.GuestHeartbeatMilliseconds, ct).ConfigureAwait(false);
                     byte[] heartbeatResult = await session.SendAsync("c", "player_ping", pingBody, ct).ConfigureAwait(false);
-                    if (heartbeatResult == null)
+                    byte[] profilesPayload = heartbeatResult == null
+                        ? null
+                        : await session.SendAsync("c", "player_profiles_list", new byte[0], ct).ConfigureAwait(false);
+                    if (heartbeatResult == null || profilesPayload == null)
                     {
-                        FailSession(generation, ScaffoldingFailureKind.HostDisconnected);
-                        return;
-                    }
+                        session.Dispose();
+                        session = await ReconnectGuestSessionAsync(localScaffoldingPort, pingBody, ct).ConfigureAwait(false);
+                        if (session == null)
+                        {
+                            FailSession(generation, ScaffoldingFailureKind.HostDisconnected);
+                            return;
+                        }
 
-                    byte[] profilesPayload = await session.SendAsync("c", "player_profiles_list", new byte[0], ct).ConfigureAwait(false);
-                    if (profilesPayload == null)
-                    {
-                        FailSession(generation, ScaffoldingFailureKind.HostDisconnected);
-                        return;
+                        continue;
                     }
 
                     if (!easytier.IsAlive)
@@ -790,6 +793,56 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     session.Dispose();
                 }
             }
+        }
+
+        private async Task<ScaffoldingClient> ReconnectGuestSessionAsync(
+            int localScaffoldingPort,
+            byte[] pingBody,
+            CancellationToken ct)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                ScaffoldingClient candidate = null;
+                try
+                {
+                    candidate = await ScaffoldingClient.ConnectAsync(
+                        IPAddress.Loopback,
+                        localScaffoldingPort,
+                        ct,
+                        _options.ClientTimeoutMilliseconds).ConfigureAwait(false);
+                    byte[] pong = await candidate.SendAsync("c", "ping", PingFingerprint, ct).ConfigureAwait(false);
+                    byte[] pingResult = BytesEqual(pong, PingFingerprint)
+                        ? await candidate.SendAsync("c", "player_ping", pingBody, ct).ConfigureAwait(false)
+                        : null;
+                    if (pingResult != null)
+                    {
+                        ScaffoldingClient connected = candidate;
+                        candidate = null;
+                        return connected;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                }
+                finally
+                {
+                    if (candidate != null)
+                    {
+                        candidate.Dispose();
+                    }
+                }
+
+                if (attempt < 2)
+                {
+                    await Task.Delay(500, ct).ConfigureAwait(false);
+                }
+            }
+
+            return null;
         }
 
         private async Task UploadManifestAsync(

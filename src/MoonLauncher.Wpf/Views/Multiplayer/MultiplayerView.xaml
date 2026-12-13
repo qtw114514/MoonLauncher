@@ -287,15 +287,25 @@
                                 <ItemsControl ItemsSource="{Binding RoomProfiles}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Style="{StaticResource Mp.FriendRow}" Padding="9,6">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Path Style="{DynamicResource Icon.Moon}" Width="14" Height="14" Margin="0,0,7,0"
-                                                          VerticalAlignment="Center"
-                                                          Visibility="{Binding IsMoonLauncher, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                    <TextBlock Style="{StaticResource Mp.FriendName}" Text="{Binding Name}"
-                                                               VerticalAlignment="Center" Margin="0,0,7,0" />
-                                                    <TextBlock Style="{StaticResource Mp.FriendSub}" Text="{Binding Kind}"
-                                                               VerticalAlignment="Center" />
+                                            <Border Style="{StaticResource Mp.FriendRow}" Background="Transparent">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Style="{DynamicResource Icon.Moon}" Width="15" Height="15" Margin="0,0,8,0"
+                                                              VerticalAlignment="Center"
+                                                              Visibility="{Binding IsMoonLauncher, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        <TextBlock Style="{StaticResource Mp.FriendName}" Text="{Binding Name}" ToolTip="{Binding Name}" MaxWidth="320"
+                                                                   FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center" />
+                                                        <Border Margin="8,0,0,0" Padding="0,5" CornerRadius="999"
+                                                                Background="{DynamicResource Brush.AccentSoft}" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Kind, Converter={StaticResource PlayerKindConverter}}"
+                                                                       FontSize="11" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource Brush.AccentForeground}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Vendor}" ToolTip="{Binding Vendor}" Margin="0,4,0,0"
+                                                               FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Brush.TextTertiary}" />
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

@@ -40,6 +40,19 @@ namespace MoonLauncher.Avalonia.Converters
         }
     }
 
+    public sealed class PlayerKindConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return L.MultiplayerUi.PlayerKind(value as string);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
     public sealed class NetPillTransformConverter : IValueConverter
     {
         // 行步进 34 = 按钮 32 高 + 2 间距

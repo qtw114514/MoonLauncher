@@ -110,6 +110,54 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
         }
 
         [Fact]
+        public async Task GuestReconnectsAfterTransientHeartbeatTimeout()
+        {
+            int pingCount = 0;
+            var handlers = new List<KeyValuePair<string, ScaffoldingHandler>>
+            {
+                new KeyValuePair<string, ScaffoldingHandler>("c:ping", (body, ct) => Task.FromResult(ScaffoldingPacketResponse.Ok(body))),
+                new KeyValuePair<string, ScaffoldingHandler>("c:player_ping", async (body, ct) =>
+                {
+                    int current = Interlocked.Increment(ref pingCount);
+                    if (current == 2)
+                    {
+                        await Task.Delay(500, ct).ConfigureAwait(false);
+                    }
+
+                    return ScaffoldingPacketResponse.Ok(new byte[0]);
+                }),
+                new KeyValuePair<string, ScaffoldingHandler>("c:server_port", (body, ct) =>
+                    Task.FromResult(ScaffoldingPacketResponse.Ok(new byte[] { 0x63, 0xDD }))),
+                new KeyValuePair<string, ScaffoldingHandler>("c:player_profiles_list", (body, ct) =>
+                    Task.FromResult(ScaffoldingPacketResponse.Ok(Encoding.UTF8.GetBytes(
+                        "[{\"machine_id\":\"host-machine\",\"name\":\"Host\",\"vendor\":\"Test\",\"kind\":\"HOST\"}]")))),
+            };
+
+            using (var server = new ScaffoldingServer(handlers, 0))
+            {
+                var network = new FakeLoopbackEasyTierRuntime(server.Port);
+                var options = FastOptions(false);
+                options.GuestHeartbeatMilliseconds = 20;
+                options.ClientTimeoutMilliseconds = 100;
+                using (var guest = new ScaffoldingP2pService(
+                    network,
+                    new FakeLanBridgeFactory(25565),
+                    new ScaffoldingIdentityStore(Path.Combine(_dir, "reconnect-guest")),
+                    Path.Combine(_dir, "reconnect-guest", "received"),
+                    "GuestVendor",
+                    options))
+                {
+                    await guest.JoinRoomAsync(ScaffoldingRoomCode.Create().Code, "Guest", null, CancellationToken.None);
+                    await WaitForStateAsync(guest, s => s.State == ScaffoldingSessionState.GuestOk, 5000);
+                    await Task.Delay(800);
+
+                    Assert.True(pingCount >= 3, "Guest did not reconnect after the heartbeat timeout.");
+                    Assert.Equal(ScaffoldingSessionState.GuestOk, guest.CurrentState.State);
+                }
+            }
+        }
+
+        [Fact]
         public async Task HostRejectsUnregisteredGuestManifestAndEnforcesDeduplication()
         {
             var network = new FakeLoopbackEasyTierRuntime();
@@ -249,6 +297,7 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
             Assert.Contains("dhcp = true", guestConfig);
             Assert.Contains("tcp_whitelist = [\"0\"]", guestConfig);
             Assert.Contains("uri = \"tcp://node.example:11010\"", guestConfig);
+            Assert.Contains("data_compress_algo = 1", guestConfig);
             Assert.DoesNotContain("--p2p-only", hostConfig);
             Assert.DoesNotContain("--p2p-only", guestConfig);
         }
@@ -399,6 +448,11 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
 
         private sealed class FakeLoopbackEasyTierRuntime : IEasyTierRuntime
         {
+            public FakeLoopbackEasyTierRuntime(int hostScaffoldingPort = 0)
+            {
+                HostScaffoldingPort = hostScaffoldingPort;
+            }
+
             public int HostScaffoldingPort { get; private set; }
 
             public bool IsInstalled

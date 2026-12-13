@@ -14,6 +14,7 @@
     <conv:EqualityConverter x:Key="EqualityConverter" />
     <conv:IconKeyConverter x:Key="IconKeyConverter" />
     <conv:VersionIconAssetConverter x:Key="VersionIconAssetConverter" />
+    <conv:PlayerKindConverter x:Key="PlayerKindConverter" />
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
     <Thickness x:Key="Thickness.Page" Left="{x:Static vmui:ThemeTokens.SpacingPage}" Top="{x:Static vmui:ThemeTokens.SpacingPage}" Right="{x:Static vmui:ThemeTokens.SpacingPage}" Bottom="{x:Static vmui:ThemeTokens.SpacingPage}" />

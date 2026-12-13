@@ -203,18 +203,25 @@
                 <ItemsControl ItemsSource="{Binding RoomProfiles}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <StackPanel Spacing="6" />
+                      <StackPanel Spacing="8" />
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border Classes="mp-friend-row" Padding="9,6">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                          <Path Data="{DynamicResource Icon.Moon}" Width="14" Height="14"
-                                Fill="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
-                                IsVisible="{Binding IsMoonLauncher}" />
-                          <TextBlock Classes="mp-friend-name" Text="{Binding Name}" VerticalAlignment="Center" />
-                          <TextBlock Classes="mp-friend-sub" Text="{Binding Kind}" VerticalAlignment="Center" />
+                      <Border Classes="mp-player-row">
+                        <StackPanel Spacing="4">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Data="{DynamicResource Icon.Moon}" Width="15" Height="15"
+                                  Fill="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
+                                  IsVisible="{Binding IsMoonLauncher}" />
+                            <TextBlock Classes="mp-player-name" Text="{Binding Name}" MaxWidth="320"
+                                       ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
+                            <Border Classes="mp-player-role">
+                              <TextBlock Classes="mp-player-role-text" VerticalAlignment="Center"
+                                         Text="{Binding Kind, Converter={StaticResource PlayerKindConverter}}" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Classes="mp-player-vendor" Text="{Binding Vendor}" ToolTip.Tip="{Binding Vendor}" />
                         </StackPanel>
                       </Border>
                     </DataTemplate>

@@ -92,7 +92,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
     internal static class EasyTierProtocolHelpers
     {
-        public const string DefaultReleaseVersion = "v2.7.1";
+        public const string DefaultReleaseVersion = "v2.4.5";
         public const string HostVirtualIpv4 = "10.144.144.1";
         public const string HostnamePrefix = "scaffolding-mc-server-";
 
@@ -453,7 +453,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             builder.Append("network_secret = ").AppendLine(QuoteToml(roomCode.NetworkSecret));
             builder.AppendLine().AppendLine("[flags]");
             builder.AppendLine("no_tun = true");
-            builder.AppendLine("data_compress_algo = \"Zstd\"");
+            builder.AppendLine("data_compress_algo = 1");
             builder.AppendLine("multi_thread = true");
             builder.AppendLine("latency_first = true");
             builder.AppendLine("enable_kcp_proxy = true");
