@@ -1,0 +1,340 @@
+<UserControl x:Class="MoonLauncher.Wpf.Views.Instance.VersionSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SectionCard" TargetType="Border" BasedOn="{DynamicResource Style.Card}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+        <Style x:Key="CardHead" TargetType="Border">
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style x:Key="CardBody" TargetType="Border">
+            <Setter Property="Padding" Value="16,10,16,14" />
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        </Style>
+        <Style x:Key="HintText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Margin" Value="0,12,0,6" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        </Style>
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Background" Value="{DynamicResource Brush.AvatarBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="BadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="170" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0"
+                Background="{DynamicResource Brush.Card}" Padding="12,18,12,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="12,0,0,12">
+                    <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                    <TextBlock Text="{Binding SaveHint}" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                </StackPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding SectionOptions}"
+                         SelectedItem="{Binding SelectedSectionOption, Mode=TwoWay}"
+                         ItemContainerStyle="{DynamicResource NavItemContainer}"
+                         Background="{DynamicResource Brush.Transparent}" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{DynamicResource SectionCard}" Margin="20,16,20,0" Padding="16,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="50" Height="50" CornerRadius="10" ClipToBounds="True"
+                            Background="{DynamicResource Brush.AvatarBackground}">
+                        <Grid>
+                            <Path Style="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
+                                  Width="26" Height="26" Stroke="{DynamicResource Brush.Accent}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Visibility="{Binding HasVectorIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                                   Stretch="Uniform"
+                                   Visibility="{Binding HasDefaultIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Image Source="{Binding Icon, Converter={StaticResource BytesToImageConverter}}"
+                                   Stretch="UniformToFill"
+                                   Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding VersionName}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,5">
+                            <Border Style="{DynamicResource Badge}">
+                                <TextBlock Style="{DynamicResource BadgeText}" Text="{Binding VersionLoaderLabel}" />
+                            </Border>
+                            <Border Style="{DynamicResource Badge}"
+                                    Visibility="{Binding IsVersionComplete, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{DynamicResource BadgeText}" Foreground="{DynamicResource Brush.Success}"
+                                           Text="{Binding VersionStateText}" />
+                            </Border>
+                            <Border Style="{DynamicResource Badge}"
+                                    Visibility="{Binding IsVersionComplete, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                                <TextBlock Style="{DynamicResource BadgeText}" Foreground="{DynamicResource Brush.Warning}"
+                                           Text="{Binding VersionStateText}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Style="{DynamicResource HintText}" Text="{Binding VersionPath}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="{Binding BackLabel}" Command="{Binding BackCommand}"
+                            VerticalAlignment="Top" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <StackPanel MaxWidth="900" Margin="20,14,20,16">
+                    <StackPanel Margin="2,0,2,12">
+                        <TextBlock Text="{Binding Subtitle}" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <TextBlock Text="{Binding SaveHint}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                    </StackPanel>
+
+                    <Border Style="{DynamicResource SectionCard}" Padding="28"
+                            Visibility="{Binding HasVersion, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Style="{DynamicResource HintText}" Text="{Binding NoVersionText}" TextAlignment="Center" />
+                            <Button Style="{DynamicResource PrimaryButton}" Margin="0,12,0,0" HorizontalAlignment="Center"
+                                    Content="{Binding GoDownloadLabel}" Command="{Binding GoDownloadCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Visibility="{Binding HasVersion, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Visibility="{Binding IsOverviewSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Border Style="{DynamicResource SectionCard}">
+                                <StackPanel>
+                                    <Border Style="{DynamicResource CardHead}">
+                                        <TextBlock Text="{Binding VersionInfoTitle}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    </Border>
+                                    <Border Style="{DynamicResource CardBody}">
+                                        <StackPanel>
+                                            <Grid Margin="0,6">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Style="{DynamicResource RowLabel}" Text="{Binding VersionNameLabel}" />
+                                                <TextBlock Grid.Column="1" Style="{DynamicResource HintText}" Text="{Binding VersionName}" />
+                                            </Grid>
+                                            <Grid Margin="0,6">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Style="{DynamicResource RowLabel}" Text="{Binding LoaderLabel}" />
+                                                <TextBlock Grid.Column="1" Style="{DynamicResource HintText}" Text="{Binding VersionLoaderLabel}" />
+                                            </Grid>
+                                            <Grid Margin="0,6">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Style="{DynamicResource RowLabel}" Text="{Binding StatusLabel}" />
+                                                <TextBlock Grid.Column="1" Style="{DynamicResource HintText}" Text="{Binding VersionStateText}" />
+                                            </Grid>
+                                            <Grid Margin="0,6">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Style="{DynamicResource RowLabel}" Text="{Binding InstallFolderLabel}" />
+                                                <TextBlock Grid.Column="1" Style="{DynamicResource HintText}" Text="{Binding VersionPath}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{DynamicResource SectionCard}">
+                                <StackPanel>
+                                    <Border Style="{DynamicResource CardHead}">
+                                        <TextBlock Text="{Binding MaintenanceTitle}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    </Border>
+                                    <Border Style="{DynamicResource CardBody}">
+                                        <StackPanel>
+                                            <TextBlock Style="{DynamicResource HintText}" Text="{Binding DeleteHint}" />
+                                            <StackPanel Margin="0,10,0,0"
+                                                        Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <ProgressBar IsIndeterminate="True" Height="6" />
+                                                <TextBlock Margin="0,6,0,0" Style="{DynamicResource HintText}" Text="{Binding OperationText}" />
+                                            </StackPanel>
+                                            <TextBlock Margin="0,10,0,0" Style="{DynamicResource HintText}"
+                                                       Text="{Binding OperationText}"
+                                                       Visibility="{Binding HasOperationText, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <WrapPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                                <Button Margin="0,0,8,8" Content="{Binding OpenFolderLabel}" Command="{Binding OpenFolderCommand}" />
+                                                <Button Margin="0,0,8,8" Content="{Binding ExportScriptLabel}" Command="{Binding ExportScriptCommand}" />
+                                                <Button Margin="0,0,8,8" Content="{Binding CheckAndRepairLabel}" Command="{Binding RepairCommand}" />
+                                                <Button Margin="0,0,8,8" Style="{DynamicResource DangerButton}" Content="{Binding DeleteLabel}" Command="{Binding DeleteCommand}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <Border Style="{DynamicResource SectionCard}"
+                                Visibility="{Binding IsLaunchSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Border Style="{DynamicResource CardHead}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SectionOptions[1].Label}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LaunchLead}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{DynamicResource CardBody}" IsEnabled="{Binding CanEditLaunchSettings}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Style="{DynamicResource FieldLabel}" Margin="0,8,12,6" Text="{Binding IsolationLabel}" />
+                                            <ComboBox Grid.Column="1" Width="236" Margin="0,8,0,6"
+                                                      ItemsSource="{Binding IsolationOptions}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding Isolation, Mode=TwoWay}" />
+                                        </Grid>
+                                        <TextBlock Style="{DynamicResource HintText}" Text="{Binding GlobalIsolationText}" />
+                                        <Border Margin="0,8,0,4" Padding="10,8" CornerRadius="6"
+                                                Background="{DynamicResource Brush.AvatarBackground}"
+                                                BorderBrush="{DynamicResource Brush.Warning}" BorderThickness="1"
+                                                Visibility="{Binding IsIsolationWarningVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}"
+                                                       Text="{Binding IsolationWarning}" />
+                                        </Border>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding JavaRuntimeLabel}" />
+                                            <ComboBox Grid.Column="1" Width="236" Margin="0,10,0,6"
+                                                      ItemsSource="{Binding JavaModeOptions}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding JavaMode, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBox IsReadOnly="True" Text="{Binding JavaPath}" ToolTip="{Binding JavaPlaceholder}" />
+                                            <Button Grid.Column="1" Margin="8,0,0,0" Content="{Binding JavaBrowseLabel}" Command="{Binding BrowseJavaCommand}" />
+                                            <Button Grid.Column="2" Margin="8,0,0,0" Content="{Binding FollowGlobalLabel}" Command="{Binding ClearJavaCommand}" />
+                                        </Grid>
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GlobalJavaText}" />
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding MemoryLabel}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,6">
+                                                <TextBox Width="96" Margin="0,0,8,0" TextAlignment="Center"
+                                                         Text="{Binding MemoryMbText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Visibility="{Binding IsMemoryManual, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <ComboBox Width="132" ItemsSource="{Binding MemoryModeOptions}" DisplayMemberPath="Label"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding MemoryMode, Mode=TwoWay}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Style="{DynamicResource HintText}" Text="{Binding MemoryHint}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GlobalMemoryText}" />
+                                        <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Danger}"
+                                                   Text="{Binding MemoryError}"
+                                                   Visibility="{Binding HasMemoryError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding WindowModeLabel}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,6"
+                                                        IsEnabled="{Binding IsWindowSizeEditable}">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsWindowSizeEditable}" Value="False">
+                                                                <Setter Property="Opacity" Value="0.45" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <TextBox Width="76" TextAlignment="Center"
+                                                         Text="{Binding WindowWidthText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock Margin="8,0" Style="{DynamicResource HintText}" Text="×" />
+                                                <TextBox Width="76" TextAlignment="Center"
+                                                         Text="{Binding WindowHeightText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Style="{DynamicResource HintText}" Text="{Binding GlobalWindowText}" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Danger}"
+                                                           Text="{Binding WindowSizeError}"
+                                                           Visibility="{Binding HasWindowSizeError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1" Width="132" Margin="8,0,0,0" VerticalAlignment="Top"
+                                                      ItemsSource="{Binding WindowModeOptions}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding WindowMode, Mode=TwoWay}" />
+                                        </Grid>
+
+                                        <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding WindowTitleLabel}" />
+                                        <TextBox Text="{Binding WindowTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding WindowTitleHint}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GlobalWindowTitleText}" />
+
+                                        <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding JvmArgsLabel}" />
+                                        <TextBox FontFamily="{DynamicResource FontFamily.Mono}" Text="{Binding JvmArgs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding AppendArgsHint}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GlobalJvmArgsText}" />
+
+                                        <TextBlock Style="{DynamicResource FieldLabel}" Text="{Binding GameArgsLabel}" />
+                                        <TextBox FontFamily="{DynamicResource FontFamily.Mono}" Text="{Binding GameArgs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding AppendArgsHint}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GlobalGameArgsText}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{DynamicResource SectionCard}" Padding="28"
+                                Visibility="{Binding IsPlaceholderSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+                                <Path Style="{DynamicResource Icon.Info}" Width="24" Height="24"
+                                      Stroke="{DynamicResource Brush.TextTertiary}" HorizontalAlignment="Center" />
+                                <TextBlock Margin="0,10,0,4" FontSize="14" FontWeight="SemiBold" TextAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextPrimary}" Text="{Binding PlaceholderTitle}" />
+                                <TextBlock Style="{DynamicResource HintText}" TextAlignment="Center" Text="{Binding PlaceholderHint}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

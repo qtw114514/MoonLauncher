@@ -10,6 +10,7 @@
         xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
         xmlns:home="clr-namespace:MoonLauncher.Wpf.Views.Home"
         xmlns:settings="clr-namespace:MoonLauncher.Wpf.Views.Settings"
+        xmlns:instance="clr-namespace:MoonLauncher.Wpf.Views.Instance"
         xmlns:download="clr-namespace:MoonLauncher.Wpf.Views.Download"
         xmlns:content="clr-namespace:MoonLauncher.Wpf.Views.Content"
         xmlns:multiplayer="clr-namespace:MoonLauncher.Wpf.Views.Multiplayer"
@@ -37,6 +38,7 @@
             <DataTemplate DataType="{x:Type vmgame:VersionsViewModel}"><download:DownloadView /></DataTemplate>
             <DataTemplate DataType="{x:Type vmcontent:ContentViewModel}"><content:ContentView /></DataTemplate>
             <DataTemplate DataType="{x:Type vms:SettingsViewModel}"><settings:SettingsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vmgame:VersionSettingsViewModel}"><instance:VersionSettingsView /></DataTemplate>
             <DataTemplate DataType="{x:Type vmmore:MoreViewModel}"><more:MoreView /></DataTemplate>
             <DataTemplate DataType="{x:Type vmwidgets:WidgetsViewModel}"><widgetviews:WidgetsView /></DataTemplate>
             <DataTemplate DataType="{x:Type vmmultiplayer:MultiplayerViewModel}"><multiplayer:MultiplayerView /></DataTemplate>

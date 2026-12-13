@@ -136,6 +136,23 @@ namespace MoonLauncher.Wpf
             installService.IsVersionRunning = home.IsVersionRunning;
             mainViewModel.AttachHome(home);
             mainViewModel.RegisterPage(PageKeys.Home, () => home);
+            var versionSettings = new VersionSettingsViewModel(
+                dispatcher,
+                gameRepo,
+                settings,
+                home,
+                installService,
+                dialogs,
+                filePicker,
+                shell,
+                navigation);
+            versionSettings.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            home.OpenVersionSettingsRequested = version =>
+            {
+                versionSettings.OpenVersion(version);
+                navigation.NavigateTo(PageKeys.VersionSettings);
+            };
+            mainViewModel.RegisterPage(PageKeys.VersionSettings, () => versionSettings);
             var versions = new VersionsViewModel(
                 dispatcher,
                 gameRepo,
@@ -268,6 +285,7 @@ namespace MoonLauncher.Wpf
             Exit += (sender, args) =>
             {
                 multiplayer.Dispose();
+                versionSettings.Dispose();
                 settings.SaveNow();
                 try
                 {

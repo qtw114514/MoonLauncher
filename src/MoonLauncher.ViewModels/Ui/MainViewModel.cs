@@ -25,6 +25,7 @@ namespace MoonLauncher.ViewModels.Ui
             new Dictionary<string, ViewModelBase>(StringComparer.Ordinal);
         private readonly List<GlobalSearchEntry> _searchEntries;
         private ViewModelBase _currentView;
+        private IPageLifecycle _activeLifecycle;
         private string _globalSearchText = string.Empty;
         private List<GlobalSearchEntry> _searchResults = new List<GlobalSearchEntry>();
         private GlobalSearchEntry _selectedSearchResult;
@@ -880,6 +881,20 @@ namespace MoonLauncher.ViewModels.Ui
         {
             string key = _navigation.CurrentPageKey;
             ViewModelBase page = GetOrCreatePage(key);
+            if (!ReferenceEquals(_activeLifecycle, page))
+            {
+                if (_activeLifecycle != null)
+                {
+                    _activeLifecycle.OnNavigatedFrom();
+                }
+
+                _activeLifecycle = page as IPageLifecycle;
+                if (_activeLifecycle != null)
+                {
+                    _activeLifecycle.OnNavigatedTo();
+                }
+            }
+
             if (page != null)
             {
                 CurrentView = page;

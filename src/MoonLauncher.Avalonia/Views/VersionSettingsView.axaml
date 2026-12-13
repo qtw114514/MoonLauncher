@@ -1,0 +1,332 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.VersionSettingsView">
+  <Grid ColumnDefinitions="204,*">
+    <Border Grid.Column="0" Classes="st-rail">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <StackPanel Margin="10,2,10,0" Spacing="3">
+          <TextBlock Classes="st-rail-title" Text="{Binding Title}" />
+          <TextBlock Classes="st-save" Text="{Binding SaveHint}" />
+        </StackPanel>
+        <Border Grid.Row="1" Classes="st-divider" />
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="2">
+            <Button Classes="st-nav-item" Classes.active="{Binding IsOverviewSection}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="overview">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Info}" />
+                <TextBlock Text="{Binding SectionOptions[0].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding IsLaunchSection}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="launch">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Play}" />
+                <TextBlock Text="{Binding SectionOptions[1].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding SectionOptions[2].IsSelected}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="mods">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Mod}" />
+                <TextBlock Text="{Binding SectionOptions[2].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding SectionOptions[3].IsSelected}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="resourcepacks">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Pack}" />
+                <TextBlock Text="{Binding SectionOptions[3].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding SectionOptions[4].IsSelected}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="worlds">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Game}" />
+                <TextBlock Text="{Binding SectionOptions[4].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding SectionOptions[5].IsSelected}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="servers">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Server}" />
+                <TextBlock Text="{Binding SectionOptions[5].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="st-nav-item" Classes.active="{Binding SectionOptions[6].IsSelected}"
+                    Command="{Binding SelectSectionCommand}" CommandParameter="advanced">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Code}" />
+                <TextBlock Text="{Binding SectionOptions[6].Label}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <Border Grid.Row="0" Classes="st-card" Margin="24,18,24,0" Padding="18,14">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Width="52" Height="52" CornerRadius="10" ClipToBounds="True"
+                  Background="{DynamicResource Brush.SurfaceSubtle}"
+                  BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+            <Panel>
+              <Path Data="{Binding Loader, Converter={StaticResource IconKeyConverter}}"
+                    Width="28" Height="28" Stretch="Uniform" Fill="{DynamicResource Brush.AccentText}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsVisible="{Binding HasVectorIcon}" />
+              <Image Source="{Binding IconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+                     IsVisible="{Binding HasDefaultIcon}" Stretch="Uniform" />
+              <Image Source="{Binding Icon, Converter={StaticResource BytesToBitmapConverter}}"
+                     IsVisible="{Binding HasIcon}" Stretch="UniformToFill" />
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="4">
+            <TextBlock Text="{Binding VersionName}" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Brush.TextPrimary}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Classes="vs-badge" IsVisible="{Binding HasVersion}">
+                <TextBlock Classes="vs-badge-text" Text="{Binding VersionLoaderLabel}" />
+              </Border>
+              <Border Classes="vs-badge" IsVisible="{Binding IsVersionComplete}">
+                <TextBlock Classes="vs-badge-text" Foreground="{DynamicResource Brush.Success}" Text="{Binding VersionStateText}" />
+              </Border>
+              <Border Classes="vs-badge" IsVisible="{Binding IsVersionComplete, Converter={StaticResource BoolNotConverter}}">
+                <TextBlock Classes="vs-badge-text" Foreground="{DynamicResource Brush.Warning}" Text="{Binding VersionStateText}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="st-row-hint" Text="{Binding VersionPath}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="dl-btn" VerticalAlignment="Top"
+                  Content="{Binding BackLabel}" Command="{Binding BackCommand}" />
+        </Grid>
+      </Border>
+
+      <ScrollViewer Grid.Row="1" Classes="st-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="st-content" Spacing="14">
+          <StackPanel Spacing="3" Margin="2,0,2,2">
+            <TextBlock Classes="st-head-title" Text="{Binding Subtitle}" />
+            <TextBlock Classes="st-head-sub" Text="{Binding SaveHint}" />
+          </StackPanel>
+
+          <Border Classes="st-card" Padding="24,28" IsVisible="{Binding HasVersion, Converter={StaticResource BoolNotConverter}}">
+            <StackPanel Spacing="12" HorizontalAlignment="Center">
+              <TextBlock Classes="st-row-hint" Text="{Binding NoVersionText}" TextAlignment="Center" />
+              <Button Classes="dl-btn dl-btn-primary" HorizontalAlignment="Center"
+                      Content="{Binding GoDownloadLabel}" Command="{Binding GoDownloadCommand}" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Spacing="14" IsVisible="{Binding HasVersion}">
+            <StackPanel Spacing="14" IsVisible="{Binding IsOverviewSection}">
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <TextBlock Classes="card-head-title" Text="{Binding VersionInfoTitle}" />
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <StackPanel>
+                      <Border Classes="st-row first">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-row-label" Text="{Binding VersionNameLabel}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="st-row-hint" Margin="18,0,0,0" Text="{Binding VersionName}" />
+                        </Grid>
+                      </Border>
+                      <Border Classes="st-row">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-row-label" Text="{Binding LoaderLabel}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="st-row-hint" Margin="18,0,0,0" Text="{Binding VersionLoaderLabel}" />
+                        </Grid>
+                      </Border>
+                      <Border Classes="st-row">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-row-label" Text="{Binding StatusLabel}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="st-row-hint" Margin="18,0,0,0" Text="{Binding VersionStateText}" />
+                        </Grid>
+                      </Border>
+                      <Border Classes="st-row">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-row-label" Text="{Binding InstallFolderLabel}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="st-row-hint" Margin="18,0,0,0" Text="{Binding VersionPath}" />
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <TextBlock Classes="card-head-title" Text="{Binding MaintenanceTitle}" />
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <StackPanel Spacing="12">
+                      <TextBlock Classes="st-card-lead" Text="{Binding DeleteHint}" />
+                      <StackPanel Spacing="8" IsVisible="{Binding IsBusy}">
+                        <ProgressBar IsIndeterminate="True" />
+                        <TextBlock Classes="st-row-hint" Text="{Binding OperationText}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <TextBlock Classes="st-row-hint" Text="{Binding OperationText}" TextWrapping="Wrap"
+                                 IsVisible="{Binding HasOperationText}" />
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Classes="dl-btn" Margin="0,0,8,8" Content="{Binding OpenFolderLabel}"
+                                Command="{Binding OpenFolderCommand}" />
+                        <Button Classes="dl-btn" Margin="0,0,8,8" Content="{Binding ExportScriptLabel}"
+                                Command="{Binding ExportScriptCommand}" />
+                        <Button Classes="dl-btn" Margin="0,0,8,8" Content="{Binding CheckAndRepairLabel}"
+                                Command="{Binding RepairCommand}" />
+                        <Button Classes="dl-btn danger" Margin="0,0,8,8" Content="{Binding DeleteLabel}"
+                                Command="{Binding DeleteCommand}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding IsLaunchSection}">
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="card-head-title" Text="{Binding SectionOptions[1].Label}" />
+                      <TextBlock Grid.Column="1" Classes="st-row-hint" Text="{Binding LaunchLead}" TextWrapping="Wrap" />
+                    </Grid>
+                  </Border>
+                  <Border Classes="st-card-body" IsEnabled="{Binding CanEditLaunchSettings}">
+                    <StackPanel>
+                      <StackPanel Classes="st-field" Margin="0,0,0,4">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-field-label" Text="{Binding IsolationLabel}" VerticalAlignment="Center" />
+                          <ComboBox Grid.Column="1" Classes="dl-select" Width="236"
+                                    ItemsSource="{Binding IsolationOptions}" SelectedValue="{Binding Isolation, Mode=TwoWay}"
+                                    SelectedValueBinding="{Binding Value}">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalIsolationText}" />
+                        <Border Classes="st-note st-note-warn" IsVisible="{Binding IsIsolationWarningVisible}">
+                          <Grid ColumnDefinitions="Auto,*">
+                            <Path Data="{DynamicResource Icon.Info}" />
+                            <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding IsolationWarning}" Margin="7,0,0,0" />
+                          </Grid>
+                        </Border>
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-field-label" Text="{Binding JavaRuntimeLabel}" VerticalAlignment="Center" />
+                          <ComboBox Grid.Column="1" Classes="dl-select" Width="236"
+                                    ItemsSource="{Binding JavaModeOptions}" SelectedValue="{Binding JavaMode, Mode=TwoWay}"
+                                    SelectedValueBinding="{Binding Value}">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                          <Border Classes="input-wrap">
+                            <TextBox Classes="dl-input" IsReadOnly="True" Text="{Binding JavaPath}"
+                                     Watermark="{Binding JavaPlaceholder}" />
+                          </Border>
+                          <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0" VerticalAlignment="Center"
+                                  Content="{Binding JavaBrowseLabel}" Command="{Binding BrowseJavaCommand}" />
+                          <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0" VerticalAlignment="Center"
+                                  Content="{Binding FollowGlobalLabel}" Command="{Binding ClearJavaCommand}" />
+                        </Grid>
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalJavaText}" />
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-field-label" Text="{Binding MemoryLabel}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Classes="input-wrap" Width="96" IsVisible="{Binding IsMemoryManual}">
+                              <TextBox Classes="dl-input st-input-num" Text="{Binding MemoryMbText, Mode=TwoWay}" />
+                            </Border>
+                            <ComboBox Classes="dl-select" Width="132"
+                                      ItemsSource="{Binding MemoryModeOptions}" SelectedValue="{Binding MemoryMode, Mode=TwoWay}"
+                                      SelectedValueBinding="{Binding Value}">
+                              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                          </StackPanel>
+                        </Grid>
+                        <TextBlock Classes="st-field-hint" Text="{Binding MemoryHint}" />
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalMemoryText}" />
+                        <TextBlock Classes="dl-field-error" IsVisible="{Binding HasMemoryError}" Text="{Binding MemoryError}" />
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="st-field-label" Text="{Binding WindowModeLabel}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                      IsEnabled="{Binding IsWindowSizeEditable}"
+                                      Opacity="{Binding IsWindowSizeEditable, Converter={StaticResource BoolToOpacityConverter}}">
+                            <Border Classes="input-wrap" Width="76">
+                              <TextBox Classes="dl-input st-input-num" Text="{Binding WindowWidthText, Mode=TwoWay}" />
+                            </Border>
+                            <TextBlock Classes="st-inline-x" Text="×" />
+                            <Border Classes="input-wrap" Width="76">
+                              <TextBox Classes="dl-input st-input-num" Text="{Binding WindowHeightText, Mode=TwoWay}" />
+                            </Border>
+                          </StackPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="st-field-hint" Text="{Binding GlobalWindowText}" />
+                            <TextBlock Classes="dl-field-error" IsVisible="{Binding HasWindowSizeError}" Text="{Binding WindowSizeError}" />
+                          </StackPanel>
+                          <ComboBox Grid.Column="1" Classes="dl-select" Width="132" Margin="8,0,0,0"
+                                    ItemsSource="{Binding WindowModeOptions}" SelectedValue="{Binding WindowMode, Mode=TwoWay}"
+                                    SelectedValueBinding="{Binding Value}">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <TextBlock Classes="st-field-label" Text="{Binding WindowTitleLabel}" />
+                        <Border Classes="input-wrap">
+                          <TextBox Classes="dl-input" Text="{Binding WindowTitle, Mode=TwoWay}" Watermark="{Binding WindowTitleHint}" />
+                        </Border>
+                        <TextBlock Classes="st-field-hint" Text="{Binding WindowTitleHint}" />
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalWindowTitleText}" />
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <TextBlock Classes="st-field-label" Text="{Binding JvmArgsLabel}" />
+                        <Border Classes="input-wrap">
+                          <TextBox Classes="dl-input mono" Text="{Binding JvmArgs, Mode=TwoWay}" />
+                        </Border>
+                        <TextBlock Classes="st-field-hint" Text="{Binding AppendArgsHint}" />
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalJvmArgsText}" TextWrapping="Wrap" />
+                      </StackPanel>
+
+                      <StackPanel Classes="st-field">
+                        <TextBlock Classes="st-field-label" Text="{Binding GameArgsLabel}" />
+                        <Border Classes="input-wrap">
+                          <TextBox Classes="dl-input mono" Text="{Binding GameArgs, Mode=TwoWay}" />
+                        </Border>
+                        <TextBlock Classes="st-field-hint" Text="{Binding AppendArgsHint}" />
+                        <TextBlock Classes="st-field-hint" Text="{Binding GlobalGameArgsText}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <Border Classes="st-card" Padding="28" IsVisible="{Binding IsPlaceholderSection}">
+              <StackPanel Spacing="8" HorizontalAlignment="Center" MaxWidth="420">
+                <Path Data="{DynamicResource Icon.Info}" Width="24" Height="24" Stretch="Uniform"
+                      Fill="{DynamicResource Brush.TextTertiary}" HorizontalAlignment="Center" />
+                <TextBlock Classes="card-head-title" Text="{Binding PlaceholderTitle}" HorizontalAlignment="Center" />
+                <TextBlock Classes="st-row-hint" Text="{Binding PlaceholderHint}" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

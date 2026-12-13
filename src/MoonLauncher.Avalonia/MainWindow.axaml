@@ -26,6 +26,7 @@
     <DataTemplate DataType="vmgame:VersionsViewModel"><views:DownloadView /></DataTemplate>
     <DataTemplate DataType="vmcontent:ContentViewModel"><views:ContentView /></DataTemplate>
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
+    <DataTemplate DataType="vmgame:VersionSettingsViewModel"><views:VersionSettingsView /></DataTemplate>
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
     <DataTemplate DataType="vmwidgets:WidgetsViewModel"><views:WidgetsView /></DataTemplate>
     <DataTemplate DataType="vmmultiplayer:MultiplayerViewModel"><views:MultiplayerView /></DataTemplate>

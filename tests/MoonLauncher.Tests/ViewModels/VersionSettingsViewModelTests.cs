@@ -1,0 +1,632 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Avalonia.Services;
+using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Settings;
+using MoonLauncher.Tests.Game;
+using MoonLauncher.ViewModels;
+using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Ui;
+using Xunit;
+using CoreSettings = MoonLauncher.Core.Settings.Settings;
+
+namespace MoonLauncher.Tests.ViewModels
+{
+    public sealed class VersionSettingsViewModelTests : IDisposable
+    {
+        private readonly string _dir;
+        private readonly string _gameDir;
+        private readonly GameRepo _repo;
+        private readonly CoreSettings _settings;
+
+        public VersionSettingsViewModelTests()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "ml-version-settings-vm-" + Guid.NewGuid().ToString("N"));
+            _gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(_gameDir);
+            _repo = new GameRepo(_gameDir);
+            _settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+        }
+
+        public void Dispose()
+        {
+            L.UseCulture(L.FallbackCulture);
+            _settings.Dispose();
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch
+            {
+            }
+        }
+
+        [Fact]
+        public void LoadReadsExistingOverridesWithoutRewritingFile()
+        {
+            string versionDir = InstallVersion("1.20");
+            string configPath = Path.Combine(versionDir, InstanceSettingsStore.FileName);
+            string originalJson =
+                "{\"isolation\":\"all\",\"javaPath\":\"C:\\\\java\\\\javaw.exe\",\"memoryAuto\":false," +
+                "\"memoryMb\":6144,\"windowMode\":\"windowed\",\"windowWidth\":1920,\"windowHeight\":1080," +
+                "\"windowTitle\":\"Title {version}\",\"jvmArgs\":\"-Dfoo=1\",\"gameArgs\":\"--demo\"}";
+            File.WriteAllText(configPath, originalJson);
+
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            Assert.True(vm.HasVersion);
+            Assert.Equal("1.20", vm.VersionName);
+            Assert.Equal("all", vm.Isolation);
+            Assert.True(vm.IsIsolationWarningVisible);
+            Assert.Equal("custom", vm.JavaMode);
+            Assert.Equal("C:\\java\\javaw.exe", vm.JavaPath);
+            Assert.Equal("manual", vm.MemoryMode);
+            Assert.Equal("6144", vm.MemoryMbText);
+            Assert.Equal("windowed", vm.WindowMode);
+            Assert.Equal("1920", vm.WindowWidthText);
+            Assert.Equal("1080", vm.WindowHeightText);
+            Assert.Equal("Title {version}", vm.WindowTitle);
+            Assert.Equal("-Dfoo=1", vm.JvmArgs);
+            Assert.Equal("--demo", vm.GameArgs);
+
+            host.Navigation.NavigateTo(PageKeys.Home);
+            host.Navigation.NavigateTo(PageKeys.VersionSettings);
+            host.VersionSettings.OnNavigatedFrom();
+
+            Assert.Equal(originalJson, File.ReadAllText(configPath));
+        }
+
+        [Fact]
+        public void VisitingPageWithoutEditsDoesNotCreateEmptyStoreFile()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            host.Navigation.NavigateTo(PageKeys.VersionSettings);
+            host.VersionSettings.OnNavigatedFrom();
+
+            string configPath = Path.Combine(_repo.VersionDir("1.20"), InstanceSettingsStore.FileName);
+            Assert.False(File.Exists(configPath));
+        }
+
+        [Fact]
+        public void LaunchEditsAutoSaveToInstanceStoreOnLeave()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            host.Navigation.NavigateTo(PageKeys.VersionSettings);
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            host.Dialogs.ConfirmResult = true;
+            vm.Isolation = "all";
+            host.Picker.FileResult = Path.Combine(_dir, "custom-java", "javaw.exe");
+            vm.BrowseJavaCommand.Execute(null);
+            vm.MemoryMode = "manual";
+            vm.MemoryMbText = "8192";
+            vm.WindowMode = "windowed";
+            vm.WindowWidthText = "1600";
+            vm.WindowHeightText = "900";
+            vm.WindowTitle = "Custom {version}";
+            vm.JvmArgs = "-Dcustom=1";
+            vm.GameArgs = "--customGame two";
+
+            // 返回主页会触发 OnNavigatedFrom -> SaveNow + Dispose
+            host.VersionSettings.BackCommand.Execute(null);
+
+            Assert.Equal(PageKeys.Home, host.Navigation.CurrentPageKey);
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                InstanceSettings snapshot = reloaded.Read();
+                Assert.Equal("all", snapshot.Isolation);
+                Assert.Equal(host.Picker.FileResult, snapshot.JavaPath);
+                Assert.False(snapshot.MemoryAuto);
+                Assert.Equal(8192, snapshot.MemoryMb);
+                Assert.Equal("windowed", snapshot.WindowMode);
+                Assert.Equal(1600, snapshot.WindowWidth);
+                Assert.Equal(900, snapshot.WindowHeight);
+                Assert.Equal("Custom {version}", snapshot.WindowTitle);
+                Assert.Equal("-Dcustom=1", snapshot.JvmArgs);
+                Assert.Equal("--customGame two", snapshot.GameArgs);
+            }
+        }
+
+        [Fact]
+        public void FollowGlobalChoicesClearAllOverrides()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            host.Dialogs.ConfirmResult = true;
+            vm.Isolation = "all";
+            vm.JavaPath = "C:\\java\\javaw.exe";
+            vm.MemoryMode = "manual";
+            vm.MemoryMbText = "6144";
+            vm.WindowMode = "windowed";
+            vm.WindowTitle = "Title";
+            vm.JvmArgs = "-Dfoo=1";
+            vm.GameArgs = "--demo";
+
+            vm.Isolation = string.Empty;
+            vm.JavaMode = "global";
+            vm.MemoryMode = "global";
+            vm.WindowMode = "global";
+            vm.WindowTitle = string.Empty;
+            vm.JvmArgs = string.Empty;
+            vm.GameArgs = string.Empty;
+            vm.OnNavigatedFrom();
+
+            Assert.Equal("global", vm.JavaMode);
+            Assert.Equal("global", vm.MemoryMode);
+            Assert.Equal("global", vm.WindowMode);
+            Assert.False(vm.IsIsolationWarningVisible);
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                InstanceSettings snapshot = reloaded.Read();
+                Assert.Null(snapshot.Isolation);
+                Assert.Null(snapshot.JavaPath);
+                Assert.Null(snapshot.MemoryAuto);
+                Assert.Null(snapshot.MemoryMb);
+                Assert.Null(snapshot.WindowMode);
+                Assert.Null(snapshot.WindowWidth);
+                Assert.Null(snapshot.WindowHeight);
+                Assert.Null(snapshot.WindowTitle);
+                Assert.Null(snapshot.JvmArgs);
+                Assert.Null(snapshot.GameArgs);
+            }
+        }
+
+        [Fact]
+        public void IsolationSelectionConfirmsAndRevertsWhenCancelled()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            host.Dialogs.ConfirmResult = false;
+            vm.Isolation = "all";
+
+            var confirm = Assert.Single(host.Dialogs.Confirms);
+            Assert.Equal(L.VersionSettings.IsolationWarning, confirm.Item2);
+            Assert.Equal("只切换目录，不自动迁移存档或 Mod", confirm.Item2);
+            Assert.Equal(string.Empty, vm.Isolation);
+            Assert.False(vm.IsIsolationWarningVisible);
+
+            host.Dialogs.ConfirmResult = true;
+            vm.Isolation = "modded";
+            Assert.Equal("modded", vm.Isolation);
+            Assert.True(vm.IsIsolationWarningVisible);
+
+            vm.Isolation = string.Empty;
+            Assert.Equal(2, host.Dialogs.Confirms.Count);
+            Assert.Equal(string.Empty, vm.Isolation);
+        }
+
+        [Theory]
+        [InlineData("0")]
+        [InlineData("-1024")]
+        [InlineData("128")]
+        [InlineData("abc")]
+        [InlineData("2147483648")]
+        public void ManualMemoryRejectsInvalidNumbersWithoutOverwritingStore(string invalid)
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            vm.MemoryMode = "manual";
+            vm.MemoryMbText = "4096";
+
+            vm.MemoryMbText = invalid;
+
+            // 输入框保留原始文本供用户继续修改，store 始终保留最后一次合法值
+            Assert.True(vm.HasMemoryError);
+            Assert.Equal(invalid, vm.MemoryMbText);
+
+            vm.MemoryMbText = "8192";
+            Assert.False(vm.HasMemoryError);
+            vm.OnNavigatedFrom();
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                Assert.Equal(8192, reloaded.MemoryMb);
+            }
+        }
+
+        [Theory]
+        [InlineData("0", "720")]
+        [InlineData("1920", "-1")]
+        [InlineData("wide", "1080")]
+        [InlineData("1920", "")]
+        public void WindowedSizeRejectsInvalidDimensionsWithoutOverwritingStore(string width, string height)
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            vm.WindowMode = "windowed";
+            vm.WindowWidthText = "1280";
+            vm.WindowHeightText = "720";
+
+            vm.WindowWidthText = width;
+            vm.WindowHeightText = height;
+
+            Assert.True(vm.HasWindowSizeError);
+            Assert.Equal(width, vm.WindowWidthText);
+            Assert.Equal(height, vm.WindowHeightText);
+
+            vm.WindowWidthText = "1920";
+            vm.WindowHeightText = "1080";
+            Assert.False(vm.HasWindowSizeError);
+            vm.OnNavigatedFrom();
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                Assert.Equal(1920, reloaded.WindowWidth);
+                Assert.Equal(1080, reloaded.WindowHeight);
+            }
+        }
+
+        [Fact]
+        public void HomeGearNavigatesToTargetVersionAndBackSaves()
+        {
+            InstallVersion("1.20");
+            InstallVersion("Fabric-1.20");
+            TestHost host = CreateHost();
+            InstalledVersion fabric = host.Home.Versions.Single(v => v.Id == "Fabric-1.20");
+
+            host.Home.OpenVersionSettingsPageCommand.Execute(new HomeVersionItem(host.Home, fabric, null));
+
+            Assert.Equal(PageKeys.VersionSettings, host.Navigation.CurrentPageKey);
+            Assert.True(host.Navigation.CanGoBack);
+            Assert.Same(host.VersionSettings, host.Main.CurrentView);
+            Assert.Equal("Fabric-1.20", host.VersionSettings.VersionName);
+
+            host.VersionSettings.WindowTitle = "Fabric {version}";
+            host.VersionSettings.BackCommand.Execute(null);
+
+            Assert.Equal(PageKeys.Home, host.Navigation.CurrentPageKey);
+            using (var reloaded = new InstanceSettingsStore(_repo, "Fabric-1.20"))
+            {
+                Assert.Equal("Fabric {version}", reloaded.WindowTitle);
+            }
+
+            // 切换到另一版本时也会先释放旧 store 并保存
+            host.Home.OpenVersionSettingsPageCommand.Execute(host.Home.Versions.Single(v => v.Id == "1.20"));
+            host.VersionSettings.OpenVersion(fabric);
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                Assert.Null(reloaded.WindowTitle);
+            }
+        }
+
+        [Fact]
+        public void OverviewFolderExportAndRepairCommandsUpdateState()
+        {
+            string versionDir = InstallVersion("1.20");
+            File.WriteAllText(Path.Combine(versionDir, "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"libraries\":[],\"javaVersion\":{\"majorVersion\":21}}");
+            string customJava = Path.Combine(_dir, "java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(customJava));
+            File.WriteAllText(customJava, "java");
+            TestHost host = CreateHost();
+            host.Dialogs.ConfirmResult = true;
+            host.Picker.SaveResult = Path.Combine(_dir, "launch-1.20.sh");
+            host.VersionSettings.JavaPath = customJava;
+            host.VersionSettings.OpenFolderCommand.Execute(null);
+
+            Assert.Single(host.Shell.OpenedFolders);
+            Assert.EndsWith(Path.Combine("versions", "1.20"), host.Shell.OpenedFolders[0]);
+
+            string observedProgress = null;
+            host.InstallService.RepairHandler = async (id, progress, ct) =>
+            {
+                progress.Report(new InstallProgressInfo { Stage = L.Game.StageAssets });
+                for (int i = 0; i < 100 && host.VersionSettings.OperationText != L.Game.StageAssets; i++)
+                {
+                    await Task.Delay(10);
+                }
+
+                observedProgress = host.VersionSettings.OperationText;
+            };
+            host.VersionSettings.RepairCommand.Execute(null);
+            WaitFor(() => !host.VersionSettings.IsBusy && host.InstallService.RepairCalls == 1);
+
+            Assert.Equal(L.Game.StageAssets, observedProgress);
+            Assert.Equal(L.VersionSettings.RepairDone, host.VersionSettings.OperationText);
+
+            host.VersionSettings.ExportScriptCommand.Execute(null);
+            WaitFor(() => !host.VersionSettings.IsBusy && File.Exists(host.Picker.SaveResult));
+
+            Assert.Contains("launch-1.20", host.VersionSettings.OperationText);
+            Assert.Contains(customJava, File.ReadAllText(host.Picker.SaveResult));
+        }
+
+        [Fact]
+        public void OverviewDeleteConfirmsRefreshesHomeAndNavigatesBack()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            host.Navigation.NavigateTo(PageKeys.VersionSettings);
+            host.Dialogs.ConfirmResult = false;
+            string toast = null;
+            host.VersionSettings.ToastRequested = message => toast = message;
+
+            host.VersionSettings.DeleteCommand.Execute(null);
+            Assert.Empty(host.InstallService.DeleteCalls);
+            Assert.Equal(PageKeys.VersionSettings, host.Navigation.CurrentPageKey);
+
+            host.Dialogs.ConfirmResult = true;
+            host.VersionSettings.DeleteCommand.Execute(null);
+
+            Assert.Single(host.InstallService.DeleteCalls);
+            Assert.Equal("1.20", host.InstallService.DeleteCalls[0]);
+            Assert.Equal(string.Format(L.Versions.Deleted, "1.20"), toast);
+            Assert.Equal(PageKeys.Home, host.Navigation.CurrentPageKey);
+        }
+
+        [Fact]
+        public void OverviewDeleteWhileRunningShowsErrorWithoutConfirming()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            host.Home.OpenInstanceDialogCommand.Execute(host.Home.Versions[0]);
+            SetPrivateField(host.Home, "_runningVersionId", "1.20");
+            SetPrivateField(host.Home, "_isGameRunning", true);
+
+            host.VersionSettings.DeleteCommand.Execute(null);
+
+            Assert.Empty(host.Dialogs.Confirms);
+            Assert.Empty(host.InstallService.DeleteCalls);
+            Assert.Equal(L.Launch.InstanceRunning, Assert.Single(host.Dialogs.Messages).Item2);
+        }
+
+        [Fact]
+        public void PlaceholderSectionsExposeNoCommandsAndLocalizationRefreshes()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            try
+            {
+                host.VersionSettings.SelectSection("mods");
+                Assert.False(host.VersionSettings.IsOverviewSection);
+                Assert.False(host.VersionSettings.IsLaunchSection);
+                Assert.True(host.VersionSettings.IsPlaceholderSection);
+                Assert.Equal(L.VersionSettings.PlaceholderTitle, host.VersionSettings.PlaceholderTitle);
+                Assert.Contains(L.VersionSettings.Mods, host.VersionSettings.PlaceholderHint);
+                Assert.DoesNotContain(typeof(VersionSettingsViewModel).GetProperties(),
+                    p => p.Name.StartsWith("Mods", StringComparison.Ordinal));
+
+                L.UseCulture("en-US");
+                Assert.Equal("Version settings", host.VersionSettings.Title);
+                Assert.Equal("Mods", host.VersionSettings.SectionOptions[2].Label);
+                Assert.Equal("Follow global", host.VersionSettings.FollowGlobalLabel);
+            }
+            finally
+            {
+                L.UseCulture(L.FallbackCulture);
+            }
+        }
+
+        private string InstallVersion(string id)
+        {
+            string dir = Path.Combine(_gameDir, "versions", id);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, id + ".json"), "{}");
+            return dir;
+        }
+
+        private static void SetPrivateField(object target, string name, object value)
+        {
+            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+        }
+
+        private static void WaitFor(Func<bool> condition)
+        {
+            for (int i = 0; i < 200 && !condition(); i++)
+            {
+                Thread.Sleep(10);
+            }
+        }
+
+        private TestHost CreateHost()
+        {
+            _settings.Set("game.selectedVersion", "1.20");
+            _settings.Set("launch.javaPath", Path.Combine(_dir, "global-java", "javaw.exe"));
+            _settings.SaveNow();
+
+            var dialogs = new FakeDialogService();
+            var picker = new FakeFilePickerService();
+            var shell = new FakeShellService();
+            var installService = new FakeInstallService();
+            var navigation = new NavigationService();
+            var main = new MainViewModel(new InlineDispatcher(), navigation);
+            var store = new AccountStore(_settings, new PlainCipher(), Path.Combine(_dir, "accounts.json"));
+            store.Add(new OfflineAccount("Steve"));
+            var accounts = new AccountService(store);
+            var http = new FakeHttpClient();
+            var java = new JavaManager(http, new Downloader(http, _settings), Path.Combine(_dir, "runtime"), _settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
+            var home = new HomeViewModel(
+                new InlineDispatcher(),
+                _repo,
+                accounts,
+                new MicrosoftAuth(http),
+                new LaunchService(_gameDir, _settings),
+                java,
+                new CrashAnalyzer(),
+                _settings,
+                dialogs,
+                picker,
+                shell,
+                navigation,
+                installService,
+                new FakeAvatarService(),
+                new FakeImageDecoder());
+            main.AttachHome(home);
+            main.RegisterPage(PageKeys.Home, () => home);
+
+            var versionSettings = new VersionSettingsViewModel(
+                new InlineDispatcher(), _repo, _settings, home, installService, dialogs, picker, shell, navigation);
+            home.OpenVersionSettingsRequested = version =>
+            {
+                versionSettings.OpenVersion(version);
+                navigation.NavigateTo(PageKeys.VersionSettings);
+            };
+            main.RegisterPage(PageKeys.VersionSettings, () => versionSettings);
+            navigation.NavigateTo(PageKeys.Home);
+
+            return new TestHost
+            {
+                Main = main,
+                Navigation = navigation,
+                Home = home,
+                VersionSettings = versionSettings,
+                Dialogs = dialogs,
+                Picker = picker,
+                Shell = shell,
+                InstallService = installService,
+            };
+        }
+
+        private sealed class TestHost
+        {
+            public MainViewModel Main;
+            public NavigationService Navigation;
+            public HomeViewModel Home;
+            public VersionSettingsViewModel VersionSettings;
+            public FakeDialogService Dialogs;
+            public FakeFilePickerService Picker;
+            public FakeShellService Shell;
+            public FakeInstallService InstallService;
+        }
+
+        private sealed class InlineDispatcher : IUiDispatcher
+        {
+            public bool IsUiThread { get { return true; } }
+            public void Post(Action action) { action(); }
+            public void Send(Action action) { action(); }
+        }
+
+        private sealed class PlainCipher : IAccountCipher
+        {
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                protectedText = plainText;
+                return true;
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                plainText = protectedText;
+                return true;
+            }
+        }
+
+        private sealed class FakeAvatarService : IAvatarService
+        {
+            public event Action<IAccount> Changed { add { } remove { } }
+            public Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken) { return Task.FromResult<byte[]>(null); }
+            public byte[] GetCustomAvatar(IAccount account) { return null; }
+            public byte[] ReadCustomAvatar(string sourcePath) { return File.ReadAllBytes(sourcePath); }
+            public void SaveAvatar(IAccount account, byte[] avatar) { }
+            public void SaveCustomAvatar(IAccount account, byte[] avatar) { }
+            public void ResetCustomAvatar(IAccount account) { }
+        }
+
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth) { return Task.FromResult(source); }
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex) { return Task.FromResult(source); }
+        }
+
+        private sealed class FakeInstallService : IInstallService
+        {
+            public readonly List<string> DeleteCalls = new List<string>();
+            public int RepairCalls;
+            public Func<string, IProgress<InstallProgressInfo>, CancellationToken, Task> RepairHandler;
+
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
+            {
+                RepairCalls++;
+                return RepairHandler == null ? Task.CompletedTask : RepairHandler(versionId, progress, cancellationToken);
+            }
+
+            public Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new List<string>());
+            }
+
+            public Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public Task DeleteVersionAsync(string versionId)
+            {
+                DeleteCalls.Add(versionId);
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeShellService : IShellService
+        {
+            public readonly List<string> OpenedFolders = new List<string>();
+            public void OpenUrl(string url) { }
+            public void OpenFolder(string path) { OpenedFolders.Add(path); }
+            public Task<bool> RegisterProtocolAsync(string scheme) { return Task.FromResult(false); }
+            public bool TryMoveToRecycle(string path) { return false; }
+        }
+
+        private sealed class FakeDialogService : IDialogService
+        {
+            public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+            public readonly List<Tuple<string, string>> Confirms = new List<Tuple<string, string>>();
+            public bool ConfirmResult;
+
+            public Task ShowMessageAsync(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText) { return Task.FromResult(false); }
+
+            public Task<bool> ShowConfirmAsync(string title, string message)
+            {
+                Confirms.Add(Tuple.Create(title, message));
+                return Task.FromResult(ConfirmResult);
+            }
+
+            public Task ShowCrashAsync(CrashReport report) { return Task.CompletedTask; }
+        }
+
+        private sealed class FakeFilePickerService : IFilePickerService
+        {
+            public string SaveResult;
+            public string FileResult;
+            public Task<string> PickFileAsync(string filters) { return Task.FromResult(FileResult); }
+            public Task<string> PickFolderAsync() { return Task.FromResult<string>(null); }
+            public Task<string> SaveFileAsync(string defaultName) { return Task.FromResult(SaveResult); }
+        }
+    }
+}

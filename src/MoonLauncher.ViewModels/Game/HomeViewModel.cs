@@ -157,6 +157,7 @@ namespace MoonLauncher.ViewModels.Game
             ManageAccountsCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
             NewAccountCommand = new RelayCommand(() => NavigateTo(PageKeys.Accounts), () => _navigation != null);
             OpenVersionSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Download), () => _navigation != null);
+            OpenVersionSettingsPageCommand = new RelayCommand(parameter => OpenVersionSettingsPage(parameter), parameter => _navigation != null || OpenVersionSettingsRequested != null);
             OpenSettingsCommand = new RelayCommand(() => NavigateTo(PageKeys.Settings), () => _navigation != null);
             OpenMoreCommand = new RelayCommand(() => NavigateTo(PageKeys.More), () => _navigation != null);
             ToggleAccountMenuCommand = new RelayCommand(() => IsAccountMenuOpen = !IsAccountMenuOpen, null);
@@ -241,6 +242,8 @@ namespace MoonLauncher.ViewModels.Game
 
         public RelayCommand OpenVersionSettingsCommand { get; private set; }
 
+        public RelayCommand OpenVersionSettingsPageCommand { get; private set; }
+
         public RelayCommand OpenSettingsCommand { get; private set; }
 
         public RelayCommand OpenMoreCommand { get; private set; }
@@ -262,6 +265,8 @@ namespace MoonLauncher.ViewModels.Game
         public Action OpenAccountManagerRequested { get; set; }
 
         public Action OpenNewAccountRequested { get; set; }
+
+        public Action<InstalledVersion> OpenVersionSettingsRequested { get; set; }
 
         public RelayCommand OpenInstanceDialogCommand { get; private set; }
         public AsyncRelayCommand ChangeVersionIconCommand { get; private set; }
@@ -823,39 +828,53 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        public async Task ExportScriptAsync()
+        public Task ExportScriptAsync()
         {
-            if (SelectedVersion == null)
+            return ExportVersionScriptAsync(SelectedVersion, null);
+        }
+
+        public async Task<bool> ExportVersionScriptAsync(InstalledVersion version, Action<string> progress = null)
+        {
+            if (version == null)
             {
                 await ShowError(L.Ui.HomeNoVersion).ConfigureAwait(false);
-                return;
+                return false;
             }
 
             bool confirmed = await _dialogs.ShowConfirmAsync(L.Ui.ScriptExportTitle, L.Ui.ScriptExportWarning).ConfigureAwait(true);
             if (!confirmed)
             {
-                return;
+                return false;
             }
 
             // Windows 批处理与 Unix shell 的转义规则不同，扩展名随脚本风格
             bool windowsStyle = PlatformInfo.IsWindows;
             string extension = windowsStyle ? ".bat" : ".sh";
-            string path = await _filePicker.SaveFileAsync("launch-" + SelectedVersion.Id + extension).ConfigureAwait(true);
+            string path = await _filePicker.SaveFileAsync("launch-" + version.Id + extension).ConfigureAwait(true);
             if (string.IsNullOrEmpty(path))
             {
-                return;
+                return false;
             }
 
             try
             {
-                LaunchPlan plan = await PrepareLaunchAsync(CancellationToken.None, false).ConfigureAwait(true);
+                if (progress != null)
+                {
+                    progress(L.VersionSettings.ExportingScript);
+                }
+
+                LaunchPlan plan = await PrepareVersionLaunchAsync(version, CancellationToken.None, false).ConfigureAwait(true);
                 var startInfo = _launcher.BuildStartInfo(plan.Info, plan.Session, plan.Java, plan.Options);
                 _launcher.ExportScript(startInfo, path, windowsStyle);
-                StatusText = string.Format(L.Ui.HomeExportDone, path);
+                string done = string.Format(L.Ui.HomeExportDone, path);
+                StatusText = done;
+                Notify(done);
+                return true;
             }
             catch (Exception ex)
             {
                 await ShowError(ex.Message).ConfigureAwait(false);
+                return false;
             }
         }
 
@@ -1062,8 +1081,33 @@ namespace MoonLauncher.ViewModels.Game
 
         private void OpenInstanceLaunchSettings()
         {
+            InstalledVersion version = _instanceVersion ?? SelectedVersion;
             IsInstanceDialogOpen = false;
-            NavigateTo(PageKeys.Settings);
+            OpenVersionSettings(version);
+        }
+
+        private void OpenVersionSettingsPage(object parameter)
+        {
+            OpenVersionSettings(ResolveVersion(parameter) ?? SelectedVersion);
+        }
+
+        private void OpenVersionSettings(InstalledVersion version)
+        {
+            if (version == null)
+            {
+                NavigateTo(PageKeys.Download);
+                return;
+            }
+
+            var handler = OpenVersionSettingsRequested;
+            if (handler != null)
+            {
+                handler(version);
+            }
+            else
+            {
+                NavigateTo(PageKeys.VersionSettings);
+            }
         }
 
         private void Notify(string message)
@@ -1530,19 +1574,24 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        private async Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken, bool repair = true)
+        private Task<LaunchPlan> PrepareLaunchAsync(CancellationToken cancellationToken, bool repair = true)
         {
-            if (repair && _installService != null && SelectedVersion != null)
+            return PrepareVersionLaunchAsync(SelectedVersion, cancellationToken, repair);
+        }
+
+        private async Task<LaunchPlan> PrepareVersionLaunchAsync(InstalledVersion version, CancellationToken cancellationToken, bool repair = true)
+        {
+            if (repair && _installService != null && version != null)
             {
                 var repairProgress = new Progress<InstallProgressInfo>(p =>
                     _dispatcher.Post(() => StatusText = p.Stage ?? string.Empty));
-                await _installService.RepairVersionAsync(SelectedVersion.Id, repairProgress, cancellationToken).ConfigureAwait(false);
+                await _installService.RepairVersionAsync(version.Id, repairProgress, cancellationToken).ConfigureAwait(false);
             }
 
-            InstanceSettings instance = SelectedVersion == null
+            InstanceSettings instance = version == null
                 ? null
-                : new InstanceSettingsStore(_repo, SelectedVersion.Id).Read();
-            VersionInfo info = VersionInfo.Load(_repo.VersionsDir, SelectedVersion.Id);
+                : new InstanceSettingsStore(_repo, version.Id).Read();
+            VersionInfo info = VersionInfo.Load(_repo.VersionsDir, version.Id);
             MoonLauncher.Core.Logging.Log.Info("launch: opening account session");
             IGameSession session = await _accounts.OpenSessionAsync(SelectedAccount, _microsoftAuth, cancellationToken).ConfigureAwait(false);
             MoonLauncher.Core.Logging.Log.Info("launch: account session opened");
@@ -1560,7 +1609,7 @@ namespace MoonLauncher.ViewModels.Game
                     ? instance.WindowHeight.Value
                     : (_settings == null ? DefaultWindowHeight : _settings.GetInt("launch.windowHeight", DefaultWindowHeight)),
                 Fullscreen = ResolveFullscreen(instance),
-                WindowTitle = ResolveWindowTitle(instance),
+                WindowTitle = ResolveWindowTitle(version == null ? null : version.Id, instance),
                 ExtraJvmArgs = JoinArguments(
                     _settings == null ? string.Empty : _settings.GetString("launch.jvmArgs", string.Empty),
                     instance == null ? null : instance.JvmArgs),
@@ -1616,9 +1665,9 @@ namespace MoonLauncher.ViewModels.Game
             return _settings != null && _settings.GetBool("launch.fullscreen", false);
         }
 
-        private string ResolveWindowTitle(InstanceSettings instance)
+        private string ResolveWindowTitle(string versionId, InstanceSettings instance)
         {
-            if (SelectedVersion == null)
+            if (string.IsNullOrEmpty(versionId))
             {
                 return string.Empty;
             }
@@ -1634,7 +1683,7 @@ namespace MoonLauncher.ViewModels.Game
                 return string.Empty;
             }
 
-            return title.Replace("{version}", SelectedVersion.Id);
+            return title.Replace("{version}", versionId);
         }
 
         private static string JoinArguments(string globalArgs, string instanceArgs)

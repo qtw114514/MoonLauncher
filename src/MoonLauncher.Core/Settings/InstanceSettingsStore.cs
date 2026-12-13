@@ -90,11 +90,7 @@ namespace MoonLauncher.Core.Settings
 
         public bool? MemoryAuto
         {
-            get
-            {
-                JNode node = _settings.GetNode("memoryAuto");
-                return node != null && node.Type == JNodeType.Bool ? (bool?)node.AsBool() : null;
-            }
+            get { return GetNullableBool("memoryAuto"); }
             set { SetNullableBool("memoryAuto", value); }
         }
 
@@ -181,6 +177,19 @@ namespace MoonLauncher.Core.Settings
 
         public void SaveNow()
         {
+            // 未覆盖任何字段且文件尚不存在时不落盘，避免仅查看设置就生成空 moonlauncher.json
+            if (!_dirty && !File.Exists(FilePath))
+            {
+                return;
+            }
+
+            InstanceSettings snapshot = Read();
+            if (!File.Exists(FilePath) && IsEmpty(snapshot))
+            {
+                _dirty = false;
+                return;
+            }
+
             _settings.SaveNow();
             _dirty = false;
         }
@@ -222,14 +231,20 @@ namespace MoonLauncher.Core.Settings
 
         private void SetText(string key, string value)
         {
+            string normalized = string.IsNullOrEmpty(value) ? null : value;
+            if (string.Equals(GetText(key), normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             _dirty = true;
-            if (string.IsNullOrEmpty(value))
+            if (normalized == null)
             {
                 _settings.Remove(key);
             }
             else
             {
-                _settings.Set(key, value);
+                _settings.Set(key, normalized);
             }
         }
 
@@ -241,19 +256,36 @@ namespace MoonLauncher.Core.Settings
 
         private void SetPositiveInt(string key, int? value)
         {
+            int? normalized = value.HasValue && value.Value > 0 ? value : null;
+            if (GetPositiveInt(key) == normalized)
+            {
+                return;
+            }
+
             _dirty = true;
-            if (!value.HasValue || value.Value <= 0)
+            if (!normalized.HasValue)
             {
                 _settings.Remove(key);
             }
             else
             {
-                _settings.Set(key, value.Value);
+                _settings.Set(key, normalized.Value);
             }
+        }
+
+        private bool? GetNullableBool(string key)
+        {
+            JNode node = _settings.GetNode(key);
+            return node != null && node.Type == JNodeType.Bool ? (bool?)node.AsBool() : null;
         }
 
         private void SetNullableBool(string key, bool? value)
         {
+            if (GetNullableBool(key) == value)
+            {
+                return;
+            }
+
             _dirty = true;
             if (!value.HasValue)
             {
@@ -263,6 +295,23 @@ namespace MoonLauncher.Core.Settings
             {
                 _settings.Set(key, value.Value);
             }
+        }
+
+        private static bool IsEmpty(InstanceSettings snapshot)
+        {
+            return snapshot.Isolation == null
+                && snapshot.JavaPath == null
+                && !snapshot.MemoryAuto.HasValue
+                && !snapshot.MemoryMb.HasValue
+                && snapshot.WindowMode == null
+                && !snapshot.WindowWidth.HasValue
+                && !snapshot.WindowHeight.HasValue
+                && snapshot.WindowTitle == null
+                && snapshot.JvmArgs == null
+                && snapshot.GameArgs == null
+                && snapshot.QuickPlayMode == null
+                && snapshot.QuickPlayTarget == null
+                && snapshot.Gc == null;
         }
     }
 }

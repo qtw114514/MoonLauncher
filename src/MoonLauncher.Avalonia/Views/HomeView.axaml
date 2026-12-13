@@ -115,7 +115,7 @@
                       <TextBlock Classes="ver-current-text" Text="{Binding Parent.CurrentVersionMarkLabel}" />
                     </Border>
                     <Button Grid.Column="3" Classes="ver-gear" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}"
-                            Command="{Binding $parent[UserControl].DataContext.OpenInstanceDialogCommand}"
+                            Command="{Binding $parent[UserControl].DataContext.OpenVersionSettingsPageCommand}"
                             CommandParameter="{Binding}">
                       <Path Classes="gear-icon" Data="{DynamicResource Icon.Gear}" />
                     </Button>

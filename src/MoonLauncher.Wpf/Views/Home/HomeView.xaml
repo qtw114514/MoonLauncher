@@ -458,7 +458,8 @@
                                                        Foreground="{DynamicResource Brush.AccentText}" />
                                         </Border>
                                         <Button Grid.Column="3" Style="{StaticResource HomeGearButton}"
-                                                Command="{Binding DataContext.OpenInstanceDialogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                ToolTip="{Binding DataContext.VersionSettingsLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Command="{Binding DataContext.OpenVersionSettingsPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <Path Style="{DynamicResource Icon.Gear}" Width="14" Height="14"
                                                   Fill="{DynamicResource Brush.TextSecondary}" Stroke="{DynamicResource Brush.Transparent}"
