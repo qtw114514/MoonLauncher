@@ -290,9 +290,6 @@
                                             <Border Style="{StaticResource Mp.FriendRow}" Background="Transparent">
                                                 <StackPanel>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Path Style="{DynamicResource Icon.Moon}" Width="15" Height="15" Margin="0,0,8,0"
-                                                              VerticalAlignment="Center"
-                                                              Visibility="{Binding IsMoonLauncher, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                         <TextBlock Style="{StaticResource Mp.FriendName}" Text="{Binding Name}" ToolTip="{Binding Name}" MaxWidth="320"
                                                                    FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                                    VerticalAlignment="Center" />
