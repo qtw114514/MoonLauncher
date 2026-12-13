@@ -33,6 +33,7 @@ namespace MoonLauncher.Core.Game
     {
         public const string CompletionMarker = ".moonlauncher-complete";
         public const string InstallingMarker = ".moonlauncher-installing";
+        public const string InternalDependencyProperty = "moonlauncher:internalDependency";
 
         public GameRepo()
             : this(AppPaths.GameDir)
@@ -86,6 +87,14 @@ namespace MoonLauncher.Core.Game
             return !string.IsNullOrEmpty(id) && File.Exists(VersionJsonPath(id));
         }
 
+        public void SetInternalDependency(string id, bool value)
+        {
+            string path = VersionJsonPath(id);
+            JNode json = JNode.Parse(File.ReadAllText(path));
+            json[InternalDependencyProperty] = JNode.CreateBool(value);
+            File.WriteAllText(path, json.Serialize());
+        }
+
         public List<InstalledVersion> ListInstalled()
         {
             var list = new List<InstalledVersion>();
@@ -112,6 +121,11 @@ namespace MoonLauncher.Core.Game
                 try
                 {
                     JNode json = JNode.Parse(File.ReadAllText(jsonPath));
+                    if (JsonFields.Bool(json, InternalDependencyProperty, false))
+                    {
+                        continue;
+                    }
+
                     list.Add(new InstalledVersion
                     {
                         Id = id,

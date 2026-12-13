@@ -216,7 +216,7 @@ namespace MoonLauncher.Tests.ViewModels
 
             Assert.True(viewModel.HasLoaderSelected);
             Assert.Equal(3, viewModel.LoaderVersions.Count);
-            Assert.Equal(L.Versions.LoaderLatest, viewModel.LoaderVersions[0].Label);
+            Assert.Equal(string.Format(L.Versions.LoaderLatest, "0.14.0"), viewModel.LoaderVersions[0].Label);
             viewModel.SelectedLoaderVersion = viewModel.LoaderVersions[2];
 
             await viewModel.InstallAsync();
@@ -425,6 +425,99 @@ namespace MoonLauncher.Tests.ViewModels
 
 
         [Fact]
+        public async Task InstallDialogHidesUnsupportedLoadersAndLabelsLatestVersion()
+        {
+            var installService = new FakeInstallService
+            {
+                ListHandler = (loader, mcVersion, ct) =>
+                {
+                    if (loader == VersionLoader.Fabric)
+                    {
+                        return Task.FromResult(new List<string> { "0.16.0", "0.15.0" });
+                    }
+
+                    if (loader == VersionLoader.Quilt)
+                    {
+                        return Task.FromException<List<string>>(new IOException("empty", new FormatException("empty")));
+                    }
+
+                    if (loader == VersionLoader.OptiFine)
+                    {
+                        return Task.FromException<List<string>>(new InvalidOperationException("no version"));
+                    }
+
+                    return Task.FromResult(new List<string>());
+                },
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            await WaitUntilAsync(() => viewModel.InstallLoaderChoices.Count == 2);
+
+            Assert.Equal(VersionLoader.Vanilla, viewModel.InstallLoaderChoices[0].Loader);
+            Assert.Equal(VersionLoader.Fabric, viewModel.InstallLoaderChoices[1].Loader);
+            viewModel.SelectedLoader = viewModel.InstallLoaderChoices[1];
+            await WaitForLoaderVersions(viewModel);
+            Assert.Equal(string.Format(L.Versions.LoaderLatest, "0.16.0"), viewModel.LoaderVersions[0].Label);
+        }
+
+        [Fact]
+        public async Task InstallDialogKeepsLoaderWhenAvailabilityCheckFails()
+        {
+            var installService = new FakeInstallService
+            {
+                ListHandler = (loader, mcVersion, ct) => loader == VersionLoader.Forge
+                    ? Task.FromException<List<string>>(new IOException("offline"))
+                    : Task.FromResult(new List<string>()),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            await WaitUntilAsync(() => viewModel.InstallLoaderChoices.Count == 2);
+
+            Assert.Equal(VersionLoader.Vanilla, viewModel.InstallLoaderChoices[0].Loader);
+            Assert.Equal(VersionLoader.Forge, viewModel.InstallLoaderChoices[1].Loader);
+        }
+
+        [Fact]
+        public async Task InstallDialogIgnoresStaleAvailabilityResults()
+        {
+            var oldQueries = new TaskCompletionSource<List<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installService = new FakeInstallService
+            {
+                ListHandler = (loader, mcVersion, ct) => mcVersion == "old"
+                    ? oldQueries.Task
+                    : Task.FromResult(loader == VersionLoader.Fabric ? new List<string> { "0.16.0" } : new List<string>()),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = "old", Type = "release" }));
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+            await WaitUntilAsync(() => viewModel.InstallLoaderChoices.Count == 2);
+            oldQueries.TrySetResult(new List<string> { "stale" });
+            await Task.Delay(50);
+
+            Assert.Equal(VersionLoader.Vanilla, viewModel.InstallLoaderChoices[0].Loader);
+            Assert.Equal(VersionLoader.Fabric, viewModel.InstallLoaderChoices[1].Loader);
+            Assert.Equal(2, viewModel.InstallLoaderChoices.Count);
+        }
+
+        [Fact]
+        public async Task ForgeLatestLabelUsesLastMetadataEntry()
+        {
+            var installService = new FakeInstallService
+            {
+                ListHandler = (loader, mcVersion, ct) => Task.FromResult(new List<string> { "36.0.0", "36.1.0" }),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.SelectedLoader = viewModel.LoaderChoices[1];
+            await WaitForLoaderVersions(viewModel);
+
+            Assert.Equal(string.Format(L.Versions.LoaderLatest, "36.1.0"), viewModel.LoaderVersions[0].Label);
+        }
+
+        [Fact]
         public void OpenInstallDialogSelectsVersionAndPrefillsName()
         {
             VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
@@ -509,7 +602,11 @@ namespace MoonLauncher.Tests.ViewModels
         [Fact]
         public void SwitchingLoaderRenamesInstallVersion()
         {
-            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            var installService = new FakeInstallService
+            {
+                ListHandler = (loader, mcVersion, ct) => Task.FromResult(new List<string> { "0.16.0" }),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
             var entry = new VersionEntry { Id = McVersion, Type = "release" };
             viewModel.OpenInstallDialog(Row(entry));
 

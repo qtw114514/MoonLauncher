@@ -199,16 +199,31 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
             {
                 WriteZipEntry(zip, "easytier-nested/" + coreName, "core");
                 WriteZipEntry(zip, "easytier-nested/" + cliName, "cli");
+                WriteZipEntry(zip, "easytier-nested/Packet.dll", "packet");
+                WriteZipEntry(zip, "easytier-nested/wintun.dll", "wintun");
                 WriteZipEntry(zip, "easytier-nested/README.txt", "ignored");
             }
 
             EasyTierProcessRuntime.ExtractBinariesFromZip(zipPath, extractDir);
             Assert.True(File.Exists(Path.Combine(extractDir, coreName)));
             Assert.True(File.Exists(Path.Combine(extractDir, cliName)));
+            if (PlatformInfo.IsWindows)
+            {
+                Assert.True(File.Exists(Path.Combine(extractDir, "Packet.dll")));
+                Assert.True(File.Exists(Path.Combine(extractDir, "wintun.dll")));
+            }
+
             Assert.False(File.Exists(Path.Combine(extractDir, "README.txt")));
 
             var runtime = new EasyTierProcessRuntime(null, null, extractDir);
             Assert.True(runtime.IsInstalled);
+
+            string legacyDir = Path.Combine(_dir, "easytier-legacy");
+            Directory.CreateDirectory(legacyDir);
+            File.WriteAllText(Path.Combine(legacyDir, coreName), "core");
+            File.WriteAllText(Path.Combine(legacyDir, cliName), "cli");
+            var legacyRuntime = new EasyTierProcessRuntime(null, null, legacyDir);
+            Assert.Equal(!PlatformInfo.IsWindows, legacyRuntime.IsInstalled);
         }
 
         [Fact]

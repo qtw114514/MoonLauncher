@@ -379,6 +379,8 @@ namespace MoonLauncher.Tests.Content
             Assert.Contains("\"id\":\"Cool Pack\"", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
             Assert.False(Directory.Exists(_repo.VersionDir("1.20.1-fabric-0.15.0")));
             Assert.True(_repo.IsInstalled("1.20.1"));
+            Assert.DoesNotContain(_repo.ListInstalled(), version => version.Id == "1.20.1");
+            Assert.Contains(_repo.ListInstalled(), version => version.Id == "Cool Pack");
         }
 
         [Fact]
@@ -431,6 +433,7 @@ namespace MoonLauncher.Tests.Content
             Assert.True(File.Exists(_repo.VersionJsonPath("Cool Pack (1)")));
             Assert.DoesNotContain("fabric", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
             Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.Contains(_repo.ListInstalled(), version => version.Id == "1.20.1");
         }
 
         [Fact]

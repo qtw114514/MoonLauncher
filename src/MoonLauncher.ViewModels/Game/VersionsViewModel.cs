@@ -41,6 +41,9 @@ namespace MoonLauncher.ViewModels.Game
         private readonly List<FilterOption> _typeFilters;
         private FilterOption _selectedFilter;
         private readonly List<LoaderOption> _loaderChoices;
+        private List<LoaderOption> _installLoaderChoices = new List<LoaderOption>();
+        private readonly Dictionary<VersionLoader, List<string>> _installLoaderVersions = new Dictionary<VersionLoader, List<string>>();
+        private int _installLoaderChoicesSeq;
         private LoaderOption _selectedLoader;
         private bool _isInstallDialogOpen;
         private string _installDialogVersionName = string.Empty;
@@ -129,6 +132,7 @@ namespace MoonLauncher.ViewModels.Game
                 new LoaderOption(VersionLoader.Quilt, () => L.Versions.LoaderQuilt),
                 new LoaderOption(VersionLoader.OptiFine, () => L.Versions.LoaderOptiFine),
             };
+            SetInstallLoaderChoices(_loaderChoices);
             _selectedLoader = _loaderChoices[0];
             _selectedLoader.IsSelected = true;
 
@@ -677,6 +681,10 @@ namespace MoonLauncher.ViewModels.Game
                 InstallCommand.RaiseCanExecuteChanged();
                 StartInstallCommand.RaiseCanExecuteChanged();
                 Task load = ReloadLoaderVersions();
+                if (_isInstallDialogOpen)
+                {
+                    Task choices = ReloadInstallLoaderChoices(value);
+                }
             }
         }
 
@@ -733,12 +741,14 @@ namespace MoonLauncher.ViewModels.Game
 
         public IList<LoaderOption> InstallLoaderChoices
         {
-            get
-            {
-                var list = new List<LoaderOption>(_loaderChoices);
-                list.Sort((left, right) => InstallLoaderOrder(left.Loader).CompareTo(InstallLoaderOrder(right.Loader)));
-                return list;
-            }
+            get { return _installLoaderChoices; }
+        }
+
+        private void SetInstallLoaderChoices(IList<LoaderOption> choices)
+        {
+            _installLoaderChoices = new List<LoaderOption>(choices);
+            _installLoaderChoices.Sort((left, right) => InstallLoaderOrder(left.Loader).CompareTo(InstallLoaderOrder(right.Loader)));
+            RaisePropertyChanged("InstallLoaderChoices");
         }
 
         private static int InstallLoaderOrder(VersionLoader loader)
@@ -1057,6 +1067,7 @@ namespace MoonLauncher.ViewModels.Game
             WithOptiFine = false;
             SetAutomaticInstallDialogVersionName();
             IsInstallDialogOpen = true;
+            Task load = ReloadInstallLoaderChoices(version);
         }
 
         private string BuildInstallDialogName()
@@ -1599,6 +1610,97 @@ namespace MoonLauncher.ViewModels.Game
             PrevPageCommand.RaiseCanExecuteChanged();
         }
 
+        private async Task ReloadInstallLoaderChoices(AvailableVersionRow version)
+        {
+            int seq = ++_installLoaderChoicesSeq;
+            _installLoaderVersions.Clear();
+            SetInstallLoaderChoices(_loaderChoices);
+            if (version == null)
+            {
+                return;
+            }
+
+            var queries = new List<Task<Tuple<VersionLoader, List<string>>>>();
+            for (int i = 1; i < _loaderChoices.Count; i++)
+            {
+                queries.Add(QueryInstallLoaderVersionsAsync(_loaderChoices[i].Loader, version.Id));
+            }
+
+            await Task.WhenAll(queries).ConfigureAwait(false);
+            await RunOnUiAsync(() =>
+            {
+                if (seq != _installLoaderChoicesSeq)
+                {
+                    return;
+                }
+
+                var choices = new List<LoaderOption> { _loaderChoices[0] };
+                foreach (Task<Tuple<VersionLoader, List<string>>> query in queries)
+                {
+                    VersionLoader loader = query.Result.Item1;
+                    List<string> versions = query.Result.Item2;
+                    if (versions == null)
+                    {
+                        choices.Add(FindLoaderChoice(loader));
+                        continue;
+                    }
+
+                    _installLoaderVersions[loader] = versions;
+                    if (versions.Count > 0)
+                    {
+                        choices.Add(FindLoaderChoice(loader));
+                    }
+                }
+
+                SetInstallLoaderChoices(choices);
+                List<string> selectedVersions;
+                if (_selectedLoader != null && _installLoaderVersions.TryGetValue(_selectedLoader.Loader, out selectedVersions))
+                {
+                    SetLoaderVersions(BuildLoaderVersionOptions(_selectedLoader.Loader, selectedVersions));
+                }
+            }).ConfigureAwait(false);
+        }
+
+        private async Task<Tuple<VersionLoader, List<string>>> QueryInstallLoaderVersionsAsync(VersionLoader loader, string mcVersion)
+        {
+            try
+            {
+                List<string> versions = await _installService.ListLoaderVersionsAsync(loader, mcVersion, CancellationToken.None).ConfigureAwait(false);
+                return Tuple.Create(loader, versions);
+            }
+            catch (Exception ex) when (IsLoaderUnavailable(loader, ex))
+            {
+                return Tuple.Create(loader, new List<string>());
+            }
+            catch (Exception)
+            {
+                return Tuple.Create(loader, (List<string>)null);
+            }
+        }
+
+        private static bool IsLoaderUnavailable(VersionLoader loader, Exception ex)
+        {
+            if (loader == VersionLoader.OptiFine)
+            {
+                return ex is InvalidOperationException;
+            }
+
+            return loader == VersionLoader.Quilt && ex is IOException && ex.InnerException is FormatException;
+        }
+
+        private LoaderOption FindLoaderChoice(VersionLoader loader)
+        {
+            for (int i = 0; i < _loaderChoices.Count; i++)
+            {
+                if (_loaderChoices[i].Loader == loader)
+                {
+                    return _loaderChoices[i];
+                }
+            }
+
+            return null;
+        }
+
         private async Task ReloadLoaderVersions()
         {
             int seq = ++_loaderVersionsSeq;
@@ -1607,6 +1709,14 @@ namespace MoonLauncher.ViewModels.Game
             if (loader == null || loader.Loader == VersionLoader.Vanilla || version == null)
             {
                 SetLoaderVersions(new List<LoaderVersionOption>());
+                return;
+            }
+
+            List<string> cached;
+            if (_isInstallDialogOpen && _installLoaderVersions.TryGetValue(loader.Loader, out cached))
+            {
+                IsLoadingLoaderVersions = false;
+                SetLoaderVersions(BuildLoaderVersionOptions(loader.Loader, cached));
                 return;
             }
 
@@ -1621,17 +1731,17 @@ namespace MoonLauncher.ViewModels.Game
                         return;
                     }
 
-                    var options = new List<LoaderVersionOption>(versions.Count + 1)
+                    SetLoaderVersions(BuildLoaderVersionOptions(loader.Loader, versions));
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsLoaderUnavailable(loader.Loader, ex))
+            {
+                await RunOnUiAsync(() =>
+                {
+                    if (seq == _loaderVersionsSeq)
                     {
-                        new LoaderVersionOption(null, () => L.Versions.LoaderLatest),
-                    };
-                    for (int i = 0; i < versions.Count; i++)
-                    {
-                        string value = versions[i];
-                        options.Add(new LoaderVersionOption(value, () => value));
+                        SetLoaderVersions(new List<LoaderVersionOption>());
                     }
-
-                    SetLoaderVersions(options);
                 }).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -1657,6 +1767,27 @@ namespace MoonLauncher.ViewModels.Game
                     }
                 }).ConfigureAwait(false);
             }
+        }
+
+        private static List<LoaderVersionOption> BuildLoaderVersionOptions(VersionLoader loader, List<string> versions)
+        {
+            var options = new List<LoaderVersionOption>(versions.Count + 1);
+            if (versions.Count == 0)
+            {
+                return options;
+            }
+
+            string latest = loader == VersionLoader.Forge || loader == VersionLoader.NeoForge
+                ? versions[versions.Count - 1]
+                : versions[0];
+            options.Add(new LoaderVersionOption(null, () => string.Format(L.Versions.LoaderLatest, latest)));
+            for (int i = 0; i < versions.Count; i++)
+            {
+                string value = versions[i];
+                options.Add(new LoaderVersionOption(value, () => value));
+            }
+
+            return options;
         }
 
         private void SetLoaderVersions(List<LoaderVersionOption> options)

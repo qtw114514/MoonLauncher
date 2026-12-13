@@ -332,7 +332,7 @@
     "manifestFailed": "获取版本清单失败：{0}",
     "loader": "加载器",
     "loaderVersion": "加载器版本",
-    "loaderLatest": "最新",
+    "loaderLatest": "{0}（最新）",
     "loaderVersionsFailed": "获取加载器版本列表失败：{0}",
     "install": "安装",
     "installing": "正在安装…",

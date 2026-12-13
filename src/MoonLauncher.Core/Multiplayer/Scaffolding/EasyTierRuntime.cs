@@ -624,12 +624,14 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
                     bool isCore = string.Equals(entry.Name, coreFileName, StringComparison.OrdinalIgnoreCase);
                     bool isCli = string.Equals(entry.Name, cliFileName, StringComparison.OrdinalIgnoreCase);
-                    if (!isCore && !isCli)
+                    bool isPacket = PlatformInfo.IsWindows && string.Equals(entry.Name, "Packet.dll", StringComparison.OrdinalIgnoreCase);
+                    bool isWintun = PlatformInfo.IsWindows && string.Equals(entry.Name, "wintun.dll", StringComparison.OrdinalIgnoreCase);
+                    if (!isCore && !isCli && !isPacket && !isWintun)
                     {
                         continue;
                     }
 
-                    string destination = Path.Combine(targetDirectory, isCore ? coreFileName : cliFileName);
+                    string destination = Path.Combine(targetDirectory, isCore ? coreFileName : isCli ? cliFileName : entry.Name);
                     string tempPath = destination + ".tmp";
                     try
                     {
@@ -669,7 +671,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 {
                     string dir = Path.GetDirectoryName(Path.GetFullPath(trimmed));
                     string siblingCli = Path.Combine(dir ?? ".", CliBinaryName());
-                    if (File.Exists(siblingCli))
+                    if (File.Exists(siblingCli) && HasWindowsNativeDependencies(dir))
                     {
                         corePath = trimmed;
                         cliPath = siblingCli;
@@ -689,7 +691,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         {
             string candidateCore = Path.Combine(directory, CoreBinaryName());
             string candidateCli = Path.Combine(directory, CliBinaryName());
-            if (File.Exists(candidateCore) && File.Exists(candidateCli))
+            if (File.Exists(candidateCore) && File.Exists(candidateCli) && HasWindowsNativeDependencies(directory))
             {
                 corePath = candidateCore;
                 cliPath = candidateCli;
@@ -699,6 +701,12 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             corePath = null;
             cliPath = null;
             return false;
+        }
+
+        private static bool HasWindowsNativeDependencies(string directory)
+        {
+            return !PlatformInfo.IsWindows
+                || (File.Exists(Path.Combine(directory, "Packet.dll")) && File.Exists(Path.Combine(directory, "wintun.dll")));
         }
 
         private string ResolveDownloadUrl()

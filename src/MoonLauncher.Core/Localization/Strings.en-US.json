@@ -332,7 +332,7 @@
     "manifestFailed": "Failed to fetch the version list: {0}",
     "loader": "Loader",
     "loaderVersion": "Loader version",
-    "loaderLatest": "Latest",
+    "loaderLatest": "{0} (Latest)",
     "loaderVersionsFailed": "Failed to fetch loader versions: {0}",
     "install": "Install",
     "installing": "Installing…",

@@ -279,6 +279,7 @@ namespace MoonLauncher.Core.Content
                 ? UniqueInstanceId(desired)
                 : desired;
             string cleanupId = null;
+            bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
             try
             {
                 IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
@@ -306,6 +307,11 @@ namespace MoonLauncher.Core.Content
                 string createdId = await _installService.InstallAsync(
                     info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
                 cleanupId = createdId;
+                if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+                {
+                    _repo.SetInternalDependency(info.McVersion, true);
+                }
+
                 if (!string.Equals(createdId, targetId, StringComparison.Ordinal))
                 {
                     RenameInstance(createdId, targetId);

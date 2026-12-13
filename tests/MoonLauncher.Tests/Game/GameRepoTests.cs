@@ -52,6 +52,21 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void InternalDependencyStaysInstalledButIsHiddenUntilCleared()
+        {
+            WriteVersion("1.20.1", "{\"id\":\"1.20.1\",\"type\":\"release\"}", withJar: true);
+            var repo = new GameRepo(_gameDir);
+
+            repo.SetInternalDependency("1.20.1", true);
+
+            Assert.Empty(repo.ListInstalled());
+            Assert.True(repo.IsInstalled("1.20.1"));
+
+            repo.SetInternalDependency("1.20.1", false);
+            Assert.Single(repo.ListInstalled());
+        }
+
+        [Fact]
         public void LoaderIsInferredThroughInheritsChain()
         {
             WriteVersion("1.20.1", "{\"id\":\"1.20.1\",\"type\":\"release\"}", withJar: true);
