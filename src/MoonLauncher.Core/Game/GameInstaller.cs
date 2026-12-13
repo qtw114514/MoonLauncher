@@ -114,14 +114,7 @@ namespace MoonLauncher.Core.Game
             DownloadOptions options = OptionsFor(null, verifyExistingContent);
 
             string jarId = info.Chain != null && info.Chain.Count > 0 ? info.Chain[info.Chain.Count - 1] : info.Id;
-            await InstallClientJar(repo, info.Json, jarId, progress, options, cancellationToken).ConfigureAwait(false);
-            await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
-            ExtractNatives(repo, info, verifyExistingContent);
-            JNode assetIndex = await InstallAssetIndex(repo, info.Json, progress, options, cancellationToken).ConfigureAwait(false);
-            if (assetIndex != null)
-            {
-                await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
-            }
+            await InstallGameFilesAsync(repo, info, jarId, progress, options, cancellationToken, verifyExistingContent).ConfigureAwait(false);
 
             IList<string> repairedVersions = info.Chain;
             if (repairedVersions == null || repairedVersions.Count == 0)
@@ -180,21 +173,7 @@ namespace MoonLauncher.Core.Game
                 File.WriteAllText(tempJsonPath, jsonText);
                 var info = VersionInfo.FromJson(targetId, json);
 
-                Report(progress, L.Game.StageClient, VersionJsonEnd, 0, 0);
-                await InstallClientJar(repo, json, targetId, progress, options, cancellationToken).ConfigureAwait(false);
-
-                Report(progress, L.Game.StageLibraries, ClientEnd, 0, 0);
-                await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
-
-                Report(progress, L.Game.StageNatives, LibrariesEnd, 0, 0);
-                ExtractNatives(repo, info);
-                Report(progress, L.Game.StageNatives, AssetIndexEnd - 0.04, 1, 1);
-
-                Report(progress, L.Game.StageAssetIndex, AssetIndexEnd - 0.04, 0, 0);
-                JNode assetIndex = await InstallAssetIndex(repo, json, progress, options, cancellationToken).ConfigureAwait(false);
-
-                Report(progress, L.Game.StageAssets, AssetIndexEnd, 0, 0);
-                await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
+                await InstallGameFilesAsync(repo, info, targetId, progress, options, cancellationToken, true).ConfigureAwait(false);
 
                 if (File.Exists(jsonPath))
                 {
@@ -216,6 +195,89 @@ namespace MoonLauncher.Core.Game
                 }
 
                 throw;
+            }
+        }
+
+        private async Task InstallGameFilesAsync(
+            GameRepo repo,
+            VersionInfo info,
+            string jarId,
+            IProgress<InstallProgress> progress,
+            DownloadOptions options,
+            CancellationToken cancellationToken,
+            bool verifyExistingContent)
+        {
+            IProgress<InstallProgress> monotonic = new MonotonicInstallProgress(progress);
+            Report(monotonic, L.Game.StageClient, VersionJsonEnd, 0, 0);
+
+            await Task.WhenAll(
+                InstallClientJar(repo, info.Json, jarId, monotonic, options, cancellationToken),
+                InstallLibrariesAndNativesAsync(repo, info, monotonic, options, cancellationToken, verifyExistingContent),
+                InstallAssetsStageAsync(repo, info, monotonic, options, cancellationToken)).ConfigureAwait(false);
+        }
+
+        private async Task InstallLibrariesAndNativesAsync(
+            GameRepo repo,
+            VersionInfo info,
+            IProgress<InstallProgress> progress,
+            DownloadOptions options,
+            CancellationToken cancellationToken,
+            bool verifyExistingContent)
+        {
+            Report(progress, L.Game.StageLibraries, ClientEnd, 0, 0);
+            await InstallLibraries(repo, info, progress, options, cancellationToken).ConfigureAwait(false);
+            Report(progress, L.Game.StageNatives, LibrariesEnd, 0, 0);
+            ExtractNatives(repo, info, verifyExistingContent);
+            Report(progress, L.Game.StageNatives, AssetIndexEnd - 0.04, 1, 1);
+        }
+
+        private async Task InstallAssetsStageAsync(
+            GameRepo repo,
+            VersionInfo info,
+            IProgress<InstallProgress> progress,
+            DownloadOptions options,
+            CancellationToken cancellationToken)
+        {
+            Report(progress, L.Game.StageAssetIndex, AssetIndexEnd - 0.04, 0, 0);
+            JNode assetIndex = await InstallAssetIndex(repo, info.Json, progress, options, cancellationToken).ConfigureAwait(false);
+            if (assetIndex != null)
+            {
+                Report(progress, L.Game.StageAssets, AssetIndexEnd, 0, 0);
+                await InstallAssets(repo, assetIndex, info, progress, options, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private sealed class MonotonicInstallProgress : IProgress<InstallProgress>
+        {
+            private readonly IProgress<InstallProgress> _inner;
+            private readonly object _gate = new object();
+            private double _maxRatio;
+
+            public MonotonicInstallProgress(IProgress<InstallProgress> inner)
+            {
+                _inner = inner;
+            }
+
+            public void Report(InstallProgress value)
+            {
+                if (_inner == null)
+                {
+                    return;
+                }
+
+                lock (_gate)
+                {
+                    if (value.Ratio < _maxRatio)
+                    {
+                        value.Ratio = _maxRatio;
+                    }
+                    else
+                    {
+                        _maxRatio = value.Ratio;
+                    }
+
+                    _inner.Report(value);
+                }
             }
         }
 

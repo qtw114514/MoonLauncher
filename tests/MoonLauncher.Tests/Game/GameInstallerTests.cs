@@ -149,6 +149,52 @@ namespace MoonLauncher.Tests.Game
             Assert.NotEmpty(progress);
             Assert.Equal(1, progress[progress.Count - 1].Ratio);
             Assert.Contains(progress, p => p.Stage == L.Game.StageLibraries && p.TotalItems > 0);
+            for (int i = 1; i < progress.Count; i++)
+            {
+                Assert.True(progress[i].Ratio >= progress[i - 1].Ratio);
+            }
+        }
+
+        [Fact]
+        public async Task ClientLibrariesAndAssetIndexDownloadInParallel()
+        {
+            _http.FirstRangeStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _http.FirstRangeRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installer = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            Task install = installer.InstallAsync(VersionId, null, CancellationToken.None);
+            bool overlapped = false;
+            try
+            {
+                Task started = await Task.WhenAny(_http.FirstRangeStarted.Task, install);
+                if (started == install)
+                {
+                    await install;
+                }
+
+                for (int i = 0; i < 200; i++)
+                {
+                    lock (_http.RequestedUrls)
+                    {
+                        bool hasLibrary = _http.RequestedUrls.Contains("https://bmclapi2.bangbang93.com/maven/com/example/core/1.0/core-1.0.jar");
+                        bool hasIndex = _http.RequestedUrls.Contains("https://bmclapi2.bangbang93.com/v1/packages/cccc/index.json");
+                        if (hasLibrary && hasIndex)
+                        {
+                            overlapped = true;
+                            break;
+                        }
+                    }
+
+                    await Task.Delay(10);
+                }
+            }
+            finally
+            {
+                _http.FirstRangeRelease.TrySetResult(true);
+            }
+
+            await install;
+            Assert.True(overlapped);
         }
 
         [Fact]
@@ -160,13 +206,38 @@ namespace MoonLauncher.Tests.Game
             var secondInstaller = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Task first = firstInstaller.InstallAsync(VersionId, null, CancellationToken.None);
-            await _http.FirstRangeStarted.Task;
-            Task second = secondInstaller.InstallAsync(VersionId, null, CancellationToken.None);
-            await Task.Delay(100);
+            Task second = null;
+            try
+            {
+                Task started = await Task.WhenAny(_http.FirstRangeStarted.Task, first);
+                if (started == first)
+                {
+                    await first;
+                }
 
-            Assert.False(second.IsCompleted);
-            Assert.Equal(1, _http.MaxActiveRanges);
-            _http.FirstRangeRelease.SetResult(true);
+                second = secondInstaller.InstallAsync(VersionId, null, CancellationToken.None);
+                await Task.Delay(100);
+
+                Assert.False(second.IsCompleted);
+                lock (_http.RequestedUrls)
+                {
+                    int clientRequests = 0;
+                    foreach (string url in _http.RequestedUrls)
+                    {
+                        if (url.EndsWith("/client.jar", StringComparison.OrdinalIgnoreCase))
+                        {
+                            clientRequests++;
+                        }
+                    }
+
+                    Assert.Equal(1, clientRequests);
+                }
+            }
+            finally
+            {
+                _http.FirstRangeRelease.TrySetResult(true);
+            }
+
             await Task.WhenAll(first, second);
 
             string versionDir = Path.Combine(_gameDir, "versions", VersionId);
