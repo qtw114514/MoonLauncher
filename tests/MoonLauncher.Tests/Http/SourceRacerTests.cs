@@ -10,6 +10,7 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Http
 {
+    [Collection("MirrorHealth")]
     public class SourceRacerTests : IDisposable
     {
         public SourceRacerTests()

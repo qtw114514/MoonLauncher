@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Http
@@ -20,13 +21,19 @@ namespace MoonLauncher.Core.Http
         private const int BufferBytes = 64 * 1024;
         private const long MinSegmentBytes = 4L * 1024 * 1024;
         private const long SegmentGranularityBytes = 2L * 1024 * 1024;
-        private const int MaxSegments = 8;
+        private const int MaxSegments = 16;
         private const int MaxAttemptsPerUrl = 2;
+        private const int SegmentStateMagic = 0x4D4C5331;
+        private const int SegmentStateBytes = 20;
         private static readonly object GlobalConcurrencyGate = new object();
         private static readonly LinkedList<SlotWaiter> GlobalWaiters = new LinkedList<SlotWaiter>();
         private static int _globalActiveDownloads;
-        internal const int DefaultFileConcurrency = 32;
         internal const int MaxFileConcurrency = 128;
+
+        internal static int DefaultFileConcurrency
+        {
+            get { return Math.Max(1, Math.Min(64, Environment.ProcessorCount * 4)); }
+        }
 
         private readonly IHttpClient _http;
         private readonly SettingsStore _settings;
@@ -393,7 +400,7 @@ namespace MoonLauncher.Core.Http
                                 TryDelete(tempPath);
                                 if (mightHaveParts)
                                 {
-                                    DeleteParts(tempPath);
+                                    DeleteSegmentArtifacts(tempPath);
                                 }
 
                                 throw new IOException("downloaded file failed size or hash validation: " + url);
@@ -402,7 +409,7 @@ namespace MoonLauncher.Core.Http
                             MoveIntoPlace(item, fullPath, tempPath);
                             if (mightHaveParts)
                             {
-                                DeleteParts(tempPath);
+                                DeleteSegmentArtifacts(tempPath);
                             }
 
                             MirrorRules.ReportSuccess(url);
@@ -416,8 +423,15 @@ namespace MoonLauncher.Core.Http
                         {
                             lastError = ex;
                             MirrorRules.ReportFailure(url);
-                            if (IsSourceGone(ex) || ex is SourceSpeedException || ex is HeaderTimeoutException)
+                            if (IsSourceGone(ex))
                             {
+                                Log.Warn("download source returned client error, switching source: " + url + " (" + ex.Message + ")");
+                                break;
+                            }
+
+                            if (ex is SourceSpeedException || ex is HeaderTimeoutException)
+                            {
+                                Log.Warn("download source too slow, switching source: " + url + " (" + ex.Message + ")");
                                 break;
                             }
 
@@ -427,6 +441,7 @@ namespace MoonLauncher.Core.Http
                                 offlineError = ex;
                                 if (candidates.Count > 1)
                                 {
+                                    Log.Warn("download source unreachable, switching source: " + url + " (" + ex.Message + ")");
                                     break;
                                 }
 
@@ -441,8 +456,15 @@ namespace MoonLauncher.Core.Http
                             attempts++;
                             if (attempts >= MaxAttemptsPerUrl)
                             {
+                                if (candidates.Count > 1)
+                                {
+                                    Log.Warn("download source failed after retries, switching source: " + url + " (" + ex.Message + ")");
+                                }
+
                                 break;
                             }
+
+                            Log.Warn("download attempt " + attempts + " failed, retrying: " + url + " (" + ex.Message + ")");
                         }
                     }
                 }
@@ -489,14 +511,27 @@ namespace MoonLauncher.Core.Http
 
         private async Task DownloadFromUrlAsync(DownloadItem item, string url, string tempPath, DownloadOptions options, ItemProgressHandle itemProgress, SpeedLimiter limiter, CancellationToken ct)
         {
-            long existing = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0;
-
-            if (existing == 0 && item.Size >= MinSegmentBytes && !File.Exists(PartPath(tempPath, 0)))
+            SegmentState savedState;
+            bool hasSegmentState = TryReadSegmentState(tempPath, out savedState);
+            long existing = hasSegmentState ? 0 : (File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0);
+            if (hasSegmentState && item.Size >= 0 && item.Size != savedState.TotalLength)
             {
-                int plannedSegments = (int)Math.Min(MaxSegments, item.Size / SegmentGranularityBytes);
+                DeleteSegmentArtifacts(tempPath);
+                TryDelete(tempPath);
+                itemProgress.Restart();
+                existing = 0;
+                hasSegmentState = false;
+            }
+
+            if (hasSegmentState || (existing == 0 && item.Size >= MinSegmentBytes))
+            {
+                long knownTotal = hasSegmentState ? savedState.TotalLength : item.Size;
+                int plannedSegments = knownTotal >= MinSegmentBytes
+                    ? (int)Math.Min(MaxSegments, knownTotal / SegmentGranularityBytes)
+                    : 0;
                 if (plannedSegments >= 2)
                 {
-                    long firstLength = (item.Size / plannedSegments) + (item.Size % plannedSegments > 0 ? 1 : 0);
+                    long firstLength = (knownTotal / plannedSegments) + (knownTotal % plannedSegments > 0 ? 1 : 0);
                     RangeStreamResult firstProbe = await OpenRangeStreamWithTimeoutAsync(url, 0, firstLength - 1, ct).ConfigureAwait(false);
                     bool ownershipTransferred = false;
                     try
@@ -509,12 +544,13 @@ namespace MoonLauncher.Core.Http
                         EnsureNotHtml(item, firstProbe);
                         if (firstProbe.StatusCode == 200)
                         {
+                            DeleteSegmentArtifacts(tempPath);
                             await CopyToFileAsync(firstProbe.Stream, tempPath, false, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
                             return;
                         }
 
-                        long totalLength = firstProbe.TotalLength > 0 ? firstProbe.TotalLength : item.Size;
-                        if (firstProbe.StatusCode == 206 && totalLength == item.Size)
+                        long totalLength = firstProbe.TotalLength > 0 ? firstProbe.TotalLength : knownTotal;
+                        if (firstProbe.StatusCode == 206 && totalLength == knownTotal)
                         {
                             ownershipTransferred = true;
                             await DownloadSegmentsAsync(url, tempPath, 0, totalLength, plannedSegments, firstProbe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
@@ -528,6 +564,14 @@ namespace MoonLauncher.Core.Http
                             firstProbe.Stream.Dispose();
                         }
                     }
+                }
+
+                if (hasSegmentState)
+                {
+                    DeleteSegmentArtifacts(tempPath);
+                    TryDelete(tempPath);
+                    itemProgress.Restart();
+                    existing = 0;
                 }
             }
 
@@ -547,13 +591,13 @@ namespace MoonLauncher.Core.Http
                     if (existing > 0)
                     {
                         existing = 0;
-                        DeleteParts(tempPath);
+                        DeleteSegmentArtifacts(tempPath);
                         itemProgress.Restart();
                     }
                     else if (probe.AcceptsRanges && probe.TotalLength >= MinSegmentBytes)
                     {
                         int segments = (int)Math.Min(MaxSegments, probe.TotalLength / SegmentGranularityBytes);
-                        if (segments >= 2 && !File.Exists(PartPath(tempPath, 0)))
+                        if (segments >= 2)
                         {
                             transferred = true;
                             await DownloadSegmentsAsync(url, tempPath, 0, probe.TotalLength, segments, probe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
@@ -564,24 +608,22 @@ namespace MoonLauncher.Core.Http
                 else if (probe.AcceptsRanges && probe.TotalLength > existing)
                 {
                     long remaining = probe.TotalLength - existing;
-                    int segments = (int)Math.Min(MaxSegments, remaining / SegmentGranularityBytes);
+                    int segments = (int)Math.Min(MaxSegments, probe.TotalLength / SegmentGranularityBytes);
                     if (remaining >= MinSegmentBytes && segments >= 2)
                     {
-                        long totalLength = probe.TotalLength;
-                        if (!File.Exists(PartPath(tempPath, 0)))
-                        {
-                            transferred = true;
-                            await DownloadSegmentsAsync(url, tempPath, existing, totalLength, segments, probe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
-                            return;
-                        }
-
                         probe.Stream.Dispose();
-                        await DownloadSegmentsAsync(url, tempPath, existing, totalLength, segments, null, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                        transferred = true;
+                        await DownloadSegmentsAsync(url, tempPath, existing, probe.TotalLength, segments, null, options, itemProgress, limiter, ct).ConfigureAwait(false);
                         return;
                     }
                 }
 
                 bool append = probe.StatusCode == 206 && existing > 0;
+                if (!append)
+                {
+                    DeleteSegmentArtifacts(tempPath);
+                }
+
                 await CopyToFileAsync(probe.Stream, tempPath, append, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
             }
             finally
@@ -596,7 +638,7 @@ namespace MoonLauncher.Core.Http
         private async Task DownloadSegmentsAsync(
             string url,
             string tempPath,
-            long start,
+            long prefixLength,
             long total,
             int segments,
             Stream firstSegmentStream,
@@ -605,114 +647,124 @@ namespace MoonLauncher.Core.Http
             SpeedLimiter limiter,
             CancellationToken ct)
         {
-            long remaining = total - start;
-            long baseLength = remaining / segments;
-            long extra = remaining % segments;
+            long baseLength = total / segments;
+            long extra = total % segments;
+            var offsets = new long[segments];
             var lengths = new long[segments];
-            var tasks = new List<Task>(segments);
-            long offset = start;
+            long offset = 0;
             for (int i = 0; i < segments; i++)
             {
-                long length = baseLength + (i < extra ? 1 : 0);
-                lengths[i] = length;
-                if (i == 0 && firstSegmentStream != null)
+                offsets[i] = offset;
+                lengths[i] = baseLength + (i < extra ? 1 : 0);
+                offset += lengths[i];
+            }
+
+            SegmentState saved;
+            int initialMask;
+            if (TryReadSegmentState(tempPath, out saved)
+                && saved.TotalLength == total
+                && saved.SegmentCount == segments
+                && File.Exists(tempPath)
+                && new FileInfo(tempPath).Length == total)
+            {
+                initialMask = saved.CompletedMask;
+            }
+            else
+            {
+                initialMask = 0;
+                for (int i = 0; i < segments; i++)
                 {
-                    tasks.Add(WriteOpenedSegmentAsync(firstSegmentStream, PartPath(tempPath, 0), length, options, itemProgress, limiter, ct));
-                }
-                else
-                {
-                    tasks.Add(DownloadSegmentAsync(url, PartPath(tempPath, i), offset, length, options, itemProgress, limiter, ct));
+                    if (offsets[i] + lengths[i] <= prefixLength)
+                    {
+                        initialMask |= 1 << i;
+                    }
                 }
 
-                offset += length;
+                using (var preallocate = new FileStream(tempPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite))
+                {
+                    if (preallocate.Length != total)
+                    {
+                        preallocate.SetLength(total);
+                    }
+                }
+
+                WriteSegmentState(SegmentStatePath(tempPath), total, segments, initialMask);
+            }
+
+            var session = new SegmentWriteSession(tempPath, total, segments, initialMask);
+            var tasks = new List<Task>(segments);
+            for (int i = 0; i < segments; i++)
+            {
+                if (session.IsCompleted(i))
+                {
+                    if (i == 0 && firstSegmentStream != null)
+                    {
+                        firstSegmentStream.Dispose();
+                    }
+
+                    continue;
+                }
+
+                tasks.Add(RunSegmentAsync(
+                    url,
+                    tempPath,
+                    offsets[i],
+                    lengths[i],
+                    i == 0 ? firstSegmentStream : null,
+                    i,
+                    session,
+                    options,
+                    itemProgress,
+                    limiter,
+                    ct));
             }
 
             await Task.WhenAll(tasks).ConfigureAwait(false);
-
-            using (var target = new FileStream(tempPath, FileMode.Append, FileAccess.Write, FileShare.None, BufferBytes, true))
-            {
-                var buffer = new byte[BufferBytes];
-                for (int i = 0; i < segments; i++)
-                {
-                    string partPath = PartPath(tempPath, i);
-                    if (new FileInfo(partPath).Length != lengths[i])
-                    {
-                        throw new IOException("segment " + i + " has wrong length: " + url);
-                    }
-
-                    using (var part = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, BufferBytes, true))
-                    {
-                        while (true)
-                        {
-                            int read = await part.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false);
-                            if (read <= 0)
-                            {
-                                break;
-                            }
-
-                            await target.WriteAsync(buffer, 0, read, ct).ConfigureAwait(false);
-                        }
-                    }
-                }
-            }
-
-            DeleteParts(tempPath);
+            session.Clear();
         }
 
-        private async Task WriteOpenedSegmentAsync(
-            Stream stream,
-            string partPath,
-            long length,
-            DownloadOptions options,
-            ItemProgressHandle itemProgress,
-            SpeedLimiter limiter,
-            CancellationToken ct)
-        {
-            using (stream)
-            {
-                await CopyToFileAsync(stream, partPath, false, length, options, itemProgress, limiter, ct).ConfigureAwait(false);
-            }
-        }
-
-        private async Task DownloadSegmentAsync(
+        private async Task RunSegmentAsync(
             string url,
-            string partPath,
-            long start,
+            string tempPath,
+            long offset,
             long length,
+            Stream openedStream,
+            int index,
+            SegmentWriteSession session,
             DownloadOptions options,
             ItemProgressHandle itemProgress,
             SpeedLimiter limiter,
             CancellationToken ct)
         {
-            long have = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
-            if (have == length)
+            if (openedStream != null)
             {
-                return;
-            }
-
-            if (have > length)
-            {
-                TryDelete(partPath);
-                have = 0;
-            }
-
-            RangeStreamResult result = await OpenRangeStreamWithTimeoutAsync(url, start + have, start + length - 1, ct).ConfigureAwait(false);
-            try
-            {
-                if (result.StatusCode != 206)
+                using (openedStream)
                 {
-                    throw new IOException("range request for segment was rejected with HTTP " + result.StatusCode + ": " + url);
-                }
-
-                await CopyToFileAsync(result.Stream, partPath, have > 0, length - have, options, itemProgress, limiter, ct).ConfigureAwait(false);
-            }
-            finally
-            {
-                if (result.Stream != null)
-                {
-                    result.Stream.Dispose();
+                    await CopyToFileAsync(openedStream, tempPath, false, length, options, itemProgress, limiter, ct, offset).ConfigureAwait(false);
                 }
             }
+            else
+            {
+                RangeStreamResult result = await OpenRangeStreamWithTimeoutAsync(url, offset, offset + length - 1, ct).ConfigureAwait(false);
+                try
+                {
+                    if (result.StatusCode != 206)
+                    {
+                        throw new IOException("range request for segment was rejected with HTTP " + result.StatusCode + ": " + url);
+                    }
+
+                    await CopyToFileAsync(result.Stream, tempPath, false, length, options, itemProgress, limiter, ct, offset).ConfigureAwait(false);
+                }
+                finally
+                {
+                    if (result.Stream != null)
+                    {
+                        result.Stream.Dispose();
+                    }
+                }
+            }
+
+            session.MarkCompleted(index);
         }
 
         private async Task<RangeStreamResult> OpenRangeStreamWithTimeoutAsync(string url, long from, long to, CancellationToken ct)
@@ -739,11 +791,19 @@ namespace MoonLauncher.Core.Http
             DownloadOptions options,
             ItemProgressHandle itemProgress,
             SpeedLimiter limiter,
-            CancellationToken ct)
+            CancellationToken ct,
+            long? writeOffset = null)
         {
             var buffer = new byte[BufferBytes];
-            using (var file = new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferBytes, true))
+            using (var file = writeOffset.HasValue
+                ? new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, BufferBytes, true)
+                : new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferBytes, true))
             {
+                if (writeOffset.HasValue)
+                {
+                    file.Seek(writeOffset.Value, SeekOrigin.Begin);
+                }
+
                 long windowStart = Stopwatch.GetTimestamp();
                 long windowBytes = 0;
                 long remaining = maxBytes;
@@ -785,6 +845,11 @@ namespace MoonLauncher.Core.Http
                         windowStart = Stopwatch.GetTimestamp();
                         windowBytes = 0;
                     }
+                }
+
+                if (maxBytes >= 0 && remaining > 0)
+                {
+                    throw new IOException("unexpected end of stream: " + path);
                 }
             }
         }
@@ -872,7 +937,7 @@ namespace MoonLauncher.Core.Http
         private static bool IsSourceGone(Exception ex)
         {
             var status = ex as HttpStatusException;
-            return status != null && (status.Status == 403 || status.Status == 404 || status.Status == 410);
+            return status != null && status.Status >= 400 && status.Status < 500;
         }
 
         private sealed class SourceSpeedException : IOException
@@ -920,16 +985,137 @@ namespace MoonLauncher.Core.Http
             }
         }
 
-        private static string PartPath(string tempPath, int index)
+        private static string SegmentStatePath(string tempPath)
+        {
+            return tempPath + ".seg";
+        }
+
+        private static string LegacyPartPath(string tempPath, int index)
         {
             return tempPath + ".part" + index;
         }
 
-        private static void DeleteParts(string tempPath)
+        private static void DeleteSegmentArtifacts(string tempPath)
         {
+            TryDelete(SegmentStatePath(tempPath));
             for (int i = 0; i < MaxSegments; i++)
             {
-                TryDelete(PartPath(tempPath, i));
+                TryDelete(LegacyPartPath(tempPath, i));
+            }
+        }
+
+        private static bool TryReadSegmentState(string tempPath, out SegmentState state)
+        {
+            state = null;
+            string path = SegmentStatePath(tempPath);
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length != SegmentStateBytes)
+                {
+                    return false;
+                }
+
+                byte[] bytes = File.ReadAllBytes(path);
+                if (BitConverter.ToInt32(bytes, 0) != SegmentStateMagic)
+                {
+                    return false;
+                }
+
+                long total = BitConverter.ToInt64(bytes, 4);
+                int segments = BitConverter.ToInt32(bytes, 12);
+                int mask = BitConverter.ToInt32(bytes, 16);
+                if (total <= 0 || segments < 2 || segments > MaxSegments || mask < 0)
+                {
+                    return false;
+                }
+
+                state = new SegmentState(total, segments, mask);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private static void WriteSegmentState(string statePath, long total, int segments, int mask)
+        {
+            var bytes = new byte[SegmentStateBytes];
+            Buffer.BlockCopy(BitConverter.GetBytes(SegmentStateMagic), 0, bytes, 0, 4);
+            Buffer.BlockCopy(BitConverter.GetBytes(total), 0, bytes, 4, 8);
+            Buffer.BlockCopy(BitConverter.GetBytes(segments), 0, bytes, 12, 4);
+            Buffer.BlockCopy(BitConverter.GetBytes(mask), 0, bytes, 16, 4);
+            File.WriteAllBytes(statePath, bytes);
+        }
+
+        private static long CompletedSegmentBytes(SegmentState state)
+        {
+            long baseLength = state.TotalLength / state.SegmentCount;
+            long extra = state.TotalLength % state.SegmentCount;
+            long bytes = 0;
+            for (int i = 0; i < state.SegmentCount; i++)
+            {
+                if ((state.CompletedMask & (1 << i)) != 0)
+                {
+                    bytes += baseLength + (i < extra ? 1 : 0);
+                }
+            }
+
+            return bytes;
+        }
+
+        private sealed class SegmentState
+        {
+            public SegmentState(long totalLength, int segmentCount, int completedMask)
+            {
+                TotalLength = totalLength;
+                SegmentCount = segmentCount;
+                CompletedMask = completedMask;
+            }
+
+            public long TotalLength { get; private set; }
+            public int SegmentCount { get; private set; }
+            public int CompletedMask { get; private set; }
+        }
+
+        private sealed class SegmentWriteSession
+        {
+            private readonly string _statePath;
+            private readonly object _gate = new object();
+            private int _mask;
+
+            public SegmentWriteSession(string tempPath, long total, int segments, int initialMask)
+            {
+                _statePath = SegmentStatePath(tempPath);
+                Total = total;
+                Segments = segments;
+                _mask = initialMask;
+            }
+
+            public long Total { get; private set; }
+            public int Segments { get; private set; }
+
+            public bool IsCompleted(int index)
+            {
+                return (_mask & (1 << index)) != 0;
+            }
+
+            public void MarkCompleted(int index)
+            {
+                lock (_gate)
+                {
+                    _mask |= 1 << index;
+                    WriteSegmentState(_statePath, Total, Segments, _mask);
+                }
+            }
+
+            public void Clear()
+            {
+                TryDelete(_statePath);
             }
         }
 
@@ -1117,16 +1303,24 @@ namespace MoonLauncher.Core.Http
 
             internal static long CurrentBytes(string tempPath, bool checkParts)
             {
-                long bytes = FileLength(tempPath);
                 if (checkParts)
                 {
+                    SegmentState state;
+                    if (TryReadSegmentState(tempPath, out state))
+                    {
+                        return CompletedSegmentBytes(state);
+                    }
+
+                    long legacyBytes = FileLength(tempPath);
                     for (int i = 0; i < MaxSegments; i++)
                     {
-                        bytes += FileLength(PartPath(tempPath, i));
+                        legacyBytes += FileLength(LegacyPartPath(tempPath, i));
                     }
+
+                    return legacyBytes;
                 }
 
-                return bytes;
+                return FileLength(tempPath);
             }
 
             private static long FileLength(string path)

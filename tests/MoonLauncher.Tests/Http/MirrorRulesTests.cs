@@ -8,6 +8,12 @@ using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Tests.Http
 {
+    [CollectionDefinition("MirrorHealth", DisableParallelization = true)]
+    public sealed class MirrorHealthCollection
+    {
+    }
+
+    [Collection("MirrorHealth")]
     public class MirrorRulesTests : IDisposable
     {
         private const string PistonMetaUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -202,6 +208,21 @@ namespace MoonLauncher.Tests.Http
             IList<string> candidates = new MirrorRules(_settings).Expand(PistonMetaUrl);
 
             Assert.Equal(PistonMetaMirror, candidates[0]);
+        }
+
+        [Fact]
+        public void SuccessDecaysFailureCountInsteadOfClearing()
+        {
+            MirrorRules.ReportFailure(PistonMetaMirror);
+            MirrorRules.ReportFailure(PistonMetaMirror);
+            MirrorRules.ReportSuccess(PistonMetaMirror);
+            MirrorRules.ReportFailure(PistonMetaMirror);
+
+            Assert.Equal(PistonMetaMirror, new MirrorRules(_settings).Expand(PistonMetaUrl)[0]);
+
+            MirrorRules.ReportFailure(PistonMetaMirror);
+
+            Assert.Equal(PistonMetaUrl, new MirrorRules(_settings).Expand(PistonMetaUrl)[0]);
         }
 
         [Fact]

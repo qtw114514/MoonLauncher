@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Logging;
 using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Http
@@ -140,6 +141,7 @@ namespace MoonLauncher.Core.Http
                 return;
             }
 
+            bool demoted = false;
             lock (FailureCounts)
             {
                 DateTime now = UtcNowProvider();
@@ -151,8 +153,16 @@ namespace MoonLauncher.Core.Http
                 }
                 else
                 {
-                    FailureCounts[host] = new FailureState { Count = 1, LastFailureUtc = now };
+                    state = new FailureState { Count = 1, LastFailureUtc = now };
+                    FailureCounts[host] = state;
                 }
+
+                demoted = state.Count == DemoteThreshold;
+            }
+
+            if (demoted)
+            {
+                Log.Warn("download host demoted for " + (int)FailureCooldown.TotalSeconds + "s: " + host);
             }
         }
 
@@ -166,7 +176,15 @@ namespace MoonLauncher.Core.Http
 
             lock (FailureCounts)
             {
-                FailureCounts.Remove(host);
+                FailureState state;
+                if (FailureCounts.TryGetValue(host, out state))
+                {
+                    state.Count--;
+                    if (state.Count <= 0)
+                    {
+                        FailureCounts.Remove(host);
+                    }
+                }
             }
         }
 

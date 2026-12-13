@@ -125,6 +125,51 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task LargeFileUsesSixteenDirectSegments()
+        {
+            byte[] content = RandomBytes(40 * 1024 * 1024, 61);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route route = fake.Add("u16", content);
+
+            string dest = Path.Combine(_dir, "sixteen.bin");
+            var downloader = new Downloader(fake, null);
+            await downloader.DownloadFileAsync(Item(dest, "u16", content), null, CancellationToken.None);
+
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.Equal(16, route.Requests);
+            Assert.Contains(15L * 2621440L, route.RangeFroms);
+            Assert.False(File.Exists(dest + ".mltmp"));
+            Assert.Empty(Directory.GetFiles(_dir, "*.seg"));
+            Assert.Empty(Directory.GetFiles(_dir, "*.part*"));
+        }
+
+        [Fact]
+        public async Task SegmentedDownloadResumesCompletedSegmentsAcrossSources()
+        {
+            byte[] content = RandomBytes(10 * 1024 * 1024, 62);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route bad = fake.Add("bad-large", content);
+            fake.Add("good-large", content);
+            int segmentTwoCalls = 0;
+            bad.ErrorForRange = (from, to) =>
+                from == 2L * 2097152L && Interlocked.Increment(ref segmentTwoCalls) <= 2
+                    ? new HttpRequestException("segment boom")
+                    : null;
+
+            string dest = Path.Combine(_dir, "resume-segments.bin");
+            var downloader = new Downloader(fake, null);
+            string used = await downloader.DownloadFileAsync(Item(dest, "bad-large", "good-large", content), null, CancellationToken.None);
+
+            Assert.Equal("good-large", used);
+            Assert.Equal(2, segmentTwoCalls);
+            Assert.Equal(1, bad.RangeFroms.Count(f => f == 2097152L));
+            Assert.DoesNotContain(2097152L, fake.Routes["good-large"].RangeFroms);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+            Assert.Empty(Directory.GetFiles(_dir, "*.seg"));
+            Assert.Empty(Directory.GetFiles(_dir, "*.part*"));
+        }
+
+        [Fact]
         public async Task NormalErrorRetriesSameUrlTwiceThenSwitches()
         {
             byte[] content = RandomBytes(1000, 7);
@@ -158,6 +203,24 @@ namespace MoonLauncher.Tests.Http
 
             Assert.Equal("good", used);
             Assert.Equal(1, gone.Requests);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
+        public async Task RateLimitedSwitchesSourceImmediately()
+        {
+            byte[] content = RandomBytes(1000, 81);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route limited = fake.Add("limited", content);
+            limited.Errors.Enqueue(new HttpStatusException(429, "limited", string.Empty));
+            fake.Add("good", content);
+
+            string dest = Path.Combine(_dir, "rate-limited.bin");
+            var downloader = new Downloader(fake, null);
+            string used = await downloader.DownloadFileAsync(Item(dest, "limited", "good", content), null, CancellationToken.None);
+
+            Assert.Equal("good", used);
+            Assert.Equal(1, limited.Requests);
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
@@ -326,11 +389,11 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async Task BatchDefaultsToThirtyTwoConcurrentFiles()
+        public async Task BatchDefaultsToCpuAdaptiveConcurrentFiles()
         {
             var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
             var items = new List<DownloadItem>();
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < 80; i++)
             {
                 byte[] content = RandomBytes(1000 + i, 100 + i);
                 string url = "https://cdn.test/" + i;
@@ -340,7 +403,8 @@ namespace MoonLauncher.Tests.Http
 
             await new Downloader(fake, null).RunAsync(items, null, CancellationToken.None);
 
-            Assert.Equal(32, fake.MaxActiveRanges);
+            int expected = Math.Min(64, Math.Max(1, Environment.ProcessorCount * 4));
+            Assert.Equal(expected, fake.MaxActiveRanges);
         }
 
         [Fact]
@@ -1144,6 +1208,7 @@ namespace MoonLauncher.Tests.Http
                 public bool SupportsRanges = true;
                 public string ContentType = "application/octet-stream";
                 public Func<byte[], Stream> StreamFactory;
+                public Func<long, long, Exception> ErrorForRange;
                 public readonly Queue<Exception> Errors = new Queue<Exception>();
                 public int Requests;
                 public readonly List<long> RangeFroms = new List<long>();
@@ -1151,6 +1216,8 @@ namespace MoonLauncher.Tests.Http
             }
 
             private readonly Dictionary<string, Route> _routes = new Dictionary<string, Route>(StringComparer.OrdinalIgnoreCase);
+
+            public IDictionary<string, Route> Routes { get { return _routes; } }
 
             public Route Add(string url, byte[] content)
             {
@@ -1174,6 +1241,15 @@ namespace MoonLauncher.Tests.Http
                 if (route.Errors.Count > 0)
                 {
                     return Task.FromException<RangeStreamResult>(route.Errors.Dequeue());
+                }
+
+                if (route.ErrorForRange != null)
+                {
+                    Exception rangeError = route.ErrorForRange(from, to);
+                    if (rangeError != null)
+                    {
+                        return Task.FromException<RangeStreamResult>(rangeError);
+                    }
                 }
 
                 byte[] content = route.Content;

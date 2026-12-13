@@ -13,6 +13,7 @@ using Xunit;
 
 namespace MoonLauncher.Tests.Game.Loaders
 {
+    [Collection("MirrorHealth")]
     public class LoaderInstallerTests : IDisposable
     {
         private const string McVersion = "1.20.1";
@@ -26,6 +27,7 @@ namespace MoonLauncher.Tests.Game.Loaders
 
         public LoaderInstallerTests()
         {
+            MirrorRules.ResetFailureCounts();
             _gameDir = Path.Combine(Path.GetTempPath(), "ml-loader-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_gameDir);
             _http = new FakeHttpClient();
@@ -43,6 +45,7 @@ namespace MoonLauncher.Tests.Game.Loaders
 
         public void Dispose()
         {
+            MirrorRules.ResetFailureCounts();
             try
             {
                 Directory.Delete(_gameDir, true);
