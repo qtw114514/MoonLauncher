@@ -260,6 +260,8 @@
         <Border Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding CornerRadius}">
           <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center" />
         </Border>
@@ -292,9 +294,7 @@
     <Setter Property="Fill" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
   <Style Selector="Path.win-icon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
-    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Stretch" Value="None" />
     <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
 

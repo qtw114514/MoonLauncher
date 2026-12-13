@@ -104,14 +104,19 @@
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
                         IsVisible="{Binding ShowCustomWindowControls}">
               <Button Classes="win-btn" Click="OnMinimizeClick" ToolTip.Tip="{Binding MinimizeTooltip}">
-                <Path Classes="win-icon" Data="{DynamicResource Icon.Minimize}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Viewbox Width="13" Height="13" Stretch="Uniform">
+                  <Path Classes="win-icon" Data="{DynamicResource Icon.Minimize}" />
+                </Viewbox>
               </Button>
               <Button Classes="win-btn" Click="OnMaximizeClick" ToolTip.Tip="{Binding MaximizeTooltip}">
-                <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />
+                <Viewbox Width="13" Height="13" Stretch="Uniform">
+                  <Path Classes="win-icon" Data="{DynamicResource Icon.Maximize}" />
+                </Viewbox>
               </Button>
               <Button Classes="win-btn win-close" Click="OnCloseClick" ToolTip.Tip="{Binding CloseTooltip}">
-                <Path Classes="win-icon" Data="{DynamicResource Icon.Close}" />
+                <Viewbox Width="13" Height="13" Stretch="Uniform">
+                  <Path Classes="win-icon" Data="{DynamicResource Icon.Close}" />
+                </Viewbox>
               </Button>
             </StackPanel>
           </StackPanel>
