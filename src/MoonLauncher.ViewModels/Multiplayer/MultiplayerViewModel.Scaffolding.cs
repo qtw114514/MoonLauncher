@@ -185,6 +185,31 @@ namespace MoonLauncher.ViewModels.Multiplayer
             get { return _p2pState != ScaffoldingSessionState.Waiting; }
         }
 
+        public bool IsP2pHost
+        {
+            get
+            {
+                return _p2pState == ScaffoldingSessionState.HostScanning
+                    || _p2pState == ScaffoldingSessionState.HostStarting
+                    || _p2pState == ScaffoldingSessionState.HostOk;
+            }
+        }
+
+        public bool IsP2pGuest
+        {
+            get
+            {
+                return _p2pState == ScaffoldingSessionState.GuestConnecting
+                    || _p2pState == ScaffoldingSessionState.GuestStarting
+                    || _p2pState == ScaffoldingSessionState.GuestOk;
+            }
+        }
+
+        public bool IsP2pWaiting
+        {
+            get { return !IsP2pHost && !IsP2pGuest; }
+        }
+
         public void RefreshInstance()
         {
             InstalledVersion selected = _selectedVersion();
@@ -465,6 +490,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             RaisePropertyChanged("P2pStatusText");
             RaisePropertyChanged("IsP2pSessionActive");
+            RaisePropertyChanged("IsP2pHost");
+            RaisePropertyChanged("IsP2pGuest");
+            RaisePropertyChanged("IsP2pWaiting");
             RaiseCommandStates();
         }
 

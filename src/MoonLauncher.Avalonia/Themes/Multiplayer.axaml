@@ -339,6 +339,9 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
+  <Style Selector="Border.mp-join-card.guest">
+    <Setter Property="Grid.Row" Value="0" />
+  </Style>
   <Style Selector="Border.mp-cardhead">
     <Setter Property="Padding" Value="20,14" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />

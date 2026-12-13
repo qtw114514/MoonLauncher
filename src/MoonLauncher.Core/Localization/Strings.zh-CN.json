@@ -1021,6 +1021,7 @@
       "copyRoomCode": "复制房间码",
       "roomCodeCopied": "房间码已复制",
       "directConnectAddress": "直连地址",
+      "players": "玩家列表",
       "logManifestExported": "已导出 Mod 清单",
       "logP2pJoinRequested": "Mod 清单已就绪，正在加入房间",
       "friendSearchPlaceholder": "搜索好友……",

@@ -97,6 +97,43 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void P2pRolePropertiesTrackHostGuestAndWaiting()
+        {
+            var p2p = new FakeP2pService { IsInstalled = true };
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }))
+            {
+                Assert.True(vm.IsP2pWaiting);
+                Assert.False(vm.IsP2pHost);
+                Assert.False(vm.IsP2pGuest);
+
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.HostScanning, Index = 1 });
+                Assert.False(vm.IsP2pWaiting);
+                Assert.True(vm.IsP2pHost);
+                Assert.False(vm.IsP2pGuest);
+
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.HostStarting, Index = 2 });
+                Assert.True(vm.IsP2pHost);
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.HostOk, Index = 3 });
+                Assert.True(vm.IsP2pHost);
+
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.GuestConnecting, Index = 4 });
+                Assert.False(vm.IsP2pWaiting);
+                Assert.False(vm.IsP2pHost);
+                Assert.True(vm.IsP2pGuest);
+
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.GuestStarting, Index = 5 });
+                Assert.True(vm.IsP2pGuest);
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.GuestOk, Index = 6 });
+                Assert.True(vm.IsP2pGuest);
+
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.Exception, Index = 7 });
+                Assert.True(vm.IsP2pWaiting);
+                Assert.False(vm.IsP2pHost);
+                Assert.False(vm.IsP2pGuest);
+            }
+        }
+
+        [Fact]
         public async Task HostStatePopulatesRoomCodeProfilesManifestsAndCopiesRoomCode()
         {
             var p2p = new FakeP2pService { IsInstalled = true };

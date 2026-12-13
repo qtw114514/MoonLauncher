@@ -89,6 +89,7 @@ namespace MoonLauncher.Core.Localization
             public static string CopyRoomCode { get { return Localizer.Get(_culture, "multiplayer.ui.copyRoomCode"); } }
             public static string RoomCodeCopied { get { return Localizer.Get(_culture, "multiplayer.ui.roomCodeCopied"); } }
             public static string DirectConnectAddress { get { return Localizer.Get(_culture, "multiplayer.ui.directConnectAddress"); } }
+            public static string Players { get { return Localizer.Get(_culture, "multiplayer.ui.players"); } }
             public static string LogManifestExported { get { return Localizer.Get(_culture, "multiplayer.ui.logManifestExported"); } }
             public static string LogP2pJoinRequested { get { return Localizer.Get(_culture, "multiplayer.ui.logP2pJoinRequested"); } }
             public static string FriendSearchPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchPlaceholder"); } }

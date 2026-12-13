@@ -73,7 +73,8 @@
       </Border>
 
       <Grid Grid.Column="1" Margin="24,18,64,20" RowDefinitions="*,12,*">
-        <Border Grid.Row="0" Classes="mp-card">
+        <Border Grid.Row="0" Classes="mp-card"
+                IsVisible="{Binding IsP2pGuest, Converter={StaticResource BoolNotConverter}}">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
               <TextBlock Classes="mp-cardhead-title" Text="{Binding CreateRoomLabel}" />
@@ -91,20 +92,6 @@
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pRoomCode}" />
                     <Button Classes="mp-secondary" Content="{Binding CopyInviteLabel}" Command="{Binding CopyInviteCommand}" />
                   </StackPanel>
-                  <ItemsControl ItemsSource="{Binding RoomProfiles}" IsVisible="{Binding HasRoomProfiles}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <WrapPanel HorizontalAlignment="Center" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Border Classes="mp-friend-row" Margin="3" Padding="8,4">
-                          <TextBlock Classes="mp-friend-name" Text="{Binding Name}" />
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
                   <TextBlock Classes="mp-room-note" Text="{Binding RoomDisclaimerLabel}" />
                 </StackPanel>
 
@@ -135,7 +122,8 @@
           </Grid>
         </Border>
 
-        <Border Grid.Row="2" Classes="mp-card">
+        <Border Grid.Row="2" Classes="mp-card mp-join-card" Classes.guest="{Binding IsP2pGuest}"
+                IsVisible="{Binding IsP2pHost, Converter={StaticResource BoolNotConverter}}">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
               <TextBlock Classes="mp-cardhead-title" Text="{Binding JoinRoomLabel}" />
@@ -193,11 +181,46 @@
                     </Border>
                     <Button Classes="mp-secondary" Content="{Binding LaunchGameLabel}" HorizontalAlignment="Stretch"
                             Command="{Binding LaunchGameCommand}" />
+                    <Button Classes="mp-secondary" Content="{Binding CloseRoomLabel}" HorizontalAlignment="Stretch"
+                            Command="{Binding CloseRoomCommand}" IsVisible="{Binding IsP2pGuest}" />
                     <Button Classes="mp-primary" Content="{Binding JoinRoomLabel}" HorizontalAlignment="Stretch"
                             Command="{Binding ActivateInviteCommand}" />
                   </StackPanel>
                 </Grid>
               </Grid>
+            </Border>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Classes="mp-card"
+                IsVisible="{Binding IsP2pWaiting, Converter={StaticResource BoolNotConverter}}">
+          <Grid RowDefinitions="Auto,*">
+            <Border Classes="mp-cardhead">
+              <TextBlock Classes="mp-cardhead-title" Text="{Binding PlayersLabel}" />
+            </Border>
+            <Border Grid.Row="1" Classes="mp-card-body-form">
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding RoomProfiles}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Classes="mp-friend-row" Padding="9,6">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <Path Data="{DynamicResource Icon.Moon}" Width="14" Height="14"
+                                Fill="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
+                                IsVisible="{Binding IsMoonLauncher}" />
+                          <TextBlock Classes="mp-friend-name" Text="{Binding Name}" VerticalAlignment="Center" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding Kind}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
             </Border>
           </Grid>
         </Border>

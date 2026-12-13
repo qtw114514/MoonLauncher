@@ -1021,6 +1021,7 @@
       "copyRoomCode": "Copy room code",
       "roomCodeCopied": "Room code copied",
       "directConnectAddress": "Direct connect address",
+      "players": "Players",
       "logManifestExported": "Mod list prepared",
       "logP2pJoinRequested": "Mod list prepared; joining room",
       "friendSearchPlaceholder": "Search friends…",

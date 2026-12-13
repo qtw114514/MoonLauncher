@@ -46,6 +46,15 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         public string Vendor { get; internal set; }
 
         public string Kind { get; internal set; }
+
+        public bool IsMoonLauncher
+        {
+            get
+            {
+                return !string.IsNullOrWhiteSpace(Vendor)
+                    && Vendor.IndexOf("MoonLauncher", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+        }
     }
 
     public sealed class ScaffoldingManifestRecord

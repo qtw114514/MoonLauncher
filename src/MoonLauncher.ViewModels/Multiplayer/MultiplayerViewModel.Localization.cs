@@ -52,6 +52,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string ReceivedManifestsLabel { get { return L.MultiplayerUi.ReceivedManifests; } }
         public string EmptyManifestsLabel { get { return L.MultiplayerUi.EmptyManifests; } }
         public string DirectConnectAddressLabel { get { return L.MultiplayerUi.DirectConnectAddress; } }
+        public string PlayersLabel { get { return L.MultiplayerUi.Players; } }
 
         protected override void RefreshLocalized()
         {
@@ -103,6 +104,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("ReceivedManifestsLabel");
             RaisePropertyChanged("EmptyManifestsLabel");
             RaisePropertyChanged("DirectConnectAddressLabel");
+            RaisePropertyChanged("PlayersLabel");
             RaisePropertyChanged("CoreTitleText");
             RaisePropertyChanged("CoreActionText");
             RaisePropertyChanged("P2pStatusText");
