@@ -56,6 +56,7 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IList<SettingOption> _javaModeOptions;
         private readonly IList<SettingOption> _memoryModeOptions;
         private readonly IList<SettingOption> _windowModeOptions;
+        private readonly VersionContentViewModel _content;
 
         private InstanceSettingsStore _store;
         private string _versionId;
@@ -174,10 +175,13 @@ namespace MoonLauncher.ViewModels.Game
             ExportScriptCommand = new AsyncRelayCommand(ExportScriptAsync, () => HasVersion && !IsBusy);
             RepairCommand = new AsyncRelayCommand(RepairAsync, () => HasVersion && _installService != null && !IsBusy);
             DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => HasVersion && _installService != null && !IsBusy);
+            _content = new VersionContentViewModel(dispatcher, repo, settings, dialogs, shell);
+            _content.ToastRequested = Notify;
 
             SelectVersion(_home.SelectedVersion);
         }
 
+        public VersionContentViewModel LocalContent { get { return _content; } }
         public IList<SettingOption> SectionOptions { get { return _sections; } }
         public IList<SettingOption> IsolationOptions { get { return _isolationOptions; } }
         public IList<SettingOption> JavaModeOptions { get { return _javaModeOptions; } }
@@ -211,6 +215,9 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("SelectedSectionOption");
                 RaisePropertyChanged("IsOverviewSection");
                 RaisePropertyChanged("IsLaunchSection");
+                RaisePropertyChanged("IsModsSection");
+                RaisePropertyChanged("IsResourcePacksSection");
+                RaisePropertyChanged("IsAdvancedSection");
                 RaisePropertyChanged("IsPlaceholderSection");
                 RaisePropertyChanged("PlaceholderTitle");
                 RaisePropertyChanged("PlaceholderHint");
@@ -235,11 +242,14 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool IsOverviewSection { get { return SelectedSection == OverviewSection; } }
         public bool IsLaunchSection { get { return SelectedSection == LaunchSection; } }
+        public bool IsModsSection { get { return SelectedSection == ModsSection; } }
+        public bool IsResourcePacksSection { get { return SelectedSection == ResourcePacksSection; } }
+        public bool IsAdvancedSection { get { return SelectedSection == AdvancedSection; } }
         public bool IsPlaceholderSection
         {
             get
             {
-                return SelectedSection != OverviewSection && SelectedSection != LaunchSection;
+                return SelectedSection == WorldsSection || SelectedSection == ServersSection;
             }
         }
 
@@ -428,6 +438,7 @@ namespace MoonLauncher.ViewModels.Game
                 if (normalized == null)
                 {
                     _store.Isolation = null;
+                    RefreshLocalContentTarget(true);
                 }
                 else
                 {
@@ -750,6 +761,7 @@ namespace MoonLauncher.ViewModels.Game
             else
             {
                 RefreshVersionSummary();
+                RefreshLocalContentTarget(true);
             }
         }
 
@@ -860,6 +872,13 @@ namespace MoonLauncher.ViewModels.Game
             ExportScriptCommand.RaiseCanExecuteChanged();
             RepairCommand.RaiseCanExecuteChanged();
             DeleteCommand.RaiseCanExecuteChanged();
+            RefreshLocalContentTarget(false);
+        }
+
+        private void RefreshLocalContentTarget(bool force)
+        {
+            string isolation = string.IsNullOrWhiteSpace(_isolation) ? GlobalIsolation : _isolation;
+            _content.SetTarget(_version == null ? null : _version.Id, isolation, Loader, force);
         }
 
         private void LoadStore()
@@ -943,6 +962,8 @@ namespace MoonLauncher.ViewModels.Game
                     {
                         _store.Isolation = selected;
                     }
+
+                    RefreshLocalContentTarget(true);
                 }
                 else
                 {
@@ -1366,6 +1387,7 @@ namespace MoonLauncher.ViewModels.Game
             RefreshOptionLabels(_javaModeOptions);
             RefreshOptionLabels(_memoryModeOptions);
             RefreshOptionLabels(_windowModeOptions);
+            _content.RefreshLocalized();
         }
 
         private static void RefreshOptionLabels(IList<SettingOption> options)

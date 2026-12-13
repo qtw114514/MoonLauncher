@@ -53,6 +53,28 @@ namespace MoonLauncher.Core.Localization
             public static string WindowTitleHint { get { return Localizer.Get(_culture, "versionSettings.windowTitleHint"); } }
             public static string AppendArgsHint { get { return Localizer.Get(_culture, "versionSettings.appendArgsHint"); } }
             public static string ExportingScript { get { return Localizer.Get(_culture, "versionSettings.exportingScript"); } }
+            public static string ModsLead { get { return Localizer.Get(_culture, "versionSettings.modsLead"); } }
+            public static string PacksLead { get { return Localizer.Get(_culture, "versionSettings.packsLead"); } }
+            public static string SearchModsPlaceholder { get { return Localizer.Get(_culture, "versionSettings.searchModsPlaceholder"); } }
+            public static string SearchPacksPlaceholder { get { return Localizer.Get(_culture, "versionSettings.searchPacksPlaceholder"); } }
+            public static string Refresh { get { return Localizer.Get(_culture, "versionSettings.refresh"); } }
+            public static string OpenModsFolder { get { return Localizer.Get(_culture, "versionSettings.openModsFolder"); } }
+            public static string OpenResourcePacksFolder { get { return Localizer.Get(_culture, "versionSettings.openResourcePacksFolder"); } }
+            public static string OpenShaderPacksFolder { get { return Localizer.Get(_culture, "versionSettings.openShaderPacksFolder"); } }
+            public static string AllPackTypes { get { return Localizer.Get(_culture, "versionSettings.allPackTypes"); } }
+            public static string ResourcePackType { get { return Localizer.Get(_culture, "versionSettings.resourcePackType"); } }
+            public static string ShaderPackType { get { return Localizer.Get(_culture, "versionSettings.shaderPackType"); } }
+            public static string FolderBadge { get { return Localizer.Get(_culture, "versionSettings.folderBadge"); } }
+            public static string EnabledStatus { get { return Localizer.Get(_culture, "versionSettings.enabledStatus"); } }
+            public static string DisabledStatus { get { return Localizer.Get(_culture, "versionSettings.disabledStatus"); } }
+            public static string NotInstalled { get { return Localizer.Get(_culture, "versionSettings.notInstalled"); } }
+            public static string NoMods { get { return Localizer.Get(_culture, "versionSettings.noMods"); } }
+            public static string NoPacks { get { return Localizer.Get(_culture, "versionSettings.noPacks"); } }
+            public static string NoMatchingItems { get { return Localizer.Get(_culture, "versionSettings.noMatchingItems"); } }
+            public static string RenderersTitle { get { return Localizer.Get(_culture, "versionSettings.renderersTitle"); } }
+            public static string RenderersLead { get { return Localizer.Get(_culture, "versionSettings.renderersLead"); } }
+            public static string DeleteContentTitle { get { return Localizer.Get(_culture, "versionSettings.deleteContentTitle"); } }
+            public static string DeleteContentConfirmFormat { get { return Localizer.Get(_culture, "versionSettings.deleteContentConfirmFormat"); } }
         }
     }
 }

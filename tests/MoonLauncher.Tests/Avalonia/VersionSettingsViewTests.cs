@@ -6,7 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
@@ -16,6 +18,7 @@ using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Settings;
+using MoonLauncher.Tests.Content;
 using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels.Game;
 using Xunit;
@@ -66,7 +69,7 @@ namespace MoonLauncher.Tests.Avalonia
                     window.Show();
 
                     var combos = view.GetVisualDescendants().OfType<ComboBox>().ToList();
-                    Assert.Equal(4, combos.Count);
+                    Assert.Equal(5, combos.Count);
                     Assert.Equal("all", combos[0].SelectedValue);
                     Assert.Equal("custom", combos[1].SelectedValue);
                     Assert.Equal("manual", combos[2].SelectedValue);
@@ -86,9 +89,114 @@ namespace MoonLauncher.Tests.Avalonia
             }
         }
 
+        [AvaloniaFact]
+        public async Task ContentSectionsBindListsAndRendererToggle()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vs-content-view-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                EnsureResources();
+                var repo = new GameRepo(Path.Combine(dir, "game"));
+                string versionDir = repo.VersionDir("1.20");
+                Directory.CreateDirectory(Path.Combine(versionDir, "mods"));
+                Directory.CreateDirectory(Path.Combine(versionDir, "resourcepacks"));
+                Directory.CreateDirectory(Path.Combine(versionDir, "shaderpacks", "folder-shader"));
+                File.WriteAllText(repo.VersionJsonPath("1.20"),
+                    "{\"id\":\"1.20\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]}");
+                string sodiumJar = Path.Combine(versionDir, "mods", "sodium.jar");
+                ContentTestFiles.WriteJar(sodiumJar, "fabric.mod.json", "{\"id\":\"sodium\"}");
+                ContentTestFiles.WriteZip(Path.Combine(versionDir, "resourcepacks", "pack.zip"));
+
+                using (var settings = new CoreSettings(Path.Combine(dir, "settings.json")))
+                {
+                    var accountStore = new AccountStore(settings, new PlainCipher(), Path.Combine(dir, "accounts.json"));
+                    var accounts = new AccountService(accountStore);
+                    var http = new FakeHttpClient();
+                    var home = new HomeViewModel(
+                        new InlineDispatcher(), repo, accounts, new MicrosoftAuth(http),
+                        new LaunchService(repo.GameDir), new JavaManager(http, new Downloader(http, settings), Path.Combine(dir, "java"), settings, null),
+                        new CrashAnalyzer(), settings, new FakeDialogs(), new FakePicker());
+                    using (var store = new InstanceSettingsStore(repo, "1.20"))
+                    {
+                        store.Isolation = "all";
+                        store.SaveNow();
+                    }
+
+                    var vm = new VersionSettingsViewModel(
+                        new InlineDispatcher(), repo, settings, home, null, new FakeDialogs(), new FakePicker());
+                    var view = new VersionSettingsView { DataContext = vm };
+                    var window = new Window { Content = view, Width = 1100, Height = 700 };
+                    window.Show();
+                    vm.OnNavigatedTo();
+                    await WaitForIdle(vm);
+
+                    vm.SelectSection("mods");
+                    window.UpdateLayout();
+                    var modItem = Assert.Single(vm.LocalContent.Mods);
+                    var modToggle = view.GetVisualDescendants().OfType<ToggleButton>()
+                        .Single(t => ReferenceEquals(t.DataContext, modItem));
+                    Assert.Equal(true, modToggle.IsChecked);
+                    modToggle.Command.Execute(modToggle.CommandParameter);
+                    await WaitFor(() => File.Exists(sodiumJar + ".disabled"));
+                    Assert.False(vm.LocalContent.Mods.Single().Enabled);
+
+                    vm.SelectSection("resourcepacks");
+                    window.UpdateLayout();
+                    var filter = view.GetVisualDescendants().OfType<ComboBox>()
+                        .Single(c => ReferenceEquals(c.ItemsSource, vm.LocalContent.PackFilterOptions));
+                    Assert.Equal("all", filter.SelectedValue);
+                    var packList = view.GetVisualDescendants().OfType<ItemsControl>()
+                        .Single(i => ReferenceEquals(i.ItemsSource, vm.LocalContent.Packs));
+                    Assert.Equal(2, packList.GetVisualDescendants().OfType<ToggleButton>().Count());
+                    vm.LocalContent.PackFilter = "shaderpacks";
+                    Assert.Single(vm.LocalContent.Packs);
+                    Assert.True(vm.LocalContent.Packs[0].IsDirectory);
+
+                    vm.SelectSection("advanced");
+                    window.UpdateLayout();
+                    var sodium = vm.LocalContent.Renderers.Single(r => r.Kind == MoonLauncher.Core.Content.RendererKind.Sodium);
+                    Assert.False(sodium.IsEnabled);
+                    var toggleButton = view.GetVisualDescendants().OfType<Button>()
+                        .Single(b => ReferenceEquals(b.CommandParameter, sodium));
+                    toggleButton.Command.Execute(toggleButton.CommandParameter);
+                    await WaitFor(() => sodium.IsEnabled);
+                    Assert.True(File.Exists(sodiumJar));
+                    Assert.True(vm.LocalContent.Mods.Single().Enabled);
+
+                    window.Close();
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+
+        private static async Task WaitForIdle(VersionSettingsViewModel vm)
+        {
+            for (int i = 0; i < 200 && (vm.LocalContent.IsLoadingMods || vm.LocalContent.IsLoadingPacks); i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(10);
+            }
+        }
+
+        private static async Task WaitFor(Func<bool> condition)
+        {
+            for (int i = 0; i < 200 && !condition(); i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(10);
+            }
+
+            Assert.True(condition(), "Timed out waiting for condition");
+        }
+
         private static void EnsureResources()
         {
             Application app = Application.Current;
+            if (app.Styles.Count == 0) app.Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
             if (!app.Resources.ContainsKey("BoolNotConverter")) app.Resources["BoolNotConverter"] = new BoolNotConverter();
             if (!app.Resources.ContainsKey("IconKeyConverter")) app.Resources["IconKeyConverter"] = new IconKeyConverter();
             if (!app.Resources.ContainsKey("VersionIconAssetConverter")) app.Resources["VersionIconAssetConverter"] = new VersionIconAssetConverter();

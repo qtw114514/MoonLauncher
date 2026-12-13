@@ -322,6 +322,217 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{DynamicResource SectionCard}"
+                                Visibility="{Binding IsModsSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Border Style="{DynamicResource CardHead}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SectionOptions[2].Label}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LocalContent.ModsLead}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{DynamicResource CardBody}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding LocalContent.ModSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="{Binding LocalContent.SearchModsPlaceholder}" />
+                                            <Button Grid.Column="1" Margin="8,0,0,0" Content="{Binding LocalContent.RefreshLabel}"
+                                                    Command="{Binding LocalContent.RefreshCommand}" />
+                                            <Button Grid.Column="2" Margin="8,0,0,0" Content="{Binding LocalContent.OpenModsFolderLabel}"
+                                                    Command="{Binding LocalContent.OpenModsFolderCommand}" />
+                                        </Grid>
+                                        <ProgressBar Margin="0,10,0,0" Height="4" IsIndeterminate="True"
+                                                     Visibility="{Binding LocalContent.IsLoadingMods, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Danger}"
+                                                   Text="{Binding LocalContent.ModsError}"
+                                                   Visibility="{Binding LocalContent.HasModsError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Margin="0,14,0,4" Style="{DynamicResource HintText}" Text="{Binding LocalContent.ModsEmptyText}"
+                                                   Visibility="{Binding LocalContent.IsModsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <ItemsControl ItemsSource="{Binding LocalContent.Mods}" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Padding="0,8" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <ToggleButton Style="{DynamicResource Switch}" VerticalAlignment="Center"
+                                                                          IsChecked="{Binding Enabled, Mode=OneWay}"
+                                                                          Command="{Binding DataContext.LocalContent.ToggleModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                          CommandParameter="{Binding}" />
+                                                            <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding FileName}" FontSize="12.5"
+                                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                                <TextBlock Margin="0,2,0,0" Style="{DynamicResource HintText}" Text="{Binding StatusText}" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                       Style="{DynamicResource HintText}" Text="{Binding SizeText}" />
+                                                            <Button Grid.Column="3" Style="{DynamicResource DangerButton}" VerticalAlignment="Center"
+                                                                    Content="{Binding DataContext.LocalContent.DeleteLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    Command="{Binding DataContext.LocalContent.DeleteModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{DynamicResource SectionCard}"
+                                Visibility="{Binding IsResourcePacksSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Border Style="{DynamicResource CardHead}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SectionOptions[3].Label}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LocalContent.PacksLead}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{DynamicResource CardBody}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding LocalContent.PackSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="{Binding LocalContent.SearchPacksPlaceholder}" />
+                                            <ComboBox Grid.Column="1" Width="124" Margin="8,0,0,0"
+                                                      ItemsSource="{Binding LocalContent.PackFilterOptions}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding LocalContent.PackFilter, Mode=TwoWay}" />
+                                            <Button Grid.Column="2" Margin="8,0,0,0" Content="{Binding LocalContent.RefreshLabel}"
+                                                    Command="{Binding LocalContent.RefreshCommand}" />
+                                        </Grid>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Margin="0,0,8,4" Content="{Binding LocalContent.OpenResourcePacksFolderLabel}"
+                                                    Command="{Binding LocalContent.OpenResourcePacksFolderCommand}" />
+                                            <Button Margin="0,0,8,4" Content="{Binding LocalContent.OpenShaderPacksFolderLabel}"
+                                                    Command="{Binding LocalContent.OpenShaderPacksFolderCommand}" />
+                                        </WrapPanel>
+                                        <ProgressBar Margin="0,8,0,0" Height="4" IsIndeterminate="True"
+                                                     Visibility="{Binding LocalContent.IsLoadingPacks, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Danger}"
+                                                   Text="{Binding LocalContent.PacksError}"
+                                                   Visibility="{Binding LocalContent.HasPacksError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Margin="0,14,0,4" Style="{DynamicResource HintText}" Text="{Binding LocalContent.PacksEmptyText}"
+                                                   Visibility="{Binding LocalContent.IsPacksEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <ItemsControl ItemsSource="{Binding LocalContent.Packs}" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Padding="0,8" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <ToggleButton Style="{DynamicResource Switch}" VerticalAlignment="Center"
+                                                                          IsChecked="{Binding Enabled, Mode=OneWay}"
+                                                                          Command="{Binding DataContext.LocalContent.TogglePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                          CommandParameter="{Binding}" />
+                                                            <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Border Style="{DynamicResource Badge}" Margin="0,0,6,0">
+                                                                        <TextBlock Style="{DynamicResource BadgeText}" Text="{Binding KindLabel}" />
+                                                                    </Border>
+                                                                    <Border Style="{DynamicResource Badge}" Margin="0"
+                                                                            Visibility="{Binding IsDirectory, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                        <TextBlock Style="{DynamicResource BadgeText}" Text="{Binding DataContext.LocalContent.FolderBadge, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <TextBlock Margin="0,2,0,0" Text="{Binding FileName}" FontSize="12.5"
+                                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                                <TextBlock Style="{DynamicResource HintText}" Text="{Binding SizeText}" HorizontalAlignment="Right" />
+                                                                <TextBlock Margin="0,2,0,0" Style="{DynamicResource HintText}" Text="{Binding StatusText}" HorizontalAlignment="Right" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="3" Style="{DynamicResource DangerButton}" VerticalAlignment="Center"
+                                                                    Content="{Binding DataContext.LocalContent.DeleteLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    Command="{Binding DataContext.LocalContent.DeletePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{DynamicResource SectionCard}"
+                                Visibility="{Binding IsAdvancedSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Border Style="{DynamicResource CardHead}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding LocalContent.RenderersTitle}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                                            <TextBlock Margin="0,4,12,0" Style="{DynamicResource HintText}" Text="{Binding LocalContent.RenderersLead}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" VerticalAlignment="Top" Content="{Binding LocalContent.RefreshLabel}"
+                                                Command="{Binding LocalContent.RefreshCommand}" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{DynamicResource CardBody}">
+                                    <StackPanel>
+                                        <ProgressBar Height="4" IsIndeterminate="True"
+                                                     Visibility="{Binding LocalContent.IsLoadingRenderers, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Danger}"
+                                                   Text="{Binding LocalContent.RenderersError}"
+                                                   Visibility="{Binding LocalContent.HasRenderersError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <ItemsControl ItemsSource="{Binding LocalContent.Renderers}" Margin="0,4,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                                <TextBlock Margin="0,2,0,0" Style="{DynamicResource HintText}" Text="{Binding FileName}" />
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Border Style="{DynamicResource Badge}" Margin="0,0,10,0">
+                                                                    <TextBlock Style="{DynamicResource BadgeText}" Margin="0" Text="{Binding StatusText}" />
+                                                                </Border>
+                                                                <Button Style="{DynamicResource SmallButton}" IsEnabled="{Binding CanToggle}"
+                                                                        Content="{Binding ActionLabel}"
+                                                                        Command="{Binding DataContext.LocalContent.ToggleRendererCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                        CommandParameter="{Binding}" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{DynamicResource SectionCard}" Padding="28"
                                 Visibility="{Binding IsPlaceholderSection, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel HorizontalAlignment="Center" MaxWidth="420">

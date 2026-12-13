@@ -13,6 +13,7 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Settings;
+using MoonLauncher.Tests.Content;
 using MoonLauncher.Tests.Game;
 using MoonLauncher.ViewModels;
 using MoonLauncher.ViewModels.Game;
@@ -387,7 +388,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void PlaceholderSectionsExposeNoCommandsAndLocalizationRefreshes()
+        public void WorldAndServerSectionsRemainPlaceholdersAndLocalizationRefreshes()
         {
             InstallVersion("1.20");
             TestHost host = CreateHost();
@@ -396,21 +397,69 @@ namespace MoonLauncher.Tests.ViewModels
                 host.VersionSettings.SelectSection("mods");
                 Assert.False(host.VersionSettings.IsOverviewSection);
                 Assert.False(host.VersionSettings.IsLaunchSection);
+                Assert.True(host.VersionSettings.IsModsSection);
+                Assert.False(host.VersionSettings.IsPlaceholderSection);
+
+                host.VersionSettings.SelectSection("resourcepacks");
+                Assert.True(host.VersionSettings.IsResourcePacksSection);
+                Assert.False(host.VersionSettings.IsPlaceholderSection);
+
+                host.VersionSettings.SelectSection("advanced");
+                Assert.True(host.VersionSettings.IsAdvancedSection);
+                Assert.False(host.VersionSettings.IsPlaceholderSection);
+
+                host.VersionSettings.SelectSection("worlds");
                 Assert.True(host.VersionSettings.IsPlaceholderSection);
                 Assert.Equal(L.VersionSettings.PlaceholderTitle, host.VersionSettings.PlaceholderTitle);
-                Assert.Contains(L.VersionSettings.Mods, host.VersionSettings.PlaceholderHint);
-                Assert.DoesNotContain(typeof(VersionSettingsViewModel).GetProperties(),
-                    p => p.Name.StartsWith("Mods", StringComparison.Ordinal));
+                Assert.Contains(L.VersionSettings.Worlds, host.VersionSettings.PlaceholderHint);
 
                 L.UseCulture("en-US");
                 Assert.Equal("Version settings", host.VersionSettings.Title);
                 Assert.Equal("Mods", host.VersionSettings.SectionOptions[2].Label);
+                Assert.Equal("Renderers", host.VersionSettings.LocalContent.RenderersTitle);
                 Assert.Equal("Follow global", host.VersionSettings.FollowGlobalLabel);
             }
             finally
             {
                 L.UseCulture(L.FallbackCulture);
             }
+        }
+
+        [Fact]
+        public void SwitchingVersionAndIsolationRefreshesLocalContentDirectories()
+        {
+            InstallVersion("1.20");
+            string fabricDir = Path.Combine(_gameDir, "versions", "Fabric-1.20");
+            Directory.CreateDirectory(fabricDir);
+            File.WriteAllText(Path.Combine(fabricDir, "Fabric-1.20.json"),
+                "{\"id\":\"Fabric-1.20\",\"inheritsFrom\":\"1.20\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]}");
+            string globalJar = Path.Combine(_gameDir, "mods", "global.jar");
+            string fabricJar = Path.Combine(fabricDir, "mods", "fabric.jar");
+            Directory.CreateDirectory(Path.GetDirectoryName(globalJar));
+            Directory.CreateDirectory(Path.GetDirectoryName(fabricJar));
+            ContentTestFiles.WriteJar(globalJar, "fabric.mod.json", "{\"id\":\"global\"}");
+            ContentTestFiles.WriteJar(fabricJar, "fabric.mod.json", "{\"id\":\"fabric\"}");
+
+            _settings.Set("launch.isolation", "modded");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            Assert.Equal(Path.Combine(_gameDir, "mods"), vm.LocalContent.ModsDirectory);
+            Assert.Equal("global.jar", Assert.Single(vm.LocalContent.Mods).FileName);
+
+            vm.OpenVersion(host.Home.Versions.Single(v => v.Id == "Fabric-1.20"));
+            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            Assert.Equal(Path.Combine(fabricDir, "mods"), vm.LocalContent.ModsDirectory);
+            Assert.Equal("fabric.jar", Assert.Single(vm.LocalContent.Mods).FileName);
+            Assert.True(vm.LocalContent.Renderers.All(r => !r.IsInstalled));
+
+            // 在启动设置中关闭隔离后，本地内容立即切回共享目录
+            host.Dialogs.ConfirmResult = true;
+            vm.Isolation = "none";
+            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            Assert.Equal(Path.Combine(_gameDir, "mods"), vm.LocalContent.ModsDirectory);
+            Assert.Equal("global.jar", Assert.Single(vm.LocalContent.Mods).FileName);
         }
 
         private string InstallVersion(string id)

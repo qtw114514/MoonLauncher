@@ -385,7 +385,7 @@
     },
     "launchLead": "Overrides apply only to this version. Choose Follow global or clear a field to reset.",
     "placeholderTitle": "Coming in a later phase",
-    "placeholderHintFormat": "{0} management is not available yet. This version only provides Overview and Launch settings.",
+    "placeholderHintFormat": "{0} management is not available yet and will be added in a later phase.",
     "versionInfoTitle": "Version information",
     "maintenanceTitle": "Maintenance & files",
     "versionName": "Version name",
@@ -417,7 +417,29 @@
     "globalWindowFormat": "Global: {0}",
     "windowTitleHint": "Leave empty to follow global; supports {version}",
     "appendArgsHint": "Leave empty to add nothing; entries are appended after the global arguments.",
-    "exportingScript": "Resolving Java and generating launch script…"
+    "exportingScript": "Resolving Java and generating launch script…",
+    "modsLead": "Lists .jar files (including .jar.disabled) in this version's active mods folder.",
+    "packsLead": "Manages .zip archives and folders in resourcepacks and shaderpacks together.",
+    "searchModsPlaceholder": "Search mods by name or file…",
+    "searchPacksPlaceholder": "Search resource or shader packs…",
+    "refresh": "Refresh",
+    "openModsFolder": "Open mods folder",
+    "openResourcePacksFolder": "Resource packs folder",
+    "openShaderPacksFolder": "Shader packs folder",
+    "allPackTypes": "All types",
+    "resourcePackType": "Resource pack",
+    "shaderPackType": "Shader pack",
+    "folderBadge": "Folder",
+    "enabledStatus": "Enabled",
+    "disabledStatus": "Disabled",
+    "notInstalled": "Not installed",
+    "noMods": "No mods installed for this version yet.",
+    "noPacks": "No resource or shader packs installed for this version yet.",
+    "noMatchingItems": "No items match the current search or filter.",
+    "renderersTitle": "Renderers",
+    "renderersLead": "Detects Sodium, Iris, and OptiFine in this version's mods folder. Toggles by renaming files only; never downloads or changes configs.",
+    "deleteContentTitle": "Delete local item",
+    "deleteContentConfirmFormat": "Permanently delete \"{0}\"? This cannot be undone."
   },
   "accountsUi": {
     "title": "Accounts",
@@ -505,6 +527,10 @@
     "mod": {
       "duplicate": "A file named {0} already exists. Resolve the duplicate mod first",
       "incompatible": "This file is incompatible with the target instance's Minecraft version or mod loader"
+    },
+    "local": {
+      "pathOutsideRoot": "Path is outside the target directory: {0}",
+      "symlinkNotSupported": "Symbolic links or junctions are not supported: {0}"
     },
     "ui": {
       "allLoaders": "All",

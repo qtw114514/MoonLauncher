@@ -385,7 +385,7 @@
     },
     "launchLead": "仅覆盖当前版本的启动选项；选择“跟随全局”或清空输入即可恢复全局设置。",
     "placeholderTitle": "后续阶段开放",
-    "placeholderHintFormat": "「{0}」管理功能暂不可用，当前版本仅提供概览与启动设置。",
+    "placeholderHintFormat": "「{0}」管理功能暂不可用，将在后续阶段开放。",
     "versionInfoTitle": "版本信息",
     "maintenanceTitle": "维护与文件",
     "versionName": "版本名称",
@@ -417,7 +417,29 @@
     "globalWindowFormat": "当前全局：{0}",
     "windowTitleHint": "留空跟随全局，支持 {version} 占位符",
     "appendArgsHint": "留空表示不追加；填写后会追加在全局参数之后。",
-    "exportingScript": "正在解析 Java 并生成启动脚本…"
+    "exportingScript": "正在解析 Java 并生成启动脚本…",
+    "modsLead": "列出当前版本生效 mods 目录中的 .jar 文件（含 .jar.disabled）。",
+    "packsLead": "同时管理 resourcepacks 与 shaderpacks 中的 .zip 压缩包和目录。",
+    "searchModsPlaceholder": "搜索 Mod 名称或文件名…",
+    "searchPacksPlaceholder": "搜索资源包或光影包…",
+    "refresh": "刷新",
+    "openModsFolder": "打开 mods 目录",
+    "openResourcePacksFolder": "资源包目录",
+    "openShaderPacksFolder": "光影包目录",
+    "allPackTypes": "全部类型",
+    "resourcePackType": "资源包",
+    "shaderPackType": "光影包",
+    "folderBadge": "文件夹",
+    "enabledStatus": "已启用",
+    "disabledStatus": "已停用",
+    "notInstalled": "未安装",
+    "noMods": "当前版本还没有安装 Mod。",
+    "noPacks": "当前版本还没有资源包或光影包。",
+    "noMatchingItems": "没有匹配当前搜索或筛选条件的内容。",
+    "renderersTitle": "渲染器",
+    "renderersLead": "检测当前版本 mods 目录中的 Sodium、Iris 与 OptiFine；仅通过重命名后缀启停，不自动下载或修改配置。",
+    "deleteContentTitle": "删除本地内容",
+    "deleteContentConfirmFormat": "确定永久删除「{0}」吗？此操作无法撤销。"
   },
   "accountsUi": {
     "title": "账户",
@@ -505,6 +527,10 @@
     "mod": {
       "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod",
       "incompatible": "该文件与当前目标实例的游戏版本或加载器不兼容"
+    },
+    "local": {
+      "pathOutsideRoot": "路径位于目标目录之外：{0}",
+      "symlinkNotSupported": "不支持操作符号链接或联接点：{0}"
     },
     "ui": {
       "allLoaders": "全部",

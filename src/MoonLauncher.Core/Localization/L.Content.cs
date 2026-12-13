@@ -116,6 +116,19 @@ namespace MoonLauncher.Core.Localization
                     get { return Localizer.Get(_culture, "content.mod.incompatible"); }
                 }
             }
+
+            public static class Local
+            {
+                public static string PathOutsideRoot
+                {
+                    get { return Localizer.Get(_culture, "content.local.pathOutsideRoot"); }
+                }
+
+                public static string SymlinkNotSupported
+                {
+                    get { return Localizer.Get(_culture, "content.local.symlinkNotSupported"); }
+                }
+            }
         }
     }
 }

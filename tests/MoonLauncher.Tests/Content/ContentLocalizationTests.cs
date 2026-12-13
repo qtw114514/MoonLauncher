@@ -27,6 +27,12 @@ namespace MoonLauncher.Tests.Content
                 Assert.NotEmpty(L.Content.Export.Done);
                 Assert.NotEmpty(L.Content.Datapack.Invalid);
                 Assert.NotEmpty(L.Content.Mod.Duplicate);
+                Assert.NotEmpty(L.Content.Local.PathOutsideRoot);
+                Assert.NotEmpty(L.Content.Local.SymlinkNotSupported);
+                Assert.Equal("渲染器", L.VersionSettings.RenderersTitle);
+                Assert.Equal("已启用", L.VersionSettings.EnabledStatus);
+                Assert.Equal("已停用", L.VersionSettings.DisabledStatus);
+                Assert.Equal("未安装", L.VersionSettings.NotInstalled);
                 Assert.Equal("正式版", L.ContentUi.TypeRelease);
                 Assert.Equal("测试版", L.ContentUi.TypeBeta);
                 Assert.Equal("早期测试版", L.ContentUi.TypeAlpha);
@@ -40,6 +46,12 @@ namespace MoonLauncher.Tests.Content
                 Assert.NotEmpty(L.Content.Export.Done);
                 Assert.NotEmpty(L.Content.Datapack.Invalid);
                 Assert.NotEmpty(L.Content.Mod.Duplicate);
+                Assert.NotEmpty(L.Content.Local.PathOutsideRoot);
+                Assert.NotEmpty(L.Content.Local.SymlinkNotSupported);
+                Assert.Equal("Renderers", L.VersionSettings.RenderersTitle);
+                Assert.Equal("Enabled", L.VersionSettings.EnabledStatus);
+                Assert.Equal("Disabled", L.VersionSettings.DisabledStatus);
+                Assert.Equal("Not installed", L.VersionSettings.NotInstalled);
                 Assert.Equal("Release", L.ContentUi.TypeRelease);
                 Assert.Equal("Beta", L.ContentUi.TypeBeta);
                 Assert.Equal("Alpha", L.ContentUi.TypeAlpha);

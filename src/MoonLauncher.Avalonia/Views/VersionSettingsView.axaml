@@ -316,6 +316,177 @@
               </Border>
             </StackPanel>
 
+            <Border Classes="st-card" IsVisible="{Binding IsModsSection}">
+              <StackPanel>
+                <Border Classes="st-card-head">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="card-head-title" Text="{Binding SectionOptions[2].Label}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding LocalContent.ModsLead}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="st-card-body">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <Border Classes="input-wrap">
+                        <TextBox Classes="dl-input" Text="{Binding LocalContent.ModSearchText, Mode=TwoWay}"
+                                 Watermark="{Binding LocalContent.SearchModsPlaceholder}" />
+                      </Border>
+                      <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding LocalContent.RefreshLabel}" Command="{Binding LocalContent.RefreshCommand}" />
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding LocalContent.OpenModsFolderLabel}" Command="{Binding LocalContent.OpenModsFolderCommand}" />
+                    </Grid>
+                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding LocalContent.IsLoadingMods}" />
+                    <TextBlock Classes="dl-field-error" Text="{Binding LocalContent.ModsError}"
+                               IsVisible="{Binding LocalContent.HasModsError}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding LocalContent.ModsEmptyText}"
+                               IsVisible="{Binding LocalContent.IsModsEmpty}" />
+                    <ItemsControl ItemsSource="{Binding LocalContent.Mods}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                              <ToggleButton Classes="dl-switch" VerticalAlignment="Center"
+                                            IsChecked="{Binding Enabled, Mode=OneWay}"
+                                            Command="{Binding $parent[UserControl].DataContext.LocalContent.ToggleModCommand}"
+                                            CommandParameter="{Binding}" />
+                              <StackPanel Grid.Column="1" Margin="10,0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding FileName}" FontSize="12.5" Foreground="{DynamicResource Brush.TextPrimary}" />
+                                <TextBlock Classes="st-row-hint" Text="{Binding StatusText}" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="2" Classes="st-row-hint" Margin="0,0,10,0"
+                                         VerticalAlignment="Center" Text="{Binding SizeText}" />
+                              <Button Grid.Column="3" Classes="dl-btn danger" VerticalAlignment="Center"
+                                      Content="{Binding $parent[UserControl].DataContext.LocalContent.DeleteLabel}"
+                                      Command="{Binding $parent[UserControl].DataContext.LocalContent.DeleteModCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="st-card" IsVisible="{Binding IsResourcePacksSection}">
+              <StackPanel>
+                <Border Classes="st-card-head">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="card-head-title" Text="{Binding SectionOptions[3].Label}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding LocalContent.PacksLead}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="st-card-body">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <Border Classes="input-wrap">
+                        <TextBox Classes="dl-input" Text="{Binding LocalContent.PackSearchText, Mode=TwoWay}"
+                                 Watermark="{Binding LocalContent.SearchPacksPlaceholder}" />
+                      </Border>
+                      <ComboBox Grid.Column="1" Classes="dl-select" Width="132" Margin="8,0,0,0" VerticalAlignment="Center"
+                                ItemsSource="{Binding LocalContent.PackFilterOptions}"
+                                SelectedValue="{Binding LocalContent.PackFilter, Mode=TwoWay}"
+                                SelectedValueBinding="{Binding Value}">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding LocalContent.RefreshLabel}" Command="{Binding LocalContent.RefreshCommand}" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="dl-btn" Content="{Binding LocalContent.OpenResourcePacksFolderLabel}"
+                              Command="{Binding LocalContent.OpenResourcePacksFolderCommand}" />
+                      <Button Classes="dl-btn" Content="{Binding LocalContent.OpenShaderPacksFolderLabel}"
+                              Command="{Binding LocalContent.OpenShaderPacksFolderCommand}" />
+                    </StackPanel>
+                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding LocalContent.IsLoadingPacks}" />
+                    <TextBlock Classes="dl-field-error" Text="{Binding LocalContent.PacksError}"
+                               IsVisible="{Binding LocalContent.HasPacksError}" />
+                    <TextBlock Classes="st-row-hint" Text="{Binding LocalContent.PacksEmptyText}"
+                               IsVisible="{Binding LocalContent.IsPacksEmpty}" />
+                    <ItemsControl ItemsSource="{Binding LocalContent.Packs}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                              <ToggleButton Classes="dl-switch" VerticalAlignment="Center"
+                                            IsChecked="{Binding Enabled, Mode=OneWay}"
+                                            Command="{Binding $parent[UserControl].DataContext.LocalContent.TogglePackCommand}"
+                                            CommandParameter="{Binding}" />
+                              <StackPanel Grid.Column="1" Margin="10,0" Spacing="3" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <Border Classes="vs-badge"><TextBlock Classes="vs-badge-text" Text="{Binding KindLabel}" /></Border>
+                                  <Border Classes="vs-badge" IsVisible="{Binding IsDirectory}">
+                                    <TextBlock Classes="vs-badge-text" Text="{Binding $parent[UserControl].DataContext.LocalContent.FolderBadge}" />
+                                  </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding FileName}" FontSize="12.5" Foreground="{DynamicResource Brush.TextPrimary}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2" Margin="0,0,10,0" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <TextBlock Classes="st-row-hint" Text="{Binding SizeText}" />
+                                <TextBlock Classes="st-row-hint" Text="{Binding StatusText}" />
+                              </StackPanel>
+                              <Button Grid.Column="3" Classes="dl-btn danger" VerticalAlignment="Center"
+                                      Content="{Binding $parent[UserControl].DataContext.LocalContent.DeleteLabel}"
+                                      Command="{Binding $parent[UserControl].DataContext.LocalContent.DeletePackCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="st-card" IsVisible="{Binding IsAdvancedSection}">
+              <StackPanel>
+                <Border Classes="st-card-head">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="card-head-title" Text="{Binding LocalContent.RenderersTitle}" />
+                      <TextBlock Classes="st-row-hint" Margin="0,0,12,0" Text="{Binding LocalContent.RenderersLead}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="dl-btn" VerticalAlignment="Top"
+                            Content="{Binding LocalContent.RefreshLabel}" Command="{Binding LocalContent.RefreshCommand}" />
+                  </Grid>
+                </Border>
+                <Border Classes="st-card-body">
+                  <StackPanel Spacing="8">
+                    <ProgressBar Height="4" IsIndeterminate="True" IsVisible="{Binding LocalContent.IsLoadingRenderers}" />
+                    <TextBlock Classes="dl-field-error" Text="{Binding LocalContent.RenderersError}"
+                               IsVisible="{Binding LocalContent.HasRenderersError}" />
+                    <ItemsControl ItemsSource="{Binding LocalContent.Renderers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Padding="0,10" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                <TextBlock Classes="st-row-hint" Text="{Binding FileName}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Classes="vs-badge">
+                                  <TextBlock Classes="vs-badge-text" Text="{Binding StatusText}" />
+                                </Border>
+                                <Button Classes="dl-btn" IsEnabled="{Binding CanToggle}"
+                                        Content="{Binding ActionLabel}"
+                                        Command="{Binding $parent[UserControl].DataContext.LocalContent.ToggleRendererCommand}"
+                                        CommandParameter="{Binding}" />
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+
             <Border Classes="st-card" Padding="28" IsVisible="{Binding IsPlaceholderSection}">
               <StackPanel Spacing="8" HorizontalAlignment="Center" MaxWidth="420">
                 <Path Data="{DynamicResource Icon.Info}" Width="24" Height="24" Stretch="Uniform"
