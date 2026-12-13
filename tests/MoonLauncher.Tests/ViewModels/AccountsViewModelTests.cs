@@ -413,7 +413,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public async Task CopyUserCodePutsCodeOnClipboard()
+        public async Task MicrosoftLoginAutomaticallyCopiesUserCode()
         {
             var http = new FakeAccountHttp();
             http.Enqueue(MicrosoftAuth.DeviceCodeUrl, "{\"device_code\":\"dc-1\",\"user_code\":\"ABCD-EFGH\","
@@ -426,7 +426,6 @@ namespace MoonLauncher.Tests.ViewModels
             viewModel.ToastRequested = message => toast = message;
 
             Task running = viewModel.AddMicrosoftAsync();
-            viewModel.CopyUserCodeCommand.Execute(null);
             viewModel.CancelMicrosoftCommand.Execute(null);
             await running;
 

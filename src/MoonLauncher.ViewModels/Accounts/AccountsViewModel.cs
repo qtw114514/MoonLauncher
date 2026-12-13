@@ -657,7 +657,11 @@ namespace MoonLauncher.ViewModels.Accounts
                     return;
                 }
 
-                RunOnUi(() => ActiveDeviceCode = code);
+                RunOnUi(() =>
+                {
+                    ActiveDeviceCode = code;
+                    CopyUserCode();
+                });
                 var status = new Progress<string>(text => RunOnUi(() => MicrosoftStatusText = text));
                 MicrosoftAccount account = await _microsoftAuth.CompleteAsync(code, status, cancellationToken).ConfigureAwait(false);
                 if (cancellationToken.IsCancellationRequested)
