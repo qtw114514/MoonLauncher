@@ -387,6 +387,7 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("Instance 1.20", options.WindowTitle);
             Assert.Equal("-Dglobal=1 -Dinstance=1", options.ExtraJvmArgs);
             Assert.Equal("--globalGame one --instanceGame two", options.ExtraGameArgs);
+            Assert.Equal("zgc", options.Gc);
 
             var launcher = new LaunchService(gameDir);
             List<string> args = launcher.BuildArguments(
@@ -401,7 +402,9 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(1920, int.Parse(args[args.IndexOf("--width") + 1]));
             Assert.Equal(1080, int.Parse(args[args.IndexOf("--height") + 1]));
             Assert.Equal("Instance 1.20", args[args.IndexOf("--title") + 1]);
-            Assert.DoesNotContain(args, a => a.IndexOf("zgc", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.Contains("-XX:+UseZGC", args);
+            Assert.DoesNotContain("-XX:+UseG1GC", args);
+            Assert.Single(args, a => a.StartsWith("-XX:+Use", StringComparison.Ordinal) && a.EndsWith("GC", StringComparison.Ordinal));
             Assert.DoesNotContain(args, a => a.IndexOf("quickPlay", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
@@ -456,6 +459,12 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Equal("Global 1.20", options.WindowTitle);
                 Assert.Equal("-DglobalOnly=1", options.ExtraJvmArgs);
                 Assert.Equal(string.Empty, options.ExtraGameArgs);
+                Assert.Null(options.Gc);
+                List<string> args = new LaunchService(gameDir).BuildArguments(
+                    (VersionInfo)GetPlanProperty(plan, "Info"),
+                    (IGameSession)GetPlanProperty(plan, "Session"),
+                    options);
+                Assert.Contains("-XX:+UseG1GC", args);
             }
         }
 
@@ -477,6 +486,7 @@ namespace MoonLauncher.Tests.ViewModels
                 instance.MemoryAuto = false;
                 instance.MemoryMb = 5120;
                 instance.WindowTitle = "Script {version}";
+                instance.Gc = "shenandoahgc";
                 instance.SaveNow();
             }
 
@@ -497,6 +507,51 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Contains("--title", script);
             Assert.Contains("Script 1.20", script);
             Assert.Contains(instanceJava, script);
+            Assert.Contains("-XX:+UseShenandoahGC", script);
+            Assert.DoesNotContain("-XX:+UseG1GC", script);
+        }
+
+        [Fact]
+        public async Task PrepareLaunchHonorsExplicitGlobalExtraGcOverInstanceGc()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            Directory.CreateDirectory(Path.Combine(gameDir, "versions", "1.20"));
+            File.WriteAllText(
+                Path.Combine(gameDir, "versions", "1.20", "1.20.json"),
+                "{\"id\":\"1.20\",\"mainClass\":\"Main\",\"minecraftArguments\":\"\",\"libraries\":[]}");
+            string instanceJava = Path.Combine(_dir, "instance-java", "javaw.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(instanceJava));
+            File.WriteAllText(instanceJava, "instance");
+
+            using (var global = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings.json")))
+            {
+                global.Set("launch.jvmArgs", "-XX:+UseG1GC");
+                global.SaveNow();
+            }
+
+            using (var instance = new MoonLauncher.Core.Settings.InstanceSettingsStore(new GameRepo(gameDir), "1.20"))
+            {
+                instance.JavaPath = instanceJava;
+                instance.Gc = "zgc";
+                instance.SaveNow();
+            }
+
+            var http = new FakeHttpClient();
+            var java = new JavaManager(http, new Downloader(http, null), Path.Combine(_dir, "java"), null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.3"),
+            };
+            HomeViewModel viewModel = CreateViewModel(
+                new FakeDialogService(), new FakeFilePickerService(), installVersion: false, addAccount: true, java: java);
+
+            object plan = await InvokePrepareLaunchAsync(viewModel);
+            List<string> args = new LaunchService(gameDir).BuildArguments(
+                (VersionInfo)GetPlanProperty(plan, "Info"),
+                (IGameSession)GetPlanProperty(plan, "Session"),
+                (LaunchOptions)GetPlanProperty(plan, "Options"));
+
+            Assert.Contains("-XX:+UseG1GC", args);
+            Assert.DoesNotContain("-XX:+UseZGC", args);
         }
 
         private static async Task<object> InvokePrepareLaunchAsync(HomeViewModel viewModel)

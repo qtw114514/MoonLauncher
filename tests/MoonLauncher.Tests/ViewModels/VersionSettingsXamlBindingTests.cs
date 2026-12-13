@@ -36,6 +36,24 @@ namespace MoonLauncher.Tests.ViewModels
 
             AssertBindingsResolve(avaloniaXaml);
             AssertBindingsResolve(wpfXaml);
+
+            string[] requiredBindings =
+            {
+                "GcTitle", "GcLead", "GcOptions", "GcMode", "GcHint",
+                "IsOverviewSection", "IsLaunchSection", "IsModsSection", "IsResourcePacksSection",
+                "IsWorldsSection", "IsServersSection", "IsAdvancedSection",
+                "IsolationWarning", "DeleteHint", "QuickPlayModeOptions", "LocalContent.RenderersTitle",
+            };
+            foreach (string xaml in new[] { avaloniaXaml, wpfXaml })
+            {
+                foreach (string property in requiredBindings)
+                {
+                    Assert.Contains("{Binding " + property, xaml);
+                }
+
+                Assert.DoesNotContain("后续阶段", xaml);
+                Assert.DoesNotContain("TODO", xaml);
+            }
         }
 
         private static void AssertBindingsResolve(string xaml)

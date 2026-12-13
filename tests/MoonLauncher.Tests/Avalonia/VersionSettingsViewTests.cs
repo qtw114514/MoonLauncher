@@ -69,11 +69,12 @@ namespace MoonLauncher.Tests.Avalonia
                     window.Show();
 
                     var combos = view.GetVisualDescendants().OfType<ComboBox>().ToList();
-                    Assert.Equal(7, combos.Count);
+                    Assert.Equal(8, combos.Count);
                     Assert.Equal("all", combos[0].SelectedValue);
                     Assert.Equal("custom", combos[1].SelectedValue);
                     Assert.Equal("manual", combos[2].SelectedValue);
                     Assert.Equal("windowed", combos[3].SelectedValue);
+                    Assert.Equal(string.Empty, combos.Single(c => ReferenceEquals(c.ItemsSource, vm.GcOptions)).SelectedValue);
                     Assert.Equal("all", vm.Isolation);
                     Assert.Equal("C:\\java\\javaw.exe", vm.JavaPath);
                     Assert.Equal("6144", vm.MemoryMbText);
@@ -174,9 +175,9 @@ namespace MoonLauncher.Tests.Avalonia
         }
 
         [AvaloniaFact]
-        public async Task WorldsServersAndQuickPlayBindInView()
+        public async Task WorldsServersGcAndQuickPlayBindInView()
         {
-            string dir = Path.Combine(Path.GetTempPath(), "ml-vs-phase5-view-" + Guid.NewGuid().ToString("N"));
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vs-advanced-view-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
             {
@@ -204,6 +205,7 @@ namespace MoonLauncher.Tests.Avalonia
                 using (var store = new InstanceSettingsStore(repo, "1.20.1"))
                 {
                     store.Isolation = "all";
+                    store.Gc = "zgc";
                     store.QuickPlayMode = "multiplayer";
                     store.QuickPlayTarget = "mc.example.com:25565";
                     store.SaveNow();
@@ -244,6 +246,21 @@ namespace MoonLauncher.Tests.Avalonia
                     vm.SelectSection("advanced");
                     window.UpdateLayout();
                     var combos = view.GetVisualDescendants().OfType<ComboBox>().ToList();
+                    var gcCombo = combos.Single(c => ReferenceEquals(c.ItemsSource, vm.GcOptions));
+                    Assert.Equal("zgc", gcCombo.SelectedValue);
+                    Assert.Equal("ZGC", vm.GcOptions[gcCombo.SelectedIndex].Label);
+                    Assert.Contains("Java 15", vm.GcHint);
+                    Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == vm.GcHint);
+
+                    gcCombo.SelectedValue = "shenandoahgc";
+                    Assert.Equal("shenandoahgc", vm.GcMode);
+                    Assert.Contains("Java 12", vm.GcHint);
+                    vm.OnNavigatedFrom();
+                    using (var reloaded = new InstanceSettingsStore(repo, "1.20.1"))
+                    {
+                        Assert.Equal("shenandoahgc", reloaded.Gc);
+                    }
+
                     var modeCombo = combos.Single(c => ReferenceEquals(c.ItemsSource, vm.QuickPlayModeOptions));
                     Assert.Equal("multiplayer", modeCombo.SelectedValue);
                     var texts = view.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text ?? "<null>").ToArray();

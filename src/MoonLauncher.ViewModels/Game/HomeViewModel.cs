@@ -1619,6 +1619,7 @@ namespace MoonLauncher.ViewModels.Game
                 ExtraGameArgs = JoinArguments(
                     _settings == null ? string.Empty : _settings.GetString("launch.gameArgs", string.Empty),
                     instance == null ? null : instance.GameArgs),
+                Gc = instance == null ? null : instance.Gc,
                 QuickPlayMode = quickPlayArgs.Count == 2 ? instance.QuickPlayMode : null,
                 QuickPlayTarget = quickPlayArgs.Count == 2 ? quickPlayArgs[1] : null,
             };

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
@@ -31,6 +32,9 @@ namespace MoonLauncher.Core.Game
         public string ExtraJvmArgs { get; set; }
 
         public string ExtraGameArgs { get; set; }
+
+        // 垃圾回收器（空值默认 G1GC）；ExtraJvmArgs 中显式指定的 Use*GC 优先
+        public string Gc { get; set; }
 
         // 由 QuickPlayService 校验后传入；BuildArguments 作为独立参数追加到游戏参数中
         public string QuickPlayMode { get; set; }
@@ -100,7 +104,13 @@ namespace MoonLauncher.Core.Game
     // version json 的 arguments / minecraftArguments 到完整命令行的拼装；natives 解压由安装阶段负责
     public sealed class LaunchService
     {
+        public const string GcDefault = "";
+        public const string GcG1 = "g1gc";
+        public const string GcZ = "zgc";
+        public const string GcShenandoah = "shenandoahgc";
+
         private const int DefaultMemoryMb = 4096;
+        private static readonly Regex ExplicitGcPattern = new Regex(@"^-XX:[+-]Use[A-Za-z0-9]+GC$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private readonly MoonLauncher.Core.Settings.Settings _settings;
 
@@ -155,12 +165,17 @@ namespace MoonLauncher.Core.Game
             };
 
             var arguments = new List<string>();
+            List<string> extraJvmArgs = SplitArguments(options.ExtraJvmArgs);
             int memoryMb = options.MemoryMb > 0 ? options.MemoryMb : DefaultMemoryMb;
             arguments.Add("-Xmx" + memoryMb + "m");
             arguments.Add("-XX:+UnlockExperimentalVMOptions");
-            arguments.Add("-XX:+UseG1GC");
+            if (!HasExplicitGc(extraJvmArgs))
+            {
+                arguments.Add(ResolveGcArgument(options.Gc));
+            }
+
             arguments.Add("-Dfile.encoding=UTF-8");
-            AddSplitArguments(arguments, options.ExtraJvmArgs);
+            AddExtraJvmArguments(arguments, extraJvmArgs);
 
             var authServer = session as IAuthServerSession;
             if (authServer != null && !string.IsNullOrEmpty(authServer.AuthServerUrl))
@@ -694,6 +709,70 @@ namespace MoonLauncher.Core.Game
         private static void AddSplitArguments(List<string> output, string text)
         {
             output.AddRange(SplitArguments(text));
+        }
+
+        // 未知或空值统一回退为跟随默认（G1GC）
+        public static string NormalizeGc(string value)
+        {
+            string trimmed = (value ?? string.Empty).Trim();
+            if (trimmed.Equals(GcG1, StringComparison.OrdinalIgnoreCase))
+            {
+                return GcG1;
+            }
+
+            if (trimmed.Equals(GcZ, StringComparison.OrdinalIgnoreCase))
+            {
+                return GcZ;
+            }
+
+            if (trimmed.Equals(GcShenandoah, StringComparison.OrdinalIgnoreCase)
+                || trimmed.Equals("shenandoah", StringComparison.OrdinalIgnoreCase))
+            {
+                return GcShenandoah;
+            }
+
+            return GcDefault;
+        }
+
+        public static string ResolveGcArgument(string value)
+        {
+            switch (NormalizeGc(value))
+            {
+                case GcZ:
+                    return "-XX:+UseZGC";
+                case GcShenandoah:
+                    return "-XX:+UseShenandoahGC";
+                default:
+                    return "-XX:+UseG1GC";
+            }
+        }
+
+        private static bool HasExplicitGc(IList<string> tokens)
+        {
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                if (ExplicitGcPattern.IsMatch(tokens[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AddExtraJvmArguments(List<string> output, IList<string> tokens)
+        {
+            var seenGc = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string token = tokens[i];
+                if (ExplicitGcPattern.IsMatch(token) && !seenGc.Add(token))
+                {
+                    continue;
+                }
+
+                output.Add(token);
+            }
         }
 
         private static string QuoteArg(string arg)

@@ -122,6 +122,7 @@ namespace MoonLauncher.Tests.ViewModels
             vm.WindowTitle = "Custom {version}";
             vm.JvmArgs = "-Dcustom=1";
             vm.GameArgs = "--customGame two";
+            vm.GcMode = "zgc";
 
             // 返回主页会触发 OnNavigatedFrom -> SaveNow + Dispose
             host.VersionSettings.BackCommand.Execute(null);
@@ -140,6 +141,7 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Equal("Custom {version}", snapshot.WindowTitle);
                 Assert.Equal("-Dcustom=1", snapshot.JvmArgs);
                 Assert.Equal("--customGame two", snapshot.GameArgs);
+                Assert.Equal("zgc", snapshot.Gc);
             }
         }
 
@@ -158,6 +160,7 @@ namespace MoonLauncher.Tests.ViewModels
             vm.WindowTitle = "Title";
             vm.JvmArgs = "-Dfoo=1";
             vm.GameArgs = "--demo";
+            vm.GcMode = "shenandoahgc";
 
             vm.Isolation = string.Empty;
             vm.JavaMode = "global";
@@ -166,12 +169,14 @@ namespace MoonLauncher.Tests.ViewModels
             vm.WindowTitle = string.Empty;
             vm.JvmArgs = string.Empty;
             vm.GameArgs = string.Empty;
+            vm.GcMode = string.Empty;
             vm.OnNavigatedFrom();
 
             Assert.Equal("global", vm.JavaMode);
             Assert.Equal("global", vm.MemoryMode);
             Assert.Equal("global", vm.WindowMode);
             Assert.False(vm.IsIsolationWarningVisible);
+            Assert.Equal(string.Empty, vm.GcMode);
             using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
             {
                 InstanceSettings snapshot = reloaded.Read();
@@ -185,6 +190,7 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Null(snapshot.WindowTitle);
                 Assert.Null(snapshot.JvmArgs);
                 Assert.Null(snapshot.GameArgs);
+                Assert.Null(snapshot.Gc);
             }
         }
 
@@ -200,7 +206,9 @@ namespace MoonLauncher.Tests.ViewModels
 
             var confirm = Assert.Single(host.Dialogs.Confirms);
             Assert.Equal(L.VersionSettings.IsolationWarning, confirm.Item2);
-            Assert.Equal("只切换目录，不自动迁移存档或 Mod", confirm.Item2);
+            Assert.Contains("saves", confirm.Item2);
+            Assert.Contains("mods", confirm.Item2);
+            Assert.Contains("config", confirm.Item2);
             Assert.Equal(string.Empty, vm.Isolation);
             Assert.False(vm.IsIsolationWarningVisible);
 
@@ -364,6 +372,14 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Empty(host.InstallService.DeleteCalls);
             Assert.Equal(PageKeys.VersionSettings, host.Navigation.CurrentPageKey);
 
+            var confirm = Assert.Single(host.Dialogs.Confirms);
+            Assert.Equal(string.Format(L.Versions.DeleteConfirm, "1.20"), confirm.Item2);
+            Assert.Contains("saves", confirm.Item2);
+            Assert.Contains("mods", confirm.Item2);
+            Assert.Contains("config", confirm.Item2);
+            Assert.Contains("回收站", confirm.Item2);
+            Assert.Contains("saves", host.VersionSettings.DeleteHint);
+
             host.Dialogs.ConfirmResult = true;
             host.VersionSettings.DeleteCommand.Execute(null);
 
@@ -428,11 +444,20 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Equal("Add server", host.VersionSettings.Servers.AddLabel);
                 Assert.Equal("Quick Play", host.VersionSettings.QuickPlayTitle);
                 Assert.Equal("Singleplayer world", host.VersionSettings.QuickPlayModeOptions[1].Label);
+                Assert.Equal("Garbage collector", host.VersionSettings.GcTitle);
+                Assert.Equal("Follow global / default (G1GC)", host.VersionSettings.GcOptions[0].Label);
+                Assert.Equal("Shenandoah GC", host.VersionSettings.GcOptions[3].Label);
+
+                host.VersionSettings.GcMode = "zgc";
+                Assert.Contains("Java 15", host.VersionSettings.GcHint);
 
                 L.UseCulture("zh-CN");
                 Assert.Equal("打开存档目录", host.VersionSettings.Worlds.OpenSavesFolderLabel);
                 Assert.Equal("新增服务器", host.VersionSettings.Servers.AddLabel);
                 Assert.Equal("单人世界", host.VersionSettings.QuickPlayModeOptions[1].Label);
+                Assert.Equal("垃圾回收器", host.VersionSettings.GcTitle);
+                Assert.Equal("跟随全局 / 默认（G1GC）", host.VersionSettings.GcOptions[0].Label);
+                Assert.Contains("Java 15", host.VersionSettings.GcHint);
             }
             finally
             {
@@ -562,6 +587,49 @@ namespace MoonLauncher.Tests.ViewModels
 
             vm.QuickPlayMode = "none";
             Assert.Equal(string.Empty, vm.QuickPlayMode);
+        }
+
+        [Fact]
+        public void GcSettingsPersistAcrossVersionsAndUpdateJavaRequirementHints()
+        {
+            InstallVersion("1.20");
+            InstallVersion("1.21");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+
+            Assert.Equal(4, vm.GcOptions.Count);
+            Assert.Equal(string.Empty, vm.GcMode);
+            Assert.Equal(L.VersionSettings.GcHintG1, vm.GcHint);
+
+            vm.GcMode = "zgc";
+            Assert.Equal(L.VersionSettings.GcHintZ, vm.GcHint);
+            vm.OpenVersion(host.Home.Versions.Single(v => v.Id == "1.21"));
+
+            Assert.Equal(string.Empty, vm.GcMode);
+            vm.GcMode = "ShenandoahGC";
+            Assert.Equal("shenandoahgc", vm.GcMode);
+            Assert.Equal(L.VersionSettings.GcHintShenandoah, vm.GcHint);
+            vm.OnNavigatedFrom();
+
+            using (var first = new InstanceSettingsStore(_repo, "1.20"))
+            using (var second = new InstanceSettingsStore(_repo, "1.21"))
+            {
+                Assert.Equal("zgc", first.Gc);
+                Assert.Equal("shenandoahgc", second.Gc);
+            }
+
+            vm.OpenVersion(host.Home.Versions.Single(v => v.Id == "1.20"));
+            Assert.Equal("zgc", vm.GcMode);
+            vm.GcMode = null;
+            Assert.Equal("zgc", vm.GcMode);
+            vm.GcMode = "invalid";
+            Assert.Equal(string.Empty, vm.GcMode);
+            vm.OnNavigatedFrom();
+
+            using (var reloaded = new InstanceSettingsStore(_repo, "1.20"))
+            {
+                Assert.Null(reloaded.Gc);
+            }
         }
 
         private static async Task WaitForAsync(Func<bool> condition)

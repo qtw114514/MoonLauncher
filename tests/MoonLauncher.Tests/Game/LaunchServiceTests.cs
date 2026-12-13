@@ -366,6 +366,8 @@ namespace MoonLauncher.Tests.Game
                 new LaunchOptions { MemoryMb = 2048, ExtraJvmArgs = "-XX:+UseShenandoahGC --add-opens java.base/java.lang=ALL-UNNAMED", ExtraGameArgs = "--server example.com" });
 
             Assert.Equal("-Xmx2048m", args[0]);
+            Assert.DoesNotContain("-XX:+UseG1GC", args);
+            Assert.Single(args, a => a.StartsWith("-XX:+Use", StringComparison.Ordinal) && a.EndsWith("GC", StringComparison.Ordinal));
             int userJvm = args.IndexOf("-XX:+UseShenandoahGC");
             Assert.True(userJvm > args.IndexOf("-Dfile.encoding=UTF-8"));
             Assert.Equal("--add-opens", args[userJvm + 1]);
@@ -463,6 +465,7 @@ namespace MoonLauncher.Tests.Game
             Assert.True(titleIndex > 0);
             Assert.Equal("My Title", args[titleIndex + 1]);
             Assert.Contains("-XX:+UseZGC", args);
+            Assert.DoesNotContain("-XX:+UseG1GC", args);
             Assert.Contains("--renderDistance", args);
         }
 
@@ -497,6 +500,78 @@ namespace MoonLauncher.Tests.Game
             int sessionIndex = args.IndexOf("--session");
             Assert.True(sessionIndex >= 0);
             Assert.Equal(string.Empty, args[sessionIndex + 1]);
+        }
+
+        [Theory]
+        [InlineData(null, "-XX:+UseG1GC")]
+        [InlineData("", "-XX:+UseG1GC")]
+        [InlineData("g1gc", "-XX:+UseG1GC")]
+        [InlineData("G1GC", "-XX:+UseG1GC")]
+        [InlineData("zgc", "-XX:+UseZGC")]
+        [InlineData("ZGC", "-XX:+UseZGC")]
+        [InlineData("shenandoahgc", "-XX:+UseShenandoahGC")]
+        [InlineData("ShenandoahGC", "-XX:+UseShenandoahGC")]
+        [InlineData("shenandoah", "-XX:+UseShenandoahGC")]
+        [InlineData("unknown-gc", "-XX:+UseG1GC")]
+        public void GcSelectionEmitsExactlyOneMatchingFlag(string gc, string expectedFlag)
+        {
+            VersionInfo info = VersionInfo.FromJson("gc", JNode.Parse(
+                "{\"id\":\"gc\",\"mainClass\":\"Main\",\"minecraftArguments\":\"\",\"libraries\":[]}"));
+            var service = new LaunchService(_gameDir);
+
+            List<string> args = service.BuildArguments(info, new FakeSession(), new LaunchOptions { Gc = gc });
+
+            Assert.Equal(expectedFlag, args[2]);
+            Assert.Single(args, IsPositiveGcFlag);
+            ProcessStartInfo startInfo = service.BuildStartInfo(info, new FakeSession(), "java", new LaunchOptions { Gc = gc });
+            Assert.Contains(expectedFlag, startInfo.Arguments);
+        }
+
+        [Fact]
+        public void ExplicitGcInExtraJvmArgsOverridesInstanceSelectionAndDeduplicates()
+        {
+            VersionInfo info = VersionInfo.FromJson("gc", JNode.Parse(
+                "{\"id\":\"gc\",\"mainClass\":\"Main\",\"minecraftArguments\":\"\",\"libraries\":[]}"));
+            var service = new LaunchService(_gameDir);
+
+            List<string> other = service.BuildArguments(info, new FakeSession(), new LaunchOptions
+            {
+                Gc = "shenandoahgc",
+                ExtraJvmArgs = "-Dfoo=1 -XX:+UseZGC -XX:+UseZGC",
+            });
+            Assert.Single(other, IsPositiveGcFlag);
+            Assert.Contains("-XX:+UseZGC", other);
+            Assert.DoesNotContain("-XX:+UseG1GC", other);
+            Assert.DoesNotContain("-XX:+UseShenandoahGC", other);
+
+            List<string> same = service.BuildArguments(info, new FakeSession(), new LaunchOptions
+            {
+                Gc = "zgc",
+                ExtraJvmArgs = "-XX:+UseZGC",
+            });
+            Assert.Single(same, IsPositiveGcFlag);
+            Assert.Contains("-XX:+UseZGC", same);
+            Assert.DoesNotContain("-XX:+UseG1GC", same);
+
+            List<string> defaultVsExplicitG1 = service.BuildArguments(info, new FakeSession(), new LaunchOptions
+            {
+                ExtraJvmArgs = "-XX:+UseG1GC -XX:+UseG1GC",
+            });
+            Assert.Single(defaultVsExplicitG1, IsPositiveGcFlag);
+            Assert.Contains("-XX:+UseG1GC", defaultVsExplicitG1);
+
+            List<string> explicitDisable = service.BuildArguments(info, new FakeSession(), new LaunchOptions
+            {
+                Gc = "zgc",
+                ExtraJvmArgs = "-XX:-UseG1GC",
+            });
+            Assert.Contains("-XX:-UseG1GC", explicitDisable);
+            Assert.DoesNotContain(explicitDisable, IsPositiveGcFlag);
+        }
+
+        private static bool IsPositiveGcFlag(string arg)
+        {
+            return arg.StartsWith("-XX:+Use", StringComparison.Ordinal) && arg.EndsWith("GC", StringComparison.Ordinal);
         }
 
         private static string Quote(string arg)

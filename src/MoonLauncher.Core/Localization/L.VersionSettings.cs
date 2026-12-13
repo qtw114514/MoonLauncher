@@ -114,6 +114,15 @@ namespace MoonLauncher.Core.Localization
             public static string QuickPlayAddressLabel { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressLabel"); } }
             public static string QuickPlayAddressPlaceholder { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressPlaceholder"); } }
             public static string QuickPlayAddressHint { get { return Localizer.Get(_culture, "versionSettings.quickPlayAddressHint"); } }
+            public static string GcTitle { get { return Localizer.Get(_culture, "versionSettings.gcTitle"); } }
+            public static string GcLead { get { return Localizer.Get(_culture, "versionSettings.gcLead"); } }
+            public static string GcFollowDefault { get { return Localizer.Get(_culture, "versionSettings.gcFollowDefault"); } }
+            public static string GcG1 { get { return Localizer.Get(_culture, "versionSettings.gcG1"); } }
+            public static string GcZ { get { return Localizer.Get(_culture, "versionSettings.gcZ"); } }
+            public static string GcShenandoah { get { return Localizer.Get(_culture, "versionSettings.gcShenandoah"); } }
+            public static string GcHintG1 { get { return Localizer.Get(_culture, "versionSettings.gcHintG1"); } }
+            public static string GcHintZ { get { return Localizer.Get(_culture, "versionSettings.gcHintZ"); } }
+            public static string GcHintShenandoah { get { return Localizer.Get(_culture, "versionSettings.gcHintShenandoah"); } }
         }
     }
 }

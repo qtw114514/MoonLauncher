@@ -620,6 +620,33 @@
                                 <StackPanel>
                                     <Border Style="{DynamicResource CardHead}">
                                         <StackPanel>
+                                            <TextBlock Text="{Binding GcTitle}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                                            <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GcLead}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{DynamicResource CardBody}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Style="{DynamicResource FieldLabel}" Margin="0,8,12,6" Text="{Binding GcTitle}" />
+                                                <ComboBox Grid.Column="1" Width="236" Margin="0,8,0,6"
+                                                          ItemsSource="{Binding GcOptions}" DisplayMemberPath="Label"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding GcMode, Mode=TwoWay}" />
+                                            </Grid>
+                                            <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding GcHint}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{DynamicResource SectionCard}">
+                                <StackPanel>
+                                    <Border Style="{DynamicResource CardHead}">
+                                        <StackPanel>
                                             <TextBlock Text="{Binding QuickPlayTitle}" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource Brush.TextPrimary}" />
                                             <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding QuickPlayLead}" />

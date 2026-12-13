@@ -56,6 +56,7 @@ namespace MoonLauncher.ViewModels.Game
         private readonly IList<SettingOption> _javaModeOptions;
         private readonly IList<SettingOption> _memoryModeOptions;
         private readonly IList<SettingOption> _windowModeOptions;
+        private readonly IList<SettingOption> _gcOptions;
         private readonly IList<SettingOption> _quickPlayModeOptions;
         private readonly VersionContentViewModel _content;
         private readonly VersionWorldsViewModel _worlds;
@@ -81,6 +82,7 @@ namespace MoonLauncher.ViewModels.Game
         private string _windowTitle = string.Empty;
         private string _jvmArgs = string.Empty;
         private string _gameArgs = string.Empty;
+        private string _gcMode = string.Empty;
         private string _quickPlayMode = string.Empty;
         private string _quickPlayTarget = string.Empty;
 
@@ -168,6 +170,13 @@ namespace MoonLauncher.ViewModels.Game
                 new SettingOption(WindowedMode, () => L.VersionSettings.Windowed),
                 new SettingOption(FullscreenMode, () => L.VersionSettings.Fullscreen),
             };
+            _gcOptions = new List<SettingOption>
+            {
+                new SettingOption(LaunchService.GcDefault, () => L.VersionSettings.GcFollowDefault),
+                new SettingOption(LaunchService.GcG1, () => L.VersionSettings.GcG1),
+                new SettingOption(LaunchService.GcZ, () => L.VersionSettings.GcZ),
+                new SettingOption(LaunchService.GcShenandoah, () => L.VersionSettings.GcShenandoah),
+            };
             _quickPlayModeOptions = new List<SettingOption>
             {
                 new SettingOption(QuickPlayService.ModeNone, () => L.VersionSettings.QuickPlayNone),
@@ -204,6 +213,7 @@ namespace MoonLauncher.ViewModels.Game
         public IList<SettingOption> JavaModeOptions { get { return _javaModeOptions; } }
         public IList<SettingOption> MemoryModeOptions { get { return _memoryModeOptions; } }
         public IList<SettingOption> WindowModeOptions { get { return _windowModeOptions; } }
+        public IList<SettingOption> GcOptions { get { return _gcOptions; } }
         public IList<SettingOption> QuickPlayModeOptions { get { return _quickPlayModeOptions; } }
 
         public RelayCommand SelectSectionCommand { get; private set; }
@@ -313,6 +323,46 @@ namespace MoonLauncher.ViewModels.Game
         public string QuickPlayAddressHint { get { return L.VersionSettings.QuickPlayAddressHint; } }
         public bool IsQuickPlaySingleplayer { get { return string.Equals(_quickPlayMode, QuickPlayService.ModeSingleplayer, StringComparison.Ordinal); } }
         public bool IsQuickPlayMultiplayer { get { return string.Equals(_quickPlayMode, QuickPlayService.ModeMultiplayer, StringComparison.Ordinal); } }
+
+        public string GcTitle { get { return L.VersionSettings.GcTitle; } }
+        public string GcLead { get { return L.VersionSettings.GcLead; } }
+
+        public string GcHint
+        {
+            get
+            {
+                switch (LaunchService.NormalizeGc(_gcMode))
+                {
+                    case LaunchService.GcZ:
+                        return L.VersionSettings.GcHintZ;
+                    case LaunchService.GcShenandoah:
+                        return L.VersionSettings.GcHintShenandoah;
+                    default:
+                        return L.VersionSettings.GcHintG1;
+                }
+            }
+        }
+
+        public string GcMode
+        {
+            get { return _gcMode ?? string.Empty; }
+            set
+            {
+                // ComboBox 初始化时会短暂回写 null，不应覆盖已保存的 GC
+                if (value == null) return;
+                string normalized = LaunchService.NormalizeGc(value);
+                if (string.Equals(_gcMode, normalized, StringComparison.Ordinal)) return;
+
+                _gcMode = normalized;
+                if (!_isLoading && _store != null)
+                {
+                    _store.Gc = normalized.Length == 0 ? null : normalized;
+                }
+
+                RaisePropertyChanged("GcMode");
+                RaisePropertyChanged("GcHint");
+            }
+        }
 
         public string QuickPlayMode
         {
@@ -962,6 +1012,7 @@ namespace MoonLauncher.ViewModels.Game
                 _windowTitle = snapshot.WindowTitle ?? string.Empty;
                 _jvmArgs = snapshot.JvmArgs ?? string.Empty;
                 _gameArgs = snapshot.GameArgs ?? string.Empty;
+                _gcMode = LaunchService.NormalizeGc(snapshot.Gc);
                 _quickPlayMode = NormalizeQuickPlayMode(snapshot.QuickPlayMode);
                 _quickPlayTarget = snapshot.QuickPlayTarget ?? string.Empty;
                 _memoryMbText = (_memoryMb ?? GlobalMemoryMb).ToString(CultureInfo.InvariantCulture);
@@ -988,6 +1039,7 @@ namespace MoonLauncher.ViewModels.Game
             _windowTitle = string.Empty;
             _jvmArgs = string.Empty;
             _gameArgs = string.Empty;
+            _gcMode = string.Empty;
             _quickPlayMode = string.Empty;
             _quickPlayTarget = string.Empty;
             _memoryMbText = GlobalMemoryMb.ToString(CultureInfo.InvariantCulture);
@@ -1357,6 +1409,8 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("WindowTitle");
             RaisePropertyChanged("JvmArgs");
             RaisePropertyChanged("GameArgs");
+            RaisePropertyChanged("GcMode");
+            RaisePropertyChanged("GcHint");
             RaisePropertyChanged("QuickPlayMode");
             RaisePropertyChanged("QuickPlayTarget");
             RaisePropertyChanged("IsQuickPlaySingleplayer");
@@ -1456,6 +1510,9 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("QuickPlayAddressLabel");
             RaisePropertyChanged("QuickPlayAddressPlaceholder");
             RaisePropertyChanged("QuickPlayAddressHint");
+            RaisePropertyChanged("GcTitle");
+            RaisePropertyChanged("GcLead");
+            RaisePropertyChanged("GcHint");
             RaisePropertyChanged("VersionLoaderLabel");
             RaisePropertyChanged("VersionStateText");
             RaisePropertyChanged("GlobalIsolationText");
@@ -1470,6 +1527,7 @@ namespace MoonLauncher.ViewModels.Game
             RefreshOptionLabels(_javaModeOptions);
             RefreshOptionLabels(_memoryModeOptions);
             RefreshOptionLabels(_windowModeOptions);
+            RefreshOptionLabels(_gcOptions);
             RefreshOptionLabels(_quickPlayModeOptions);
             _content.RefreshLocalized();
             _worlds.RefreshLocalized();

@@ -558,6 +558,30 @@
                 <StackPanel>
                   <Border Classes="st-card-head">
                     <StackPanel Spacing="4">
+                      <TextBlock Classes="card-head-title" Text="{Binding GcTitle}" />
+                      <TextBlock Classes="st-row-hint" Text="{Binding GcLead}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <StackPanel Classes="st-field">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="st-field-label" Text="{Binding GcTitle}" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" Classes="dl-select" Width="236"
+                                  ItemsSource="{Binding GcOptions}" SelectedValue="{Binding GcMode, Mode=TwoWay}"
+                                  SelectedValueBinding="{Binding Value}">
+                          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </Grid>
+                      <TextBlock Classes="st-field-hint" Text="{Binding GcHint}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="st-card">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <StackPanel Spacing="4">
                       <TextBlock Classes="card-head-title" Text="{Binding QuickPlayTitle}" />
                       <TextBlock Classes="st-row-hint" Text="{Binding QuickPlayLead}" TextWrapping="Wrap" />
                     </StackPanel>
