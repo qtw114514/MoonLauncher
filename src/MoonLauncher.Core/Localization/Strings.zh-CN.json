@@ -359,7 +359,7 @@
     "dialogLoaderVersion": "加载器版本",
     "dialogFabricApi": "同时安装 Fabric API",
     "dialogFabricApiHint": "绝大多数 Fabric Mod 都需要它。",
-    "dialogOptiFineHint": "仅原版可选，安装前会检查兼容版本。",
+    "dialogOptiFineHint": "支持原版或 Forge；与 Forge 同装时建议选用 OptiFine 标注的兼容版本。",
     "dialogVersionName": "版本名",
     "dialogVersionNameHint": "会在 versions 文件夹里创建同名文件夹，默认开启版本隔离。",
     "dialogTarget": "目标位置",

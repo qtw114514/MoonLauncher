@@ -359,7 +359,7 @@
     "dialogLoaderVersion": "Loader version",
     "dialogFabricApi": "Also install Fabric API",
     "dialogFabricApiHint": "Most Fabric mods need it.",
-    "dialogOptiFineHint": "Vanilla only. Compatibility is checked before installing.",
+    "dialogOptiFineHint": "Works with Vanilla or Forge. With Forge, prefer the Forge build listed as compatible by OptiFine.",
     "dialogVersionName": "Version name",
     "dialogVersionNameHint": "Creates a same-named folder under versions and enables version isolation.",
     "dialogTarget": "Location",

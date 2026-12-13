@@ -325,7 +325,7 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool ShowOptifine
         {
-            get { return _selectedLoader != null && _selectedLoader.Loader == VersionLoader.Vanilla; }
+            get { return _selectedLoader != null && (_selectedLoader.Loader == VersionLoader.Vanilla || _selectedLoader.Loader == VersionLoader.Forge); }
         }
 
         public bool WithFabricApi
@@ -812,6 +812,12 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("ShowLoaderVersion");
                 RaisePropertyChanged("ShowFabricApi");
                 RaisePropertyChanged("ShowOptifine");
+                if (!ShowOptifine && _withOptiFine)
+                {
+                    _withOptiFine = false;
+                    RaisePropertyChanged("WithOptiFine");
+                }
+
                 if (_isInstallDialogOpen && !_installDialogVersionNameCustomized && _selectedAvailableVersion != null)
                 {
                     SetAutomaticInstallDialogVersionName();
@@ -1094,7 +1100,9 @@ namespace MoonLauncher.ViewModels.Game
                 return _withOptiFine ? version + " " + L.Versions.LoaderOptiFine : version;
             }
 
-            return version + " " + _selectedLoader.Label;
+            return _withOptiFine && _selectedLoader.Loader == VersionLoader.Forge
+                ? version + " " + _selectedLoader.Label + " " + L.Versions.LoaderOptiFine
+                : version + " " + _selectedLoader.Label;
         }
 
         public void CloseInstallDialog()
@@ -1157,7 +1165,7 @@ namespace MoonLauncher.ViewModels.Game
             try
             {
                 string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting).ConfigureAwait(false);
+                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting, withOptiFine: EffectiveWithOptiFine()).ConfigureAwait(false);
                 await RunOnUiAsync(() =>
                 {
                     StatusText = string.Format(L.Versions.InstallDone, installedId);
@@ -1183,12 +1191,16 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
-        // 「同时安装 OptiFine」开关只在原版下显示，勾上等价于直接选 OptiFine 加载器
         private VersionLoader EffectiveLoader()
         {
             return _selectedLoader.Loader == VersionLoader.Vanilla && _withOptiFine
                 ? VersionLoader.OptiFine
                 : _selectedLoader.Loader;
+        }
+
+        private bool EffectiveWithOptiFine()
+        {
+            return _selectedLoader != null && _selectedLoader.Loader == VersionLoader.Forge && _withOptiFine;
         }
 
         private async Task InstallFabricApiIfRequested(VersionLoader loader, string mcVersion, string installedId, CancellationToken cancellationToken, IProgress<InstallProgressInfo> progress)
@@ -1223,6 +1235,7 @@ namespace MoonLauncher.ViewModels.Game
             AvailableVersionRow version = _selectedAvailableVersion;
             VersionLoader loader = EffectiveLoader();
             bool withFabricApi = _withFabricApi;
+            bool withOptiFine = EffectiveWithOptiFine();
             string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
             InstallStage = L.Game.StageManifest;
             TaskWorkContext taskContext = null;
@@ -1257,7 +1270,7 @@ namespace MoonLauncher.ViewModels.Game
 
                     try
                     {
-                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting).ConfigureAwait(false);
+                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting, withOptiFine).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
                             OnInstallTaskProgress(context.TaskId, new InstallProgressInfo { Stage = InstallStage, Ratio = 1 });

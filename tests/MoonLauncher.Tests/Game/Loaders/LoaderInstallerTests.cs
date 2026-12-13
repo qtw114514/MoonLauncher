@@ -1086,6 +1086,136 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task ForgeWithOptiFineBuildsChildInheritingModernForge()
+        {
+            string full = "1.20.1-47.2.0";
+            string metadata = "{\"1.20.1\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+            string embeddedRelPath = "net/minecraftforge/forge/" + full + "/forge-" + full + ".jar";
+            byte[] embeddedJar = Encoding.UTF8.GetBytes("embedded-forge-jar");
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
+            {
+                { "install_profile.json", "{\"json\":\"/version.json\",\"processors\":[]}" },
+                {
+                    "version.json",
+                    "{\"id\":\"forge-" + full + "\",\"type\":\"release\",\"mainClass\":\"cpw.mods.modlauncher.LaunchServiceHandler\","
+                    + "\"libraries\":[{\"name\":\"net.minecraftforge:forge:" + full + "\",\"downloads\":{\"artifact\":{\"path\":\"" + embeddedRelPath + "\",\"url\":\"\",\"sha1\":\"" + FileHash.Sha1Hex(embeddedJar) + "\",\"size\":" + embeddedJar.Length + "}}}],"
+                    + "\"arguments\":{\"game\":[\"--launchTarget\",\"fmlclient\"]}}"
+                },
+                { "maven/" + embeddedRelPath, "embedded-forge-jar" },
+            });
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            _http.Texts["https://bmclapi2.bangbang93.com/optifine/1.20.1"] =
+                "[{\"type\":\"HD_U\",\"patch\":\"I6\",\"filename\":\"OptiFine_1.20.1_HD_U_I6.jar\",\"forge\":\"47.2.0\"}]";
+            byte[] optiFineJar = BuildZip(new Dictionary<string, string>
+            {
+                { "launchwrapper-of.txt", "2.3.4\n" },
+                { "launchwrapper-of-2.3.4.jar", "launchwrapper-of-content" },
+            });
+            string optiFineUrl = "https://bmclapi2.bangbang93.com/optifine/1.20.1/HD_U/I6";
+            _http.Blobs[optiFineUrl] = optiFineJar;
+
+            var patcher = new FakeProcessorRunner();
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-forge.json"));
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
+
+            string combinedId = await installer.InstallAsync(VersionLoader.Forge, McVersion, null, "My Forge OptiFine", null, CancellationToken.None, withOptiFine: true);
+
+            string forgeId = McVersion + "-forge-47.2.0";
+            Assert.Equal("My Forge OptiFine", combinedId);
+            var repo = new GameRepo(_gameDir);
+            var installedIds = new List<string>();
+            foreach (InstalledVersion item in repo.ListInstalled())
+            {
+                installedIds.Add(item.Id);
+            }
+
+            Assert.Contains(combinedId, installedIds);
+            Assert.DoesNotContain(forgeId, installedIds);
+            MoonLauncher.Core.Json.JNode internalFlag =
+                MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(repo.VersionJsonPath(forgeId)))[GameRepo.InternalDependencyProperty];
+            Assert.NotNull(internalFlag);
+            Assert.True(internalFlag.AsBool());
+
+            string combinedPath = repo.VersionJsonPath(combinedId);
+            var combinedJson = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(combinedPath));
+            Assert.Equal(forgeId, combinedJson["inheritsFrom"].AsString());
+            Assert.Equal("cpw.mods.modlauncher.LaunchServiceHandler", combinedJson["mainClass"].AsString());
+            Assert.Equal(VersionLoader.Forge, DetectLoader(combinedPath));
+
+            VersionInfo merged = VersionInfo.Load(repo.VersionsDir, combinedId);
+            Assert.Contains(merged.Libraries, lib => lib.Maven.Group == "net.minecraftforge" && lib.Maven.Artifact == "forge");
+            Assert.Contains(merged.Libraries, lib => lib.Maven.Group == "optifine" && lib.Maven.Artifact == "OptiFine");
+            var gameArgs = new List<string>();
+            MoonLauncher.Core.Json.JNode gameNode = merged.Arguments["game"];
+            for (int i = 0; i < gameNode.Count; i++)
+            {
+                gameArgs.Add(gameNode.Get(i).AsString());
+            }
+
+            Assert.Contains("--launchTarget", gameArgs);
+            Assert.Contains("--tweakClass", gameArgs);
+            Assert.Contains("optifine.OptiFineTweaker", gameArgs);
+        }
+
+        [Fact]
+        public async Task ForgeWithOptiFineAppendsTweakToLegacyArguments()
+        {
+            string legacyMc = "1.12.2";
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(legacyMc));
+            File.WriteAllText(
+                repo.VersionJsonPath(legacyMc),
+                "{\"id\":\"" + legacyMc + "\",\"mainClass\":\"net.minecraft.client.main.Main\",\"minecraftArguments\":\"--username ${auth_player_name}\",\"libraries\":[]}");
+            string full = legacyMc + "-14.23.5.2860";
+            string metadata = "{\"" + legacyMc + "\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+            string universalEntry = "forge-" + full + "-universal.jar";
+            string installPath = "net/minecraftforge/forge/" + full + "/forge-" + full + ".jar";
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
+            {
+                {
+                    "install_profile.json",
+                    "{\"versionInfo\":{\"id\":\"forge\",\"mainClass\":\"net.minecraftforge.fml.common.launcher.FMLTweaker\","
+                    + "\"libraries\":[{\"name\":\"net.minecraftforge:forge:" + full + "\",\"url\":\"https://maven.minecraftforge.net/\"}],"
+                    + "\"minecraftArguments\":\"--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker\"},"
+                    + "\"install\":{\"filePath\":\"" + universalEntry + "\",\"path\":\"" + installPath + "\"}}"
+                },
+                { universalEntry, "universal-jar-content" },
+            });
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            _http.Texts["https://bmclapi2.bangbang93.com/optifine/" + legacyMc] =
+                "[{\"type\":\"HD_U\",\"patch\":\"I5\",\"filename\":\"OptiFine_1.12.2_HD_U_I5.jar\",\"forge\":\"14.23.5.2860\"}]";
+            byte[] optiFineJar = BuildZip(new Dictionary<string, string>
+            {
+                { "launchwrapper-of.txt", "2.3.4\n" },
+                { "launchwrapper-of-2.3.4.jar", "launchwrapper-of-content" },
+            });
+            _http.Blobs["https://bmclapi2.bangbang93.com/optifine/1.12.2/HD_U/I5"] = optiFineJar;
+
+            var patcher = new FakeProcessorRunner();
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-legacy-forge.json"));
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
+
+            string combinedId = await installer.InstallAsync(VersionLoader.Forge, legacyMc, "14.23.5.2860", null, null, CancellationToken.None, withOptiFine: true);
+
+            string forgeId = legacyMc + "-forge-14.23.5.2860";
+            Assert.Equal(forgeId + "-optifine-HD_U_I5", combinedId);
+            VersionInfo merged = VersionInfo.Load(repo.VersionsDir, combinedId);
+            Assert.Equal("net.minecraftforge.fml.common.launcher.FMLTweaker", merged.MainClass);
+            Assert.Equal(
+                "--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --tweakClass optifine.OptiFineTweaker",
+                merged.LegacyArguments);
+            Assert.Equal(VersionLoader.Forge, DetectLoader(repo.VersionJsonPath(combinedId)));
+        }
+
+        [Fact]
         public async Task OptiFineDetectsDownloadsPageLayoutChange()
         {
             _http.Texts["https://optifine.net/downloads"] = "<html><h2>Minecraft 1.12.2</h2><p>no rows here</p></html>";

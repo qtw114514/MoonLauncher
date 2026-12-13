@@ -228,12 +228,18 @@ namespace MoonLauncher.Core.Game
         internal static VersionLoader DetectLoader(JNode json, string versionsDir)
         {
             string current = null;
+            VersionLoader optiFine = VersionLoader.Vanilla;
             for (int depth = 0; json != null && depth < 8; depth++)
             {
                 VersionLoader loader = DetectLoaderInOwnLibraries(json);
-                if (loader != VersionLoader.Vanilla)
+                if (loader != VersionLoader.Vanilla && loader != VersionLoader.OptiFine)
                 {
                     return loader;
+                }
+
+                if (loader == VersionLoader.OptiFine)
+                {
+                    optiFine = VersionLoader.OptiFine;
                 }
 
                 current = JsonFields.String(json, "inheritsFrom");
@@ -258,7 +264,7 @@ namespace MoonLauncher.Core.Game
                 }
             }
 
-            return VersionLoader.Vanilla;
+            return optiFine;
         }
 
         private static VersionLoader DetectLoaderInOwnLibraries(JNode json)

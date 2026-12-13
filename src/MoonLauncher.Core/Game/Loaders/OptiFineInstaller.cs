@@ -79,7 +79,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
             }
 
-            context.NewVersionId = context.McVersion + "-optifine-" + entry.Name;
+            context.NewVersionId = (context.BaseVersionId ?? context.McVersion) + "-optifine-" + entry.Name;
 
             string libraryName = "optifine:OptiFine:" + context.McVersion + "_" + entry.Name;
             var maven = MavenName.Parse(libraryName);
@@ -120,15 +120,20 @@ namespace MoonLauncher.Core.Game.Loaders
 
         private static async Task WritePatchedVersionJson(LoaderInstallContext context, string libraryName, string localPath, string launchwrapperName)
         {
-            // 适用 1.6-1.12：原版 mainClass 换 launchwrapper，靠 --tweakClass 注入 OptiFine
+            bool onLoader = !string.IsNullOrEmpty(context.BaseVersionId)
+                && !string.Equals(context.BaseVersionId, context.McVersion, StringComparison.OrdinalIgnoreCase);
+            string baseVersionId = onLoader ? context.BaseVersionId : context.McVersion;
+            JNode baseJson = JNode.Parse(File.ReadAllText(context.Repo.VersionJsonPath(baseVersionId)));
             var json = JNode.CreateObject();
             json["type"] = JNode.CreateString("release");
-            json["mainClass"] = JNode.CreateString("net.minecraft.launchwrapper.Launch");
+            string mainClass = onLoader ? JsonFields.String(baseJson, "mainClass") : null;
+            json["mainClass"] = JNode.CreateString(
+                string.IsNullOrEmpty(mainClass) ? "net.minecraft.launchwrapper.Launch" : mainClass);
             JNode libraries = JNode.CreateArray();
             libraries.Add(EmbeddedLibraryNode(libraryName, localPath));
             libraries.Add(LaunchWrapperNode(launchwrapperName, context.Repo.LibrariesDir));
             json["libraries"] = libraries;
-            AppendTweakClass(json, context.Repo, context.McVersion);
+            AppendTweakClass(json, baseJson);
 
             await context.WriteVersionJsonAsync(json).ConfigureAwait(false);
         }
@@ -253,11 +258,10 @@ namespace MoonLauncher.Core.Game.Loaders
             return node;
         }
 
-        // 子 json 的 minecraftArguments 会整体覆盖原版，得拿原版的完整串再追加 tweakClass
-        private static void AppendTweakClass(JNode json, GameRepo repo, string mcVersion)
+        // 子 json 的 minecraftArguments 会整体覆盖父级，得拿父级的完整串再追加 tweakClass
+        private static void AppendTweakClass(JNode json, JNode parent)
         {
             const string tweak = "--tweakClass optifine.OptiFineTweaker";
-            JNode parent = JNode.Parse(File.ReadAllText(repo.VersionJsonPath(mcVersion)));
             JNode parentArguments = JsonFields.Nav(parent, "arguments");
             if (parentArguments != null && parentArguments.Type == JNodeType.Object)
             {

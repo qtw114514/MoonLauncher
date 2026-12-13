@@ -84,6 +84,8 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public string CustomVersionId { get; set; }
 
+        public string BaseVersionId { get; set; }
+
         public bool AllowExisting { get; set; }
 
         public string NewVersionId { get; set; }
@@ -195,7 +197,7 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             json["id"] = JNode.CreateString(NewVersionId);
-            json["inheritsFrom"] = JNode.CreateString(McVersion);
+            json["inheritsFrom"] = JNode.CreateString(BaseVersionId ?? McVersion);
             if (!string.IsNullOrEmpty(ResolvedLoaderVersion))
             {
                 json[LoaderVersionField] = JNode.CreateString(ResolvedLoaderVersion);

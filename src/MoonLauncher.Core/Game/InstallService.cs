@@ -53,7 +53,8 @@ namespace MoonLauncher.Core.Game
             IProgress<InstallProgressInfo> progress,
             CancellationToken cancellationToken,
             Action checkpoint = null,
-            bool allowExisting = false)
+            bool allowExisting = false,
+            bool withOptiFine = false)
         {
             string safeCustomId = SanitizeCustomVersionId(customVersionId);
             if (loader != VersionLoader.Vanilla
@@ -79,7 +80,7 @@ namespace MoonLauncher.Core.Game
                 return targetId;
             }
 
-            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint, allowExisting).ConfigureAwait(false);
+            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint, allowExisting, withOptiFine).ConfigureAwait(false);
         }
 
         public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)

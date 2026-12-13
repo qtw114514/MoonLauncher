@@ -876,6 +876,41 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void ForgeSelectionShowsOptiFineToggleAndResetsWhenSwitchingToFabric()
+        {
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeInstallService());
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Forge);
+            Assert.True(viewModel.ShowOptifine);
+
+            viewModel.WithOptiFine = true;
+            Assert.Equal(McVersion + " Forge OptiFine", viewModel.InstallDialogVersionName);
+
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Fabric);
+            Assert.False(viewModel.ShowOptifine);
+            Assert.False(viewModel.WithOptiFine);
+            Assert.Equal(McVersion + " Fabric", viewModel.InstallDialogVersionName);
+        }
+
+        [Fact]
+        public async Task WithOptiFineOnForgeInstallsForgeWithOptiFineFlag()
+        {
+            var installService = new FakeInstallService();
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+            viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Forge);
+            viewModel.WithOptiFine = true;
+
+            await viewModel.InstallAsync();
+
+            var call = Assert.Single(installService.InstallCalls);
+            Assert.Equal(VersionLoader.Forge, call.Item1);
+            Assert.True(installService.LastWithOptiFine);
+            Assert.Equal(McVersion + " Forge OptiFine", installService.LastCustomVersionId);
+        }
+
+        [Fact]
         public async Task FabricInstallWithFabricApiDownloadsMod()
         {
             var installService = new FakeInstallService();
@@ -1300,17 +1335,19 @@ namespace MoonLauncher.Tests.ViewModels
 
             public string LastCustomVersionId;
             public bool LastAllowExisting;
+            public bool LastWithOptiFine;
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null)
             {
                 return InstallAsync(loader, mcVersion, loaderVersion, null, progress, cancellationToken, checkpoint);
             }
 
-            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
+            public async Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, bool withOptiFine = false)
             {
                 InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
                 LastCustomVersionId = customVersionId;
                 LastAllowExisting = allowExisting;
+                LastWithOptiFine = withOptiFine;
                 LastCheckpoint = checkpoint;
                 if (InstallHandler != null)
                 {

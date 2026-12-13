@@ -665,7 +665,7 @@ namespace MoonLauncher.Tests.Content
             }
 
             public Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
-                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false)
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, bool withOptiFine = false)
             {
                 InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
                 if (progress != null && ReportRatio >= 0)
