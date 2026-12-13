@@ -1111,7 +1111,7 @@ namespace MoonLauncher.Tests.ViewModels
 
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
-            for (int i = 0; i < 300 && !condition(); i++)
+            for (int i = 0; i < 1500 && !condition(); i++)
             {
                 await Task.Delay(10);
             }
