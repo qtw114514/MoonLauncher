@@ -100,7 +100,7 @@
         "autoMemory": "自动分配游戏内存",
         "windowTitle": "游戏窗口标题",
         "basicTitle": "基础启动",
-        "isolationHint": "决定 Mod、存档与配置是否随版本独立。",
+        "isolationHint": "决定 Mod、存档与配置是否随版本独立，默认仅隔离带 Mod 加载器的版本。",
         "afterLaunchHint": "启动器窗口在游戏开始后的行为。",
         "autoMemoryHint": "按空闲内存与已装 Mod 数量估算。",
         "windowSize": "游戏窗口大小",

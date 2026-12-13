@@ -52,7 +52,7 @@ namespace MoonLauncher.Tests.Content
                 null,
                 CancellationToken.None);
 
-            Assert.Equal(Path.Combine(_repo.GameDir, "mods", "mod.jar"), installed);
+            Assert.Equal(Path.Combine(_repo.VersionDir("1.20.1-fabric"), "mods", "mod.jar"), installed);
             Assert.Equal(bytes, File.ReadAllBytes(installed));
         }
 
@@ -222,7 +222,7 @@ namespace MoonLauncher.Tests.Content
         [Fact]
         public async Task InstallingNewModVersionReplacesOldJarWithSameModId()
         {
-            string mods = Path.Combine(_repo.GameDir, "mods");
+            string mods = Path.Combine(_repo.VersionDir("v"), "mods");
             Directory.CreateDirectory(mods);
             string oldPath = Path.Combine(mods, "sodium-0.5.7.jar");
             ContentTestFiles.WriteZip(oldPath, new KeyValuePair<string, string>("fabric.mod.json", "{\"id\":\"sodium\",\"version\":\"0.5.7\"}"));
@@ -248,7 +248,7 @@ namespace MoonLauncher.Tests.Content
         [Fact]
         public async Task InstallingNewModVersionReplacesOldJarByFileNameStem()
         {
-            string mods = Path.Combine(_repo.GameDir, "mods");
+            string mods = Path.Combine(_repo.VersionDir("v"), "mods");
             Directory.CreateDirectory(mods);
             string oldPath = Path.Combine(mods, "jei-1.20.1-forge-15.2.0.27.jar");
             File.WriteAllText(oldPath, "old");
@@ -405,7 +405,7 @@ namespace MoonLauncher.Tests.Content
 
             Assert.Empty(installer.InstallCalls);
             Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
-            Assert.True(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack"), "mods", "a.jar")));
         }
 
         [Fact]

@@ -6,7 +6,7 @@ namespace MoonLauncher.Core.Content
 {
     public static class ContentDirs
     {
-        public const string DefaultIsolation = "none";
+        public const string DefaultIsolation = "modded";
 
         public static bool IsIsolated(VersionLoader loader, string isolation)
         {

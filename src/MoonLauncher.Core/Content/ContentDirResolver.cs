@@ -8,7 +8,6 @@ using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Content
 {
-    // 统一按版本解析有效隔离模式与游戏目录：版本 moonlauncher.json > 全局 launch.isolation > 默认 none
     public static class ContentDirResolver
     {
         public const string SelectedVersionKey = "game.selectedVersion";

@@ -92,7 +92,8 @@ namespace MoonLauncher.Tests.Content
         [Fact]
         public void MissingInstanceOverrideFallsBackToGlobalThenDefault()
         {
-            Assert.Equal(_repo.GameDir, ContentDirResolver.GetGameDir(_repo, _settings, FabricId));
+            Assert.Equal(_repo.VersionDir(FabricId), ContentDirResolver.GetGameDir(_repo, _settings, FabricId));
+            Assert.Equal(_repo.GameDir, ContentDirResolver.GetGameDir(_repo, _settings, VanillaId));
 
             _settings.Set("launch.isolation", "all");
             Assert.Equal(_repo.VersionDir(VanillaId), ContentDirResolver.GetGameDir(_repo, _settings, VanillaId));

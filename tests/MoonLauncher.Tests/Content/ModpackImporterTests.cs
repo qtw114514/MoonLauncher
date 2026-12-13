@@ -71,9 +71,8 @@ namespace MoonLauncher.Tests.Content
 
             ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
-            // mods 进 .minecraft/mods（默认无隔离），overrides 解压到游戏目录
-            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "sodium.jar")));
-            Assert.True(File.Exists(Path.Combine(gameDir, "config", "test.cfg")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "mods", "sodium.jar")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "config", "test.cfg")));
             Assert.Equal(ModpackFormat.Modrinth, result.Format);
             Assert.Equal("测试整合包", result.Name);
             Assert.Equal("1.20.1", result.McVersion);
@@ -120,8 +119,8 @@ namespace MoonLauncher.Tests.Content
 
             ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
-            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "mod.jar")));
-            Assert.True(File.Exists(Path.Combine(gameDir, "readme.txt")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "mods", "mod.jar")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "readme.txt")));
             Assert.Equal(ModpackFormat.CurseForge, result.Format);
             Assert.Equal(VersionLoader.Forge, result.Loader);
             Assert.Equal("47.2.0", result.LoaderVersion);
@@ -448,7 +447,7 @@ namespace MoonLauncher.Tests.Content
 
             ImportedPack result = await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
-            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "mod.jar")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "mods", "mod.jar")));
             Assert.Equal(1, result.DownloadedFiles);
             Assert.Contains("https://edge.forgecdn.net/files/0/22/mod.jar", fake.RequestedUrls);
         }
@@ -801,9 +800,9 @@ namespace MoonLauncher.Tests.Content
             var importer = new ModpackImporter(repo, new Downloader(fake, null), new CurseForgeProvider(fake, "k"), null);
             await importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None);
 
-            Assert.True(File.Exists(Path.Combine(gameDir, "mods", "oldmod.zip")));
-            Assert.True(File.Exists(Path.Combine(gameDir, "shaderpacks", "bsl.zip")));
-            Assert.False(File.Exists(Path.Combine(gameDir, "resourcepacks", "oldmod.zip")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "mods", "oldmod.zip")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "shaderpacks", "bsl.zip")));
+            Assert.False(File.Exists(Path.Combine(repo.VersionDir("1.20.1"), "resourcepacks", "oldmod.zip")));
 
             fake.PostResponses["https://api.curseforge.com/v1/mods"] = JNode.Parse("{\"data\":[{\"id\":101,\"classId\":9999}]}");
             await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));

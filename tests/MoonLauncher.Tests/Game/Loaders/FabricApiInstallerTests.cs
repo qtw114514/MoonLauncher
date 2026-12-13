@@ -60,8 +60,7 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             await _service.InstallFabricApiAsync(McVersion, McVersion + "-fabric-0.16.0", CancellationToken.None);
 
-            // 缺省 launch.isolation=none，mods 落在游戏根目录
-            string target = Path.Combine(_gameDir, "mods", "fabric-api-0.92.2+1.20.1.jar");
+            string target = Path.Combine(_gameDir, "versions", McVersion + "-fabric-0.16.0", "mods", "fabric-api-0.92.2+1.20.1.jar");
             Assert.Equal("fabric-api-jar", File.ReadAllText(target));
         }
 

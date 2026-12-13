@@ -100,7 +100,7 @@
         "autoMemory": "Allocate game memory automatically",
         "windowTitle": "Game window title",
         "basicTitle": "Basic launch",
-        "isolationHint": "Whether mods, worlds and configs are kept per-version.",
+        "isolationHint": "Whether mods, worlds and configs are kept per-version. Modded versions are isolated by default.",
         "afterLaunchHint": "What the launcher window does once the game starts.",
         "autoMemoryHint": "Estimated from free memory and the number of installed mods.",
         "windowSize": "Game window size",
