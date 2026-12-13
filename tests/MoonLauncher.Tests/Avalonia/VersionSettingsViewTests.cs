@@ -163,9 +163,11 @@ namespace MoonLauncher.Tests.Avalonia
                     var sodium = vm.LocalContent.Renderers.Single(r => r.Kind == MoonLauncher.Core.Content.RendererKind.Sodium);
                     string detected = string.Join(",", MoonLauncher.Core.Content.RendererDetector.Detect(Path.Combine(versionDir, "mods"))
                         .Select(r => r.Entry.FileName + ":" + r.Entry.Enabled));
+                    string modState = string.Join(",", vm.LocalContent.Mods.Select(m => m.FileName + ":" + m.Enabled));
+                    string allRenderers = string.Join(",", vm.LocalContent.Renderers.Select(r => r.Kind + ":" + r.FileName + ":" + r.IsEnabled));
                     Assert.False(
                         sodium.IsEnabled,
-                        $"vmFile={sodium.FileName}, vmEnabled={sodium.Entry?.Enabled}, vmError={vm.LocalContent.RenderersError}, disk=[{detected}]");
+                        $"vmFile={sodium.FileName}, vmEnabled={sodium.Entry?.Enabled}, loading={vm.LocalContent.IsLoadingRenderers}, mods=[{modState}], renderers=[{allRenderers}], modsError={vm.LocalContent.ModsError}, vmError={vm.LocalContent.RenderersError}, disk=[{detected}]");
                     var toggleButton = view.GetVisualDescendants().OfType<Button>()
                         .Single(b => ReferenceEquals(b.CommandParameter, sodium));
                     toggleButton.Command.Execute(toggleButton.CommandParameter);
