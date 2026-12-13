@@ -139,12 +139,11 @@ namespace MoonLauncher.Tests.Avalonia
                         .Single(t => ReferenceEquals(t.DataContext, modItem));
                     Assert.Equal(true, modToggle.IsChecked);
                     modToggle.Command.Execute(modToggle.CommandParameter);
-                    await WaitFor(() => File.Exists(sodiumJar + ".disabled")
+                    await WaitFor(() => !vm.LocalContent.ToggleModCommand.IsRunning
                         && !vm.LocalContent.IsLoadingMods
-                        && !vm.LocalContent.IsLoadingRenderers
-                        && vm.LocalContent.Mods.Count == 1
-                        && !vm.LocalContent.Mods[0].Enabled);
+                        && !vm.LocalContent.IsLoadingRenderers);
                     Assert.False(vm.LocalContent.Mods.Single().Enabled);
+                    Assert.True(File.Exists(sodiumJar + ".disabled"));
 
                     vm.SelectSection("resourcepacks");
                     window.UpdateLayout();
@@ -161,24 +160,19 @@ namespace MoonLauncher.Tests.Avalonia
                     vm.SelectSection("advanced");
                     window.UpdateLayout();
                     var sodium = vm.LocalContent.Renderers.Single(r => r.Kind == MoonLauncher.Core.Content.RendererKind.Sodium);
-                    string detected = string.Join(",", MoonLauncher.Core.Content.RendererDetector.Detect(Path.Combine(versionDir, "mods"))
-                        .Select(r => r.Entry.FileName + ":" + r.Entry.Enabled));
-                    string modState = string.Join(",", vm.LocalContent.Mods.Select(m => m.FileName + ":" + m.Enabled));
-                    string allRenderers = string.Join(",", vm.LocalContent.Renderers.Select(r => r.Kind + ":" + r.FileName + ":" + r.IsEnabled));
-                    Assert.False(
-                        sodium.IsEnabled,
-                        $"vmFile={sodium.FileName}, vmEnabled={sodium.Entry?.Enabled}, loading={vm.LocalContent.IsLoadingRenderers}, mods=[{modState}], renderers=[{allRenderers}], modsError={vm.LocalContent.ModsError}, vmError={vm.LocalContent.RenderersError}, disk=[{detected}]");
+                    Assert.False(sodium.IsEnabled);
                     var toggleButton = view.GetVisualDescendants().OfType<Button>()
                         .Single(b => ReferenceEquals(b.CommandParameter, sodium));
                     toggleButton.Command.Execute(toggleButton.CommandParameter);
-                    await WaitFor(() => File.Exists(sodiumJar)
+                    await WaitFor(() => !vm.LocalContent.ToggleRendererCommand.IsRunning
                         && !vm.LocalContent.IsLoadingMods
-                        && !vm.LocalContent.IsLoadingRenderers
-                        && sodium.IsEnabled);
+                        && !vm.LocalContent.IsLoadingRenderers);
                     Assert.True(File.Exists(sodiumJar));
+                    Assert.True(sodium.IsEnabled);
                     Assert.True(vm.LocalContent.Mods.Single().Enabled);
 
                     window.Close();
+                    Dispatcher.UIThread.RunJobs();
                 }
             }
             finally
