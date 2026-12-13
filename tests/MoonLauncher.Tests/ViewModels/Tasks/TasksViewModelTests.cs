@@ -154,6 +154,59 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
             }
         }
 
+        [Fact]
+        public async Task SpeedTextUsesOneDecimalAndHoldsBriefZeroSamples()
+        {
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            using (var viewModel = new TasksViewModel(new InlineDispatcher(), service))
+            {
+                var gate = new SemaphoreSlim(0);
+                var release = Signal();
+                int speed = 0;
+                int reported = 0;
+                service.Start("Speed", async context =>
+                {
+                    while (true)
+                    {
+                        await gate.WaitAsync();
+                        if (speed < 0)
+                        {
+                            break;
+                        }
+
+                        context.ReportProgress(10, speed);
+                        Interlocked.Increment(ref reported);
+                    }
+
+                    await release.Task;
+                });
+                TaskRowViewModel row = viewModel.ActiveTasks[0];
+
+                speed = 1536;
+                gate.Release();
+                await WaitUntil(() => Volatile.Read(ref reported) >= 1);
+                Assert.Equal(string.Format(L.Tasks.KilobytesPerSecond, 1.5), row.SpeedText);
+
+                speed = 7 * 1024 * 1024;
+                gate.Release();
+                await WaitUntil(() => Volatile.Read(ref reported) >= 2);
+                Assert.Equal(string.Format(L.Tasks.MegabytesPerSecond, (1536 + speed / 2.0) / (1024 * 1024)), row.SpeedText);
+
+                speed = 0;
+                gate.Release(2);
+                await WaitUntil(() => Volatile.Read(ref reported) >= 4);
+                Assert.True(row.HasSpeed);
+
+                gate.Release();
+                await WaitUntil(() => Volatile.Read(ref reported) >= 5 && !row.HasSpeed);
+                Assert.False(row.HasSpeed);
+
+                speed = -1;
+                gate.Release();
+                release.TrySetResult(true);
+            }
+        }
+
         private static TaskCompletionSource<bool> Signal()
         {
             return new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

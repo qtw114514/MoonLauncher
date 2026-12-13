@@ -7,13 +7,20 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 {
     public sealed class TaskRowViewModel : ViewModelBase
     {
+        private const int ZeroSpeedHoldTicks = 3;
+
         private readonly ITaskService _service;
         private TaskSnapshot _snapshot;
+        private double _displaySpeed;
+        private int _zeroSpeedTicks;
 
         internal TaskRowViewModel(ITaskService service, TaskSnapshot snapshot)
         {
             _service = service;
             _snapshot = snapshot;
+            _displaySpeed = snapshot.IsActive && snapshot.State == TaskState.Running
+                ? Math.Max(0, snapshot.SpeedBytesPerSecond)
+                : 0;
             PauseCommand = new RelayCommand(() => _service.Pause(Id), () => CanPause);
             ResumeCommand = new RelayCommand(() => _service.Resume(Id), () => CanResume);
             CancelCommand = new RelayCommand(() => _service.Cancel(Id), () => CanCancel);
@@ -62,7 +69,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 
         public double SpeedBytesPerSecond
         {
-            get { return _snapshot.SpeedBytesPerSecond; }
+            get { return _displaySpeed; }
         }
 
         public bool HasSpeed
@@ -202,6 +209,22 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         internal void Update(TaskSnapshot snapshot)
         {
             _snapshot = snapshot;
+            double rawSpeed = Math.Max(0, snapshot.SpeedBytesPerSecond);
+            if (!snapshot.IsActive || snapshot.State != TaskState.Running)
+            {
+                _displaySpeed = 0;
+                _zeroSpeedTicks = 0;
+            }
+            else if (rawSpeed > 0)
+            {
+                _displaySpeed = _displaySpeed <= 0 ? rawSpeed : (_displaySpeed * 0.5 + rawSpeed * 0.5);
+                _zeroSpeedTicks = 0;
+            }
+            else if (_displaySpeed > 0 && ++_zeroSpeedTicks >= ZeroSpeedHoldTicks)
+            {
+                _displaySpeed = 0;
+            }
+
             RaisePropertyChanged(string.Empty);
             RefreshCommands();
         }

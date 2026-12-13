@@ -1022,13 +1022,13 @@
     "format": {
       "bytes": "{0:0} B",
       "byteTransfer": "{0} / {1}",
-      "bytesPerSecond": "{0} B/s",
+      "bytesPerSecond": "{0:0} B/s",
       "gigabytes": "{0:0.0} GB",
-      "gigabytesPerSecond": "{0} GB/s",
+      "gigabytesPerSecond": "{0:0.0} GB/s",
       "kilobytes": "{0:0.0} KB",
-      "kilobytesPerSecond": "{0} KB/s",
+      "kilobytesPerSecond": "{0:0.0} KB/s",
       "megabytes": "{0:0.0} MB",
-      "megabytesPerSecond": "{0} MB/s",
+      "megabytesPerSecond": "{0:0.0} MB/s",
       "progress": "{0:0.00}%",
       "source": "来源：{0}"
     },
