@@ -235,18 +235,26 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             if (HasP2pRoomCode)
             {
-                _clipboard.SetText(P2pRoomCode);
-                _notifications.Show(L.MultiplayerUi.CopyRoomCode, L.MultiplayerUi.RoomCodeCopied);
+                CopyText(P2pRoomCode, L.MultiplayerUi.CopyRoomCode, L.MultiplayerUi.RoomCodeCopied);
                 return;
             }
 
-            if (!HasInviteUri)
+            if (HasInviteUri)
             {
-                return;
+                CopyText(InviteUri, L.MultiplayerUi.CopyInvite, L.MultiplayerUi.InviteCopied);
             }
+        }
 
-            _clipboard.SetText(InviteUri);
-            _notifications.Show(L.MultiplayerUi.CopyInvite, L.MultiplayerUi.InviteCopied);
+        private void CopyText(string text, string title, string message)
+        {
+            try
+            {
+                _clipboard.SetText(text);
+                _notifications.Show(title, message);
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private void AppendLog(string message)

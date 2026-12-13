@@ -26,6 +26,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private bool _isInstallingCore;
         private ScaffoldingSessionState _p2pState = ScaffoldingSessionState.Waiting;
         private long _p2pIndex = -1;
+        private bool _copyRoomCodeWhenReady;
         private string _p2pRoomCode = string.Empty;
         private string _directConnectAddress = string.Empty;
         private IList<ScaffoldingProfile> _roomProfiles = new List<ScaffoldingProfile>();
@@ -235,6 +236,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _p2pState = snapshot.State;
             if (_p2pState == ScaffoldingSessionState.Waiting)
             {
+                _copyRoomCodeWhenReady = false;
                 ClearP2pDetails();
             }
             else
@@ -247,6 +249,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 {
                     P2pRoomCode = snapshot.RoomCode;
                     ReceivedManifests = ConvertManifests(snapshot.Manifests, RoomProfiles);
+                    if (_copyRoomCodeWhenReady && !string.IsNullOrWhiteSpace(P2pRoomCode))
+                    {
+                        _copyRoomCodeWhenReady = false;
+                        CopyText(P2pRoomCode, L.MultiplayerUi.CopyRoomCode, L.MultiplayerUi.RoomCodeCopied);
+                    }
                 }
                 else if (_p2pState == ScaffoldingSessionState.HostStarting)
                 {
@@ -388,6 +395,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             IsBusy = true;
             SetStatus(StatusKind.CreatingRoom);
             AppendLog(L.MultiplayerUi.LogCreating);
+            _copyRoomCodeWhenReady = true;
             try
             {
                 await _p2p.CreateRoomAsync(AccountName, CancellationToken.None);
@@ -396,6 +404,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
             catch (Exception ex)
             {
+                _copyRoomCodeWhenReady = false;
                 SetError(ex.Message);
             }
             finally

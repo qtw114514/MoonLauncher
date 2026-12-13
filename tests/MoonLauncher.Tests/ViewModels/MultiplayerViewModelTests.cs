@@ -177,15 +177,75 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.Single(vm.ReceivedManifests);
                 Assert.Equal("Alex", vm.ReceivedManifests[0].PlayerName);
                 Assert.Equal("mod-list.json", vm.ReceivedManifests[0].FileName);
-
-                vm.CopyInviteCommand.Execute(null);
                 Assert.Equal("U/YNZE-U61D-2206-HXRG", clipboard.Text);
                 Assert.Single(notifications.Items);
+
+                int writeCount = clipboard.WriteCount;
+                p2p.Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.HostOk,
+                    Index = 3,
+                    RoomCode = "U/YNZE-U61D-2206-HXRG",
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+                Assert.Equal(writeCount, clipboard.WriteCount);
+                Assert.Single(notifications.Items);
+
+                vm.CopyInviteCommand.Execute(null);
+                Assert.Equal(writeCount + 1, clipboard.WriteCount);
+                Assert.Equal(2, notifications.Items.Count);
 
                 await vm.CloseRoomAsync();
                 Assert.Equal(ScaffoldingSessionState.Waiting, p2p.CurrentState.State);
                 Assert.False(vm.IsP2pSessionActive);
                 Assert.Empty(vm.ReceivedManifests);
+            }
+        }
+
+        [Fact]
+        public async Task AutoCopyRoomCodeFailureDoesNotBreakHosting()
+        {
+            var p2p = new FakeP2pService { IsInstalled = true };
+            var clipboard = new FakeClipboard { ThrowOnSet = true };
+            var notifications = new FakeNotifications();
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }, clipboard, notifications))
+            {
+                vm.CreateRoomCommand.Execute(null);
+                await Task.Delay(20);
+                p2p.Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.HostOk,
+                    Index = 2,
+                    RoomCode = "U/YNZE-U61D-2206-HXRG",
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+
+                Assert.True(vm.IsP2pHost);
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", vm.P2pRoomCode);
+                Assert.Empty(notifications.Items);
+            }
+        }
+
+        [Fact]
+        public async Task RecreatedRoomAutoCopiesNewRoomCode()
+        {
+            var p2p = new FakeP2pService { IsInstalled = true };
+            var clipboard = new FakeClipboard();
+            using (MultiplayerViewModel vm = CreateViewModel(p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }, clipboard))
+            {
+                vm.CreateRoomCommand.Execute(null);
+                await Task.Delay(20);
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.HostOk, Index = 2, RoomCode = "FIRST" });
+                await vm.CloseRoomAsync();
+
+                vm.CreateRoomCommand.Execute(null);
+                await Task.Delay(20);
+                p2p.Emit(new ScaffoldingStateSnapshot { State = ScaffoldingSessionState.HostOk, Index = 5, RoomCode = "SECOND" });
+
+                Assert.Equal("SECOND", clipboard.Text);
+                Assert.Equal(2, clipboard.WriteCount);
             }
         }
 
@@ -286,7 +346,20 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public string Text { get; private set; }
 
-            public void SetText(string text) { Text = text; }
+            public int WriteCount { get; private set; }
+
+            public bool ThrowOnSet { get; set; }
+
+            public void SetText(string text)
+            {
+                if (ThrowOnSet)
+                {
+                    throw new InvalidOperationException("Clipboard unavailable");
+                }
+
+                Text = text;
+                WriteCount++;
+            }
         }
 
         private sealed class FakeDialogs : IDialogService
