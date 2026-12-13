@@ -139,7 +139,11 @@ namespace MoonLauncher.Tests.Avalonia
                         .Single(t => ReferenceEquals(t.DataContext, modItem));
                     Assert.Equal(true, modToggle.IsChecked);
                     modToggle.Command.Execute(modToggle.CommandParameter);
-                    await WaitFor(() => File.Exists(sodiumJar + ".disabled"));
+                    await WaitFor(() => File.Exists(sodiumJar + ".disabled")
+                        && !vm.LocalContent.IsLoadingMods
+                        && !vm.LocalContent.IsLoadingRenderers
+                        && vm.LocalContent.Mods.Count == 1
+                        && !vm.LocalContent.Mods[0].Enabled);
                     Assert.False(vm.LocalContent.Mods.Single().Enabled);
 
                     vm.SelectSection("resourcepacks");
@@ -161,7 +165,10 @@ namespace MoonLauncher.Tests.Avalonia
                     var toggleButton = view.GetVisualDescendants().OfType<Button>()
                         .Single(b => ReferenceEquals(b.CommandParameter, sodium));
                     toggleButton.Command.Execute(toggleButton.CommandParameter);
-                    await WaitFor(() => sodium.IsEnabled);
+                    await WaitFor(() => File.Exists(sodiumJar)
+                        && !vm.LocalContent.IsLoadingMods
+                        && !vm.LocalContent.IsLoadingRenderers
+                        && sodium.IsEnabled);
                     Assert.True(File.Exists(sodiumJar));
                     Assert.True(vm.LocalContent.Mods.Single().Enabled);
 
@@ -284,7 +291,7 @@ namespace MoonLauncher.Tests.Avalonia
         private static async Task WaitForIdle(VersionSettingsViewModel vm)
         {
             for (int i = 0; i < 200 && (vm.LocalContent.IsLoadingMods || vm.LocalContent.IsLoadingPacks
-                || vm.Worlds.IsLoading || vm.Servers.IsLoading); i++)
+                || vm.LocalContent.IsLoadingRenderers || vm.Worlds.IsLoading || vm.Servers.IsLoading); i++)
             {
                 Dispatcher.UIThread.RunJobs();
                 await Task.Delay(10);
