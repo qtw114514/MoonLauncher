@@ -41,11 +41,12 @@ namespace MoonLauncher.Tests.Avalonia
             app.Resources["Brush.Warning"] = global::Avalonia.Media.Brushes.Orange;
 
             var vm = new LoaderSelectionViewModel(new StubService());
-            await vm.LoadAsync("1.12.2", VersionLoader.Forge, null, false, null);
-
             var panel = new LoaderSelectionPanel { DataContext = vm };
             var window = new Window { Content = panel, Width = 700, Height = 600 };
             window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            await vm.LoadAsync("1.12.2", VersionLoader.Fabric, null, false, null);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 
@@ -54,11 +55,22 @@ namespace MoonLauncher.Tests.Avalonia
             Assert.NotNull(list.ItemsSource);
             Assert.True(list.GetVisualDescendants().OfType<ListBoxItem>().Count() >= 2);
 
-            var forgeCard = vm.Cards.First(c => c.Loader == VersionLoader.Forge);
+            var fabricCard = vm.Cards.First(c => c.Loader == VersionLoader.Fabric);
             var optiFineToggle = panel.GetVisualDescendants().OfType<ToggleButton>()
-                .Last(t => ReferenceEquals(t.DataContext, forgeCard));
+                .Last(t => ReferenceEquals(t.DataContext, fabricCard));
             Assert.True(optiFineToggle.IsEffectivelyVisible);
             Assert.True(optiFineToggle.IsEnabled);
+            Assert.False(vm.ShowOptiFineVersionPicker);
+
+            optiFineToggle.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(vm.ShowOptiFineVersionPicker);
+            Assert.True(vm.HasWarning);
+            Assert.Contains("OptiFine", vm.SelectionSummary);
+            var optiFineList = Assert.Single(lists, l => l.IsEffectivelyVisible && !ReferenceEquals(l, list));
+            Assert.Equal(2, optiFineList.ItemsSource.Cast<object>().Count());
+            Assert.NotNull(vm.SelectedOptiFineVersion);
 
             vm.ToggleCardCommand.Execute(vm.Cards[0]);
             Dispatcher.UIThread.RunJobs();

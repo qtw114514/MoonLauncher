@@ -109,19 +109,40 @@
                         <TextBlock Classes="dl-switch-label" Text="{Binding $parent[UserControl].DataContext.OptiFineLabel}" />
                       </StackPanel>
                       <TextBlock Classes="dl-field-hint" Margin="45,0,0,0" Text="{Binding OptiFineHint}" />
-                      <ComboBox Classes="dl-select" Height="30" Margin="45,0,0,0"
-                                IsVisible="{Binding $parent[UserControl].DataContext.ShowOptiFineVersionPicker}"
-                                ItemsSource="{Binding $parent[UserControl].DataContext.OptiFineVersions}"
-                                SelectedItem="{Binding $parent[UserControl].DataContext.SelectedOptiFineVersion, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock Text="{Binding Label}" FontSize="12" />
-                              <TextBlock FontSize="11" Foreground="{DynamicResource Brush.Success}" Text="{Binding BadgeText}" />
-                            </StackPanel>
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
+                      <StackPanel Spacing="6" Margin="0,4,0,0"
+                                  IsVisible="{Binding $parent[UserControl].DataContext.ShowOptiFineVersionPicker}">
+                        <Border Classes="input-wrap" IsVisible="{Binding $parent[UserControl].DataContext.HasMultipleOptiFineVersions}">
+                          <TextBox Classes="dl-input" Height="28"
+                                   Text="{Binding $parent[UserControl].DataContext.OptiFineSearchText, Mode=TwoWay}" />
+                        </Border>
+                        <ListBox Classes="dl-version-list" MaxHeight="170"
+                                 ItemsSource="{Binding $parent[UserControl].DataContext.VisibleOptiFineVersions}"
+                                 SelectedItem="{Binding $parent[UserControl].DataContext.SelectedOptiFineVersion, Mode=TwoWay}">
+                          <ListBox.ItemTemplate>
+                            <DataTemplate>
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Label}" FontSize="12"
+                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                <Border Grid.Column="1" Classes="dl-badge">
+                                  <TextBlock Classes="dl-badge-text" Classes.compat="{Binding IsCompatibleWithForge}" Classes.preview="{Binding IsPreview}" Text="{Binding BadgeText}">
+                                    <TextBlock.Styles>
+                                      <Style Selector="TextBlock.compat">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                      </Style>
+                                      <Style Selector="TextBlock.preview">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                      </Style>
+                                    </TextBlock.Styles>
+                                  </TextBlock>
+                                </Border>
+                              </Grid>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Button Classes="dl-btn" Height="28" HorizontalAlignment="Left" Padding="10,0"
+                                Content="{Binding $parent[UserControl].DataContext.ToggleAllOptiFineText}"
+                                Command="{Binding $parent[UserControl].DataContext.ToggleShowAllOptiFineCommand}" />
+                      </StackPanel>
                     </StackPanel>
                   </StackPanel>
                 </StackPanel>

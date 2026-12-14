@@ -1171,6 +1171,11 @@ namespace MoonLauncher.ViewModels.Game
 
         private string BuildInstallDialogName()
         {
+            if (_loaderCardsLoaded && LoaderSelection != null && LoaderSelection.SelectedCard != null)
+            {
+                return LoaderSelection.BuildInstanceName();
+            }
+
             string version = _selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id;
             if (_selectedLoader == null || _selectedLoader.Loader == VersionLoader.Vanilla)
             {

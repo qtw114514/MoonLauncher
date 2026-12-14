@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Game.Loaders;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.ViewModels.Game;
 using Xunit;
 
@@ -57,6 +58,12 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("HD_U_I6", vm.OptiFineVersions[0].Version);
             Assert.True(vm.OptiFineVersions[0].IsCompatibleWithForge);
             Assert.Equal("HD_U_I6", vm.BuildOptions().OptiFineVersion);
+            Assert.Equal(2, vm.VisibleOptiFineVersions.Count);
+            Assert.Equal(L.Versions.BadgeCompatibleForge, vm.VisibleOptiFineVersions[0].BadgeText);
+
+            vm.OptiFineSearchText = "I5";
+            Assert.Single(vm.VisibleOptiFineVersions);
+            Assert.Equal("HD_U_I5", vm.VisibleOptiFineVersions[0].Version);
         }
 
         [Fact]
@@ -80,6 +87,7 @@ namespace MoonLauncher.Tests.ViewModels
 
             Assert.True(vm.HasWarning);
             Assert.True(vm.BuildOptions().WithOptiFine);
+            Assert.Equal("1.20.1 Fabric OptiFine", vm.BuildInstanceName());
         }
 
         private sealed class StubInstallService : IInstallService

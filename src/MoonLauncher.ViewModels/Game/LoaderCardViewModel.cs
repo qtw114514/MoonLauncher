@@ -98,10 +98,18 @@ namespace MoonLauncher.ViewModels.Game
             get { return Loader == VersionLoader.Fabric; }
         }
 
+        public event EventHandler AddOnChanged;
+
         public bool WithFabricApi
         {
             get { return _withFabricApi; }
-            set { Set(ref _withFabricApi, value, "WithFabricApi"); }
+            set
+            {
+                if (Set(ref _withFabricApi, value, "WithFabricApi"))
+                {
+                    AddOnChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
         }
 
         public bool ShowQsl
@@ -112,7 +120,13 @@ namespace MoonLauncher.ViewModels.Game
         public bool WithQsl
         {
             get { return _withQsl; }
-            set { Set(ref _withQsl, value, "WithQsl"); }
+            set
+            {
+                if (Set(ref _withQsl, value, "WithQsl"))
+                {
+                    AddOnChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
         }
 
         public bool ShowOptiFine
@@ -123,19 +137,47 @@ namespace MoonLauncher.ViewModels.Game
         public bool WithOptiFine
         {
             get { return _withOptiFine; }
-            set { Set(ref _withOptiFine, value, "WithOptiFine"); }
+            set
+            {
+                if (Set(ref _withOptiFine, value, "WithOptiFine"))
+                {
+                    AddOnChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
         }
 
-        public bool CanOptiFine { get; internal set; }
+        private bool _canOptiFine;
+        private string _optiFineHint = string.Empty;
+        private bool _showLiteLoader;
 
-        public string OptiFineHint { get; internal set; }
+        public bool CanOptiFine
+        {
+            get { return _canOptiFine; }
+            internal set { Set(ref _canOptiFine, value, "CanOptiFine"); }
+        }
 
-        public bool ShowLiteLoader { get; internal set; }
+        public string OptiFineHint
+        {
+            get { return _optiFineHint; }
+            internal set { Set(ref _optiFineHint, value, "OptiFineHint"); }
+        }
+
+        public bool ShowLiteLoader
+        {
+            get { return _showLiteLoader; }
+            internal set { Set(ref _showLiteLoader, value, "ShowLiteLoader"); }
+        }
 
         public bool WithLiteLoader
         {
             get { return _withLiteLoader; }
-            set { Set(ref _withLiteLoader, value, "WithLiteLoader"); }
+            set
+            {
+                if (Set(ref _withLiteLoader, value, "WithLiteLoader"))
+                {
+                    AddOnChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
         }
 
         public List<LoaderVersionItemViewModel> Versions { get; internal set; } = new List<LoaderVersionItemViewModel>();
@@ -146,20 +188,25 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("Description");
         }
 
-        private void Set<T>(ref T field, T value, string propertyName)
+        private bool Set<T>(ref T field, T value, string propertyName)
         {
             if (EqualityComparer<T>.Default.Equals(field, value))
             {
-                return;
+                return false;
             }
 
             field = value;
             RaisePropertyChanged(propertyName);
+            return true;
         }
     }
 
-    public sealed class LoaderVersionItemViewModel
+    public sealed class LoaderVersionItemViewModel : ViewModelBase
     {
+        private bool _isCompatibleWithForge;
+        private bool _isIncompatibleWithForge;
+        private string _badgeText = string.Empty;
+
         public string Value { get; set; }
 
         public string Version { get; set; }
@@ -174,11 +221,44 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool IsInstalled { get; set; }
 
-        public bool IsCompatibleWithForge { get; set; }
+        public bool IsCompatibleWithForge
+        {
+            get { return _isCompatibleWithForge; }
+            set
+            {
+                if (_isCompatibleWithForge != value)
+                {
+                    _isCompatibleWithForge = value;
+                    RaisePropertyChanged("IsCompatibleWithForge");
+                }
+            }
+        }
 
-        public bool IsIncompatibleWithForge { get; set; }
+        public bool IsIncompatibleWithForge
+        {
+            get { return _isIncompatibleWithForge; }
+            set
+            {
+                if (_isIncompatibleWithForge != value)
+                {
+                    _isIncompatibleWithForge = value;
+                    RaisePropertyChanged("IsIncompatibleWithForge");
+                }
+            }
+        }
 
-        public string BadgeText { get; set; }
+        public string BadgeText
+        {
+            get { return _badgeText; }
+            set
+            {
+                if (!string.Equals(_badgeText, value, StringComparison.Ordinal))
+                {
+                    _badgeText = value ?? string.Empty;
+                    RaisePropertyChanged("BadgeText");
+                }
+            }
+        }
 
         public string CompatibleForgeVersion { get; set; }
     }

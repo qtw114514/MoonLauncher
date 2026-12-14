@@ -42,9 +42,15 @@ namespace MoonLauncher.ViewModels.Game
                 new LoaderCardViewModel(VersionLoader.Quilt, () => L.Versions.LoaderQuilt, () => L.Versions.LoaderDescQuilt),
                 new LoaderCardViewModel(VersionLoader.LiteLoader, () => L.Versions.LoaderLiteLoader, () => L.Versions.LoaderDescLiteLoader),
             };
+            foreach (LoaderCardViewModel card in _allCards)
+            {
+                card.AddOnChanged += (sender, args) => NotifyAddOnChanged();
+            }
+
             SelectLoaderCommand = new RelayCommand(parameter => SelectMainLoader(parameter as LoaderCardViewModel), null);
             ToggleCardCommand = new RelayCommand(parameter => ToggleCard(parameter as LoaderCardViewModel), null);
             ToggleShowAllCommand = new RelayCommand(() => { ShowAllVersions = !ShowAllVersions; }, null);
+            ToggleShowAllOptiFineCommand = new RelayCommand(() => { ShowAllOptiFineVersions = !ShowAllOptiFineVersions; }, null);
             RetryCommand = new AsyncRelayCommand(() => LoadAsync(_mcVersion, SelectedMainLoader, BuildOptions(), _currentInstalledLoader != VersionLoader.Vanilla, _currentLoaderVersion), null);
         }
 
@@ -55,6 +61,8 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand ToggleCardCommand { get; private set; }
 
         public RelayCommand ToggleShowAllCommand { get; private set; }
+
+        public RelayCommand ToggleShowAllOptiFineCommand { get; private set; }
 
         public AsyncRelayCommand RetryCommand { get; private set; }
 
@@ -216,6 +224,58 @@ namespace MoonLauncher.ViewModels.Game
         public bool ShowOptiFineVersionPicker
         {
             get { return _selectedCard != null && _selectedCard.WithOptiFine && _selectedCard.CanOptiFine && OptiFineVersions.Count > 0; }
+        }
+
+        private string _optiFineSearchText = string.Empty;
+        private bool _showAllOptiFineVersions;
+
+        public List<LoaderVersionItemViewModel> VisibleOptiFineVersions { get; private set; } = new List<LoaderVersionItemViewModel>();
+
+        public string OptiFineSearchText
+        {
+            get { return _optiFineSearchText; }
+            set
+            {
+                if (string.Equals(_optiFineSearchText, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _optiFineSearchText = value ?? string.Empty;
+                RaisePropertyChanged("OptiFineSearchText");
+                RefreshVisibleOptiFineVersions();
+            }
+        }
+
+        public bool ShowAllOptiFineVersions
+        {
+            get { return _showAllOptiFineVersions; }
+            set
+            {
+                if (_showAllOptiFineVersions == value)
+                {
+                    return;
+                }
+
+                _showAllOptiFineVersions = value;
+                RaisePropertyChanged("ShowAllOptiFineVersions");
+                RaisePropertyChanged("ToggleAllOptiFineText");
+                RefreshVisibleOptiFineVersions();
+            }
+        }
+
+        public string ToggleAllOptiFineText
+        {
+            get
+            {
+                int count = FilterOptiFineVersions().Count;
+                return ShowAllOptiFineVersions ? L.Versions.CollapseVersions : string.Format(L.Versions.ShowAllVersions, count);
+            }
+        }
+
+        public bool HasMultipleOptiFineVersions
+        {
+            get { return OptiFineVersions.Count > 1; }
         }
 
         public string SelectionSummary
@@ -401,6 +461,7 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("HasWarning");
             RaisePropertyChanged("WarningText");
             RaisePropertyChanged("ShowOptiFineVersionPicker");
+            RefreshVisibleOptiFineVersions();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -547,6 +608,7 @@ namespace MoonLauncher.ViewModels.Game
         {
             if (OptiFineVersions.Count == 0)
             {
+                RefreshVisibleOptiFineVersions();
                 ShowOptiFineVersionPickerChanged();
                 return;
             }
@@ -555,6 +617,20 @@ namespace MoonLauncher.ViewModels.Game
                 ? SelectedLoaderVersionValue
                 : null;
             List<LoaderVersionItemViewModel> reordered = OrderOptiFineVersions(OptiFineVersions, forgeVersion);
+            for (int i = 0; i < reordered.Count; i++)
+            {
+                bool latest = i == 0;
+                if (reordered[i].IsLatest != latest)
+                {
+                    reordered[i].IsLatest = latest;
+                }
+            }
+
+            if (reordered[0].IsLatest && !reordered[0].IsPreview && !reordered[0].IsCompatibleWithForge)
+            {
+                reordered[0].BadgeText = L.Versions.BadgeLatest;
+            }
+
             LoaderVersionItemViewModel keep = _selectedOptiFineVersion != null
                 ? reordered.FirstOrDefault(v => v.Value == _selectedOptiFineVersion.Value)
                 : null;
@@ -565,7 +641,32 @@ namespace MoonLauncher.ViewModels.Game
 
             OptiFineVersions = reordered;
             SelectedOptiFineVersion = keep ?? reordered.FirstOrDefault();
+            RefreshVisibleOptiFineVersions();
             ShowOptiFineVersionPickerChanged();
+        }
+
+        private List<LoaderVersionItemViewModel> FilterOptiFineVersions()
+        {
+            if (string.IsNullOrWhiteSpace(_optiFineSearchText))
+            {
+                return OptiFineVersions;
+            }
+
+            string term = _optiFineSearchText.Trim();
+            return OptiFineVersions
+                .Where(v => v.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+        }
+
+        private void RefreshVisibleOptiFineVersions()
+        {
+            List<LoaderVersionItemViewModel> filtered = FilterOptiFineVersions();
+            VisibleOptiFineVersions = ShowAllOptiFineVersions || !string.IsNullOrWhiteSpace(_optiFineSearchText)
+                ? filtered
+                : filtered.Take(CollapsedVersionCount).ToList();
+            RaisePropertyChanged("VisibleOptiFineVersions");
+            RaisePropertyChanged("ToggleAllOptiFineText");
+            RaisePropertyChanged("HasMultipleOptiFineVersions");
         }
 
         private void ShowOptiFineVersionPickerChanged()
