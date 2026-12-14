@@ -219,6 +219,181 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.installBusy"); }
             }
 
+            public static string LoaderLiteLoader
+            {
+                get { return Localizer.Get(_culture, "versions.loaderLiteLoader"); }
+            }
+
+            public static string DialogLiteLoaderLabel
+            {
+                get { return Localizer.Get(_culture, "versions.dialogLiteLoaderLabel"); }
+            }
+
+            public static string DialogQslLabel
+            {
+                get { return Localizer.Get(_culture, "versions.dialogQslLabel"); }
+            }
+
+            public static string DialogQslHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogQslHint"); }
+            }
+
+            public static string DialogOptiFineUnavailableVanilla
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineUnavailableVanilla"); }
+            }
+
+            public static string DialogOptiFineUnavailableNeoForge
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineUnavailableNeoForge"); }
+            }
+
+            public static string DialogOptiFineModHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineModHint"); }
+            }
+
+            public static string DialogLiteLoaderHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogLiteLoaderHint"); }
+            }
+
+            public static string WarningNotRecommendedCombo
+            {
+                get { return Localizer.Get(_culture, "versions.warningNotRecommendedCombo"); }
+            }
+
+            public static string LoaderDescVanilla
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescVanilla"); }
+            }
+
+            public static string LoaderDescFabric
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescFabric"); }
+            }
+
+            public static string LoaderDescForge
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescForge"); }
+            }
+
+            public static string LoaderDescNeoForge
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescNeoForge"); }
+            }
+
+            public static string LoaderDescQuilt
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescQuilt"); }
+            }
+
+            public static string LoaderDescOptiFine
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescOptiFine"); }
+            }
+
+            public static string LoaderDescLiteLoader
+            {
+                get { return Localizer.Get(_culture, "versions.loaderDescLiteLoader"); }
+            }
+
+            public static string BadgeSelected
+            {
+                get { return Localizer.Get(_culture, "versions.badgeSelected"); }
+            }
+
+            public static string BadgeLatest
+            {
+                get { return Localizer.Get(_culture, "versions.badgeLatest"); }
+            }
+
+            public static string BadgeStable
+            {
+                get { return Localizer.Get(_culture, "versions.badgeStable"); }
+            }
+
+            public static string BadgePreview
+            {
+                get { return Localizer.Get(_culture, "versions.badgePreview"); }
+            }
+
+            public static string BadgeInstalled
+            {
+                get { return Localizer.Get(_culture, "versions.badgeInstalled"); }
+            }
+
+            public static string BadgeCompatibleForge
+            {
+                get { return Localizer.Get(_culture, "versions.badgeCompatibleForge"); }
+            }
+
+            public static string BadgeForgeCompat
+            {
+                get { return Localizer.Get(_culture, "versions.badgeForgeCompat"); }
+            }
+
+            public static string BadgeRecommended
+            {
+                get { return Localizer.Get(_culture, "versions.badgeRecommended"); }
+            }
+
+            public static string SearchLoaderVersions
+            {
+                get { return Localizer.Get(_culture, "versions.searchLoaderVersions"); }
+            }
+
+            public static string ShowAllVersions
+            {
+                get { return Localizer.Get(_culture, "versions.showAllVersions"); }
+            }
+
+            public static string CollapseVersions
+            {
+                get { return Localizer.Get(_culture, "versions.collapseVersions"); }
+            }
+
+            public static string VersionsLoading
+            {
+                get { return Localizer.Get(_culture, "versions.versionsLoading"); }
+            }
+
+            public static string VersionsLoadFailed
+            {
+                get { return Localizer.Get(_culture, "versions.versionsLoadFailed"); }
+            }
+
+            public static string Retry
+            {
+                get { return Localizer.Get(_culture, "versions.retry"); }
+            }
+
+            public static string SelectionSummary
+            {
+                get { return Localizer.Get(_culture, "versions.selectionSummary"); }
+            }
+
+            public static string SwitchMainLoaderWarning
+            {
+                get { return Localizer.Get(_culture, "versions.switchMainLoaderWarning"); }
+            }
+
+            public static string ApplyLoaderChanges
+            {
+                get { return Localizer.Get(_culture, "versions.applyLoaderChanges"); }
+            }
+
+            public static string LoaderUpdateDone
+            {
+                get { return Localizer.Get(_culture, "versions.loaderUpdateDone"); }
+            }
+
+            public static string CurrentVersionLabel
+            {
+                get { return Localizer.Get(_culture, "versions.currentVersionLabel"); }
+            }
+
             public static string InstallDone
             {
                 get { return Localizer.Get(_culture, "versions.installDone"); }

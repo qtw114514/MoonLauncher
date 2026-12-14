@@ -1147,4 +1147,66 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentBorder}" />
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
   </Style>
+  <Style Selector="Border.dl-card">
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+  </Style>
+  <Style Selector="Border.dl-card.active">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+  </Style>
+  <Style Selector="Button.dl-card-head">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.dl-card-head:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHoverTransparent}" />
+  </Style>
+  <Style Selector="Button.dl-card-head:disabled">
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+  <Style Selector="Border.dl-card-body">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.dl-badge">
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.dl-badge-text">
+    <Setter Property="FontSize" Value="10.5" />
+  </Style>
+  <Style Selector="ListBox.dl-version-list">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ListBox.dl-version-list ListBoxItem">
+    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Path.dl-chevron">
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+  <Style Selector="Path.dl-chevron.open">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
+  <Style Selector="Border.dl-warning">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Warning}" />
+  </Style>
 </Styles>

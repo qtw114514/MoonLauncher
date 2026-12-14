@@ -1133,6 +1133,8 @@ namespace MoonLauncher.ViewModels.Game
                     return L.Versions.LoaderQuilt;
                 case VersionLoader.OptiFine:
                     return L.Versions.LoaderOptiFine;
+                case VersionLoader.LiteLoader:
+                    return L.Versions.LoaderLiteLoader;
                 default:
                     return L.Versions.LoaderVanilla;
             }

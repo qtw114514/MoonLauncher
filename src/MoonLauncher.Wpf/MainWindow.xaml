@@ -237,9 +237,9 @@
 
         <Grid x:Name="InstallLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Download.IsInstallDialogOpen}">
             <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Download.CloseInstallDialogCommand}" />
-            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Download.IsInstallDialogOpen}" Width="560" MaxHeight="660">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Download.IsInstallDialogOpen}" Width="800" MaxHeight="680">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid Style="{StaticResource Overlay.DialogHeader}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Download.InstallDialogTitle}" />
@@ -247,51 +247,20 @@
                             <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
                     </Grid>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.DialogBody}">
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Padding="18,16" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,1,0" Background="{DynamicResource Brush.SurfaceSubtle}">
                             <StackPanel>
-                                <StackPanel Style="{StaticResource Overlay.Section}">
-                                    <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogLoaderLabel}" />
-                                    <ItemsControl ItemsSource="{Binding Download.InstallLoaderChoices}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource Overlay.Loader}" Content="{Binding Label}"
-                                                        Command="{Binding DataContext.Download.SelectLoaderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <StackPanel Style="{StaticResource Overlay.Reveal}" Tag="{Binding Download.ShowLoaderVersion}">
-                                        <TextBlock Style="{StaticResource Overlay.FieldLabel}" Text="{Binding Download.InstallDialogLoaderVersionLabel}" />
-                                        <ComboBox Style="{StaticResource Overlay.Select}" ItemsSource="{Binding Download.LoaderVersions}"
-                                                  SelectedItem="{Binding Download.SelectedLoaderVersion, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource Overlay.Reveal}" Tag="{Binding Download.ShowFabricApi}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ToggleButton Style="{StaticResource Overlay.Switch}" IsChecked="{Binding Download.WithFabricApi, Mode=TwoWay}" />
-                                            <TextBlock Text="{Binding Download.InstallDialogFabricApiLabel}" Margin="9,0,0,0" VerticalAlignment="Center"
-                                                       FontSize="13" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                        </StackPanel>
-                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="45,4,0,0" Text="{Binding Download.InstallDialogFabricApiHint}" />
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource Overlay.Reveal}" Tag="{Binding Download.ShowOptifine}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ToggleButton Style="{StaticResource Overlay.Switch}" IsChecked="{Binding Download.WithOptiFine, Mode=TwoWay}" />
-                                            <TextBlock Text="{Binding Download.InstallDialogOptiFineLabel}" Margin="9,0,0,0" VerticalAlignment="Center"
-                                                       FontSize="13" Foreground="{DynamicResource Brush.TextPrimary}" />
-                                        </StackPanel>
-                                        <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="45,4,0,0" Text="{Binding Download.InstallDialogOptiFineHint}" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Style="{StaticResource Overlay.Section}">
+                                <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogSummaryLabel}" />
+                                <Border Padding="10,9" CornerRadius="6" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                                    <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextPrimary}" Text="{Binding Download.LoaderSelection.SelectionSummary}" />
+                                </Border>
+                                <StackPanel Style="{StaticResource Overlay.Section}" Margin="0,14,0,0">
                                     <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogVersionNameLabel}" />
                                     <TextBox Style="{StaticResource Overlay.Input}" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     <TextBlock Style="{StaticResource Overlay.FieldHint}" Margin="0,6,0,0" Text="{Binding Download.InstallDialogVersionNameHint}" />
                                 </StackPanel>
-                                <StackPanel>
+                                <StackPanel Style="{StaticResource Overlay.Section}" Margin="0,0,0,14">
                                     <TextBlock Style="{StaticResource Overlay.SectionTitle}" Text="{Binding Download.InstallDialogTargetLabel}" />
                                     <Border Style="{StaticResource Overlay.TargetBox}">
                                         <Grid>
@@ -301,13 +270,18 @@
                                         </Grid>
                                     </Border>
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                    <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Download.InstallDialogCancelLabel}" Command="{Binding Download.CloseInstallDialogCommand}" />
+                                    <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Download.InstallDialogStartLabel}" Command="{Binding Download.StartInstallCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
-                    </ScrollViewer>
-                    <StackPanel Grid.Row="2" Style="{StaticResource Overlay.DialogFooter}">
-                        <Button Style="{StaticResource Overlay.Button}" Margin="0" Content="{Binding Download.InstallDialogCancelLabel}" Command="{Binding Download.CloseInstallDialogCommand}" />
-                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Download.InstallDialogStartLabel}" Command="{Binding Download.StartInstallCommand}" />
-                    </StackPanel>
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <Border Style="{StaticResource Overlay.DialogBody}">
+                                <download:LoaderSelectionPanel DataContext="{Binding Download.LoaderSelection}" />
+                            </Border>
+                        </ScrollViewer>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

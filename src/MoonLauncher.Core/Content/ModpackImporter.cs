@@ -399,6 +399,8 @@ namespace MoonLauncher.Core.Content
                     return maven.Group == "net.fabricmc" && maven.Artifact == "fabric-loader";
                 case VersionLoader.Quilt:
                     return maven.Group == "org.quiltmc" && maven.Artifact == "quilt-loader";
+                case VersionLoader.LiteLoader:
+                    return maven.Group == "com.mumfrey" && maven.Artifact == "liteloader";
                 default:
                     return false;
             }

@@ -1,6 +1,7 @@
 <UserControl x:Class="MoonLauncher.Wpf.Views.Instance.VersionSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:download="clr-namespace:MoonLauncher.Wpf.Views.Download">
     <UserControl.Resources>
         <Style x:Key="SectionCard" TargetType="Border" BasedOn="{DynamicResource Style.Card}">
             <Setter Property="Padding" Value="0" />
@@ -210,11 +211,33 @@
                         </StackPanel>
 
                         <Border Style="{DynamicResource SectionCard}"
+                                Visibility="{Binding IsLoadersSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Border Style="{DynamicResource CardHead}">
+                                    <TextBlock Text="{Binding SectionOptions[1].Label}" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                </Border>
+                                <Border Style="{DynamicResource CardBody}">
+                                    <StackPanel>
+                                        <download:LoaderSelectionPanel DataContext="{Binding LoaderManager}" />
+                                        <StackPanel Margin="0,4,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <ProgressBar IsIndeterminate="True" Height="6" />
+                                            <TextBlock Margin="0,6,0,0" Style="{DynamicResource HintText}" Text="{Binding OperationText}" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Style="{DynamicResource PrimaryButton}" Content="{Binding ApplyLoaderChangesLabel}" Command="{Binding ApplyLoaderChangesCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{DynamicResource SectionCard}"
                                 Visibility="{Binding IsLaunchSection, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
                                 <Border Style="{DynamicResource CardHead}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding SectionOptions[1].Label}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding SectionOptions[2].Label}" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LaunchLead}" />
                                     </StackPanel>
@@ -327,7 +350,7 @@
                             <StackPanel>
                                 <Border Style="{DynamicResource CardHead}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding SectionOptions[2].Label}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding SectionOptions[3].Label}" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LocalContent.ModsLead}" />
                                     </StackPanel>
@@ -395,7 +418,7 @@
                             <StackPanel>
                                 <Border Style="{DynamicResource CardHead}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding SectionOptions[3].Label}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding SectionOptions[4].Label}" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding LocalContent.PacksLead}" />
                                     </StackPanel>
@@ -480,7 +503,7 @@
                             <StackPanel>
                                 <Border Style="{DynamicResource CardHead}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding SectionOptions[4].Label}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding SectionOptions[5].Label}" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding Worlds.Lead}" />
                                     </StackPanel>
@@ -555,7 +578,7 @@
                             <StackPanel>
                                 <Border Style="{DynamicResource CardHead}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding SectionOptions[5].Label}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding SectionOptions[6].Label}" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Brush.TextPrimary}" />
                                         <TextBlock Margin="0,4,0,0" Style="{DynamicResource HintText}" Text="{Binding Servers.Lead}" />
                                     </StackPanel>

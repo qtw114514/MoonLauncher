@@ -11,6 +11,28 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
+            return await FetchVersionsAsync(context).ConfigureAwait(false);
+        }
+
+        public async Task<List<LoaderVersionInfo>> ListVersionDetailsAsync(LoaderInstallContext context)
+        {
+            List<string> versions = await FetchVersionsAsync(context).ConfigureAwait(false);
+            var result = new List<LoaderVersionInfo>(versions.Count);
+            for (int i = 0; i < versions.Count; i++)
+            {
+                result.Add(new LoaderVersionInfo
+                {
+                    Version = versions[i],
+                    Label = versions[i],
+                    IsStable = versions[i].IndexOf("-beta", StringComparison.OrdinalIgnoreCase) < 0,
+                });
+            }
+
+            return result;
+        }
+
+        private static async Task<List<string>> FetchVersionsAsync(LoaderInstallContext context)
+        {
             string path = "v3/versions/loader/" + Uri.EscapeDataString(context.McVersion);
             var netHttp = context.Http as NetHttpClient;
             try

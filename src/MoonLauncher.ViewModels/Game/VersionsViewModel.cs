@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels.Content;
@@ -57,6 +58,8 @@ namespace MoonLauncher.ViewModels.Game
         private readonly HashSet<string> _installTargets = new HashSet<string>(MoonLauncher.Core.Platform.PlatformInfo.PathComparer);
         private bool _isLoadingManifest;
         private bool _isLoadingLoaderVersions;
+        private bool _syncingLoaderSelection;
+        private bool _loaderCardsLoaded;
         private bool _manifestFailed;
         private string _installStage = string.Empty;
         private int _installPercent;
@@ -131,10 +134,13 @@ namespace MoonLauncher.ViewModels.Game
                 new LoaderOption(VersionLoader.Fabric, () => L.Versions.LoaderFabric),
                 new LoaderOption(VersionLoader.Quilt, () => L.Versions.LoaderQuilt),
                 new LoaderOption(VersionLoader.OptiFine, () => L.Versions.LoaderOptiFine),
+                new LoaderOption(VersionLoader.LiteLoader, () => L.Versions.LoaderLiteLoader),
             };
             SetInstallLoaderChoices(_loaderChoices);
             _selectedLoader = _loaderChoices[0];
             _selectedLoader.IsSelected = true;
+            LoaderSelection = new LoaderSelectionViewModel(installService);
+            LoaderSelection.SelectionChanged += (sender, args) => OnLoaderSelectionChanged();
 
             OpenFolderCommand = new RelayCommand(
                 () =>
@@ -182,6 +188,8 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand CloseInstallDialogCommand { get; private set; }
 
         public RelayCommand SelectLoaderCommand { get; private set; }
+
+        public LoaderSelectionViewModel LoaderSelection { get; private set; }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -288,6 +296,11 @@ namespace MoonLauncher.ViewModels.Game
             get { return L.Versions.DialogOptiFineHint; }
         }
 
+        public string InstallDialogSummaryLabel
+        {
+            get { return L.Versions.SelectionSummary; }
+        }
+
         public string InstallDialogVersionNameLabel
         {
             get { return L.Versions.DialogVersionName; }
@@ -339,6 +352,18 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _withFabricApi = value;
+                if (!_syncingLoaderSelection && LoaderSelection != null)
+                {
+                    for (int i = 0; i < LoaderSelection.Cards.Count; i++)
+                    {
+                        if (LoaderSelection.Cards[i].Loader == VersionLoader.Fabric)
+                        {
+                            LoaderSelection.Cards[i].WithFabricApi = value;
+                            break;
+                        }
+                    }
+                }
+
                 RaisePropertyChanged("WithFabricApi");
             }
         }
@@ -354,6 +379,12 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _withOptiFine = value;
+                if (!_syncingLoaderSelection && LoaderSelection != null && LoaderSelection.SelectedCard != null)
+                {
+                    LoaderSelection.SelectedCard.WithOptiFine = value;
+                    LoaderSelection.NotifyAddOnChanged();
+                }
+
                 if (_isInstallDialogOpen && !_installDialogVersionNameCustomized)
                 {
                     SetAutomaticInstallDialogVersionName();
@@ -823,6 +854,11 @@ namespace MoonLauncher.ViewModels.Game
                     SetAutomaticInstallDialogVersionName();
                 }
 
+                if (!_syncingLoaderSelection && _selectedLoader != null && LoaderSelection != null)
+                {
+                    LoaderSelection.SelectProgrammatically(_selectedLoader.Loader);
+                }
+
                 RefreshLoaderBadges();
             }
         }
@@ -1089,7 +1125,48 @@ namespace MoonLauncher.ViewModels.Game
             WithOptiFine = false;
             SetAutomaticInstallDialogVersionName();
             IsInstallDialogOpen = true;
+            _loaderCardsLoaded = true;
             Task load = ReloadInstallLoaderChoices(version);
+            Task cards = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null);
+        }
+
+        private void OnLoaderSelectionChanged()
+        {
+            LoaderCardViewModel card = LoaderSelection.SelectedCard;
+            if (card == null)
+            {
+                return;
+            }
+
+            _syncingLoaderSelection = true;
+            try
+            {
+                LoaderOption choice = FindLoaderChoice(card.Loader);
+                if (!ReferenceEquals(choice, _selectedLoader))
+                {
+                    SelectedLoader = choice;
+                }
+
+                for (int i = 0; i < LoaderSelection.Cards.Count; i++)
+                {
+                    if (LoaderSelection.Cards[i].Loader == VersionLoader.Fabric)
+                    {
+                        WithFabricApi = LoaderSelection.Cards[i].WithFabricApi;
+                        break;
+                    }
+                }
+
+                WithOptiFine = card.WithOptiFine;
+            }
+            finally
+            {
+                _syncingLoaderSelection = false;
+            }
+
+            if (_isInstallDialogOpen && !_installDialogVersionNameCustomized && _selectedAvailableVersion != null)
+            {
+                SetAutomaticInstallDialogVersionName();
+            }
         }
 
         private string BuildInstallDialogName()
@@ -1143,7 +1220,9 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            VersionLoader loader = EffectiveLoader();
+            bool useCards = _loaderCardsLoaded && LoaderSelection != null && LoaderSelection.SelectedCard != null;
+            VersionLoader loader = useCards ? LoaderSelection.SelectedMainLoader : EffectiveLoader();
+            LoaderInstallOptions options = useCards ? LoaderSelection.BuildOptions() : null;
             string mcVersion = _selectedAvailableVersion.Id;
             string targetKey = InstallService.SanitizeCustomVersionId(customVersionId) ?? mcVersion;
             if (!TryBeginInstall(targetKey))
@@ -1164,8 +1243,12 @@ namespace MoonLauncher.ViewModels.Game
             var progress = new Progress<InstallProgressInfo>(OnInstallProgress);
             try
             {
-                string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
-                string installedId = await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting, withOptiFine: EffectiveWithOptiFine()).ConfigureAwait(false);
+                string loaderVersion = useCards
+                    ? LoaderSelection.SelectedLoaderVersionValue
+                    : (_selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value);
+                string installedId = useCards
+                    ? await _installService.InstallWithOptionsAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting, options: options).ConfigureAwait(false)
+                    : await _installService.InstallAsync(loader, mcVersion, loaderVersion, customVersionId, progress, _installCts.Token, allowExisting: allowExisting, withOptiFine: EffectiveWithOptiFine()).ConfigureAwait(false);
                 await RunOnUiAsync(() =>
                 {
                     StatusText = string.Format(L.Versions.InstallDone, installedId);
@@ -1233,10 +1316,13 @@ namespace MoonLauncher.ViewModels.Game
         private void StartInstallTask(string targetKey, string customVersionId, bool allowExisting)
         {
             AvailableVersionRow version = _selectedAvailableVersion;
-            VersionLoader loader = EffectiveLoader();
+            bool useCards = _loaderCardsLoaded && LoaderSelection != null && LoaderSelection.SelectedCard != null;
+            VersionLoader loader = useCards ? LoaderSelection.SelectedMainLoader : EffectiveLoader();
             bool withFabricApi = _withFabricApi;
-            bool withOptiFine = EffectiveWithOptiFine();
-            string loaderVersion = _selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value;
+            LoaderInstallOptions options = useCards ? LoaderSelection.BuildOptions() : null;
+            string loaderVersion = useCards
+                ? LoaderSelection.SelectedLoaderVersionValue
+                : (_selectedLoaderVersion == null ? null : _selectedLoaderVersion.Value);
             InstallStage = L.Game.StageManifest;
             TaskWorkContext taskContext = null;
             IProgress<InstallProgressInfo> progress = new InlineProgress<InstallProgressInfo>(p =>
@@ -1270,7 +1356,9 @@ namespace MoonLauncher.ViewModels.Game
 
                     try
                     {
-                        string installedId = await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting, withOptiFine).ConfigureAwait(false);
+                        string installedId = options != null
+                            ? await _installService.InstallWithOptionsAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting, options).ConfigureAwait(false)
+                            : await _installService.InstallAsync(loader, version.Id, loaderVersion, customVersionId, progress, context.CancellationToken, context.Checkpoint, allowExisting, false).ConfigureAwait(false);
                         RunOnUi(() =>
                         {
                             OnInstallTaskProgress(context.TaskId, new InstallProgressInfo { Stage = InstallStage, Ratio = 1 });
@@ -1530,6 +1618,8 @@ namespace MoonLauncher.ViewModels.Game
                     return L.Versions.LoaderQuilt;
                 case VersionLoader.OptiFine:
                     return L.Versions.LoaderOptiFine;
+                case VersionLoader.LiteLoader:
+                    return L.Versions.LoaderLiteLoader;
                 default:
                     return L.Versions.LoaderNone;
             }

@@ -97,6 +97,8 @@ namespace MoonLauncher.Core.Content
                     return "quilt";
                 case VersionLoader.OptiFine:
                     return "optifine";
+                case VersionLoader.LiteLoader:
+                    return "liteloader";
                 default:
                     return null;
             }

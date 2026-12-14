@@ -26,11 +26,19 @@ namespace MoonLauncher.Core.Game
 
         Task<string> InstallAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, bool withOptiFine = false);
 
+        Task<string> InstallWithOptionsAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, Loaders.LoaderInstallOptions options = null);
+
         Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken);
 
         Task<List<string>> ListLoaderVersionsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken);
 
+        Task<List<Loaders.LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken);
+
         Task InstallFabricApiAsync(string mcVersion, string versionId, CancellationToken cancellationToken);
+
+        Task InstallModDependencyAsync(string projectId, string mcVersion, string versionId, VersionLoader loader, CancellationToken cancellationToken);
+
+        void RemoveOptiFineMod(string versionId, VersionLoader loader);
 
         Task DeleteVersionAsync(string versionId);
     }

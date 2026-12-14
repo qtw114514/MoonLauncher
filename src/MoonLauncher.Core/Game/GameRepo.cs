@@ -15,6 +15,7 @@ namespace MoonLauncher.Core.Game
         Fabric,
         Quilt,
         OptiFine,
+        LiteLoader,
     }
 
     public sealed class InstalledVersion
@@ -85,6 +86,31 @@ namespace MoonLauncher.Core.Game
         public bool IsInstalled(string id)
         {
             return !string.IsNullOrEmpty(id) && File.Exists(VersionJsonPath(id));
+        }
+
+        public string GetLoaderVersion(string id)
+        {
+            string current = id;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int depth = 0; !string.IsNullOrEmpty(current) && depth < 8 && seen.Add(current); depth++)
+            {
+                string path = VersionJsonPath(current);
+                if (!File.Exists(path))
+                {
+                    break;
+                }
+
+                JNode json = JNode.Parse(File.ReadAllText(path));
+                string version = JsonFields.String(json, "moonlauncher:loaderVersion");
+                if (!string.IsNullOrEmpty(version))
+                {
+                    return version;
+                }
+
+                current = JsonFields.String(json, "inheritsFrom");
+            }
+
+            return null;
         }
 
         public void SetInternalDependency(string id, bool value)
@@ -228,18 +254,18 @@ namespace MoonLauncher.Core.Game
         internal static VersionLoader DetectLoader(JNode json, string versionsDir)
         {
             string current = null;
-            VersionLoader optiFine = VersionLoader.Vanilla;
+            VersionLoader addOn = VersionLoader.Vanilla;
             for (int depth = 0; json != null && depth < 8; depth++)
             {
                 VersionLoader loader = DetectLoaderInOwnLibraries(json);
-                if (loader != VersionLoader.Vanilla && loader != VersionLoader.OptiFine)
+                if (loader != VersionLoader.Vanilla && loader != VersionLoader.OptiFine && loader != VersionLoader.LiteLoader)
                 {
                     return loader;
                 }
 
-                if (loader == VersionLoader.OptiFine)
+                if (loader == VersionLoader.OptiFine || (loader == VersionLoader.LiteLoader && addOn == VersionLoader.Vanilla))
                 {
-                    optiFine = VersionLoader.OptiFine;
+                    addOn = loader;
                 }
 
                 current = JsonFields.String(json, "inheritsFrom");
@@ -264,7 +290,7 @@ namespace MoonLauncher.Core.Game
                 }
             }
 
-            return optiFine;
+            return addOn;
         }
 
         private static VersionLoader DetectLoaderInOwnLibraries(JNode json)
@@ -311,6 +337,10 @@ namespace MoonLauncher.Core.Game
                 else if (maven.Group == "optifine")
                 {
                     return VersionLoader.OptiFine;
+                }
+                else if (maven.Group == "com.mumfrey" && maven.Artifact == "liteloader")
+                {
+                    return VersionLoader.LiteLoader;
                 }
             }
 

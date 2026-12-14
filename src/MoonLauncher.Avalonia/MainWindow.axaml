@@ -209,8 +209,8 @@
     </Grid>
     <Grid x:Name="InstallLayer" Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="560" MaxHeight="660">
-        <Grid RowDefinitions="Auto,Auto,Auto">
+      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="800" MaxHeight="680">
+        <Grid RowDefinitions="Auto,*">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Download.InstallDialogTitle}" />
             <Button Classes="dl-x" Command="{Binding Download.CloseInstallDialogCommand}">
@@ -218,89 +218,46 @@
             </Button>
           </Grid>
 
-          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog-body">
-              <StackPanel>
-                <StackPanel Classes="dl-section">
-                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogLoaderLabel}" />
-                  <ItemsControl ItemsSource="{Binding Download.InstallLoaderChoices}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <WrapPanel />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Button Classes="dl-loader" Classes.active="{Binding IsSelected}" Content="{Binding Label}"
-                                Command="{Binding $parent[Window].DataContext.Download.SelectLoaderCommand}"
-                                CommandParameter="{Binding}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowLoaderVersion}">
-                    <StackPanel Spacing="6">
-                      <TextBlock Classes="dl-field-label" Text="{Binding Download.InstallDialogLoaderVersionLabel}" />
-                      <ComboBox Classes="dl-select" HorizontalAlignment="Stretch" Height="34"
-                                ItemsSource="{Binding Download.LoaderVersions}"
-                                SelectedItem="{Binding Download.SelectedLoaderVersion, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate>
-                            <TextBlock Text="{Binding Label}" />
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </StackPanel>
-                  </StackPanel>
-                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowFabricApi}">
-                    <StackPanel Spacing="4">
-                      <StackPanel Orientation="Horizontal" Spacing="9">
-                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Download.WithFabricApi, Mode=TwoWay}" />
-                        <TextBlock Classes="dl-switch-label" Text="{Binding Download.InstallDialogFabricApiLabel}" />
-                      </StackPanel>
-                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0"
-                                 Text="{Binding Download.InstallDialogFabricApiHint}" />
-                    </StackPanel>
-                  </StackPanel>
-                  <StackPanel Classes="dl-reveal" Classes.open="{Binding Download.ShowOptifine}">
-                    <StackPanel Spacing="4">
-                      <StackPanel Orientation="Horizontal" Spacing="9">
-                        <ToggleButton Classes="dl-switch" IsChecked="{Binding Download.WithOptiFine, Mode=TwoWay}" />
-                        <TextBlock Classes="dl-switch-label" Text="{Binding Download.InstallDialogOptiFineLabel}" />
-                      </StackPanel>
-                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0"
-                                 Text="{Binding Download.InstallDialogOptiFineHint}" />
-                    </StackPanel>
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Classes="dl-section">
-                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogVersionNameLabel}" />
-                  <Border Classes="input-wrap">
-                    <TextBox Classes="dl-input" Height="36" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay}" />
-                  </Border>
-                  <TextBlock Classes="dl-field-hint" Margin="0,6,0,0"
-                             Text="{Binding Download.InstallDialogVersionNameHint}" />
-                </StackPanel>
-
-                <StackPanel Classes="dl-section">
-                  <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogTargetLabel}" />
-                  <Border Classes="dl-targetbox">
-                    <Grid ColumnDefinitions="Auto,*">
-                      <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
-                      <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding Download.InstallDialogTarget}" />
-                    </Grid>
-                  </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="250,*">
+            <Border Grid.Column="0" Padding="18,16" Margin="0,12,0,0"
+                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,1,0"
+                    Background="{DynamicResource Brush.SurfaceSubtle}">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogSummaryLabel}" />
+                <Border Padding="10,9" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
+                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                  <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                             Foreground="{DynamicResource Brush.TextPrimary}"
+                             Text="{Binding Download.LoaderSelection.SelectionSummary}" />
+                </Border>
+                <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding Download.InstallDialogVersionNameLabel}" />
+                <Border Classes="input-wrap">
+                  <TextBox Classes="dl-input" Height="34" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay}" />
+                </Border>
+                <TextBlock Classes="dl-field-hint" Text="{Binding Download.InstallDialogVersionNameHint}" />
+                <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding Download.InstallDialogTargetLabel}" />
+                <Border Classes="dl-targetbox">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
+                    <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding Download.InstallDialogTarget}" />
+                  </Grid>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+                  <Button Classes="dl-btn" Height="34" Padding="14,0"
+                          Content="{Binding Download.InstallDialogCancelLabel}"
+                          Command="{Binding Download.CloseInstallDialogCommand}" />
+                  <Button Classes="dl-btn dl-btn-primary" Height="34" Padding="14,0"
+                          Content="{Binding Download.InstallDialogStartLabel}"
+                          Command="{Binding Download.StartInstallCommand}" />
                 </StackPanel>
               </StackPanel>
             </Border>
-          </ScrollViewer>
-
-          <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
-            <Button Classes="dl-btn" Content="{Binding Download.InstallDialogCancelLabel}"
-                    Command="{Binding Download.CloseInstallDialogCommand}" />
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Download.InstallDialogStartLabel}"
-                    Command="{Binding Download.StartInstallCommand}" />
-          </StackPanel>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <Border Classes="dl-dialog-body">
+                <views:LoaderSelectionPanel DataContext="{Binding Download.LoaderSelection}" />
+              </Border>
+            </ScrollViewer>
+          </Grid>
         </Grid>
       </Border>
     </Grid>

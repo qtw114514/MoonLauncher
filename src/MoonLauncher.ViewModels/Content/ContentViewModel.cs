@@ -318,6 +318,9 @@ namespace MoonLauncher.ViewModels.Content
                     case VersionLoader.OptiFine:
                         loader = L.Versions.LoaderOptiFine;
                         break;
+                    case VersionLoader.LiteLoader:
+                        loader = L.Versions.LoaderLiteLoader;
+                        break;
                     default:
                         loader = L.Versions.LoaderVanilla;
                         break;

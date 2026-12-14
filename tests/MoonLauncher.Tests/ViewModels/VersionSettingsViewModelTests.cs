@@ -437,7 +437,8 @@ namespace MoonLauncher.Tests.ViewModels
 
                 L.UseCulture("en-US");
                 Assert.Equal("Version settings", host.VersionSettings.Title);
-                Assert.Equal("Mods", host.VersionSettings.SectionOptions[2].Label);
+                Assert.Equal("Mods", host.VersionSettings.SectionOptions[3].Label);
+                Assert.Equal("Loaders", host.VersionSettings.SectionOptions[1].Label);
                 Assert.Equal("Renderers", host.VersionSettings.LocalContent.RenderersTitle);
                 Assert.Equal("Follow global", host.VersionSettings.FollowGlobalLabel);
                 Assert.Equal("Open saves folder", host.VersionSettings.Worlds.OpenSavesFolderLabel);
@@ -838,6 +839,27 @@ namespace MoonLauncher.Tests.ViewModels
                 IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, bool withOptiFine = false)
             {
                 return Task.FromResult<string>(null);
+            }
+
+            public Task<string> InstallWithOptionsAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false,
+                MoonLauncher.Core.Game.Loaders.LoaderInstallOptions options = null)
+            {
+                return Task.FromResult(customVersionId);
+            }
+
+            public Task<List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>());
+            }
+
+            public Task InstallModDependencyAsync(string projectId, string mcVersion, string versionId, VersionLoader loader, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public void RemoveOptiFineMod(string versionId, VersionLoader loader)
+            {
             }
 
             public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)

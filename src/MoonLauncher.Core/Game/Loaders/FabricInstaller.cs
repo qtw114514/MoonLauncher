@@ -11,13 +11,7 @@ namespace MoonLauncher.Core.Game.Loaders
     {
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
-            string path = "v2/versions/loader/" + Uri.EscapeDataString(context.McVersion);
-            JNode array = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
-            if (array.Type != JNodeType.Array)
-            {
-                throw new FormatException(L.Loaders.ListFailed);
-            }
-
+            JNode array = await FetchListAsync(context).ConfigureAwait(false);
             var result = new List<string>();
             for (int i = 0; i < array.Count; i++)
             {
@@ -29,6 +23,39 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             return result;
+        }
+
+        public async Task<List<LoaderVersionInfo>> ListVersionDetailsAsync(LoaderInstallContext context)
+        {
+            JNode array = await FetchListAsync(context).ConfigureAwait(false);
+            var result = new List<LoaderVersionInfo>();
+            for (int i = 0; i < array.Count; i++)
+            {
+                string version = JsonFields.String(JsonFields.Nav(array.Get(i), "loader"), "version");
+                if (version != null)
+                {
+                    result.Add(new LoaderVersionInfo
+                    {
+                        Version = version,
+                        Label = version,
+                        IsStable = JsonFields.Bool(array.Get(i), "stable", true),
+                    });
+                }
+            }
+
+            return result;
+        }
+
+        private static async Task<JNode> FetchListAsync(LoaderInstallContext context)
+        {
+            string path = "v2/versions/loader/" + Uri.EscapeDataString(context.McVersion);
+            JNode array = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
+            if (array.Type != JNodeType.Array)
+            {
+                throw new FormatException(L.Loaders.ListFailed);
+            }
+
+            return array;
         }
 
         public async Task InstallAsync(LoaderInstallContext context)

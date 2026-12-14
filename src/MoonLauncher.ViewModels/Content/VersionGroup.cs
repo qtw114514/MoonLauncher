@@ -113,6 +113,7 @@ namespace MoonLauncher.ViewModels.Content
                 case "fabric": return VersionLoader.Fabric;
                 case "quilt": return VersionLoader.Quilt;
                 case "optifine": return VersionLoader.OptiFine;
+                case "liteloader": return VersionLoader.LiteLoader;
                 default: return VersionLoader.Vanilla;
             }
         }
@@ -126,6 +127,7 @@ namespace MoonLauncher.ViewModels.Content
                 case VersionLoader.Fabric: return L.Versions.LoaderFabric;
                 case VersionLoader.Quilt: return L.Versions.LoaderQuilt;
                 case VersionLoader.OptiFine: return L.Versions.LoaderOptiFine;
+                case VersionLoader.LiteLoader: return L.Versions.LoaderLiteLoader;
                 default: return L.Versions.LoaderVanilla;
             }
         }

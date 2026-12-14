@@ -83,6 +83,59 @@ namespace MoonLauncher.Core.Game
             return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint, allowExisting, withOptiFine).ConfigureAwait(false);
         }
 
+        public async Task<string> InstallWithOptionsAsync(
+            VersionLoader loader,
+            string mcVersion,
+            string loaderVersion,
+            string customVersionId,
+            IProgress<InstallProgressInfo> progress,
+            CancellationToken cancellationToken,
+            Action checkpoint = null,
+            bool allowExisting = false,
+            LoaderInstallOptions options = null)
+        {
+            string safeCustomId = SanitizeCustomVersionId(customVersionId);
+            if (loader != VersionLoader.Vanilla
+                && string.Equals(safeCustomId, mcVersion, Platform.PlatformInfo.PathComparison))
+            {
+                throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);
+            }
+
+            if (!allowExisting
+                && !string.IsNullOrEmpty(customVersionId)
+                && safeCustomId != null
+                && Directory.Exists(_repo.VersionDir(safeCustomId)))
+            {
+                throw new InvalidOperationException(string.Format(L.Game.VersionAlreadyExists, safeCustomId));
+            }
+
+            IProgress<InstallProgress> coreProgress = ToCoreProgress(progress);
+            if (loader == VersionLoader.Vanilla && (options == null || !options.WithOptiFine))
+            {
+                string targetId = string.IsNullOrEmpty(safeCustomId) ? mcVersion : safeCustomId;
+                await _gameInstaller.InstallAsync(mcVersion, targetId, coreProgress, cancellationToken, checkpoint).ConfigureAwait(false);
+                _repo.SetInternalDependency(targetId, false);
+                return targetId;
+            }
+
+            return await _loaderInstaller.InstallAsync(loader, mcVersion, loaderVersion, safeCustomId, coreProgress, cancellationToken, checkpoint, allowExisting, options).ConfigureAwait(false);
+        }
+
+        public Task<List<LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+        {
+            return _loaderInstaller.ListVersionDetailsAsync(loader, mcVersion, cancellationToken);
+        }
+
+        public Task InstallModDependencyAsync(string projectId, string mcVersion, string versionId, VersionLoader loader, CancellationToken cancellationToken)
+        {
+            return _loaderInstaller.InstallModDependencyAsync(projectId, mcVersion, versionId, loader, cancellationToken);
+        }
+
+        public void RemoveOptiFineMod(string versionId, VersionLoader loader)
+        {
+            _loaderInstaller.RemoveOptiFineMod(versionId, loader);
+        }
+
         public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(versionId))

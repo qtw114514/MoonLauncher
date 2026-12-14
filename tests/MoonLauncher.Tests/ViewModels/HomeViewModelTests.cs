@@ -1151,6 +1151,27 @@ namespace MoonLauncher.Tests.ViewModels
                 return Task.FromResult<string>(null);
             }
 
+            public Task<string> InstallWithOptionsAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId,
+                IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false,
+                MoonLauncher.Core.Game.Loaders.LoaderInstallOptions options = null)
+            {
+                return Task.FromResult<string>(null);
+            }
+
+            public Task<List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>());
+            }
+
+            public Task InstallModDependencyAsync(string projectId, string mcVersion, string versionId, VersionLoader loader, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public void RemoveOptiFineMod(string versionId, VersionLoader loader)
+            {
+            }
+
             public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
             {
                 RepairCalls++;

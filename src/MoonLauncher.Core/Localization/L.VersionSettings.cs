@@ -12,6 +12,7 @@ namespace MoonLauncher.Core.Localization
             public static string GoDownload { get { return Localizer.Get(_culture, "versionSettings.goDownload"); } }
             public static string FollowGlobal { get { return Localizer.Get(_culture, "versionSettings.followGlobal"); } }
             public static string Overview { get { return Localizer.Get(_culture, "versionSettings.sections.overview"); } }
+            public static string Loaders { get { return Localizer.Get(_culture, "versionSettings.sections.loaders"); } }
             public static string LaunchSettings { get { return Localizer.Get(_culture, "versionSettings.sections.launch"); } }
             public static string Mods { get { return Localizer.Get(_culture, "versionSettings.sections.mods"); } }
             public static string ResourcePacks { get { return Localizer.Get(_culture, "versionSettings.sections.resourcePacks"); } }

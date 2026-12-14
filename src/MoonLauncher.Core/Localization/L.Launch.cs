@@ -96,6 +96,21 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "game.loaders.fabricApiFailed"); }
             }
+
+            public static string OptiFineRequiresModLoader
+            {
+                get { return Localizer.Get(_culture, "game.loaders.optiFineRequiresModLoader"); }
+            }
+
+            public static string LiteLoaderUnsupportedMc
+            {
+                get { return Localizer.Get(_culture, "game.loaders.liteLoaderUnsupportedMc"); }
+            }
+
+            public static string ModDependencyNoMatch
+            {
+                get { return Localizer.Get(_culture, "game.loaders.modDependencyNoMatch"); }
+            }
         }
     }
 }

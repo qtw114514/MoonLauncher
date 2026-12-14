@@ -52,6 +52,31 @@ namespace MoonLauncher.Core.Game.Loaders
         // UI 展示与安装入参使用的裸版本号
         protected abstract string BareVersion(string mcVersion, string mavenVersion);
 
+        public async Task<List<LoaderVersionInfo>> ListVersionDetailsAsync(LoaderInstallContext context)
+        {
+            List<string> versions = await ListVersionsAsync(context).ConfigureAwait(false);
+            var result = new List<LoaderVersionInfo>(versions.Count);
+            for (int i = 0; i < versions.Count; i++)
+            {
+                string version = versions[i];
+                result.Add(new LoaderVersionInfo
+                {
+                    Version = version,
+                    Label = version,
+                    IsStable = IsStableVersion(version),
+                });
+            }
+
+            return result;
+        }
+
+        private static bool IsStableVersion(string version)
+        {
+            return version.IndexOf("-alpha", StringComparison.OrdinalIgnoreCase) < 0
+                && version.IndexOf("-beta", StringComparison.OrdinalIgnoreCase) < 0
+                && version.IndexOf("-rc", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
         public async Task<List<string>> ListVersionsAsync(LoaderInstallContext context)
         {
             var cache = new LoaderMetadataCache(context.Repo.GameDir);

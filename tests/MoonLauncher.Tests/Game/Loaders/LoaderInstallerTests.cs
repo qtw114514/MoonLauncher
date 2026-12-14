@@ -1124,41 +1124,118 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             string combinedId = await installer.InstallAsync(VersionLoader.Forge, McVersion, null, "My Forge OptiFine", null, CancellationToken.None, withOptiFine: true);
 
-            string forgeId = McVersion + "-forge-47.2.0";
             Assert.Equal("My Forge OptiFine", combinedId);
             var repo = new GameRepo(_gameDir);
-            var installedIds = new List<string>();
-            foreach (InstalledVersion item in repo.ListInstalled())
-            {
-                installedIds.Add(item.Id);
-            }
-
-            Assert.Contains(combinedId, installedIds);
-            Assert.DoesNotContain(forgeId, installedIds);
-            MoonLauncher.Core.Json.JNode internalFlag =
-                MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(repo.VersionJsonPath(forgeId)))[GameRepo.InternalDependencyProperty];
-            Assert.NotNull(internalFlag);
-            Assert.True(internalFlag.AsBool());
-
             string combinedPath = repo.VersionJsonPath(combinedId);
             var combinedJson = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(combinedPath));
-            Assert.Equal(forgeId, combinedJson["inheritsFrom"].AsString());
+            Assert.Equal(McVersion, combinedJson["inheritsFrom"].AsString());
             Assert.Equal("cpw.mods.modlauncher.LaunchServiceHandler", combinedJson["mainClass"].AsString());
             Assert.Equal(VersionLoader.Forge, DetectLoader(combinedPath));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir(combinedId), "mods", "OptiFine_1.20.1_HD_U_I6.jar")));
+            Assert.Null(patcher.LastRequest);
+        }
 
-            VersionInfo merged = VersionInfo.Load(repo.VersionsDir, combinedId);
-            Assert.Contains(merged.Libraries, lib => lib.Maven.Group == "net.minecraftforge" && lib.Maven.Artifact == "forge");
-            Assert.Contains(merged.Libraries, lib => lib.Maven.Group == "optifine" && lib.Maven.Artifact == "OptiFine");
-            var gameArgs = new List<string>();
-            MoonLauncher.Core.Json.JNode gameNode = merged.Arguments["game"];
-            for (int i = 0; i < gameNode.Count; i++)
+        [Fact]
+        public async Task LiteLoaderInstallsStandaloneAndOnTopOfForge()
+        {
+            string legacyMc = "1.12.2";
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(legacyMc));
+            File.WriteAllText(
+                repo.VersionJsonPath(legacyMc),
+                "{\"id\":\"" + legacyMc + "\",\"mainClass\":\"net.minecraft.client.main.Main\",\"minecraftArguments\":\"--username ${auth_player_name}\",\"libraries\":[]}");
+
+            _http.Texts["https://bmclapi2.bangbang93.com/liteloader/list"] =
+                "[{\"mcversion\":\"1.12.2\",\"type\":\"RELEASE\",\"version\":\"1.12.2\",\"build\":{\"version\":\"1.12.2\",\"tweakClass\":\"com.mumfrey.liteloader.launch.LiteLoaderTweaker\",\"libraries\":[{\"name\":\"net.minecraft:launchwrapper:1.12\"},{\"name\":\"org.ow2.asm:asm-all:5.2\"}]}}]";
+            _http.Blobs["https://bmclapi2.bangbang93.com/liteloader/download?version=1.12.2"] = Encoding.UTF8.GetBytes("liteloader-jar");
+            _http.Blobs["https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar"] = Encoding.UTF8.GetBytes("launchwrapper-jar");
+            _http.Blobs["https://libraries.minecraft.net/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"] = Encoding.UTF8.GetBytes("asm-all-jar");
+
+            string full = legacyMc + "-14.23.5.2860";
+            string metadata = "{\"" + legacyMc + "\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+            string universalEntry = "forge-" + full + "-universal.jar";
+            string installPath = "net/minecraftforge/forge/" + full + "/forge-" + full + ".jar";
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
             {
-                gameArgs.Add(gameNode.Get(i).AsString());
-            }
+                {
+                    "install_profile.json",
+                    "{\"versionInfo\":{\"id\":\"forge\",\"mainClass\":\"net.minecraftforge.fml.common.launcher.FMLTweaker\","
+                    + "\"libraries\":[{\"name\":\"net.minecraftforge:forge:" + full + "\",\"url\":\"https://maven.minecraftforge.net/\"}],"
+                    + "\"minecraftArguments\":\"--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker\"},"
+                    + "\"install\":{\"filePath\":\"" + universalEntry + "\",\"path\":\"" + installPath + "\"}}"
+                },
+                { universalEntry, "universal-jar-content" },
+            });
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
 
-            Assert.Contains("--launchTarget", gameArgs);
-            Assert.Contains("--tweakClass", gameArgs);
-            Assert.Contains("optifine.OptiFineTweaker", gameArgs);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo> details =
+                await installer.ListVersionDetailsAsync(VersionLoader.LiteLoader, legacyMc, CancellationToken.None);
+            Assert.Single(details);
+            Assert.True(details[0].IsStable);
+
+            string standaloneId = await installer.InstallAsync(VersionLoader.LiteLoader, legacyMc, null, null, CancellationToken.None);
+            Assert.Equal(legacyMc + "-liteloader-1.12.2", standaloneId);
+            Assert.Equal(VersionLoader.LiteLoader, DetectLoader(repo.VersionJsonPath(standaloneId)));
+            VersionInfo standalone = VersionInfo.Load(repo.VersionsDir, standaloneId);
+            Assert.Equal("net.minecraft.launchwrapper.Launch", standalone.MainClass);
+            Assert.Contains("com.mumfrey.liteloader.launch.LiteLoaderTweaker", standalone.LegacyArguments);
+
+            string comboId = await installer.InstallAsync(
+                VersionLoader.Forge,
+                legacyMc,
+                "14.23.5.2860",
+                null,
+                null,
+                CancellationToken.None,
+                checkpoint: null,
+                allowExisting: false,
+                options: new MoonLauncher.Core.Game.Loaders.LoaderInstallOptions { WithLiteLoader = true });
+            Assert.Equal(legacyMc + "-forge-14.23.5.2860-liteloader-1.12.2", comboId);
+            Assert.Equal(VersionLoader.Forge, DetectLoader(repo.VersionJsonPath(comboId)));
+            VersionInfo combo = VersionInfo.Load(repo.VersionsDir, comboId);
+            Assert.Equal("net.minecraftforge.fml.common.launcher.FMLTweaker", combo.MainClass);
+            Assert.Contains("com.mumfrey.liteloader.launch.LiteLoaderTweaker", combo.LegacyArguments);
+        }
+
+        [Fact]
+        public async Task FabricWithOptiFineOnModernMcInstallsOptiFineAndOptiFabricMods()
+        {
+            _http.Texts["https://bmclapi2.bangbang93.com/optifine/1.20.1"] =
+                "[{\"type\":\"HD_U\",\"patch\":\"I6\",\"filename\":\"OptiFine_1.20.1_HD_U_I6.jar\",\"forge\":\"47.2.0\"}]";
+            _http.Blobs["https://bmclapi2.bangbang93.com/optifine/1.20.1/HD_U/I6"] = Encoding.UTF8.GetBytes("optifine-mod-jar");
+            byte[] optiFabricBytes = Encoding.UTF8.GetBytes("optifabric-mod-jar");
+            string optiFabricApi = "https://api.modrinth.com/v2/project/optifabric/version?game_versions=%5B%221.20.1%22%5D&loaders=%5B%22fabric%22%5D";
+            _http.Texts[optiFabricApi] = "[{\"files\":[{\"filename\":\"optifabric-1.14.3.jar\",\"url\":\"https://cdn.modrinth.com/optifabric.jar\",\"hashes\":{\"sha1\":\"" + FileHash.Sha1Hex(optiFabricBytes) + "\"},\"size\":" + optiFabricBytes.Length + "}]}]";
+            _http.Blobs["https://cdn.modrinth.com/optifabric.jar"] = optiFabricBytes;
+
+            _http.Texts["https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.20.1"] =
+                "[{\"loader\":{\"version\":\"0.15.0\",\"stable\":true}}]";
+            _http.Texts["https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.20.1/0.15.0/profile/json"] =
+                "{\"id\":\"fabric-1.20.1\",\"inheritsFrom\":\"1.20.1\",\"mainClass\":\"net.fabricmc.loader.impl.launch.knot.KnotClient\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\",\"url\":\"https://maven.fabricmc.net/\"}]}";
+            byte[] loaderBytes = Encoding.UTF8.GetBytes("fabric-loader-jar");
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar"] = loaderBytes;
+            _http.Blobs["https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar"] = loaderBytes;
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            string id = await installer.InstallAsync(
+                VersionLoader.Fabric,
+                McVersion,
+                null,
+                null,
+                null,
+                CancellationToken.None,
+                checkpoint: null,
+                allowExisting: false,
+                options: new MoonLauncher.Core.Game.Loaders.LoaderInstallOptions { WithOptiFine = true });
+
+            var repo = new GameRepo(_gameDir);
+            Assert.Equal(VersionLoader.Fabric, DetectLoader(repo.VersionJsonPath(id)));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir(id), "mods", "OptiFine_1.20.1_HD_U_I6.jar")));
+            Assert.True(File.Exists(Path.Combine(repo.VersionDir(id), "mods", "optifabric-1.14.3.jar")));
         }
 
         [Fact]

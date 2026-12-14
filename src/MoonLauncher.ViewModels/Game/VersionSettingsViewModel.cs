@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Game.Loaders;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Settings;
@@ -19,6 +20,7 @@ namespace MoonLauncher.ViewModels.Game
     public sealed class VersionSettingsViewModel : LocalizedViewModelBase, ISectionAwareViewModel, IPageLifecycle, IDisposable
     {
         public const string OverviewSection = "overview";
+        public const string LoadersSection = "loaders";
         public const string LaunchSection = "launch";
         public const string ModsSection = "mods";
         public const string ResourcePacksSection = "resourcepacks";
@@ -137,6 +139,7 @@ namespace MoonLauncher.ViewModels.Game
             _sections = new List<SettingOption>
             {
                 new SettingOption(OverviewSection, () => L.VersionSettings.Overview),
+                new SettingOption(LoadersSection, () => L.VersionSettings.Loaders),
                 new SettingOption(LaunchSection, () => L.VersionSettings.LaunchSettings),
                 new SettingOption(ModsSection, () => L.VersionSettings.Mods),
                 new SettingOption(ResourcePacksSection, () => L.VersionSettings.ResourcePacks),
@@ -195,6 +198,8 @@ namespace MoonLauncher.ViewModels.Game
             ExportScriptCommand = new AsyncRelayCommand(ExportScriptAsync, () => HasVersion && !IsBusy);
             RepairCommand = new AsyncRelayCommand(RepairAsync, () => HasVersion && _installService != null && !IsBusy);
             DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => HasVersion && _installService != null && !IsBusy);
+            LoaderManager = installService != null ? new LoaderSelectionViewModel(installService) : null;
+            ApplyLoaderChangesCommand = new AsyncRelayCommand(ApplyLoaderChangesAsync, () => HasVersion && _installService != null && !IsBusy);
             _content = new VersionContentViewModel(dispatcher, repo, settings, dialogs, shell);
             _content.ToastRequested = Notify;
             _worlds = new VersionWorldsViewModel(repo, settings, dialogs, shell);
@@ -225,6 +230,8 @@ namespace MoonLauncher.ViewModels.Game
         public AsyncRelayCommand ExportScriptCommand { get; private set; }
         public AsyncRelayCommand RepairCommand { get; private set; }
         public AsyncRelayCommand DeleteCommand { get; private set; }
+        public AsyncRelayCommand ApplyLoaderChangesCommand { get; private set; }
+        public LoaderSelectionViewModel LoaderManager { get; private set; }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -242,6 +249,7 @@ namespace MoonLauncher.ViewModels.Game
                 RaisePropertyChanged("SelectedSection");
                 RaisePropertyChanged("SelectedSectionOption");
                 RaisePropertyChanged("IsOverviewSection");
+                RaisePropertyChanged("IsLoadersSection");
                 RaisePropertyChanged("IsLaunchSection");
                 RaisePropertyChanged("IsModsSection");
                 RaisePropertyChanged("IsResourcePacksSection");
@@ -268,6 +276,7 @@ namespace MoonLauncher.ViewModels.Game
         }
 
         public bool IsOverviewSection { get { return SelectedSection == OverviewSection; } }
+        public bool IsLoadersSection { get { return SelectedSection == LoadersSection; } }
         public bool IsLaunchSection { get { return SelectedSection == LaunchSection; } }
         public bool IsModsSection { get { return SelectedSection == ModsSection; } }
         public bool IsResourcePacksSection { get { return SelectedSection == ResourcePacksSection; } }
@@ -291,6 +300,7 @@ namespace MoonLauncher.ViewModels.Game
         public string OpenFolderLabel { get { return L.Versions.OpenFolder; } }
         public string ExportScriptLabel { get { return L.Ui.HomeExportScript; } }
         public string CheckAndRepairLabel { get { return L.VersionSettings.CheckAndRepair; } }
+        public string ApplyLoaderChangesLabel { get { return L.Versions.ApplyLoaderChanges; } }
         public string DeleteLabel { get { return L.Versions.Delete; } }
         public string DeleteHint { get { return L.VersionSettings.DeleteHint; } }
         public string IsolationLabel { get { return L.Ui.SettingsIsolation; } }
@@ -977,6 +987,12 @@ namespace MoonLauncher.ViewModels.Game
             ExportScriptCommand.RaiseCanExecuteChanged();
             RepairCommand.RaiseCanExecuteChanged();
             DeleteCommand.RaiseCanExecuteChanged();
+            ApplyLoaderChangesCommand.RaiseCanExecuteChanged();
+            if (_version != null && LoaderManager != null)
+            {
+                Task load = LoaderManager.LoadAsync(_version.McVersion, _version.Loader, null, true, _repo.GetLoaderVersion(_version.Id));
+            }
+
             RefreshLocalContentTarget(false);
         }
 
@@ -1169,6 +1185,88 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        private async Task ApplyLoaderChangesAsync()
+        {
+            InstalledVersion target = _version;
+            if (target == null || _installService == null || LoaderManager == null || LoaderManager.SelectedCard == null)
+            {
+                return;
+            }
+
+            if (_home.IsVersionRunning(target.Id))
+            {
+                await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, L.Launch.InstanceRunning).ConfigureAwait(true);
+                return;
+            }
+
+            VersionLoader newLoader = LoaderManager.SelectedMainLoader;
+            if (newLoader != Loader)
+            {
+                bool confirmed = await _dialogs.ShowConfirmAsync(L.VersionSettings.Loaders, L.Versions.SwitchMainLoaderWarning).ConfigureAwait(true);
+                if (!confirmed)
+                {
+                    return;
+                }
+            }
+
+            IsBusy = true;
+            OperationText = L.Game.StageManifest;
+            try
+            {
+                var progress = new Progress<InstallProgressInfo>(p =>
+                {
+                    if (p != null && !string.IsNullOrEmpty(p.Stage))
+                    {
+                        OperationText = p.Stage;
+                    }
+                });
+                LoaderInstallOptions options = LoaderManager.BuildOptions();
+                string id = await _installService.InstallWithOptionsAsync(
+                    newLoader,
+                    target.McVersion,
+                    LoaderManager.SelectedLoaderVersionValue,
+                    target.Id,
+                    progress,
+                    CancellationToken.None,
+                    allowExisting: true,
+                    options: options).ConfigureAwait(true);
+                if (!options.WithOptiFine)
+                {
+                    _installService.RemoveOptiFineMod(target.Id, newLoader);
+                }
+
+                for (int i = 0; i < LoaderManager.Cards.Count; i++)
+                {
+                    if (LoaderManager.Cards[i].Loader == VersionLoader.Fabric && LoaderManager.Cards[i].WithFabricApi && newLoader == VersionLoader.Fabric)
+                    {
+                        await _installService.InstallFabricApiAsync(target.McVersion, id, CancellationToken.None).ConfigureAwait(true);
+                    }
+                }
+
+                if (string.Equals(target.Id, _versionId, PlatformInfo.PathComparison))
+                {
+                    RefreshVersionSummary();
+                    OperationText = L.Versions.LoaderUpdateDone;
+                }
+
+                _home.RefreshInstalledVersions();
+                Notify(L.Versions.LoaderUpdateDone);
+            }
+            catch (Exception ex)
+            {
+                if (string.Equals(target.Id, _versionId, PlatformInfo.PathComparison))
+                {
+                    OperationText = string.Empty;
+                }
+
+                await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
         private async Task DeleteAsync()
         {
             InstalledVersion target = _version;
@@ -1330,6 +1428,8 @@ namespace MoonLauncher.ViewModels.Game
                     return L.Versions.LoaderQuilt;
                 case VersionLoader.OptiFine:
                     return L.Versions.LoaderOptiFine;
+                case VersionLoader.LiteLoader:
+                    return L.Versions.LoaderLiteLoader;
                 default:
                     return L.Versions.LoaderVanilla;
             }

@@ -49,6 +49,50 @@ namespace MoonLauncher.Core.Game.Loaders
             return result;
         }
 
+        public async Task<List<LoaderVersionInfo>> ListVersionDetailsAsync(LoaderInstallContext context)
+        {
+            List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
+            var result = new List<LoaderVersionInfo>(forMc.Count);
+            foreach (OptiFineVersion entry in forMc)
+            {
+                result.Add(new LoaderVersionInfo
+                {
+                    Version = entry.Name,
+                    Label = entry.Name,
+                    IsStable = !entry.Preview,
+                    IsPreview = entry.Preview,
+                    CompatibleForgeVersion = entry.ForgeCompat,
+                });
+            }
+
+            return result;
+        }
+
+        public async Task<string> ResolveInstallerJarAsync(LoaderInstallContext context, string tempDir)
+        {
+            List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
+            OptiFineVersion entry = null;
+            if (context.LoaderVersion != null)
+            {
+                entry = forMc.Find(e => string.Equals(e.Name, context.LoaderVersion, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (forMc.Count > 0)
+            {
+                entry = forMc[0];
+            }
+
+            if (entry == null)
+            {
+                throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
+            }
+
+            string jarPath = Path.Combine(tempDir, entry.FileName);
+            List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
+            await context.DownloadFileAsync(RemoteFile.Create(jarPath, null, -1, urls)).ConfigureAwait(false);
+            context.ResolvedLoaderVersion = entry.Name;
+            return jarPath;
+        }
+
         public async Task InstallAsync(LoaderInstallContext context)
         {
             List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
@@ -130,10 +174,10 @@ namespace MoonLauncher.Core.Game.Loaders
             json["mainClass"] = JNode.CreateString(
                 string.IsNullOrEmpty(mainClass) ? "net.minecraft.launchwrapper.Launch" : mainClass);
             JNode libraries = JNode.CreateArray();
-            libraries.Add(EmbeddedLibraryNode(libraryName, localPath));
+            libraries.Add(LoaderProfileBuilder.EmbeddedLibraryNode(libraryName, localPath));
             libraries.Add(LaunchWrapperNode(launchwrapperName, context.Repo.LibrariesDir));
             json["libraries"] = libraries;
-            AppendTweakClass(json, baseJson);
+            LoaderProfileBuilder.AppendTweakClass(json, baseJson, "optifine.OptiFineTweaker");
 
             await context.WriteVersionJsonAsync(json).ConfigureAwait(false);
         }
@@ -227,56 +271,18 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        private static JNode EmbeddedLibraryNode(string name, string localPath)
-        {
-            var maven = MavenName.Parse(name);
-            var artifact = JNode.CreateObject();
-            artifact["path"] = JNode.CreateString(maven.RelativePath);
-            artifact["url"] = JNode.CreateString(string.Empty);
-            artifact["size"] = JNode.CreateNumber(new FileInfo(localPath).Length);
-
-            var downloads = JNode.CreateObject();
-            downloads["artifact"] = artifact;
-
-            var node = JNode.CreateObject();
-            node["name"] = JNode.CreateString(name);
-            node["downloads"] = downloads;
-            return node;
-        }
-
         private static JNode LaunchWrapperNode(string name, string librariesDir)
         {
             if (name.StartsWith("optifine:", StringComparison.Ordinal))
             {
                 string localPath = RemoteFile.CombineLibrariesPath(librariesDir, MavenName.Parse(name).RelativePath);
-                return EmbeddedLibraryNode(name, localPath);
+                return LoaderProfileBuilder.EmbeddedLibraryNode(name, localPath);
             }
 
             var node = JNode.CreateObject();
             node["name"] = JNode.CreateString(name);
             node["url"] = JNode.CreateString("https://libraries.minecraft.net/");
             return node;
-        }
-
-        // 子 json 的 minecraftArguments 会整体覆盖父级，得拿父级的完整串再追加 tweakClass
-        private static void AppendTweakClass(JNode json, JNode parent)
-        {
-            const string tweak = "--tweakClass optifine.OptiFineTweaker";
-            JNode parentArguments = JsonFields.Nav(parent, "arguments");
-            if (parentArguments != null && parentArguments.Type == JNodeType.Object)
-            {
-                JNode game = JNode.CreateArray();
-                game.Add(JNode.CreateString("--tweakClass"));
-                game.Add(JNode.CreateString("optifine.OptiFineTweaker"));
-                JNode arguments = JNode.CreateObject();
-                arguments["game"] = game;
-                json["arguments"] = arguments;
-                return;
-            }
-
-            string legacy = JsonFields.String(parent, "minecraftArguments");
-            json["minecraftArguments"] = JNode.CreateString(
-                string.IsNullOrEmpty(legacy) ? tweak : legacy + " " + tweak);
         }
 
         private static async Task<List<OptiFineVersion>> FetchVersionsForMcAsync(LoaderInstallContext context)

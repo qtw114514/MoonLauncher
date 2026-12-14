@@ -1,0 +1,137 @@
+<UserControl x:Class="MoonLauncher.Avalonia.Views.LoaderSelectionPanel"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="8">
+    <StackPanel Spacing="6" IsVisible="{Binding IsLoading}">
+      <ProgressBar IsIndeterminate="True" Height="4" />
+      <TextBlock Classes="dl-field-hint" Text="{Binding LoadingText}" />
+    </StackPanel>
+
+    <ItemsControl ItemsSource="{Binding Cards}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Classes="dl-card" Classes.active="{Binding IsSelected}">
+            <StackPanel>
+              <Button Classes="dl-card-head"
+                      IsEnabled="{Binding IsAvailable}"
+                      Command="{Binding $parent[UserControl].DataContext.ToggleCardCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                        Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource Brush.Accent}"
+                        VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource Brush.TextPrimary}" />
+                      <Border Classes="dl-badge" IsVisible="{Binding IsSelected}">
+                        <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.AccentText}"
+                                   Text="{Binding $parent[UserControl].DataContext.SelectedBadgeText}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Classes="dl-field-hint" Text="{Binding Description}" />
+                    <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.Warning}"
+                               Text="{Binding $parent[UserControl].DataContext.LoadFailedText}"
+                               IsVisible="{Binding IsFailed}" />
+                  </StackPanel>
+                  <Path Grid.Column="2" Classes="dl-chevron" Classes.open="{Binding IsExpanded}"
+                        Data="{DynamicResource Icon.ChevronRight}" Width="12" Height="12"
+                        Stretch="Uniform" Fill="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+
+              <Border Classes="dl-card-body" IsVisible="{Binding IsExpanded}">
+                <StackPanel Spacing="8">
+                  <StackPanel Spacing="6" IsVisible="{Binding $parent[UserControl].DataContext.HasMainVersions}">
+                    <Border Classes="input-wrap">
+                      <TextBox Classes="dl-input" Height="30"
+                               Text="{Binding $parent[UserControl].DataContext.VersionSearchText, Mode=TwoWay}" />
+                    </Border>
+                    <ListBox Classes="dl-version-list" MaxHeight="210"
+                             ItemsSource="{Binding $parent[UserControl].DataContext.VisibleVersions}"
+                             SelectedItem="{Binding $parent[UserControl].DataContext.SelectedVersion, Mode=TwoWay}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding Label}" FontSize="12.5"
+                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                              <Border Classes="dl-badge" IsVisible="{Binding IsCompatibleWithForge}">
+                                <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.Success}" Text="{Binding BadgeText}" />
+                              </Border>
+                              <Border Classes="dl-badge" IsVisible="{Binding IsPreview}">
+                                <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.Warning}" Text="{Binding BadgeText}" />
+                              </Border>
+                              <Border Classes="dl-badge" IsVisible="{Binding IsInstalled}">
+                                <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.AccentText}" Text="{Binding BadgeText}" />
+                              </Border>
+                            </StackPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Classes="dl-btn" Height="28" HorizontalAlignment="Left" Padding="10,0"
+                            Content="{Binding $parent[UserControl].DataContext.ToggleShowAllText}"
+                            Command="{Binding $parent[UserControl].DataContext.ToggleShowAllCommand}" />
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <StackPanel Spacing="2" IsVisible="{Binding ShowFabricApi}">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding WithFabricApi, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding $parent[UserControl].DataContext.FabricApiLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0" Text="{Binding $parent[UserControl].DataContext.FabricApiHint}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="2" IsVisible="{Binding ShowQsl}">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding WithQsl, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding $parent[UserControl].DataContext.QslLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0" Text="{Binding $parent[UserControl].DataContext.QslHint}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="2" IsVisible="{Binding ShowLiteLoader}">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsChecked="{Binding WithLiteLoader, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding $parent[UserControl].DataContext.LiteLoaderLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0" Text="{Binding $parent[UserControl].DataContext.LiteLoaderHint}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="2" IsVisible="{Binding ShowOptiFine}">
+                      <StackPanel Orientation="Horizontal" Spacing="9">
+                        <ToggleButton Classes="dl-switch" IsEnabled="{Binding CanOptiFine}" IsChecked="{Binding WithOptiFine, Mode=TwoWay}" />
+                        <TextBlock Classes="dl-switch-label" Text="{Binding $parent[UserControl].DataContext.OptiFineLabel}" />
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Margin="45,0,0,0" Text="{Binding OptiFineHint}" />
+                      <ComboBox Classes="dl-select" Height="30" Margin="45,0,0,0"
+                                IsVisible="{Binding $parent[UserControl].DataContext.ShowOptiFineVersionPicker}"
+                                ItemsSource="{Binding $parent[UserControl].DataContext.OptiFineVersions}"
+                                SelectedItem="{Binding $parent[UserControl].DataContext.SelectedOptiFineVersion, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding Label}" FontSize="12" />
+                              <TextBlock FontSize="11" Foreground="{DynamicResource Brush.Success}" Text="{Binding BadgeText}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Border Classes="dl-warning" IsVisible="{Binding HasWarning}">
+      <TextBlock FontSize="12" LineHeight="18" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Warning}" Text="{Binding WarningText}" />
+    </Border>
+  </StackPanel>
+</UserControl>

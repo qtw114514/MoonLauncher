@@ -11,6 +11,7 @@ namespace MoonLauncher.ViewModels.Game
         public const string Fabric = "Icon.Loader.Fabric";
         public const string Quilt = "Icon.Loader.Quilt";
         public const string OptiFine = "Icon.Loader.OptiFine";
+        public const string LiteLoader = "Icon.Loader.LiteLoader";
         public const string VanillaAsset = "grass.png";
         public const string CraftingAsset = "crafting.png";
         public const string ForgeAsset = "forge.png";
@@ -34,6 +35,8 @@ namespace MoonLauncher.ViewModels.Game
                     return Quilt;
                 case VersionLoader.OptiFine:
                     return OptiFine;
+                case VersionLoader.LiteLoader:
+                    return LiteLoader;
                 default:
                     return Vanilla;
             }

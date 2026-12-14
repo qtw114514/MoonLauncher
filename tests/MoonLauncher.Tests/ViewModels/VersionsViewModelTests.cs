@@ -547,7 +547,7 @@ namespace MoonLauncher.Tests.ViewModels
                 loaders.Add(viewModel.InstallLoaderChoices[i].Loader);
             }
 
-            Assert.Equal(new[] { VersionLoader.Vanilla, VersionLoader.Fabric, VersionLoader.Forge, VersionLoader.NeoForge, VersionLoader.Quilt, VersionLoader.OptiFine }, loaders);
+            Assert.Equal(new[] { VersionLoader.Vanilla, VersionLoader.Fabric, VersionLoader.Forge, VersionLoader.NeoForge, VersionLoader.Quilt, VersionLoader.OptiFine, VersionLoader.LiteLoader }, loaders);
         }
 
         [Fact]
@@ -1355,6 +1355,47 @@ namespace MoonLauncher.Tests.ViewModels
                 }
 
                 return string.IsNullOrWhiteSpace(customVersionId) ? mcVersion : customVersionId;
+            }
+
+            public Func<VersionLoader, string, Task<List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>>> DetailsHandler { get; set; }
+            public MoonLauncher.Core.Game.Loaders.LoaderInstallOptions LastOptions;
+            public VersionLoader? LastOptionsLoader;
+            public string LastOptionsVersion;
+
+            public async Task<string> InstallWithOptionsAsync(VersionLoader loader, string mcVersion, string loaderVersion, string customVersionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken, Action checkpoint = null, bool allowExisting = false, MoonLauncher.Core.Game.Loaders.LoaderInstallOptions options = null)
+            {
+                InstallCalls.Add(Tuple.Create(loader, mcVersion, loaderVersion));
+                LastCustomVersionId = customVersionId;
+                LastAllowExisting = allowExisting;
+                LastWithOptiFine = options != null && options.WithOptiFine;
+                LastOptions = options;
+                LastOptionsLoader = loader;
+                LastOptionsVersion = loaderVersion;
+                if (InstallHandler != null)
+                {
+                    await InstallHandler(loader, mcVersion, loaderVersion, progress, cancellationToken);
+                }
+
+                return string.IsNullOrWhiteSpace(customVersionId) ? mcVersion : customVersionId;
+            }
+
+            public Task<List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
+            {
+                if (DetailsHandler != null)
+                {
+                    return DetailsHandler(loader, mcVersion);
+                }
+
+                return Task.FromResult(new List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>());
+            }
+
+            public Task InstallModDependencyAsync(string projectId, string mcVersion, string versionId, VersionLoader loader, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public void RemoveOptiFineMod(string versionId, VersionLoader loader)
+            {
             }
 
             public Task RepairVersionAsync(string versionId, IProgress<InstallProgressInfo> progress, CancellationToken cancellationToken)
