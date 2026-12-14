@@ -29,7 +29,10 @@
                                    Text="{Binding $parent[UserControl].DataContext.SelectedBadgeText}" />
                       </Border>
                     </StackPanel>
-                    <TextBlock Classes="dl-field-hint" Text="{Binding Description}" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Classes="dl-field-hint" Text="{Binding Description}" />
+                      <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding AddOnHint}" />
+                    </StackPanel>
                     <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.Warning}"
                                Text="{Binding $parent[UserControl].DataContext.LoadFailedText}"
                                IsVisible="{Binding IsFailed}" />

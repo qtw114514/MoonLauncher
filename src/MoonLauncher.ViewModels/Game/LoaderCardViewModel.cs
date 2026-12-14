@@ -37,6 +37,28 @@ namespace MoonLauncher.ViewModels.Game
             get { return _description(); }
         }
 
+        public string AddOnHint
+        {
+            get
+            {
+                switch (Loader)
+                {
+                    case VersionLoader.Vanilla:
+                    case VersionLoader.OptiFine:
+                    case VersionLoader.LiteLoader:
+                        return "OptiFine";
+                    case VersionLoader.Fabric:
+                        return "Fabric API · OptiFine";
+                    case VersionLoader.Forge:
+                        return "OptiFine · LiteLoader";
+                    case VersionLoader.Quilt:
+                        return "QSL · OptiFine";
+                    default:
+                        return string.Empty;
+                }
+            }
+        }
+
         public string IconKey
         {
             get { return LoaderIcons.KeyFor(Loader); }

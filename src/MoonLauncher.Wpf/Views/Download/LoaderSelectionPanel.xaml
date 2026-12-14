@@ -113,8 +113,11 @@
                                                            Text="{Binding DataContext.SelectedBadgeText, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                             </Border>
                                         </StackPanel>
-                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Description}" />
+                                        <StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+                                            <TextBlock FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Description}" />
+                                            <TextBlock Margin="4,0,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding AddOnHint}" />
+                                        </StackPanel>
                                         <TextBlock Margin="0,3,0,0" FontSize="11.5" Foreground="{DynamicResource Brush.Warning}"
                                                    Text="{Binding DataContext.LoadFailedText, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                    Visibility="{Binding IsFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />

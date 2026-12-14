@@ -112,6 +112,11 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 _expandedCard = value;
+                for (int i = 0; i < _allCards.Count; i++)
+                {
+                    _allCards[i].IsExpanded = ReferenceEquals(_allCards[i], value);
+                }
+
                 RaisePropertyChanged("ExpandedCard");
                 RaisePropertyChanged("HasExpandedCard");
                 ShowAllVersions = false;
@@ -294,6 +299,7 @@ namespace MoonLauncher.ViewModels.Game
                 card.IsAvailable = card.Loader != VersionLoader.LiteLoader || !modernRuntime;
                 card.WithOptiFine = false;
                 card.WithLiteLoader = false;
+                card.IsExpanded = false;
             }
 
             var queries = new Dictionary<VersionLoader, Task<List<LoaderVersionInfo>>>();
@@ -348,7 +354,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             SelectedCard = initial;
-            ExpandedCard = initial.Loader == VersionLoader.Vanilla ? null : initial;
+            ExpandedCard = initial;
             RefreshVisibleVersions();
             RefreshOptiFineOrdering();
             IsLoading = false;
@@ -452,7 +458,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             SelectedCard = card;
-            ExpandedCard = card.Loader == VersionLoader.Vanilla ? null : card;
+            ExpandedCard = card;
             RefreshVisibleVersions();
             RefreshOptiFineOrdering();
             RaiseSelectionChanged();
@@ -472,7 +478,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             SelectedCard = card;
-            ExpandedCard = card.Loader == VersionLoader.Vanilla ? null : card;
+            ExpandedCard = card;
             RefreshVisibleVersions();
             RefreshOptiFineOrdering();
             RaiseSelectionChanged();
@@ -485,7 +491,7 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            if (card.Loader == VersionLoader.Vanilla)
+            if (ReferenceEquals(ExpandedCard, card) && !ReferenceEquals(SelectedCard, card))
             {
                 SelectMainLoader(card);
                 return;
