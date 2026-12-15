@@ -15,6 +15,7 @@ namespace MoonLauncher.Core.Http
     {
         private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(8);
         private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan ReconnectStallLimit = TimeSpan.FromMinutes(10);
         private const long SlowWindowMilliseconds = 10000;
         private const long SlowWindowMinBytes = 16L * 1024 * 10;
 
@@ -374,6 +375,8 @@ namespace MoonLauncher.Core.Http
             List<string> candidates = ResolveCandidates(item, options);
             Exception lastError = null;
             int offlineRounds = 0;
+            var stallClock = System.Diagnostics.Stopwatch.StartNew();
+            long lastProgressBytes = itemProgress.ReportedBytes;
 
             while (true)
             {
@@ -429,8 +432,19 @@ namespace MoonLauncher.Core.Http
                                 break;
                             }
 
+                            var httpStatus = ex as HttpStatusException;
+                            if (httpStatus != null && (httpStatus.Status == 408 || httpStatus.Status == 429))
+                            {
+                                sawOffline = true;
+                                offlineError = ex;
+                                Log.Warn("download source throttled or timed out, reconnecting: " + url + " (" + ex.Message + ")");
+                                break;
+                            }
+
                             if (ex is SourceSpeedException || ex is HeaderTimeoutException)
                             {
+                                sawOffline = true;
+                                offlineError = ex;
                                 Log.Warn("download source too slow, switching source: " + url + " (" + ex.Message + ")");
                                 break;
                             }
@@ -469,40 +483,46 @@ namespace MoonLauncher.Core.Http
                     }
                 }
 
-                if (!sawOffline)
+                long currentBytes = itemProgress.ReportedBytes;
+                if (currentBytes > lastProgressBytes)
+                {
+                    lastProgressBytes = currentBytes;
+                    stallClock.Restart();
+                }
+
+                if (!sawOffline || options == null || options.OfflineWait == null)
                 {
                     break;
                 }
 
-                if (options == null || options.OfflineWait == null)
+                TimeSpan stallLimit = options.ReconnectStallLimit > TimeSpan.Zero ? options.ReconnectStallLimit : ReconnectStallLimit;
+                if (stallClock.Elapsed >= stallLimit)
                 {
-                    throw offlineError;
-                }
-
-                if (offlineRounds >= MaxAttemptsPerUrl - 1)
-                {
+                    Log.Warn("download stalled without progress for " + stallLimit.TotalMinutes + " minutes: " + item.LocalPath);
                     break;
                 }
 
                 offlineRounds++;
-                bool waitTimedOut = false;
                 reporter.BeginOfflineWait();
                 try
                 {
-                    await options.OfflineWait(offlineError, ct).ConfigureAwait(false);
+                    await options.OfflineWait(offlineError ?? lastError, ct).ConfigureAwait(false);
                 }
                 catch (TimeoutException) when (!ct.IsCancellationRequested)
                 {
-                    waitTimedOut = true;
                 }
                 finally
                 {
                     reporter.EndOfflineWait();
-                }
-
-                if (waitTimedOut)
-                {
-                    break;
+                    int backoffSeconds = Math.Min(10, 1 << Math.Min(offlineRounds - 1, 3));
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(backoffSeconds), ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                 }
             }
 
@@ -937,7 +957,8 @@ namespace MoonLauncher.Core.Http
         private static bool IsSourceGone(Exception ex)
         {
             var status = ex as HttpStatusException;
-            return status != null && status.Status >= 400 && status.Status < 500;
+            return status != null && status.Status >= 400 && status.Status < 500
+                && status.Status != 408 && status.Status != 429;
         }
 
         private sealed class SourceSpeedException : IOException
@@ -1167,6 +1188,11 @@ namespace MoonLauncher.Core.Http
                 {
                     _reporter.AddBytes(-previous);
                 }
+            }
+
+            public long ReportedBytes
+            {
+                get { return Interlocked.Read(ref _reportedBytes); }
             }
 
             public void Add(long bytes)

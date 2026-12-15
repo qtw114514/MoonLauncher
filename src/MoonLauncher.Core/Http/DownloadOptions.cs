@@ -18,5 +18,7 @@ namespace MoonLauncher.Core.Http
         public Action<bool> OnOfflineWaitChanged { get; set; }
 
         public bool VerifyExistingContent { get; set; } = true;
+
+        public TimeSpan ReconnectStallLimit { get; set; } = TimeSpan.FromMinutes(10);
     }
 }

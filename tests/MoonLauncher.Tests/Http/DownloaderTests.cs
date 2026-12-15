@@ -207,20 +207,30 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async Task RateLimitedSwitchesSourceImmediately()
+        public async Task RateLimitedAutoReconnectsAndSucceeds()
         {
             byte[] content = RandomBytes(1000, 81);
             var fake = new FakeRangeHttp();
             FakeRangeHttp.Route limited = fake.Add("limited", content);
             limited.Errors.Enqueue(new HttpStatusException(429, "limited", string.Empty));
-            fake.Add("good", content);
+
+            int waits = 0;
+            var options = new DownloadOptions
+            {
+                OfflineWait = (error, ct) =>
+                {
+                    waits++;
+                    return Task.CompletedTask;
+                },
+            };
 
             string dest = Path.Combine(_dir, "rate-limited.bin");
             var downloader = new Downloader(fake, null);
-            string used = await downloader.DownloadFileAsync(Item(dest, "limited", "good", content), null, CancellationToken.None);
+            string used = await downloader.DownloadFileAsync(Item(dest, "limited", content), options, CancellationToken.None);
 
-            Assert.Equal("good", used);
-            Assert.Equal(1, limited.Requests);
+            Assert.Equal("limited", used);
+            Assert.Equal(1, waits);
+            Assert.Equal(2, limited.Requests);
             Assert.Equal(content, File.ReadAllBytes(dest));
         }
 
@@ -827,6 +837,37 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task PersistentOutageAutoReconnectsUntilSuccess()
+        {
+            byte[] content = RandomBytes(1000, 33);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route route = fake.Add("u1", content);
+            for (int i = 0; i < 5; i++)
+            {
+                route.Errors.Enqueue(new TimeoutException());
+            }
+
+            int waits = 0;
+            var options = new DownloadOptions
+            {
+                OfflineWait = (error, ct) =>
+                {
+                    waits++;
+                    return Task.CompletedTask;
+                },
+            };
+
+            string dest = Path.Combine(_dir, "reconnect.bin");
+            var downloader = new Downloader(fake, null);
+            string used = await downloader.DownloadFileAsync(Item(dest, "u1", content), options, CancellationToken.None);
+
+            Assert.Equal("u1", used);
+            Assert.Equal(6, route.Requests);
+            Assert.True(waits >= 4);
+            Assert.Equal(content, File.ReadAllBytes(dest));
+        }
+
+        [Fact]
         public async Task SameLengthWrongHashFileIsRedownloadedInBatchRun()
         {
             byte[] expected = RandomBytes(512, 99);
@@ -893,15 +934,16 @@ namespace MoonLauncher.Tests.Http
             byte[] content = RandomBytes(256, 77);
             var fake = new FakeRangeHttp();
             FakeRangeHttp.Route bad1 = fake.Add("https://dead1.example/f", content);
-            bad1.Errors.Enqueue(new TimeoutException());
+            for (int i = 0; i < 3; i++) bad1.Errors.Enqueue(new TimeoutException());
             FakeRangeHttp.Route bad2 = fake.Add("https://dead2.example/f", content);
-            bad2.Errors.Enqueue(new TimeoutException());
+            for (int i = 0; i < 3; i++) bad2.Errors.Enqueue(new TimeoutException());
 
             var states = new List<bool>();
             var options = new DownloadOptions
             {
                 OfflineWait = (error, ct) => Task.FromException(new TimeoutException("probe timeout")),
                 OnOfflineWaitChanged = waiting => states.Add(waiting),
+                ReconnectStallLimit = TimeSpan.FromMilliseconds(50),
             };
 
             string dest = Path.Combine(_dir, "fallback.bin");
@@ -917,9 +959,10 @@ namespace MoonLauncher.Tests.Http
             var downloader = new Downloader(fake, null);
             await Assert.ThrowsAsync<IOException>(() => downloader.DownloadFileAsync(item, options, CancellationToken.None));
 
-            Assert.Equal(1, bad1.Requests);
-            Assert.Equal(1, bad2.Requests);
-            Assert.Equal(new[] { true, false }, states);
+            Assert.True(bad1.Requests >= 1);
+            Assert.True(bad2.Requests >= 1);
+            Assert.True(states[0]);
+            Assert.False(states[states.Count - 1]);
         }
 
         [Fact]

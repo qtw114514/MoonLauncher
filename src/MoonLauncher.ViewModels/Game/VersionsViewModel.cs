@@ -60,6 +60,7 @@ namespace MoonLauncher.ViewModels.Game
         private bool _isLoadingLoaderVersions;
         private bool _syncingLoaderSelection;
         private bool _loaderCardsLoaded;
+        private Task _loaderSelectionTask;
         private bool _manifestFailed;
         private string _installStage = string.Empty;
         private int _installPercent;
@@ -1127,7 +1128,7 @@ namespace MoonLauncher.ViewModels.Game
             IsInstallDialogOpen = true;
             _loaderCardsLoaded = true;
             Task load = ReloadInstallLoaderChoices(version);
-            Task cards = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null, version.Entry);
+            _loaderSelectionTask = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null, version.Entry);
         }
 
         private void OnLoaderSelectionChanged()
@@ -1194,6 +1195,17 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task StartInstallFromDialogAsync()
         {
+            if (LoaderSelection != null && LoaderSelection.IsLoading && _loaderSelectionTask != null)
+            {
+                try
+                {
+                    await _loaderSelectionTask.ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                }
+            }
+
             string name = string.IsNullOrEmpty(_installDialogVersionName)
                 ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
                 : _installDialogVersionName;
