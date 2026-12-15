@@ -1009,7 +1009,19 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidDataException(L.Loaders.ProfileMissing);
             }
 
-            string target = RemoteFile.CombineLibrariesPath(repo.LibrariesDir, targetPath);
+            string relativePath = targetPath;
+            if (targetPath.IndexOf(':') >= 0)
+            {
+                MavenName maven = MavenName.Parse(targetPath);
+                if (maven == null)
+                {
+                    throw new InvalidDataException(L.Loaders.ProfileMissing);
+                }
+
+                relativePath = maven.RelativePath;
+            }
+
+            string target = SafeExtractPath(repo.LibrariesDir, relativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(target));
             entry.ExtractToFile(target, true);
         }

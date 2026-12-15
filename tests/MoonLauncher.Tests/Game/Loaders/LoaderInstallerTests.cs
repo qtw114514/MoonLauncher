@@ -194,6 +194,73 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task Forge189MavenCoordinateInstallPathExtractsUniversalJar()
+        {
+            string legacyMc = "1.8.9";
+            string full = "1.8.9-11.15.1.2318-1.8.9";
+            string metadata = "{\"" + legacyMc + "\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+            string universalEntry = "forge-" + full + "-universal.jar";
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
+            {
+                {
+                    "install_profile.json",
+                    "{\"install\":{\"filePath\":\"" + universalEntry + "\",\"path\":\"net.minecraftforge:forge:" + full + "\"},"
+                    + "\"versionInfo\":{\"id\":\"forge-" + full + "\",\"mainClass\":\"net.minecraft.launchwrapper.Launch\","
+                    + "\"inheritsFrom\":\"" + legacyMc + "\",\"minecraftArguments\":\"--tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker\","
+                    + "\"libraries\":[{\"name\":\"net.minecraftforge:forge:" + full + "\"}]}}"
+                },
+                { universalEntry, "universal-189-jar" },
+            });
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(legacyMc));
+            File.WriteAllText(
+                repo.VersionJsonPath(legacyMc),
+                "{\"id\":\"" + legacyMc + "\",\"mainClass\":\"net.minecraft.client.main.Main\",\"libraries\":[]}");
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            string id = await installer.InstallAsync(VersionLoader.Forge, legacyMc, "11.15.1.2318-1.8.9", null, CancellationToken.None);
+
+            Assert.Equal(legacyMc + "-forge-11.15.1.2318-1.8.9", id);
+            string expected = Path.Combine(_gameDir, "libraries", "net", "minecraftforge", "forge", full, "forge-" + full + ".jar");
+            Assert.Equal("universal-189-jar", File.ReadAllText(expected));
+            Assert.Equal(VersionLoader.Forge, DetectLoader(repo.VersionJsonPath(id)));
+        }
+
+        [Fact]
+        public async Task ForgeLegacyProfileRejectsPathTraversalOutsideLibraries()
+        {
+            string full = "1.7.10-10.13.4.1614-1.7.10";
+            string metadata = "{\"1.7.10\":[\"" + full + "\"]}";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = metadata;
+            byte[] installerJar = BuildZip(new Dictionary<string, string>
+            {
+                {
+                    "install_profile.json",
+                    "{\"install\":{\"filePath\":\"forge-universal.jar\",\"path\":\"../../escape.jar\"},"
+                    + "\"versionInfo\":{\"id\":\"forge\",\"mainClass\":\"net.minecraft.launchwrapper.Launch\",\"inheritsFrom\":\"1.7.10\",\"libraries\":[]}}"
+                },
+                { "forge-universal.jar", "evil" },
+            });
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir("1.7.10"));
+            File.WriteAllText(repo.VersionJsonPath("1.7.10"), "{\"id\":\"1.7.10\",\"mainClass\":\"net.minecraft.client.main.Main\",\"libraries\":[]}");
+
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                installer.InstallAsync(VersionLoader.Forge, "1.7.10", null, null, CancellationToken.None));
+            Assert.False(File.Exists(Path.Combine(_gameDir, "escape.jar")));
+        }
+
+        [Fact]
         public async Task InstallAbortsWhenAllDownloadSourcesUnreachable()
         {
             string full = "1.20.1-47.1.0";
