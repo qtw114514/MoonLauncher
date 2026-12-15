@@ -15,7 +15,7 @@ namespace MoonLauncher.Core.Accounts
         private const string MojangProfileUrl = "https://sessionserver.mojang.com/session/minecraft/profile/";
         private const string MinecraftProfileUrl = "https://api.minecraftservices.com/minecraft/profile";
         private static readonly TimeSpan CacheFreshFor = TimeSpan.FromHours(24);
-        private static readonly TimeSpan ProfileTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan ProfileTimeout = TimeSpan.FromSeconds(30);
 
         private readonly IHttpClient _http;
         private readonly string _cacheDirectory;

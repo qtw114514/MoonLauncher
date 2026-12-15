@@ -33,8 +33,15 @@ namespace MoonLauncher.Core.Http
         private HttpClient _directClient;
         private string _clientMode;
         private string _postClientMode;
+        private DateTime _directFallbackUntilUtc;
+        private static readonly TimeSpan DirectFallbackCooldown = TimeSpan.FromMinutes(5);
 
         internal MoonLauncher.Core.Settings.Settings Settings { get; private set; }
+
+        internal DateTime DirectFallbackUntilUtc
+        {
+            get { return _directFallbackUntilUtc; }
+        }
 
         public NetHttpClient()
             : this(DefaultTimeout)
@@ -69,6 +76,12 @@ namespace MoonLauncher.Core.Http
         private HttpClient GetClient(bool post)
         {
             string mode = ProxyMode(Settings);
+            if (string.Equals(mode, "system", StringComparison.OrdinalIgnoreCase)
+                && DateTime.UtcNow < _directFallbackUntilUtc)
+            {
+                return GetDirectClient();
+            }
+
             lock (_clientGate)
             {
                 if (post)
@@ -465,6 +478,7 @@ namespace MoonLauncher.Core.Http
             }
             catch (Exception ex) when (ShouldRetryWithDirectConnection(ex))
             {
+                _directFallbackUntilUtc = DateTime.UtcNow.Add(DirectFallbackCooldown);
                 Log.Warn("system proxy request failed, retrying with direct connection: " + ex.Message);
                 return await action(GetDirectClient()).ConfigureAwait(false);
             }
@@ -478,6 +492,7 @@ namespace MoonLauncher.Core.Http
             }
             catch (Exception ex) when (ShouldRetryWithDirectConnection(ex))
             {
+                _directFallbackUntilUtc = DateTime.UtcNow.Add(DirectFallbackCooldown);
                 Log.Warn("system proxy request failed, retrying with direct connection: " + ex.Message);
                 await action(GetDirectClient()).ConfigureAwait(false);
             }
