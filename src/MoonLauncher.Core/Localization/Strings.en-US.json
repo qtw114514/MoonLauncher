@@ -388,6 +388,7 @@
     "loaderDescQuilt": "Fabric-compatible mod loader with community tooling.",
     "loaderDescOptiFine": "Shaders, HD textures and performance tweaks (installed as a mod on 1.17+).",
     "loaderDescLiteLoader": "Lightweight mod loader for Minecraft 1.6.4–1.12.2.",
+    "rowCanAdd": "Optional",
     "badgeSelected": "Selected",
     "badgeLatest": "Latest",
     "badgeStable": "Stable",

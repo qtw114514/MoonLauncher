@@ -1148,8 +1148,8 @@
     <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
   </Style>
   <Style Selector="Border.dl-card">
-    <Setter Property="Margin" Value="0,0,0,8" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Margin" Value="0,0,0,0" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSubtle}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
@@ -1161,7 +1161,7 @@
   <Style Selector="Button.dl-card-head">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Padding" Value="10,7" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
@@ -1172,10 +1172,17 @@
   <Style Selector="Button.dl-card-head:disabled">
     <Setter Property="Opacity" Value="0.55" />
   </Style>
+  <Style Selector="TextBlock.dl-row-value">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+  </Style>
+  <Style Selector="TextBlock.dl-row-value.active">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
   <Style Selector="Border.dl-card-body">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Padding" Value="10,8" />
   </Style>
   <Style Selector="Border.dl-badge">
     <Setter Property="Padding" Value="6,1" />

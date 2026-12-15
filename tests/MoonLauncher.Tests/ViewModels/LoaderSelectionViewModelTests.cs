@@ -77,14 +77,17 @@ namespace MoonLauncher.Tests.ViewModels
             var vm = new LoaderSelectionViewModel(service);
             await vm.LoadAsync("1.20.1", VersionLoader.Vanilla, null, false, null);
 
+            Assert.False(vm.Cards[0].IsFailed);
             Assert.False(vm.Cards[0].CanOptiFine);
-            Assert.False(vm.Cards[3].CanOptiFine);
-            Assert.True(vm.Cards[1].CanOptiFine);
+            Assert.False(vm.Cards[2].CanOptiFine);
+            Assert.True(vm.Cards[3].CanOptiFine);
+            Assert.True(vm.Cards[6].IsAddOnRow);
 
-            vm.SelectLoaderCommand.Execute(vm.Cards[1]);
-            vm.Cards[1].WithOptiFine = true;
-            vm.NotifyAddOnChanged();
+            vm.SelectLoaderCommand.Execute(vm.Cards[3]);
+            vm.SelectLoaderCommand.Execute(vm.Cards[6]);
 
+            Assert.True(vm.Cards[6].IsSelected);
+            Assert.Same(vm.Cards[6], vm.ExpandedCard);
             Assert.True(vm.HasWarning);
             Assert.True(vm.BuildOptions().WithOptiFine);
             Assert.Equal("1.20.1 Fabric OptiFine", vm.BuildInstanceName());

@@ -237,13 +237,15 @@
 
         <Grid x:Name="InstallLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Download.IsInstallDialogOpen}">
             <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Download.CloseInstallDialogCommand}" />
-            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Download.IsInstallDialogOpen}" Width="800" MaxHeight="680">
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Download.IsInstallDialogOpen}" Width="680" MaxHeight="660">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid Style="{StaticResource Overlay.DialogHeader}">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Download.InstallDialogTitle}" />
-                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Download.CloseInstallDialogCommand}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Image Source="{Binding Download.LoaderSelection.GameIconAsset, Converter={StaticResource VersionIconAssetConverter}}" Width="22" Height="22" Stretch="Uniform" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Download.LoaderSelection.McVersion}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Download.InstallDialogTitle}" />
+                        <Button Grid.Column="3" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Download.CloseInstallDialogCommand}">
                             <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
                     </Grid>

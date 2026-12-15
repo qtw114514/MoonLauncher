@@ -388,6 +388,7 @@
     "loaderDescQuilt": "兼容 Fabric 模组并注重社区工具链。",
     "loaderDescOptiFine": "高清画质、光影与性能优化（1.17+ 以 Mod 形式安装）。",
     "loaderDescLiteLoader": "面向 1.6.4–1.12.2 的轻量 Mod 加载器。",
+    "rowCanAdd": "可以添加",
     "badgeSelected": "已选",
     "badgeLatest": "最新",
     "badgeStable": "稳定",

@@ -379,7 +379,7 @@ namespace MoonLauncher.ViewModels.Game
         public string SelectedVersionLoaderLabel { get { return SelectedVersion == null ? string.Empty : LoaderLabel(SelectedVersion.Loader); } }
         public byte[] SelectedVersionIcon { get { return _selectedVersionIcon; } }
         public bool HasSelectedVersionIcon { get { return _selectedVersionIcon != null && _selectedVersionIcon.Length > 0; } }
-        public string SelectedVersionIconAsset { get { return LoaderIcons.AssetFor(SelectedVersionLoader); } }
+        public string SelectedVersionIconAsset { get { return GameVersionIcons.AssetForInstalled(SelectedVersion, null); } }
         public bool HasSelectedDefaultVersionIcon { get { return !HasSelectedVersionIcon && SelectedVersionIconAsset != null; } }
         public bool HasSelectedVectorVersionIcon { get { return !HasSelectedVersionIcon && SelectedVersionIconAsset == null; } }
 

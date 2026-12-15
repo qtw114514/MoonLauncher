@@ -56,13 +56,14 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void AvailableRowWithoutBitmapUsesVectorIcon()
+        public void AvailableRowWithoutBitmapUsesGameCategoryIcon()
         {
             var entry = new VersionEntry { Id = "1.20.4", Type = "release" };
             var row = new VersionsViewModel.AvailableVersionRow(entry, LoaderIcons.Forge, null);
 
-            Assert.False(row.HasDefaultIcon);
-            Assert.True(row.HasVectorIcon);
+            Assert.True(row.HasDefaultIcon);
+            Assert.False(row.HasVectorIcon);
+            Assert.Equal(GameVersionIcons.ReleaseAsset, row.IconAsset);
         }
     }
 }

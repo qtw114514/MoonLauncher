@@ -36,11 +36,12 @@ namespace MoonLauncher.ViewModels.Game
             _allCards = new List<LoaderCardViewModel>
             {
                 new LoaderCardViewModel(VersionLoader.Vanilla, () => L.Versions.LoaderVanilla, () => L.Versions.LoaderDescVanilla),
-                new LoaderCardViewModel(VersionLoader.Fabric, () => L.Versions.LoaderFabric, () => L.Versions.LoaderDescFabric),
                 new LoaderCardViewModel(VersionLoader.Forge, () => L.Versions.LoaderForge, () => L.Versions.LoaderDescForge),
                 new LoaderCardViewModel(VersionLoader.NeoForge, () => L.Versions.LoaderNeoForge, () => L.Versions.LoaderDescNeoForge),
+                new LoaderCardViewModel(VersionLoader.Fabric, () => L.Versions.LoaderFabric, () => L.Versions.LoaderDescFabric),
                 new LoaderCardViewModel(VersionLoader.Quilt, () => L.Versions.LoaderQuilt, () => L.Versions.LoaderDescQuilt),
                 new LoaderCardViewModel(VersionLoader.LiteLoader, () => L.Versions.LoaderLiteLoader, () => L.Versions.LoaderDescLiteLoader),
+                new LoaderCardViewModel(VersionLoader.OptiFine, () => L.Versions.LoaderOptiFine, () => L.Versions.LoaderDescOptiFine),
             };
             foreach (LoaderCardViewModel card in _allCards)
             {
@@ -72,6 +73,10 @@ namespace MoonLauncher.ViewModels.Game
         {
             get { return _mcVersion; }
         }
+
+        public string GameIconAsset { get; private set; } = GameVersionIcons.ReleaseAsset;
+
+        public string RowCanAddText { get { return L.Versions.RowCanAdd; } }
 
         public string LoadingText { get { return L.Versions.VersionsLoading; } }
 
@@ -217,6 +222,7 @@ namespace MoonLauncher.ViewModels.Game
 
                 _selectedOptiFineVersion = value;
                 RaisePropertyChanged("SelectedOptiFineVersion");
+                RefreshRowStatuses();
                 RaiseSelectionChanged();
             }
         }
@@ -343,14 +349,28 @@ namespace MoonLauncher.ViewModels.Game
             VersionLoader initialLoader,
             LoaderInstallOptions initialOptions,
             bool isExistingInstance,
-            string currentLoaderVersion)
+            string currentLoaderVersion,
+            VersionEntry gameEntry = null)
         {
             int seq = ++_loadSeq;
-            _mcVersion = mcVersion ?? string.Empty;
+            string nextMcVersion = mcVersion ?? string.Empty;
+            if (!string.Equals(_mcVersion, nextMcVersion, StringComparison.Ordinal))
+            {
+                _mcVersion = nextMcVersion;
+                RaisePropertyChanged("McVersion");
+            }
+
             _currentInstalledLoader = initialLoader;
             _currentLoaderVersion = currentLoaderVersion;
             _selectionTouched = false;
             bool modernRuntime = IsModern(mcVersion);
+            string gameIcon = GameVersionIcons.AssetForEntry(gameEntry);
+            if (!string.Equals(GameIconAsset, gameIcon, StringComparison.Ordinal))
+            {
+                GameIconAsset = gameIcon;
+                RaisePropertyChanged("GameIconAsset");
+            }
+
             IsLoading = true;
             foreach (LoaderCardViewModel card in _allCards)
             {
@@ -360,12 +380,14 @@ namespace MoonLauncher.ViewModels.Game
                 card.WithOptiFine = false;
                 card.WithLiteLoader = false;
                 card.IsExpanded = false;
+                card.RowValueText = string.Empty;
+                card.HasRowValue = false;
             }
 
             var queries = new Dictionary<VersionLoader, Task<List<LoaderVersionInfo>>>();
             foreach (LoaderCardViewModel card in _allCards)
             {
-                if (!card.IsAvailable || card.Loader == VersionLoader.Vanilla)
+                if (!card.IsAvailable || !card.IsMainLoader || card.Loader == VersionLoader.Vanilla)
                 {
                     continue;
                 }
@@ -397,9 +419,9 @@ namespace MoonLauncher.ViewModels.Game
             ConfigureAddOns(modernRuntime);
             OptiFineVersions = BuildOptiFineItems(optiFineList, null);
 
-            LoaderCardViewModel initial = _selectionTouched && _selectedCard != null
+            LoaderCardViewModel initial = _selectionTouched && _selectedCard != null && _selectedCard.IsMainLoader
                 ? _selectedCard
-                : (_allCards.FirstOrDefault(c => c.Loader == initialLoader && c.IsAvailable) ?? _allCards[0]);
+                : (_allCards.FirstOrDefault(c => c.Loader == initialLoader && c.IsMainLoader && c.IsAvailable) ?? _allCards[0]);
             if (initial.Loader == VersionLoader.Vanilla && initialOptions != null && initialOptions.WithOptiFine && !modernRuntime)
             {
                 initial = _allCards[0];
@@ -417,8 +439,15 @@ namespace MoonLauncher.ViewModels.Game
             ExpandedCard = initial;
             RefreshVisibleVersions();
             RefreshOptiFineOrdering();
+            OptiFineCard.IsSelected = initial.WithOptiFine && initial.CanOptiFine;
             IsLoading = false;
+            RefreshRowStatuses();
             RaiseSelectionChanged();
+        }
+
+        private LoaderCardViewModel OptiFineCard
+        {
+            get { return _allCards[_allCards.Count - 1]; }
         }
 
         public LoaderInstallOptions BuildOptions()
@@ -457,12 +486,63 @@ namespace MoonLauncher.ViewModels.Game
 
         public void NotifyAddOnChanged()
         {
+            if (_selectedCard != null)
+            {
+                OptiFineCard.IsSelected = _selectedCard.WithOptiFine && _selectedCard.CanOptiFine;
+            }
+
             RaisePropertyChanged("SelectionSummary");
             RaisePropertyChanged("HasWarning");
             RaisePropertyChanged("WarningText");
             RaisePropertyChanged("ShowOptiFineVersionPicker");
             RefreshVisibleOptiFineVersions();
+            RefreshRowStatuses();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void RefreshRowStatuses()
+        {
+            bool modernRuntime = IsModern(_mcVersion);
+            for (int i = 0; i < _allCards.Count; i++)
+            {
+                LoaderCardViewModel card = _allCards[i];
+                if (card.Loader == VersionLoader.Vanilla)
+                {
+                    card.RowValueText = string.Empty;
+                    card.HasRowValue = false;
+                    continue;
+                }
+
+                if (card.IsAddOnRow)
+                {
+                    bool blocked = _selectedCard != null && !_selectedCard.CanOptiFine;
+                    if (blocked)
+                    {
+                        card.CanOptiFine = false;
+                        card.OptiFineHint = _selectedCard.Loader == VersionLoader.NeoForge
+                            ? L.Versions.DialogOptiFineUnavailableNeoForge
+                            : L.Versions.DialogOptiFineUnavailableVanilla;
+                        card.IsSelected = false;
+                    }
+                    else
+                    {
+                        card.CanOptiFine = OptiFineVersions.Count > 0;
+                        card.OptiFineHint = modernRuntime ? L.Versions.DialogOptiFineModHint : L.Versions.DialogOptiFineHint;
+                        card.IsSelected = _selectedCard != null && _selectedCard.WithOptiFine && _selectedCard.CanOptiFine;
+                    }
+
+                    card.HasRowValue = true;
+                    card.RowValueText = card.IsSelected && _selectedOptiFineVersion != null
+                        ? _selectedOptiFineVersion.Label
+                        : L.Versions.RowCanAdd;
+                    continue;
+                }
+
+                card.HasRowValue = true;
+                card.RowValueText = ReferenceEquals(card, _selectedCard) && _selectedVersion != null
+                    ? _selectedVersion.Label
+                    : L.Versions.RowCanAdd;
+            }
         }
 
         private void ConfigureAddOns(bool modernRuntime)
@@ -507,21 +587,28 @@ namespace MoonLauncher.ViewModels.Game
         public void SelectProgrammatically(VersionLoader loader)
         {
             LoaderCardViewModel card = _allCards.FirstOrDefault(c => c.Loader == loader);
-            if (card == null)
+            if (card == null || !card.IsMainLoader)
             {
                 return;
             }
 
             _selectionTouched = true;
+            SelectMainCard(card);
+        }
+
+        private void SelectMainCard(LoaderCardViewModel card)
+        {
+            SelectedCard = card;
             foreach (LoaderCardViewModel item in _allCards)
             {
                 item.IsSelected = ReferenceEquals(item, card);
             }
 
-            SelectedCard = card;
-            ExpandedCard = card;
+            OptiFineCard.IsSelected = card.WithOptiFine && card.CanOptiFine;
+            ExpandedCard = card.Loader == VersionLoader.Vanilla ? null : card;
             RefreshVisibleVersions();
             RefreshOptiFineOrdering();
+            RefreshRowStatuses();
             RaiseSelectionChanged();
         }
 
@@ -533,28 +620,28 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             _selectionTouched = true;
-            foreach (LoaderCardViewModel item in _allCards)
+            if (card.IsAddOnRow)
             {
-                item.IsSelected = ReferenceEquals(item, card);
+                bool canEnable = _selectedCard != null && _selectedCard.CanOptiFine;
+                if (canEnable && !_selectedCard.WithOptiFine)
+                {
+                    _selectedCard.WithOptiFine = true;
+                }
+
+                OptiFineCard.IsSelected = canEnable;
+                ExpandedCard = card;
+                RefreshRowStatuses();
+                NotifyAddOnChanged();
+                return;
             }
 
-            SelectedCard = card;
-            ExpandedCard = card;
-            RefreshVisibleVersions();
-            RefreshOptiFineOrdering();
-            RaiseSelectionChanged();
+            SelectMainCard(card);
         }
 
         private void ToggleCard(LoaderCardViewModel card)
         {
             if (card == null || !card.IsAvailable)
             {
-                return;
-            }
-
-            if (ReferenceEquals(ExpandedCard, card) && !ReferenceEquals(SelectedCard, card))
-            {
-                SelectMainLoader(card);
                 return;
             }
 
@@ -602,6 +689,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             RaisePropertyChanged("HasMainVersions");
+            RefreshRowStatuses();
         }
 
         private void RefreshOptiFineOrdering()

@@ -1127,7 +1127,7 @@ namespace MoonLauncher.ViewModels.Game
             IsInstallDialogOpen = true;
             _loaderCardsLoaded = true;
             Task load = ReloadInstallLoaderChoices(version);
-            Task cards = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null);
+            Task cards = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null, version.Entry);
         }
 
         private void OnLoaderSelectionChanged()
@@ -1650,11 +1650,10 @@ namespace MoonLauncher.ViewModels.Game
             List<VersionEntry> filtered = ApplyFilter(_manifest, _filter, _searchText);
             string previousId = _selectedAvailableVersion == null ? null : _selectedAvailableVersion.Id;
             _availableVersions = filtered;
-            VersionLoader loader = _selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader;
             var rows = new List<AvailableVersionRow>(filtered.Count);
             for (int i = 0; i < filtered.Count; i++)
             {
-                rows.Add(new AvailableVersionRow(filtered[i], LoaderIcons.KeyFor(loader), LoaderIcons.AssetFor(loader)));
+                rows.Add(new AvailableVersionRow(filtered[i], LoaderIcons.KeyFor(VersionLoader.Vanilla), GameVersionIcons.AssetForEntry(filtered[i])));
             }
 
             _availableRows = rows;
@@ -1667,14 +1666,12 @@ namespace MoonLauncher.ViewModels.Game
             Task load = ReloadLoaderVersions();
         }
 
-        // 切换加载器不动分页与选中项，只换行内角标
         private void RefreshLoaderBadges()
         {
-            VersionLoader loader = _selectedLoader == null ? VersionLoader.Vanilla : _selectedLoader.Loader;
             for (int i = 0; i < _availableRows.Count; i++)
             {
-                _availableRows[i].IconKey = LoaderIcons.KeyFor(loader);
-                _availableRows[i].IconAsset = LoaderIcons.AssetFor(loader);
+                _availableRows[i].IconKey = LoaderIcons.KeyFor(VersionLoader.Vanilla);
+                _availableRows[i].IconAsset = GameVersionIcons.AssetForEntry(_availableRows[i].Entry);
             }
 
             Task load = ReloadLoaderVersions();
@@ -2076,7 +2073,7 @@ namespace MoonLauncher.ViewModels.Game
             {
                 Entry = entry;
                 _iconKey = iconKey ?? string.Empty;
-                _iconAsset = iconAsset ?? string.Empty;
+                _iconAsset = string.IsNullOrEmpty(iconAsset) ? GameVersionIcons.AssetForEntry(entry) : iconAsset;
             }
 
             public event PropertyChangedEventHandler PropertyChanged;

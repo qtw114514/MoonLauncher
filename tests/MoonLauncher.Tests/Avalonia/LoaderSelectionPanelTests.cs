@@ -56,35 +56,34 @@ namespace MoonLauncher.Tests.Avalonia
             Assert.True(list.GetVisualDescendants().OfType<ListBoxItem>().Count() >= 2);
 
             var fabricCard = vm.Cards.First(c => c.Loader == VersionLoader.Fabric);
-            var optiFineToggle = panel.GetVisualDescendants().OfType<ToggleButton>()
-                .Last(t => ReferenceEquals(t.DataContext, fabricCard));
-            Assert.True(optiFineToggle.IsEffectivelyVisible);
-            Assert.True(optiFineToggle.IsEnabled);
+            var fabricApiToggle = panel.GetVisualDescendants().OfType<ToggleButton>()
+                .First(t => ReferenceEquals(t.DataContext, fabricCard));
+            Assert.True(fabricApiToggle.IsEffectivelyVisible);
             Assert.False(vm.ShowOptiFineVersionPicker);
 
-            optiFineToggle.IsChecked = true;
+            vm.ToggleCardCommand.Execute(vm.Cards[6]);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             Assert.True(vm.ShowOptiFineVersionPicker);
             Assert.True(vm.HasWarning);
             Assert.Contains("OptiFine", vm.SelectionSummary);
-            var optiFineList = Assert.Single(lists, l => l.IsEffectivelyVisible && !ReferenceEquals(l, list));
+            var optiFineList = Assert.Single(lists, l => l.IsEffectivelyVisible && ReferenceEquals(l.ItemsSource, vm.VisibleOptiFineVersions));
             Assert.Equal(2, optiFineList.ItemsSource.Cast<object>().Count());
             Assert.NotNull(vm.SelectedOptiFineVersion);
+            Assert.StartsWith("14.23.5.2860", vm.Cards[3].RowValueText);
 
             vm.ToggleCardCommand.Execute(vm.Cards[0]);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             Assert.False(list.IsEffectivelyVisible);
-            var vanillaOptiFine = panel.GetVisualDescendants().OfType<ToggleButton>()
-                .Last(t => ReferenceEquals(t.DataContext, vm.Cards[0]));
-            Assert.True(vanillaOptiFine.IsEffectivelyVisible);
-            Assert.True(vanillaOptiFine.IsEnabled);
+            Assert.False(optiFineList.IsEffectivelyVisible);
 
-            vm.ToggleCardCommand.Execute(vm.Cards[0]);
+            vm.ToggleCardCommand.Execute(vm.Cards[6]);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.False(vanillaOptiFine.IsEffectivelyVisible);
+            Assert.True(vm.Cards[6].IsSelected);
+            Assert.True(optiFineList.IsEffectivelyVisible);
+            Assert.Equal("1.12.2 OptiFine", vm.BuildInstanceName());
 
             window.Close();
         }

@@ -44,9 +44,10 @@ namespace MoonLauncher.ViewModels.Game
                 switch (Loader)
                 {
                     case VersionLoader.Vanilla:
-                    case VersionLoader.OptiFine:
                     case VersionLoader.LiteLoader:
                         return "OptiFine";
+                    case VersionLoader.OptiFine:
+                        return string.Empty;
                     case VersionLoader.Fabric:
                         return "Fabric API · OptiFine";
                     case VersionLoader.Forge:
@@ -67,6 +68,26 @@ namespace MoonLauncher.ViewModels.Game
         public bool IsMainLoader
         {
             get { return Loader != VersionLoader.OptiFine; }
+        }
+
+        public bool IsAddOnRow
+        {
+            get { return Loader == VersionLoader.OptiFine; }
+        }
+
+        private string _rowValueText = string.Empty;
+        private bool _hasRowValue;
+
+        public string RowValueText
+        {
+            get { return _rowValueText; }
+            internal set { Set(ref _rowValueText, value, "RowValueText"); }
+        }
+
+        public bool HasRowValue
+        {
+            get { return _hasRowValue; }
+            internal set { Set(ref _hasRowValue, value, "HasRowValue"); }
         }
 
         public bool IsSelected
@@ -131,7 +152,7 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool ShowOptiFine
         {
-            get { return true; }
+            get { return false; }
         }
 
         public bool WithOptiFine

@@ -299,6 +299,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.loaderDescLiteLoader"); }
             }
 
+            public static string RowCanAdd
+            {
+                get { return Localizer.Get(_culture, "versions.rowCanAdd"); }
+            }
+
             public static string BadgeSelected
             {
                 get { return Localizer.Get(_culture, "versions.badgeSelected"); }
