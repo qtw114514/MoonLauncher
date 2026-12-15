@@ -66,6 +66,21 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task OfflineFallbackAvatarIsNotPersistedAsFreshCache()
+        {
+            var service = new ControlledAvatarService();
+            var decoder = new ControlledImageDecoder();
+            var account = new OfflineAccount("Steve");
+            service.AvatarTask = Task.FromResult<byte[]>(null);
+            decoder.DecodeSource.SetResult(new byte[] { 6, 6, 6 });
+
+            byte[] avatar = await AccountAvatarLoader.LoadAsync(service, decoder, account);
+
+            Assert.Equal(new byte[] { 6, 6, 6 }, avatar);
+            Assert.Equal(0, service.SaveCalls);
+        }
+
+        [Fact]
         public async Task CustomAvatarTakesPriorityDuringInflightLoad()
         {
             var service = new ControlledAvatarService();
@@ -160,6 +175,10 @@ namespace MoonLauncher.Tests.ViewModels
             }
 
             public void ResetCustomAvatar(IAccount account)
+            {
+            }
+
+            public void ClearCache(IAccount account)
             {
             }
         }

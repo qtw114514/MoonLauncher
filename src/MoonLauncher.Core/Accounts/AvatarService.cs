@@ -53,8 +53,26 @@ namespace MoonLauncher.Core.Accounts
             try
             {
                 string skinUrl = null;
+                try
+                {
+                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                    {
+                        timeout.CancelAfter(ProfileTimeout);
+                        JNode profile = await _http.GetJsonAsync(profileUrl, timeout.Token).ConfigureAwait(false);
+                        skinUrl = ReadSkinUrl(profile);
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("session server profile fetch failed: " + ex.Message);
+                }
+
                 var microsoft = account as MicrosoftAccount;
-                if (microsoft != null && !string.IsNullOrEmpty(microsoft.AccessToken))
+                if (string.IsNullOrEmpty(skinUrl) && microsoft != null && !string.IsNullOrEmpty(microsoft.AccessToken) && !microsoft.NeedsRefresh)
                 {
                     try
                     {
@@ -74,23 +92,13 @@ namespace MoonLauncher.Core.Accounts
                     }
                     catch (Exception ex)
                     {
-                        Log.Warn("live minecraft profile fetch failed, falling back to session server: " + ex.Message);
-                    }
-                }
-
-                if (string.IsNullOrEmpty(skinUrl))
-                {
-                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-                    {
-                        timeout.CancelAfter(ProfileTimeout);
-                        JNode profile = await _http.GetJsonAsync(profileUrl, timeout.Token).ConfigureAwait(false);
-                        skinUrl = ReadSkinUrl(profile);
+                        Log.Warn("live minecraft profile fetch failed: " + ex.Message);
                     }
                 }
 
                 if (!string.IsNullOrEmpty(skinUrl))
                 {
-                    byte[] skin = await _http.GetBytesAsync(skinUrl).ConfigureAwait(false);
+                    byte[] skin = await _http.GetBytesAsync(skinUrl, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (skin != null && skin.Length > 0)
                     {
@@ -193,6 +201,28 @@ namespace MoonLauncher.Core.Accounts
             if (account != null)
             {
                 RaiseChanged(account);
+            }
+        }
+
+        public void ClearCache(IAccount account)
+        {
+            TryDelete(CachePath(account, ".skin.png"));
+            TryDelete(CachePath(account, ".avatar.png"));
+        }
+
+        private static void TryDelete(string path)
+        {
+            if (path == null || !File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception)
+            {
             }
         }
 

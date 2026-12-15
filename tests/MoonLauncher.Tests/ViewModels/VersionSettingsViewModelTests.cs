@@ -815,6 +815,7 @@ namespace MoonLauncher.Tests.ViewModels
             public void SaveAvatar(IAccount account, byte[] avatar) { }
             public void SaveCustomAvatar(IAccount account, byte[] avatar) { }
             public void ResetCustomAvatar(IAccount account) { }
+            public void ClearCache(IAccount account) { }
         }
 
         private sealed class FakeImageDecoder : IImageDecoder

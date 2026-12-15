@@ -607,6 +607,10 @@ namespace MoonLauncher.Tests.ViewModels
             public void ResetCustomAvatar(IAccount account)
             {
             }
+
+            public void ClearCache(IAccount account)
+            {
+            }
         }
 
         private sealed class FakeClipboardService : IClipboardService

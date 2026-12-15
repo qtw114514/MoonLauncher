@@ -144,7 +144,7 @@ namespace MoonLauncher.Tests.Accounts
         }
 
         [Fact]
-        public async Task MicrosoftUsesAuthenticatedProfileEndpointWhenTokenAvailable()
+        public async Task MicrosoftUsesAuthenticatedProfileAsFallbackWhenTokenValid()
         {
             const string liveSkin = "https://textures.minecraft.net/texture/live";
             var fake = new FakeHttpClient();
@@ -154,15 +154,20 @@ namespace MoonLauncher.Tests.Accounts
             fake.Blobs[liveSkin] = png;
             var service = new AvatarService(fake, _dir);
 
-            byte[] result = await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid, AccessToken = "mc-token" }, CancellationToken.None);
+            byte[] result = await service.GetAvatarAsync(new MicrosoftAccount
+            {
+                Uuid = Uuid,
+                AccessToken = "mc-token",
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+            }, CancellationToken.None);
 
             Assert.Equal(png, result);
-            Assert.Equal("https://api.minecraftservices.com/minecraft/profile", fake.RequestedUrls[0]);
-            Assert.DoesNotContain("https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid, fake.RequestedUrls);
+            Assert.Equal("https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid, fake.RequestedUrls[0]);
+            Assert.Equal("https://api.minecraftservices.com/minecraft/profile", fake.RequestedUrls[1]);
         }
 
         [Fact]
-        public async Task MicrosoftFallsBackToSessionServerWhenLiveProfileUnavailable()
+        public async Task MicrosoftUsesSessionServerDirectlyWhenTokenExpired()
         {
             var fake = new FakeHttpClient();
             byte[] png = { 51, 52, 53 };
@@ -173,7 +178,22 @@ namespace MoonLauncher.Tests.Accounts
             byte[] result = await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid, AccessToken = "expired" }, CancellationToken.None);
 
             Assert.Equal(png, result);
-            Assert.Equal(3, fake.RequestedUrls.Count);
+            Assert.Equal(2, fake.RequestedUrls.Count);
+            Assert.Equal("https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid, fake.RequestedUrls[0]);
+            Assert.DoesNotContain("https://api.minecraftservices.com/minecraft/profile", fake.RequestedUrls);
+        }
+
+        [Fact]
+        public void ClearCacheRemovesSkinAndAvatarButKeepsCustom()
+        {
+            var account = new MicrosoftAccount { Id = "a1", UserName = "Notch", Uuid = Uuid };
+            var service = new AvatarService(new FakeHttpClient(), _dir);
+            service.SaveAvatar(account, new byte[] { 1, 2 });
+            service.SaveCustomAvatar(account, new byte[] { 3, 4 });
+
+            service.ClearCache(account);
+
+            Assert.NotNull(service.GetCustomAvatar(account));
         }
 
         [Fact]

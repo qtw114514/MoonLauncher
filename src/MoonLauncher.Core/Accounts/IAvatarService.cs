@@ -20,5 +20,7 @@ namespace MoonLauncher.Core.Accounts
         void SaveCustomAvatar(IAccount account, byte[] avatar);
 
         void ResetCustomAvatar(IAccount account);
+
+        void ClearCache(IAccount account);
     }
 }

@@ -786,6 +786,7 @@ namespace MoonLauncher.ViewModels.Accounts
             try
             {
                 _accounts.SaveInteractiveLogin(account);
+                _avatarService.ClearCache(account);
                 return true;
             }
             catch (Exception ex)

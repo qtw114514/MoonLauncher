@@ -85,7 +85,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 return custom;
             }
 
-            if (avatar != null && avatar.Length > 0)
+            if (avatar != null && avatar.Length > 0 && source != null && source.Length > 0)
             {
                 avatarService.SaveAvatar(account, avatar);
             }
