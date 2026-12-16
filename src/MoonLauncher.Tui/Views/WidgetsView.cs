@@ -35,7 +35,7 @@ namespace MoonLauncher.Tui.Views
                 X = Pos.Right(_backButton) + 2,
                 Y = 0,
                 Width = Dim.Fill(18),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
 
             _installButton = TuiComponents.CreatePrimaryButton(string.Empty, () =>
@@ -118,7 +118,7 @@ namespace MoonLauncher.Tui.Views
         {
             base.ApplyTheme();
             _backButton.ColorScheme = TuiTheme.SecondaryButton;
-            _titleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _titleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _installButton.ColorScheme = TuiTheme.PrimaryButton;
             _subtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
             _listCard.ColorScheme = TuiTheme.Card;

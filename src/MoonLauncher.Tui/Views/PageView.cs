@@ -62,6 +62,38 @@ namespace MoonLauncher.Tui.Views
             SetNeedsDraw();
         }
 
+        protected static void ApplyCardTreeTheme(View card)
+        {
+            card.ColorScheme = TuiTheme.Card;
+            foreach (View child in card.Subviews)
+            {
+                if (child is OptionPicker || child is TextField)
+                {
+                    child.ColorScheme = TuiTheme.Input;
+                }
+                else if (child is ListView)
+                {
+                    child.ColorScheme = TuiTheme.List;
+                }
+                else if (child is Button)
+                {
+                    child.ColorScheme = TuiTheme.SecondaryButton;
+                }
+                else if (child is LineView)
+                {
+                    child.ColorScheme = TuiTheme.Muted;
+                }
+                else if (child is FrameView nested)
+                {
+                    ApplyCardTreeTheme(nested);
+                }
+                else
+                {
+                    child.ColorScheme = TuiTheme.Card;
+                }
+            }
+        }
+
         public virtual void RefreshAll()
         {
         }

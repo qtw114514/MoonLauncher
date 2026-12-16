@@ -193,6 +193,26 @@ namespace MoonLauncher.Tui
                 TuiComponents.ExecuteCommand(_viewModel.CloseOverlaysCommand);
                 key.Handled = true;
             }
+            else if (key == Key.Q.WithCtrl)
+            {
+                Application.RequestStop(this);
+                key.Handled = true;
+            }
+            else if (key == Key.D.WithCtrl)
+            {
+                TuiComponents.ExecuteCommand(_viewModel.ToggleThemeCommand);
+                key.Handled = true;
+            }
+            else if (key == Key.K.WithCtrl)
+            {
+                TuiComponents.ExecuteCommand(_viewModel.ToggleSearchCommand);
+                key.Handled = true;
+            }
+            else if (key == Key.T.WithCtrl)
+            {
+                TuiComponents.ExecuteCommand(_viewModel.ToggleTasksCommand);
+                key.Handled = true;
+            }
         }
 
         private void HookDialogSources()
@@ -386,6 +406,11 @@ namespace MoonLauncher.Tui
             _brandLabel.ColorScheme = TuiTheme.TopBar;
             _pageHost.ColorScheme = TuiTheme.Canvas;
             _statusBar.ColorScheme = TuiTheme.StatusBar;
+            foreach (View child in _statusBar.Subviews)
+            {
+                child.ColorScheme = TuiTheme.StatusBar;
+            }
+
             RefreshTopBar();
             RefreshToast();
             foreach (PageView page in _pageCache.Values)

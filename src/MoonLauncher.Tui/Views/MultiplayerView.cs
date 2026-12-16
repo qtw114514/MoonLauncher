@@ -281,19 +281,30 @@ namespace MoonLauncher.Tui.Views
         public override void ApplyTheme()
         {
             base.ApplyTheme();
-            _sectionBar.ColorScheme = TuiTheme.SubtleCard;
+            ApplyCardTreeTheme(_sectionBar);
             _taowarePane.ColorScheme = TuiTheme.Canvas;
             _leftRail.ColorScheme = TuiTheme.Sidebar;
-            _coreCard.ColorScheme = TuiTheme.Card;
-            _manifestsCard.ColorScheme = TuiTheme.Card;
-            _manifestsList.ColorScheme = TuiTheme.List;
+            ApplyCardTreeTheme(_coreCard);
+            _coreActionLabel.ColorScheme = TuiTheme.Muted;
+            _installCoreButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_manifestsCard);
+            _emptyManifestsLabel.ColorScheme = TuiTheme.Muted;
             _rightPane.ColorScheme = TuiTheme.Canvas;
-            _createRoomCard.ColorScheme = TuiTheme.Card;
-            _joinRoomCard.ColorScheme = TuiTheme.Card;
-            _playersCard.ColorScheme = TuiTheme.Card;
-            _playersList.ColorScheme = TuiTheme.List;
+            ApplyCardTreeTheme(_createRoomCard);
+            _roomCodeLabel.ColorScheme = TuiTheme.SuccessLabel;
+            _disclaimerLabel.ColorScheme = TuiTheme.Muted;
+            _createInstanceLabel.ColorScheme = TuiTheme.Muted;
+            _closeHostRoomButton.ColorScheme = TuiTheme.DangerButton;
+            _createRoomButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_joinRoomCard);
+            _directAddressLabel.ColorScheme = TuiTheme.SuccessLabel;
             _connectionLogView.ColorScheme = TuiTheme.Log;
-            _placeholderCard.ColorScheme = TuiTheme.Card;
+            _closeGuestRoomButton.ColorScheme = TuiTheme.DangerButton;
+            _joinRoomButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_playersCard);
+            ApplyCardTreeTheme(_placeholderCard);
+            _placeholderTitleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _placeholderTagLabel.ColorScheme = TuiTheme.Muted;
             RefreshAll();
             SetNeedsDraw();
         }

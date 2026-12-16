@@ -33,7 +33,7 @@ namespace MoonLauncher.Tui.Views
                 X = 0,
                 Y = 0,
                 Width = Dim.Fill(),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
             _subtitleLabel = new Label
             {
@@ -151,7 +151,7 @@ namespace MoonLauncher.Tui.Views
         public override void ApplyTheme()
         {
             base.ApplyTheme();
-            _titleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _titleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _subtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
             _searchInput.ColorScheme = TuiTheme.Input;
             _searchButton.ColorScheme = TuiTheme.PrimaryButton;

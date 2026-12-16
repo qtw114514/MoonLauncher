@@ -131,7 +131,7 @@ namespace MoonLauncher.Tui.Views
                 X = 0,
                 Y = 0,
                 Width = Dim.Fill(),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
             _subtitleLabel = new Label
             {
@@ -510,7 +510,7 @@ namespace MoonLauncher.Tui.Views
                 X = Pos.Right(_detailsBackButton) + 2,
                 Y = 0,
                 Width = Dim.Fill(30),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
 
             _mcmodButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
@@ -630,7 +630,7 @@ namespace MoonLauncher.Tui.Views
             _importButton.ColorScheme = TuiTheme.SecondaryButton;
             _exportButton.ColorScheme = TuiTheme.SecondaryButton;
             _rightPane.ColorScheme = TuiTheme.Canvas;
-            _titleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _titleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _subtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
             _gamePane.ColorScheme = TuiTheme.Canvas;
             _typeFilterCombo.ColorScheme = TuiTheme.Input;
@@ -665,7 +665,7 @@ namespace MoonLauncher.Tui.Views
             _openDetailsButton.ColorScheme = TuiTheme.PrimaryButton;
             _detailsPane.ColorScheme = TuiTheme.Canvas;
             _detailsBackButton.ColorScheme = TuiTheme.SecondaryButton;
-            _detailsTitleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _detailsTitleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _mcmodButton.ColorScheme = TuiTheme.SecondaryButton;
             _websiteButton.ColorScheme = TuiTheme.SecondaryButton;
             _detailsFactsLabel.ColorScheme = TuiTheme.MutedCanvas;

@@ -178,7 +178,7 @@ namespace MoonLauncher.Tui.Views
                 X = 0,
                 Y = 0,
                 Width = Dim.Fill(),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
             _headSubtitleLabel = new Label
             {
@@ -677,21 +677,32 @@ namespace MoonLauncher.Tui.Views
             _sectionList.ColorScheme = TuiTheme.Sidebar;
             _saveHintLabel.ColorScheme = TuiTheme.MutedSidebar;
             _rightPane.ColorScheme = TuiTheme.Canvas;
-            _headTitleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _headTitleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _headSubtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
-            _launchCard.ColorScheme = TuiTheme.Card;
-            _downloadCard.ColorScheme = TuiTheme.Card;
-            _accountCard.ColorScheme = TuiTheme.Card;
-            _appearanceCard.ColorScheme = TuiTheme.Card;
-            _updateCard.ColorScheme = TuiTheme.Card;
-            _javaCard.ColorScheme = TuiTheme.Card;
-            _argsCard.ColorScheme = TuiTheme.Card;
-            _mirrorsCard.ColorScheme = TuiTheme.Card;
-            _apiCard.ColorScheme = TuiTheme.Card;
+            ApplyCardTreeTheme(_launchCard);
+            ApplyCardTreeTheme(_downloadCard);
+            ApplyCardTreeTheme(_accountCard);
+            ApplyCardTreeTheme(_appearanceCard);
+            ApplyCardTreeTheme(_updateCard);
+            ApplyCardTreeTheme(_javaCard);
+            ApplyCardTreeTheme(_argsCard);
+            ApplyCardTreeTheme(_mirrorsCard);
+            ApplyCardTreeTheme(_apiCard);
+            _accountNameLabel.ColorScheme = TuiTheme.AccentLabel;
+            _accountTypeLabel.ColorScheme = TuiTheme.Muted;
+            _accountLeadLabel.ColorScheme = TuiTheme.Muted;
+            _manageAccountsButton.ColorScheme = TuiTheme.PrimaryButton;
+            _checkUpdateButton.ColorScheme = TuiTheme.PrimaryButton;
+            _applyUpdateButton.ColorScheme = TuiTheme.PrimaryButton;
+            _downloadJavaButton.ColorScheme = TuiTheme.PrimaryButton;
+            _javaStatusLabel.ColorScheme = TuiTheme.Muted;
             _jvmArgsText.ColorScheme = TuiTheme.Input;
             _gameArgsText.ColorScheme = TuiTheme.Input;
-            _javaList.ColorScheme = TuiTheme.List;
-            _customMirrorsList.ColorScheme = TuiTheme.List;
+            _argsWarningLabel.ColorScheme = TuiTheme.WarningLabel;
+            _addMirrorButton.ColorScheme = TuiTheme.PrimaryButton;
+            _deleteMirrorButton.ColorScheme = TuiTheme.DangerButton;
+            _apiHintLabel.ColorScheme = TuiTheme.Muted;
+            _apiPrivacyLabel.ColorScheme = TuiTheme.WarningLabel;
             RefreshAll();
             SetNeedsDraw();
         }

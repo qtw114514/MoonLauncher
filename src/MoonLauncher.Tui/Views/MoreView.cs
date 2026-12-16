@@ -52,7 +52,7 @@ namespace MoonLauncher.Tui.Views
                 X = 0,
                 Y = 0,
                 Width = Dim.Fill(),
-                ColorScheme = TuiTheme.AccentLabel,
+                ColorScheme = TuiTheme.AccentCanvas,
             };
             _subtitleLabel = new Label
             {
@@ -221,16 +221,22 @@ namespace MoonLauncher.Tui.Views
         public override void ApplyTheme()
         {
             base.ApplyTheme();
-            _titleLabel.ColorScheme = TuiTheme.AccentLabel;
+            _titleLabel.ColorScheme = TuiTheme.AccentCanvas;
             _subtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
-            _maintenanceCard.ColorScheme = TuiTheme.Card;
-            _widgetsCard.ColorScheme = TuiTheme.Card;
-            _aboutCard.ColorScheme = TuiTheme.Card;
-            _faqCard.ColorScheme = TuiTheme.Card;
-            _faqList.ColorScheme = TuiTheme.List;
+            ApplyCardTreeTheme(_maintenanceCard);
+            _maintenanceHintLabel.ColorScheme = TuiTheme.Muted;
+            ApplyCardTreeTheme(_widgetsCard);
+            _widgetsDescLabel.ColorScheme = TuiTheme.Muted;
+            _openWidgetsButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_aboutCard);
+            _aboutNameLabel.ColorScheme = TuiTheme.AccentLabel;
+            _aboutMetaLabel.ColorScheme = TuiTheme.Muted;
+            _checkUpdateButton.ColorScheme = TuiTheme.PrimaryButton;
+            _applyUpdateButton.ColorScheme = TuiTheme.PrimaryButton;
+            _updateStatusLabel.ColorScheme = TuiTheme.Muted;
+            ApplyCardTreeTheme(_faqCard);
             _faqAnswerView.ColorScheme = TuiTheme.SubtleCard;
-            _ackCard.ColorScheme = TuiTheme.Card;
-            _ackTextView.ColorScheme = TuiTheme.Card;
+            ApplyCardTreeTheme(_ackCard);
             SetNeedsDraw();
         }
 
