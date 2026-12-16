@@ -873,6 +873,10 @@ namespace MoonLauncher.ViewModels.Game
             {
                 SelectVersion(ResolveDefaultVersion());
             }
+            else if (_store == null)
+            {
+                SelectVersion(_version);
+            }
             else
             {
                 RefreshVersionSummary();
@@ -1091,6 +1095,7 @@ namespace MoonLauncher.ViewModels.Game
                     if (_store != null)
                     {
                         _store.Isolation = selected;
+                        _store.SaveNow();
                     }
 
                     RefreshLocalContentTarget(true);

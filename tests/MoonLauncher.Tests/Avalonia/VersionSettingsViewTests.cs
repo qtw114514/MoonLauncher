@@ -183,6 +183,83 @@ namespace MoonLauncher.Tests.Avalonia
         }
 
         [AvaloniaFact]
+        public async Task ChangingIsolationComboBoxUpdatesLaunchGameDir()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vs-isolation-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                EnsureResources();
+                var repo = new GameRepo(Path.Combine(dir, "game"));
+                Directory.CreateDirectory(repo.VersionDir("1.20"));
+                File.WriteAllText(repo.VersionJsonPath("1.20"),
+                    "{\"id\":\"1.20\",\"type\":\"release\",\"mainClass\":\"net.minecraft.client.main.Main\",\"minecraftArguments\":\"--gameDir ${game_directory}\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.15.0\"}]}");
+                using (var store = new InstanceSettingsStore(repo, "1.20"))
+                {
+                    store.Isolation = "all";
+                    store.SaveNow();
+                }
+
+                using (var settings = new CoreSettings(Path.Combine(dir, "settings.json")))
+                {
+                    settings.Set("launch.isolation", "all");
+                    var accountStore = new AccountStore(settings, new PlainCipher(), Path.Combine(dir, "accounts.json"));
+                    var accounts = new AccountService(accountStore);
+                    var http = new FakeHttpClient();
+                    var launch = new LaunchService(repo.GameDir, settings);
+                    var home = new HomeViewModel(
+                        new InlineDispatcher(), repo, accounts, new MicrosoftAuth(http),
+                        launch, new JavaManager(http, new Downloader(http, settings), Path.Combine(dir, "java"), settings, null),
+                        new CrashAnalyzer(), settings, new FakeDialogs(), new FakePicker());
+                    var vm = new VersionSettingsViewModel(
+                        new InlineDispatcher(), repo, settings, home, null, new FakeDialogs(), new FakePicker());
+                    var view = new VersionSettingsView { DataContext = vm };
+                    var window = new Window { Content = view, Width = 1100, Height = 700 };
+                    window.Show();
+                    vm.OnNavigatedTo();
+                    await WaitForIdle(vm);
+
+                    vm.SelectSection("launch");
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    var combo = view.GetVisualDescendants().OfType<ComboBox>()
+                        .Single(c => ReferenceEquals(c.ItemsSource, vm.IsolationOptions));
+                    combo.SelectedValue = "none";
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(50);
+                    Dispatcher.UIThread.RunJobs();
+                    vm.OnNavigatedFrom();
+
+                    Assert.Equal("none", MoonLauncher.Core.Content.ContentDirResolver.ResolveIsolation(repo, settings, "1.20"));
+                    VersionInfo loaded = VersionInfo.Load(repo.VersionsDir, "1.20");
+                    var args = launch.BuildArguments(loaded, new OfflineGameSession("Test"), new LaunchOptions());
+                    int idx = args.IndexOf("--gameDir");
+                    Assert.Equal(repo.GameDir, args[idx + 1]);
+                    Assert.Equal(repo.GameDir, launch.BuildStartInfo(loaded, new OfflineGameSession("Test"), "java", new LaunchOptions()).WorkingDirectory);
+
+                    vm.OnNavigatedTo();
+                    await WaitForIdle(vm);
+                    combo = view.GetVisualDescendants().OfType<ComboBox>()
+                        .Single(c => ReferenceEquals(c.ItemsSource, vm.IsolationOptions));
+                    combo.SelectedValue = "all";
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(50);
+                    Dispatcher.UIThread.RunJobs();
+                    vm.OnNavigatedFrom();
+
+                    Assert.Equal("all", MoonLauncher.Core.Content.ContentDirResolver.ResolveIsolation(repo, settings, "1.20"));
+                    Assert.Equal(repo.VersionDir("1.20"), launch.ResolveGameDirectory(loaded));
+                    Assert.Equal(repo.VersionDir("1.20"), launch.BuildStartInfo(loaded, new OfflineGameSession("Test"), "java", new LaunchOptions()).WorkingDirectory);
+                    window.Close();
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+
+        [AvaloniaFact]
         public async Task WorldsServersGcAndQuickPlayBindInView()
         {
             string dir = Path.Combine(Path.GetTempPath(), "ml-vs-advanced-view-" + Guid.NewGuid().ToString("N"));

@@ -795,7 +795,7 @@ namespace MoonLauncher.ViewModels.Game
                 FlushGameLog();
                 if (code != 0 && !game.UserKilled)
                 {
-                    CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.GameDir, launchedUtc);
+                    CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.ResolveGameDirectory(plan.Info), launchedUtc);
                     await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
                 }
             }

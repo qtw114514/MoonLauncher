@@ -272,7 +272,7 @@ namespace MoonLauncher.Core.Game
             var startInfo = new ProcessStartInfo
             {
                 FileName = javaPath,
-                WorkingDirectory = GameDir,
+                WorkingDirectory = ResolveGameDirectory(new GameRepo(GameDir), info),
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -293,7 +293,7 @@ namespace MoonLauncher.Core.Game
             Log.Info("launch: natives ready");
             ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options);
             List<string> arguments = BuildArguments(info, session, options);
-            string logPath = Path.Combine(GameDir, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
+            string logPath = Path.Combine(startInfo.WorkingDirectory, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
             Directory.CreateDirectory(Path.GetDirectoryName(logPath));
 
             var completion = new TaskCompletionSource<int>();
@@ -479,6 +479,16 @@ namespace MoonLauncher.Core.Game
             }
 
             return string.Join(Path.PathSeparator.ToString(), entries);
+        }
+
+        public string ResolveGameDirectory(VersionInfo info)
+        {
+            if (info == null)
+            {
+                throw new ArgumentNullException("info");
+            }
+
+            return ResolveGameDirectory(new GameRepo(GameDir), info);
         }
 
         private string ResolveGameDirectory(GameRepo repo, VersionInfo info)
