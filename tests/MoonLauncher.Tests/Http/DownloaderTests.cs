@@ -401,7 +401,7 @@ namespace MoonLauncher.Tests.Http
         [Fact]
         public async Task BatchDefaultsToCpuAdaptiveConcurrentFiles()
         {
-            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 40 };
+            var fake = new MoonLauncher.Tests.Game.FakeHttpClient { OpenRangeDelayMilliseconds = 150 };
             var items = new List<DownloadItem>();
             for (int i = 0; i < 80; i++)
             {
@@ -413,7 +413,7 @@ namespace MoonLauncher.Tests.Http
 
             await new Downloader(fake, null).RunAsync(items, null, CancellationToken.None);
 
-            int expected = Math.Min(64, Math.Max(1, Environment.ProcessorCount * 4));
+            int expected = Math.Min(32, Math.Max(1, Environment.ProcessorCount * 4));
             Assert.Equal(expected, fake.MaxActiveRanges);
         }
 

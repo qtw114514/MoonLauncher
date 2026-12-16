@@ -33,7 +33,7 @@ namespace MoonLauncher.Core.Http
 
         internal static int DefaultFileConcurrency
         {
-            get { return Math.Max(1, Math.Min(64, Environment.ProcessorCount * 4)); }
+            get { return Math.Max(1, Math.Min(32, Environment.ProcessorCount * 4)); }
         }
 
         private readonly IHttpClient _http;

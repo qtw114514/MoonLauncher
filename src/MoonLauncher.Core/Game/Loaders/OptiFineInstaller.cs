@@ -199,12 +199,21 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
-            if (!officialFirst && mirrorEnabled)
+            string directUrl = "https://optifine.net/download?f=" + Uri.EscapeDataString(entry.FileName);
+            if (officialFirst)
+            {
+                urls.Add(directUrl);
+            }
+            else if (mirrorEnabled)
             {
                 urls.Add(mirror);
             }
 
-            // 官网直链藏在一跳 adloadx 页面里（带防直链参数），拿不到就退回 BMCLAPI 的镜像路径
+            if (!urls.Contains(directUrl))
+            {
+                urls.Add(directUrl);
+            }
+
             try
             {
                 string page = await context.GetStringFirstWorkingAsync(
@@ -212,7 +221,11 @@ namespace MoonLauncher.Core.Game.Loaders
                 string link = ParseDownloadLinkPage(page);
                 if (link != null)
                 {
-                    urls.Add("https://optifine.net/" + link);
+                    string adLink = "https://optifine.net/" + link;
+                    if (!urls.Contains(adLink))
+                    {
+                        urls.Add(adLink);
+                    }
                 }
             }
             catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)

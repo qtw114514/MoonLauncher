@@ -222,6 +222,18 @@ namespace MoonLauncher.ViewModels.Game
 
                 _selectedOptiFineVersion = value;
                 RaisePropertyChanged("SelectedOptiFineVersion");
+                if (value != null && _selectedCard != null && _selectedCard.Loader == VersionLoader.Forge)
+                {
+                    LoaderVersionItemViewModel match = _selectedCard.Versions.FirstOrDefault(v =>
+                        v.Value != null && LoaderVersionInfo.IsForgeCompatible(v.Value, value.CompatibleForgeVersion));
+                    if (match != null && !ReferenceEquals(match, _selectedVersion))
+                    {
+                        _selectedVersion = match;
+                        RaisePropertyChanged("SelectedVersion");
+                        RefreshOptiFineOrdering();
+                    }
+                }
+
                 RefreshRowStatuses();
                 RaiseSelectionChanged();
             }
@@ -527,7 +539,11 @@ namespace MoonLauncher.ViewModels.Game
                     else
                     {
                         card.CanOptiFine = OptiFineVersions.Count > 0;
-                        card.OptiFineHint = modernRuntime ? L.Versions.DialogOptiFineModHint : L.Versions.DialogOptiFineHint;
+                        card.OptiFineHint = modernRuntime
+                            ? L.Versions.DialogOptiFineModHint
+                            : (_selectedCard != null && _selectedCard.Loader == VersionLoader.Forge
+                                ? L.Versions.DialogOptiFineForgeFilteredHint
+                                : L.Versions.DialogOptiFineHint);
                         card.IsSelected = _selectedCard != null && _selectedCard.WithOptiFine && _selectedCard.CanOptiFine;
                     }
 
@@ -735,15 +751,23 @@ namespace MoonLauncher.ViewModels.Game
 
         private List<LoaderVersionItemViewModel> FilterOptiFineVersions()
         {
-            if (string.IsNullOrWhiteSpace(_optiFineSearchText))
+            IEnumerable<LoaderVersionItemViewModel> source = OptiFineVersions;
+            if (_selectedCard != null && _selectedCard.Loader == VersionLoader.Forge)
             {
-                return OptiFineVersions;
+                var compatible = OptiFineVersions.Where(v => v.IsCompatibleWithForge).ToList();
+                if (compatible.Count > 0)
+                {
+                    source = compatible;
+                }
             }
 
-            string term = _optiFineSearchText.Trim();
-            return OptiFineVersions
-                .Where(v => v.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                .ToList();
+            if (!string.IsNullOrWhiteSpace(_optiFineSearchText))
+            {
+                string term = _optiFineSearchText.Trim();
+                source = source.Where(v => v.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            return source.ToList();
         }
 
         private void RefreshVisibleOptiFineVersions()
@@ -773,11 +797,10 @@ namespace MoonLauncher.ViewModels.Game
             for (int i = 0; i < list.Count; i++)
             {
                 LoaderVersionInfo info = list[i];
-                bool compatible = !string.IsNullOrEmpty(selectedForgeVersion)
-                    && string.Equals(info.CompatibleForgeVersion, selectedForgeVersion, StringComparison.OrdinalIgnoreCase);
-                bool incompatible = !string.IsNullOrEmpty(selectedForgeVersion)
-                    && !string.IsNullOrEmpty(info.CompatibleForgeVersion)
-                    && !compatible;
+                bool compatible = LoaderVersionInfo.IsForgeCompatible(selectedForgeVersion, info.CompatibleForgeVersion);
+                bool incompatible = !compatible
+                    && !string.IsNullOrWhiteSpace(info.CompatibleForgeVersion)
+                    && !info.CompatibleForgeVersion.EndsWith("N/A", StringComparison.OrdinalIgnoreCase);
                 string badge = info.IsPreview
                     ? L.Versions.BadgePreview
                     : (compatible ? L.Versions.BadgeCompatibleForge : (info.IsStable ? L.Versions.BadgeStable : string.Empty));
@@ -804,11 +827,10 @@ namespace MoonLauncher.ViewModels.Game
             {
                 LoaderVersionItemViewModel item = items[i];
                 string compat = item.CompatibleForgeVersion;
-                bool compatible = !string.IsNullOrEmpty(forgeVersion)
-                    && string.Equals(compat, forgeVersion, StringComparison.OrdinalIgnoreCase);
-                bool incompatible = !string.IsNullOrEmpty(forgeVersion)
-                    && !string.IsNullOrEmpty(compat)
-                    && !compatible;
+                bool compatible = LoaderVersionInfo.IsForgeCompatible(forgeVersion, compat);
+                bool incompatible = !compatible
+                    && !string.IsNullOrWhiteSpace(compat)
+                    && !compat.EndsWith("N/A", StringComparison.OrdinalIgnoreCase);
                 item.IsCompatibleWithForge = compatible;
                 item.IsIncompatibleWithForge = incompatible;
                 item.BadgeText = item.IsPreview

@@ -58,12 +58,33 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("HD_U_I6", vm.OptiFineVersions[0].Version);
             Assert.True(vm.OptiFineVersions[0].IsCompatibleWithForge);
             Assert.Equal("HD_U_I6", vm.BuildOptions().OptiFineVersion);
-            Assert.Equal(2, vm.VisibleOptiFineVersions.Count);
-            Assert.Equal(L.Versions.BadgeCompatibleForge, vm.VisibleOptiFineVersions[0].BadgeText);
+            var only = Assert.Single(vm.VisibleOptiFineVersions);
+            Assert.Equal("HD_U_I6", only.Version);
+            Assert.Equal(L.Versions.BadgeCompatibleForge, only.BadgeText);
 
             vm.OptiFineSearchText = "I5";
-            Assert.Single(vm.VisibleOptiFineVersions);
-            Assert.Equal("HD_U_I5", vm.VisibleOptiFineVersions[0].Version);
+            Assert.Empty(vm.VisibleOptiFineVersions);
+        }
+
+        [Fact]
+        public async Task LegacyForgeBuildNumberMatchesOptiFineAndAutoAligns()
+        {
+            var service = new StubInstallService(new List<LoaderVersionInfo>
+            {
+                new LoaderVersionInfo { Version = "11.15.1.2318-1.8.9", Label = "11.15.1.2318-1.8.9", IsStable = true },
+                new LoaderVersionInfo { Version = "11.15.1.1902-1.8.9", Label = "11.15.1.1902-1.8.9", IsStable = true },
+            });
+            service.OptiFineVersions = new List<LoaderVersionInfo>
+            {
+                new LoaderVersionInfo { Version = "HD_U_H6", Label = "HD_U_H6", IsStable = true, CompatibleForgeVersion = "Forge #1902" },
+            };
+
+            var vm = new LoaderSelectionViewModel(service);
+            await vm.LoadAsync("1.8.9", VersionLoader.Forge, new LoaderInstallOptions { WithOptiFine = true }, false, null);
+
+            Assert.Equal("11.15.1.1902-1.8.9", vm.SelectedLoaderVersionValue);
+            var only = Assert.Single(vm.VisibleOptiFineVersions);
+            Assert.True(only.IsCompatibleWithForge);
         }
 
         [Fact]

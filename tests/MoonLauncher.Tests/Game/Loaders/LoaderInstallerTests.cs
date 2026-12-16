@@ -117,7 +117,7 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
             List<string> versions = await installer.ListVersionsAsync(VersionLoader.Forge, McVersion, CancellationToken.None);
-            Assert.Equal(new List<string> { "47.1.0", bare }, versions);
+            Assert.Equal(new List<string> { bare, "47.1.0" }, versions);
 
             await installer.InstallAsync(VersionLoader.Forge, McVersion, bare, null, CancellationToken.None);
 
@@ -568,7 +568,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Assert.Equal(
-                new List<string> { "47.1.105", "47.1.106" },
+                new List<string> { "47.1.106", "47.1.105" },
                 await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.1", CancellationToken.None));
         }
 
@@ -735,7 +735,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Assert.Equal(
-                new List<string> { "21.1.5", "21.1.6" },
+                new List<string> { "21.1.6", "21.1.5" },
                 await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.21.1", CancellationToken.None));
             Assert.DoesNotContain(_http.RequestedUrls, url => url.EndsWith("maven-metadata.xml", StringComparison.Ordinal));
         }
@@ -820,7 +820,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
 
             Assert.Equal(
-                new List<string> { "47.1.5", "47.1.105" },
+                new List<string> { "47.1.105", "47.1.5" },
                 await installer.ListVersionsAsync(VersionLoader.NeoForge, "1.20.1", CancellationToken.None));
         }
 

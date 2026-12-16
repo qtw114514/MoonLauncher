@@ -379,6 +379,7 @@
     "dialogOptiFineUnavailableVanilla": "Minecraft 1.17 及以上版本需搭配 Fabric 或 Forge 使用 OptiFine。",
     "dialogOptiFineUnavailableNeoForge": "OptiFine 暂未适配 NeoForge。",
     "dialogOptiFineModHint": "将以 Mod 形式装入 mods 目录；Fabric/Quilt 会自动附带 OptiFabric。",
+    "dialogOptiFineForgeFilteredHint": "已按当前 Forge 版本过滤兼容的 OptiFine 构建；选择 OptiFine 也会自动匹配 Forge 版本。",
     "dialogLiteLoaderHint": "可与 Forge 组合安装；与其他加载器或 Mod 混用时可能存在兼容问题。",
     "warningNotRecommendedCombo": "不推荐此组合：可能存在兼容问题，建议使用更稳定的替代方案（如 Iris + Sodium）。",
     "loaderDescVanilla": "纯净官方版本，不加载第三方 Mod。",

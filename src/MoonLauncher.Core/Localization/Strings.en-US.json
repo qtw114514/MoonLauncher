@@ -379,6 +379,7 @@
     "dialogOptiFineUnavailableVanilla": "On Minecraft 1.17+, OptiFine requires Fabric or Forge.",
     "dialogOptiFineUnavailableNeoForge": "OptiFine does not support NeoForge yet.",
     "dialogOptiFineModHint": "Installed as a mod into the mods folder; OptiFabric is added automatically for Fabric/Quilt.",
+    "dialogOptiFineForgeFilteredHint": "Showing OptiFine builds compatible with the current Forge version; picking an OptiFine build also matches Forge automatically.",
     "dialogLiteLoaderHint": "Can be combined with Forge; mixing loaders or mods may cause compatibility issues.",
     "warningNotRecommendedCombo": "Not recommended: this combination may have compatibility issues. Consider a more stable alternative (e.g. Iris + Sodium).",
     "loaderDescVanilla": "Unmodified official game without third-party mods.",

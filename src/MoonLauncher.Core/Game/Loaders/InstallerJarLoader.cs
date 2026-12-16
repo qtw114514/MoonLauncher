@@ -276,6 +276,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
             }
 
+            result.Reverse();
             return result;
         }
 
@@ -451,11 +452,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (" + IdPrefix + " " + context.McVersion + ")");
             }
 
-            // metadata 升序，末位最新
             string bare = context.LoaderVersion;
             if (bare == null)
             {
-                bare = versions[versions.Count - 1];
+                bare = versions[0];
             }
             else if (!versions.Contains(bare))
             {

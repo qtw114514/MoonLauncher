@@ -254,6 +254,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.dialogOptiFineModHint"); }
             }
 
+            public static string DialogOptiFineForgeFilteredHint
+            {
+                get { return Localizer.Get(_culture, "versions.dialogOptiFineForgeFilteredHint"); }
+            }
+
             public static string DialogLiteLoaderHint
             {
                 get { return Localizer.Get(_culture, "versions.dialogLiteLoaderHint"); }
