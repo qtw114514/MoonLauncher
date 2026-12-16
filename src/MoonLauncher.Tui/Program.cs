@@ -15,17 +15,17 @@ namespace MoonLauncher.Tui
             }
 
             RegisterGlobalExceptionHandlers();
-            return App.Run();
+            return TuiApp.Run();
         }
 
         private static void RegisterGlobalExceptionHandlers()
         {
             AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
-                App.HandleUnhandledException("AppDomain", args.ExceptionObject as Exception);
+                TuiApp.HandleUnhandledException("AppDomain", args.ExceptionObject as Exception);
             TaskScheduler.UnobservedTaskException += (sender, args) =>
             {
                 args.SetObserved();
-                App.HandleUnhandledException("TaskScheduler", args.Exception);
+                TuiApp.HandleUnhandledException("TaskScheduler", args.Exception);
             };
         }
     }

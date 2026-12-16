@@ -34,12 +34,13 @@ using Settings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Tui
 {
-    internal static class App
+    public static class TuiApp
     {
         private static DialogService _dialogs;
 
-        public static int Run()
+        public static int Run(string updateUiIdentity = "tui")
         {
+            ConsoleAttachment.EnsureAttached();
             AppPaths.EnsureDirectories();
             Log.UseFile(AppPaths.LogFile);
 
@@ -52,8 +53,9 @@ namespace MoonLauncher.Tui
                 ThemeTokens.TrySetAccent(savedAccent);
             }
 
-            TuiTheme.Refresh();
+            TuiTheme.ConfigureDriverColorMode();
             Application.Init();
+            TuiTheme.SyncAfterDriverInit();
 
             try
             {
@@ -93,7 +95,7 @@ namespace MoonLauncher.Tui
                     settings,
                     AppPaths.ConfigDir,
                     CoreUpdateFacade.CurrentVersionText,
-                    CoreUpdateFacade.DetectIdentity("tui"),
+                    CoreUpdateFacade.DetectIdentity(string.IsNullOrEmpty(updateUiIdentity) ? "tui" : updateUiIdentity),
                     requestShutdown);
                 var javaFacade = new JavaFacadeAdapter(new JavaSettingsFacade(AppPaths.JavaDir, javaManager));
                 var maintenance = new MaintenanceService(http, crashAnalyzer, AppPaths.ConfigDir);
@@ -332,7 +334,7 @@ namespace MoonLauncher.Tui
             return 0;
         }
 
-        internal static void HandleUnhandledException(string source, Exception exception)
+        public static void HandleUnhandledException(string source, Exception exception)
         {
             if (exception == null)
             {
