@@ -294,7 +294,7 @@
     <Setter Property="Fill" Value="{DynamicResource Brush.AccentForeground}" />
   </Style>
   <Style Selector="Path.win-icon">
-    <Setter Property="Stretch" Value="None" />
+    <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
   </Style>
 
