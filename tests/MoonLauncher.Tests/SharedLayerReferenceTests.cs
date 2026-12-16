@@ -29,6 +29,7 @@ namespace MoonLauncher.Tests
 
             Assert.DoesNotContain(referenced, name => name.StartsWith("Presentation", StringComparison.Ordinal));
             Assert.DoesNotContain(referenced, name => name.StartsWith("Avalonia", StringComparison.Ordinal));
+            Assert.DoesNotContain(referenced, name => name.StartsWith("Terminal.Gui", StringComparison.Ordinal));
             Assert.DoesNotContain(referenced, name => name == "WindowsBase");
         }
 
