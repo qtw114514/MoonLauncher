@@ -12,11 +12,16 @@ namespace MoonLauncher.Core.Updates
         public string FileName { get; set; }
         public string Arguments { get; set; }
         public string StagingDirectory { get; set; }
+        public string WorkingDirectory { get; set; }
     }
 
     public sealed class SelfUpdateStager
     {
         public int StartupConfirmSeconds { get; set; } = UpdateCleanup.DefaultStartupConfirmSeconds;
+        public string LogPath { get; set; }
+        public string RevisionsPath { get; set; }
+        public string Channel { get; set; }
+        public long Revision { get; set; }
 
         public SelfUpdatePlan Prepare(
             string downloadedPackage,
@@ -27,10 +32,11 @@ namespace MoonLauncher.Core.Updates
         {
             if (package != "exe")
             {
-                var directoryStager = new DirectoryUpdateStager { StartupConfirmSeconds = StartupConfirmSeconds };
+                var directoryStager = CreateDirectoryStager();
                 return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments);
             }
 
+            EnsureNotDevelopmentHost(currentExecutable);
             string staging = Path.Combine(
                 Path.GetDirectoryName(Path.GetFullPath(currentExecutable)),
                 UpdateCleanup.StagingPrefix + Guid.NewGuid().ToString("N"));
@@ -47,59 +53,79 @@ namespace MoonLauncher.Core.Updates
         {
             if (package != "exe")
             {
-                var directoryStager = new DirectoryUpdateStager { StartupConfirmSeconds = StartupConfirmSeconds };
+                var directoryStager = CreateDirectoryStager();
                 return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, stagingDirectory);
             }
+
             if (!File.Exists(downloadedPackage)) throw new FileNotFoundException("downloaded package not found", downloadedPackage);
             if (!File.Exists(currentExecutable)) throw new FileNotFoundException("current executable not found", currentExecutable);
             if (parentProcessId <= 0) throw new ArgumentOutOfRangeException("parentProcessId");
+            EnsureNotDevelopmentHost(currentExecutable);
 
             string staging = Path.GetFullPath(stagingDirectory);
-            if (Directory.Exists(staging) || File.Exists(staging)) throw new IOException("staging path already exists");
+            if (Directory.Exists(staging) || File.Exists(staging)) throw new IOException(L.Updates.StagingExists);
             Directory.CreateDirectory(staging);
-            string update = Path.Combine(staging, "update.exe");
-            string backup = Path.Combine(staging, "previous.exe");
-            string target = Path.GetFullPath(currentExecutable);
-            File.Copy(Path.GetFullPath(downloadedPackage), update);
-            File.Copy(target, backup);
 
-            if (PlatformInfo.IsWindows)
+            string updateFileName = PlatformInfo.IsWindows ? "update.exe" : "update";
+            string backupFileName = PlatformInfo.IsWindows ? "previous.exe" : "previous";
+            string update = Path.Combine(staging, updateFileName);
+            string backup = Path.Combine(staging, backupFileName);
+            string target = Path.GetFullPath(currentExecutable);
+            string fullPackage = Path.GetFullPath(downloadedPackage);
+
+            try
             {
-                string powershell = Path.Combine(staging, "apply.ps1");
-                File.WriteAllText(powershell, WindowsPowerShellScript(StartupConfirmSeconds), new UTF8Encoding(false));
+                File.Copy(fullPackage, update);
+                PlatformInfo.SetExecutable(update);
+                File.Copy(target, backup);
+
+                var request = new SelfUpdateRequest
+                {
+                    Mode = SelfUpdateApplier.ModeFile,
+                    SourcePath = update,
+                    TargetPath = target,
+                    BackupPath = backup,
+                    LaunchExecutable = target,
+                    StagingDirectory = staging,
+                    PackagePath = fullPackage,
+                    ParentProcessId = parentProcessId,
+                    ConfirmSeconds = StartupConfirmSeconds,
+                    LogPath = LogPath,
+                    RevisionsPath = RevisionsPath,
+                    Channel = Channel,
+                    Revision = Revision,
+                    ApplicationArguments = applicationArguments ?? new string[0],
+                };
+
                 return new SelfUpdatePlan
                 {
-                    FileName = "powershell.exe",
-                    Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File " + QuoteWindows(powershell)
-                        + " " + QuoteWindows(update) + " " + QuoteWindows(target) + " " + QuoteWindows(backup)
-                        + " " + QuoteWindows(Path.GetFullPath(downloadedPackage)) + " " + QuoteWindows(staging)
-                        + " " + parentProcessId + JoinArguments(applicationArguments, true),
+                    FileName = update,
+                    Arguments = SelfUpdateApplier.BuildArguments(request),
                     StagingDirectory = staging,
+                    WorkingDirectory = Path.GetDirectoryName(target),
                 };
             }
-
-            string shellScript = Path.Combine(staging, "apply.sh");
-            File.WriteAllText(shellScript, UnixScript(StartupConfirmSeconds), new UTF8Encoding(false));
-            return new SelfUpdatePlan
+            catch
             {
-                FileName = "/bin/sh",
-                Arguments = QuoteWindows(shellScript) + " " + QuoteWindows(update) + " " + QuoteWindows(target) + " " + QuoteWindows(backup)
-                    + " " + QuoteWindows(Path.GetFullPath(downloadedPackage)) + " " + QuoteWindows(staging)
-                    + " " + parentProcessId + JoinArguments(applicationArguments, true),
-                StagingDirectory = staging,
-            };
+                TryDeleteDirectory(staging);
+                throw;
+            }
         }
 
         public Process Launch(SelfUpdatePlan plan)
         {
             if (plan == null) throw new ArgumentNullException("plan");
+            string workingDirectory = !string.IsNullOrEmpty(plan.WorkingDirectory)
+                ? plan.WorkingDirectory
+                : Path.GetDirectoryName(Path.GetFullPath(plan.StagingDirectory));
+
             var start = new ProcessStartInfo
             {
                 FileName = plan.FileName,
                 Arguments = plan.Arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WorkingDirectory = plan.StagingDirectory,
+                WorkingDirectory = workingDirectory,
             };
             Process process = Process.Start(start);
             if (process == null) throw new InvalidOperationException(L.Updates.HelperStartFailed);
@@ -116,6 +142,15 @@ namespace MoonLauncher.Core.Updates
             {
                 if (File.Exists(backup)) File.Copy(backup, target, true);
                 throw;
+            }
+        }
+
+        internal static void EnsureNotDevelopmentHost(string executablePath)
+        {
+            string name = Path.GetFileNameWithoutExtension(executablePath);
+            if (string.Equals(name, "dotnet", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(L.Updates.DevHostUnsupported);
             }
         }
 
@@ -167,109 +202,27 @@ namespace MoonLauncher.Core.Updates
             return builder.ToString();
         }
 
-        private static string WindowsPowerShellScript(int confirmSeconds)
+        private DirectoryUpdateStager CreateDirectoryStager()
         {
-            int maxTicks = Math.Max(1, confirmSeconds) * 4;
-            return string.Join("\r\n", new[]
+            return new DirectoryUpdateStager
             {
-                "param([string]$NewFile, [string]$Target, [string]$Backup, [string]$Package, [string]$Staging, [int]$ParentPid, [string[]]$AppArguments)",
-                "$ReadyFile = Join-Path $Staging '" + UpdateCleanup.ReadyMarkerFileName + "'",
-                "$ConfirmTicks = " + maxTicks,
-                "function Start-Launcher([bool]$AwaitHandshake) {",
-                "    if ($AwaitHandshake) {",
-                "        Remove-Item -LiteralPath $ReadyFile -Force -ErrorAction SilentlyContinue",
-                "        $env:" + UpdateCleanup.ReadyFileEnvVar + " = $ReadyFile",
-                "    } else {",
-                "        Remove-Item Env:" + UpdateCleanup.ReadyFileEnvVar + " -ErrorAction SilentlyContinue",
-                "    }",
-                "    if ($null -eq $AppArguments -or $AppArguments.Count -eq 0) { return Start-Process -FilePath $Target -PassThru -ErrorAction Stop }",
-                "    return Start-Process -FilePath $Target -ArgumentList $AppArguments -PassThru -ErrorAction Stop",
-                "}",
-                "function Wait-StartupConfirm($Process) {",
-                "    for ($i = 0; $i -lt $ConfirmTicks; $i++) {",
-                "        if (Test-Path -LiteralPath $ReadyFile) { return $true }",
-                "        if ($Process.HasExited) { return (Test-Path -LiteralPath $ReadyFile) }",
-                "        Start-Sleep -Milliseconds 250",
-                "    }",
-                "    if (Test-Path -LiteralPath $ReadyFile) { return $true }",
-                "    if (-not $Process.HasExited) { Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue }",
-                "    $Process.WaitForExit()",
-                "    return $false",
-                "}",
-                "function Remove-Staging {",
-                "    try {",
-                "        Set-Location $env:TEMP",
-                "        Remove-Item -LiteralPath $Package -Force -ErrorAction SilentlyContinue",
-                "        Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue",
-                "    } catch {}",
-                "}",
-                "while (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 250 }",
-                "try {",
-                "    Copy-Item -LiteralPath $NewFile -Destination $Target -Force -ErrorAction Stop",
-                "    $child = Start-Launcher $true",
-                "    if (-not (Wait-StartupConfirm $child)) { throw 'startup confirmation failed' }",
-                "    Remove-Staging",
-                "    exit 0",
-                "} catch {",
-                "    Copy-Item -LiteralPath $Backup -Destination $Target -Force -ErrorAction Stop",
-                "    $null = Start-Launcher $false",
-                "    exit 1",
-                "}",
-                "",
-            });
+                StartupConfirmSeconds = StartupConfirmSeconds,
+                LogPath = LogPath,
+                RevisionsPath = RevisionsPath,
+                Channel = Channel,
+                Revision = Revision,
+            };
         }
 
-        private static string UnixScript(int confirmSeconds)
+        private static void TryDeleteDirectory(string path)
         {
-            int maxChecks = Math.Max(1, confirmSeconds) * 5;
-            return string.Join("\n", new[]
+            try
             {
-                "#!/bin/sh",
-                "NEW=$1",
-                "TARGET=$2",
-                "BACKUP=$3",
-                "PACKAGE=$4",
-                "STAGING=$5",
-                "PARENT_PID=$6",
-                "shift 6",
-                "READY_FILE=\"$STAGING/" + UpdateCleanup.ReadyMarkerFileName + "\"",
-                "while kill -0 \"$PARENT_PID\" 2>/dev/null; do sleep 1; done",
-                "if cp \"$NEW\" \"$TARGET\" && chmod +x \"$TARGET\"; then",
-                "    rm -f \"$READY_FILE\"",
-                "    " + UpdateCleanup.ReadyFileEnvVar + "=\"$READY_FILE\" nohup \"$TARGET\" \"$@\" </dev/null >/dev/null 2>&1 &",
-                "    CHILD_PID=$!",
-                "    CONFIRMED=0",
-                "    I=0",
-                "    while [ \"$I\" -lt " + maxChecks + " ]; do",
-                "        if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; break; fi",
-                "        STATE=$(ps -o stat= -p \"$CHILD_PID\" 2>/dev/null | tr -d ' ')",
-                "        if [ -z \"$STATE\" ] || [ \"${STATE#Z}\" != \"$STATE\" ]; then",
-                "            if [ -f \"$READY_FILE\" ]; then CONFIRMED=1; fi",
-                "            break",
-                "        fi",
-                "        sleep 0.2 2>/dev/null || sleep 1",
-                "        I=$((I + 1))",
-                "    done",
-                "    if [ \"$CONFIRMED\" -eq 1 ]; then",
-                "        cd /",
-                "        rm -f \"$PACKAGE\"",
-                "        rm -rf \"$STAGING\"",
-                "        exit 0",
-                "    fi",
-                "    if kill -0 \"$CHILD_PID\" 2>/dev/null; then",
-                "        kill \"$CHILD_PID\" 2>/dev/null || true",
-                "        sleep 1",
-                "        kill -9 \"$CHILD_PID\" 2>/dev/null || true",
-                "    fi",
-                "    wait \"$CHILD_PID\" 2>/dev/null || true",
-                "fi",
-                "cp \"$BACKUP\" \"$TARGET\" || exit 1",
-                "chmod +x \"$TARGET\" || exit 1",
-                "unset " + UpdateCleanup.ReadyFileEnvVar,
-                "nohup \"$TARGET\" \"$@\" >/dev/null 2>&1 &",
-                "exit 1",
-                "",
-            });
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+            catch
+            {
+            }
         }
     }
 }

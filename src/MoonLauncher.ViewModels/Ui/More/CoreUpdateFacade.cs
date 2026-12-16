@@ -19,12 +19,14 @@ namespace MoonLauncher.ViewModels.Ui.More
         public const string StableChannel = "stable";
 
         private static readonly SemaphoreSlim ApplyGate = new SemaphoreSlim(1, 1);
+
         private readonly IHttpClient _http;
         private readonly CoreSettings _settings;
         private readonly string _dataDirectory;
         private readonly string _currentVersion;
         private readonly UpdateIdentity _identity;
         private readonly Action _requestShutdown;
+        private UpdateCheckResult _latestResult;
 
         public CoreUpdateFacade(
             IHttpClient http,
@@ -46,11 +48,32 @@ namespace MoonLauncher.ViewModels.Ui.More
             var ignored = Task.Run(() => UpdateCleanup.Sweep(CurrentExecutablePath(), _dataDirectory));
         }
 
+        public UpdateCheckResult LatestResult
+        {
+            get { return _latestResult; }
+        }
+
+        public event Action<UpdateCheckResult> CheckCompleted;
+
         public static string CurrentVersionText
         {
             get
             {
-                Version version = typeof(CoreUpdateFacade).GetTypeInfo().Assembly.GetName().Version;
+                Assembly assembly = typeof(CoreUpdateFacade).GetTypeInfo().Assembly;
+                var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+                if (informational != null && !string.IsNullOrWhiteSpace(informational.InformationalVersion))
+                {
+                    string raw = informational.InformationalVersion.Trim();
+                    int plusIndex = raw.IndexOf('+');
+                    string clean = plusIndex >= 0 ? raw.Substring(0, plusIndex) : raw;
+                    SemanticVersion parsed;
+                    if (SemanticVersion.TryParse(clean, out parsed))
+                    {
+                        return parsed.Text;
+                    }
+                }
+
+                Version version = assembly.GetName().Version;
                 return string.Format(CultureInfo.InvariantCulture, "{0}.{1}.{2}", version.Major, version.Minor, version.Build);
             }
         }
@@ -100,15 +123,23 @@ namespace MoonLauncher.ViewModels.Ui.More
             return CheckForUpdateAsync(CancellationToken.None);
         }
 
-        public Task<UpdateCheckResult> CheckForUpdateAsync(CancellationToken cancellationToken)
+        public async Task<UpdateCheckResult> CheckForUpdateAsync(CancellationToken cancellationToken)
         {
             var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
-            return CreateChecker(revisions).CheckAsync(
+            UpdateCheckResult result = await CreateChecker(revisions).CheckAsync(
                 ResolveSources(_settings.GetString("updates.sources", string.Empty)),
                 StableChannel,
                 _identity,
                 _currentVersion,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
+            _latestResult = result;
+            Action<UpdateCheckResult> handler = CheckCompleted;
+            if (handler != null)
+            {
+                handler(result);
+            }
+
+            return result;
         }
 
         public async Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, CancellationToken cancellationToken)
@@ -121,23 +152,30 @@ namespace MoonLauncher.ViewModels.Ui.More
             await ApplyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
-                var checker = CreateChecker(revisions);
+                string currentExecutable = CurrentExecutablePath();
                 string destination = Path.Combine(_dataDirectory, "updates", "download", PackageFileName(result.Artifact.Package));
-                string package = await checker.DownloadAndCommitAsync(
-                    result,
+                var downloader = new UpdateDownloader(CreatePackageDownloader());
+                string package = await downloader.DownloadAsync(
+                    result.Artifact,
                     destination,
-                    revisions,
                     WrapProgress(progress, result.Artifact.Size),
                     cancellationToken).ConfigureAwait(false);
 
-                var stager = new SelfUpdateStager();
+                var stager = new SelfUpdateStager
+                {
+                    LogPath = Path.Combine(_dataDirectory, "logs", "launcher.log"),
+                    RevisionsPath = RevisionsFile(_dataDirectory),
+                    Channel = result.Feed == null ? StableChannel : result.Feed.Channel,
+                    Revision = result.Feed == null ? 0 : result.Feed.Revision,
+                };
                 SelfUpdatePlan plan = stager.Prepare(
                     package,
-                    CurrentExecutablePath(),
+                    currentExecutable,
                     result.Artifact.Package,
                     Process.GetCurrentProcess().Id,
                     ApplicationArguments());
+
+                _settings.SaveNow();
                 stager.Launch(plan);
                 if (_requestShutdown != null)
                 {
@@ -154,7 +192,12 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         private UpdateChecker CreateChecker(UpdateRevisionStore revisions)
         {
-            return new UpdateChecker(_http, new Downloader(_http, _settings), CreateKeyStore(), revisions);
+            return new UpdateChecker(_http, CreatePackageDownloader(), CreateKeyStore(), revisions);
+        }
+
+        private Downloader CreatePackageDownloader()
+        {
+            return UpdateDownloader.CreateDownloader(_http, _settings);
         }
 
         private ITrustedKeyStore CreateKeyStore()

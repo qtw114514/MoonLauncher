@@ -21,6 +21,7 @@ namespace MoonLauncher.ViewModels.Settings
         private readonly IFilePickerService _filePicker;
         private readonly IUpdateFacade _updates;
         private readonly ITaskService _tasks;
+        private readonly IDialogService _dialogs;
         private readonly IJavaSettingsFacade _java;
         private readonly INavigationService _navigation;
         private readonly IList<string> _languages;
@@ -53,7 +54,8 @@ namespace MoonLauncher.ViewModels.Settings
             AccountService accounts = null,
             IAvatarService avatarService = null,
             IImageDecoder imageDecoder = null,
-            ITaskService tasks = null)
+            ITaskService tasks = null,
+            IDialogService dialogs = null)
             : base(dispatcher)
         {
             if (settings == null)
@@ -71,6 +73,7 @@ namespace MoonLauncher.ViewModels.Settings
             _filePicker = filePicker;
             _updates = updates;
             _tasks = tasks;
+            _dialogs = dialogs;
             _java = java;
             _navigation = navigation;
 

@@ -337,7 +337,9 @@ namespace MoonLauncher.Avalonia
                 accountService,
                 avatarService,
                 imageDecoder,
-                taskService);
+                taskService,
+                dialogs);
+            settingsViewModel.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachSettings(settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
 
@@ -352,7 +354,9 @@ namespace MoonLauncher.Avalonia
                     notifications,
                     shell,
                     clipboard,
-                    navigation);
+                    navigation,
+                    taskService);
+                more.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
                 mainViewModel.AttachMore(more);
                 return more;
             });
@@ -400,7 +404,17 @@ namespace MoonLauncher.Avalonia
             window.Opened += (sender, args) =>
             {
                 accounts.NotifyRecoveryIfNeeded();
-                window.RequestAnimationFrame(timestamp => UpdateCleanup.ConfirmStartup());
+                window.RequestAnimationFrame(timestamp =>
+                {
+                    UpdateCleanup.ConfirmStartup();
+                    string rollbackReason = UpdateCleanup.ReadRollbackReason();
+                    if (!string.IsNullOrEmpty(rollbackReason))
+                    {
+                        var ignored = dialogs.ShowMessageAsync(
+                            L.Updates.RollbackTitle,
+                            string.Format(L.Updates.RollbackMessageFormat, rollbackReason));
+                    }
+                });
             };
             home.AfterLaunchRequested = action => Dispatcher.UIThread.Post(() =>
             {
@@ -443,11 +457,11 @@ namespace MoonLauncher.Avalonia
                             return;
                         }
 
+                        bool apply = await dialogs.ShowConfirmAsync(
+                            UpdateDialogPrompt.BuildTitle(result),
+                            UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(true);
                         if (result.IsForced)
                         {
-                            bool apply = await dialogs.ShowConfirmAsync(
-                                L.More.ForcedUpdateTitle,
-                                string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
                             if (apply)
                             {
                                 await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
@@ -457,10 +471,9 @@ namespace MoonLauncher.Avalonia
                                 requestShutdown();
                             }
                         }
-                        else
+                        else if (apply)
                         {
-                            string message = string.Format(L.More.UpdateAvailable, result.Artifact.Version);
-                            var ignored = mainViewModel.ShowToastAsync(message);
+                            await settingsViewModel.ApplyUpdateConfirmedAsync(result).ConfigureAwait(true);
                         }
                     }
                     catch (Exception ex)

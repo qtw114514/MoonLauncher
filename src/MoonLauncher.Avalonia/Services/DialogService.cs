@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -169,10 +170,12 @@ namespace MoonLauncher.Avalonia.Services
                 LineHeight = 20,
                 Foreground = Brush("Brush.TextSecondary"),
             };
-            body.MaxHeight = 380;
-            var bodyScroll = new Border
+            var bodyScroll = new ScrollViewer
             {
-                Child = body,
+                Content = body,
+                MaxHeight = 380,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Padding = new Thickness(20, 14, 20, 18),
             };
             Grid.SetRow(bodyScroll, 1);

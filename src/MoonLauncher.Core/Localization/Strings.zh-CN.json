@@ -922,7 +922,17 @@
     "accessDenied": "没有写入更新文件的权限",
     "stagingFailed": "准备更新文件失败",
     "applyFailed": "更新失败",
-    "failedWithDetail": "{0}：{1}"
+    "failedWithDetail": "{0}：{1}",
+    "devHostUnsupported": "当前为开发运行环境，无法执行自更新",
+    "confirmTitle": "发现新版本",
+    "confirmVersionFormat": "版本：v{0} → v{1}",
+    "confirmSizeFormat": "更新包大小：{0}",
+    "changelogHeading": "更新内容",
+    "changelogEmpty": "暂无更新说明。",
+    "rollbackTitle": "更新未完成，已恢复原版本",
+    "rollbackMessageFormat": "新版本未能正常启动，已自动恢复到原版本。可在启动器日志中查看详细信息。\n\n原因：{0}",
+    "startupConfirmFailed": "新版本启动超时或提前退出",
+    "replaceFailed": "无法替换启动器文件，请确认文件未被占用且有写入权限"
   },
   "widgets": {
     "title": "小组件",

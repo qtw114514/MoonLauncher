@@ -36,6 +36,16 @@ namespace MoonLauncher.Core.Localization
             public static string StagingFailed { get { return Localizer.Get(_culture, "updates.stagingFailed"); } }
             public static string ApplyFailed { get { return Localizer.Get(_culture, "updates.applyFailed"); } }
             public static string FailedWithDetail { get { return Localizer.Get(_culture, "updates.failedWithDetail"); } }
+            public static string DevHostUnsupported { get { return Localizer.Get(_culture, "updates.devHostUnsupported"); } }
+            public static string ConfirmTitle { get { return Localizer.Get(_culture, "updates.confirmTitle"); } }
+            public static string ConfirmVersionFormat { get { return Localizer.Get(_culture, "updates.confirmVersionFormat"); } }
+            public static string ConfirmSizeFormat { get { return Localizer.Get(_culture, "updates.confirmSizeFormat"); } }
+            public static string ChangelogHeading { get { return Localizer.Get(_culture, "updates.changelogHeading"); } }
+            public static string ChangelogEmpty { get { return Localizer.Get(_culture, "updates.changelogEmpty"); } }
+            public static string RollbackTitle { get { return Localizer.Get(_culture, "updates.rollbackTitle"); } }
+            public static string RollbackMessageFormat { get { return Localizer.Get(_culture, "updates.rollbackMessageFormat"); } }
+            public static string StartupConfirmFailed { get { return Localizer.Get(_culture, "updates.startupConfirmFailed"); } }
+            public static string ReplaceFailed { get { return Localizer.Get(_culture, "updates.replaceFailed"); } }
         }
     }
 }

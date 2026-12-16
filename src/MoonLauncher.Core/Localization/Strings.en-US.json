@@ -922,7 +922,17 @@
     "accessDenied": "No permission to write the update files",
     "stagingFailed": "Failed to prepare the update files",
     "applyFailed": "The update failed",
-    "failedWithDetail": "{0}: {1}"
+    "failedWithDetail": "{0}: {1}",
+    "devHostUnsupported": "Self-update is not available in the development runtime",
+    "confirmTitle": "Update Available",
+    "confirmVersionFormat": "Version: v{0} → v{1}",
+    "confirmSizeFormat": "Package size: {0}",
+    "changelogHeading": "What's New",
+    "changelogEmpty": "No release notes provided.",
+    "rollbackTitle": "Update Rolled Back",
+    "rollbackMessageFormat": "The new version could not finish starting and was automatically rolled back. Check the launcher log for details.\n\nReason: {0}",
+    "startupConfirmFailed": "The updated launcher failed to finish starting",
+    "replaceFailed": "Could not replace launcher files; ensure the files are not locked and are writable"
   },
   "widgets": {
     "title": "Widgets",

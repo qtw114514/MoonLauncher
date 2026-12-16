@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Updates;
+using MoonLauncher.ViewModels.Ui.More;
 
 namespace MoonLauncher.ViewModels.Settings
 {
@@ -15,6 +16,8 @@ namespace MoonLauncher.ViewModels.Settings
         private string _updateError;
         private bool _isApplyingUpdate;
         private CancellationTokenSource _updateCheckCts;
+
+        public Action OpenTaskDrawerRequested { get; set; }
 
         public bool AutoCheckUpdates
         {
@@ -123,15 +126,7 @@ namespace MoonLauncher.ViewModels.Settings
                     return;
                 }
 
-                RunOnUi(() => UpdateResult = result);
-                if (result.HasUpdate)
-                {
-                    SetUpdateStatus(result.IsForced ? UpdateStatusKind.Forced : UpdateStatusKind.Available, null, result.Artifact.Version);
-                }
-                else
-                {
-                    SetUpdateStatus(UpdateStatusKind.NoUpdate, null);
-                }
+                SyncUpdateResult(result);
             }
             catch (OperationCanceledException) when (current.IsCancellationRequested)
             {
@@ -176,6 +171,27 @@ namespace MoonLauncher.ViewModels.Settings
                 return;
             }
 
+            if (_dialogs != null)
+            {
+                bool confirmed = await _dialogs.ShowConfirmAsync(
+                    UpdateDialogPrompt.BuildTitle(result),
+                    UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(false);
+                if (!confirmed)
+                {
+                    return;
+                }
+            }
+
+            await ApplyUpdateConfirmedAsync(result).ConfigureAwait(false);
+        }
+
+        public async Task ApplyUpdateConfirmedAsync(UpdateCheckResult result)
+        {
+            if (_updates == null || result == null || !result.HasUpdate || _isApplyingUpdate)
+            {
+                return;
+            }
+
             if (_tasks != null)
             {
                 await ApplyUpdateTaskAsync(result).ConfigureAwait(false);
@@ -200,6 +216,11 @@ namespace MoonLauncher.ViewModels.Settings
             {
                 _isApplyingUpdate = true;
                 ApplyUpdateCommand.RaiseCanExecuteChanged();
+                Action openDrawer = OpenTaskDrawerRequested;
+                if (openDrawer != null)
+                {
+                    openDrawer();
+                }
             });
             SetUpdateStatus(UpdateStatusKind.Downloading, null);
             var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -287,7 +308,27 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        // Core 层 ConfigureAwait(false)，await 之后不在 UI 线程，状态变更经 RunOnUi 回去
+        private void OnUpdateCheckCompleted(UpdateCheckResult result)
+        {
+            if (result != null)
+            {
+                SyncUpdateResult(result);
+            }
+        }
+
+        private void SyncUpdateResult(UpdateCheckResult result)
+        {
+            RunOnUi(() => UpdateResult = result);
+            if (result.HasUpdate && result.Artifact != null)
+            {
+                SetUpdateStatus(result.IsForced ? UpdateStatusKind.Forced : UpdateStatusKind.Available, null, result.Artifact.Version);
+            }
+            else
+            {
+                SetUpdateStatus(UpdateStatusKind.NoUpdate, null);
+            }
+        }
+
         private void SetUpdateStatus(UpdateStatusKind kind, string error, string version = null)
         {
             RunOnUi(() =>
@@ -309,6 +350,14 @@ namespace MoonLauncher.ViewModels.Settings
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updates != null && _updateCheckCts == null);
             CancelUpdateCheckCommand = new RelayCommand(CancelUpdateCheck, () => _updateCheckCts != null);
             ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => !_isApplyingUpdate && _updates != null && UpdateResult != null && UpdateResult.HasUpdate);
+            if (_updates != null)
+            {
+                _updates.CheckCompleted += OnUpdateCheckCompleted;
+                if (_updates.LatestResult != null)
+                {
+                    SyncUpdateResult(_updates.LatestResult);
+                }
+            }
         }
 
         private void RefreshUpdateLabels()

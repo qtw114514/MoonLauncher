@@ -1,23 +1,29 @@
 using System;
 using System.IO;
 using System.Reflection;
+using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.Wpf
 {
     internal static class Bootstrap
     {
         [STAThread]
-        public static void Main()
+        public static int Main(string[] args)
         {
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbeddedDependency;
-            RunApplication();
+            return RunApplication(args);
         }
 
-        // 单独成方法：JIT 在方法入口解析类型引用，注册必须早于 App 类型的首次解析
-        private static void RunApplication()
+        private static int RunApplication(string[] args)
         {
+            int exitCode;
+            if (SelfUpdateApplier.TryRun(args, out exitCode))
+            {
+                return exitCode;
+            }
+
             var app = new App();
-            app.Run();
+            return app.Run();
         }
 
         private static Assembly ResolveEmbeddedDependency(object sender, ResolveEventArgs args)

@@ -203,7 +203,9 @@ namespace MoonLauncher.Wpf
                 accountService,
                 avatarService,
                 imageDecoder,
-                taskService);
+                taskService,
+                dialogs);
+            settingsViewModel.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachSettings(settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.More, () =>
@@ -217,7 +219,9 @@ namespace MoonLauncher.Wpf
                     notifications,
                     shell,
                     clipboard,
-                    navigation);
+                    navigation,
+                    taskService);
+                more.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
                 mainViewModel.AttachMore(more);
                 return more;
             });
@@ -277,6 +281,13 @@ namespace MoonLauncher.Wpf
             {
                 window.ContentRendered -= contentRendered;
                 UpdateCleanup.ConfirmStartup();
+                string rollbackReason = UpdateCleanup.ReadRollbackReason();
+                if (!string.IsNullOrEmpty(rollbackReason))
+                {
+                    var ignored = dialogs.ShowMessageAsync(
+                        L.Updates.RollbackTitle,
+                        string.Format(L.Updates.RollbackMessageFormat, rollbackReason));
+                }
             };
             window.ContentRendered += contentRendered;
             window.Show();
@@ -315,11 +326,11 @@ namespace MoonLauncher.Wpf
                             return;
                         }
 
+                        bool apply = await dialogs.ShowConfirmAsync(
+                            UpdateDialogPrompt.BuildTitle(result),
+                            UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(true);
                         if (result.IsForced)
                         {
-                            bool apply = await dialogs.ShowConfirmAsync(
-                                L.More.ForcedUpdateTitle,
-                                string.Format(L.More.ForcedUpdateFormat, result.Artifact.Version)).ConfigureAwait(true);
                             if (apply)
                             {
                                 await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
@@ -329,9 +340,9 @@ namespace MoonLauncher.Wpf
                                 requestShutdown();
                             }
                         }
-                        else
+                        else if (apply)
                         {
-                            var ignored = mainViewModel.ShowToastAsync(string.Format(L.More.UpdateAvailable, result.Artifact.Version));
+                            await settingsViewModel.ApplyUpdateConfirmedAsync(result).ConfigureAwait(true);
                         }
                     }
                     catch (Exception ex)

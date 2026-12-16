@@ -462,6 +462,8 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             public int ApplyCount { get; private set; }
             public bool ApplyResult { get; set; }
             public UpdateCheckResult Result { get; set; }
+            public UpdateCheckResult LatestResult { get; private set; }
+            public event Action<UpdateCheckResult> CheckCompleted;
             public TaskCompletionSource<bool> ApplyGate { get; set; }
             public TaskCompletionSource<bool> CheckGate { get; set; }
             public Exception FirstApplyError { get; set; }
@@ -482,10 +484,12 @@ namespace MoonLauncher.Tests.ViewModels.Settings
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                return Result ?? new UpdateCheckResult
+                LatestResult = Result ?? new UpdateCheckResult
                 {
                     CurrentVersion = SemanticVersion.Parse("0.1.0"),
                 };
+                CheckCompleted?.Invoke(LatestResult);
+                return LatestResult;
             }
 
             public async Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)

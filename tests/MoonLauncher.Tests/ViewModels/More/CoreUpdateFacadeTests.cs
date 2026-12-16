@@ -71,6 +71,61 @@ namespace MoonLauncher.Tests.ViewModels.More
             Assert.DoesNotContain(CoreUpdateFacade.DefaultSource, http.Requests);
         }
 
+        [Fact]
+        public async Task CheckCachesLatestResultAndRaisesCheckCompleted()
+        {
+            var http = new UpdateHttp();
+            http.Texts[CoreUpdateFacade.DefaultSource] = UpdateTestData.Envelope(UpdateTestData.Feed("9.9.9"));
+            CoreUpdateFacade facade = CreateFacade(http, new CoreSettings(SettingsPath()));
+            UpdateCheckResult observed = null;
+            facade.CheckCompleted += value => observed = value;
+
+            UpdateCheckResult result = await facade.CheckForUpdateAsync();
+
+            Assert.Same(result, facade.LatestResult);
+            Assert.Same(result, observed);
+        }
+
+        [Fact]
+        public void UpdateDialogPromptIncludesVersionSizeAndChangelog()
+        {
+            var result = new UpdateCheckResult
+            {
+                CurrentVersion = SemanticVersion.Parse("0.1.1"),
+                Feed = new UpdateFeed { Notes = "- 修复了自更新流程" },
+                Artifact = new UpdateArtifact { Version = "0.2.0", Size = 2 * 1024 * 1024 },
+                IsForced = false,
+            };
+
+            string title = UpdateDialogPrompt.BuildTitle(result);
+            string message = UpdateDialogPrompt.BuildMessage(result);
+
+            Assert.Equal(MoonLauncher.Core.Localization.L.Updates.ConfirmTitle, title);
+            Assert.Contains("0.1.1", message);
+            Assert.Contains("0.2.0", message);
+            Assert.Contains("2.0 MB", message);
+            Assert.Contains("修复了自更新流程", message);
+        }
+
+        [Fact]
+        public void UpdateDialogPromptHandlesForcedAndEmptyNotes()
+        {
+            var result = new UpdateCheckResult
+            {
+                CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                Feed = new UpdateFeed { Notes = "   " },
+                Artifact = new UpdateArtifact { Version = "0.2.0", Size = 512 },
+                IsForced = true,
+            };
+
+            string title = UpdateDialogPrompt.BuildTitle(result);
+            string message = UpdateDialogPrompt.BuildMessage(result);
+
+            Assert.Equal(MoonLauncher.Core.Localization.L.More.ForcedUpdateTitle, title);
+            Assert.Contains(MoonLauncher.Core.Localization.L.Updates.ChangelogEmpty, message);
+            Assert.Contains("512 B", message);
+        }
+
         private CoreUpdateFacade CreateFacade(UpdateHttp http, CoreSettings settings)
         {
             // 文件钥匙与内置钥匙合并；测试信封由测试钥匙签名

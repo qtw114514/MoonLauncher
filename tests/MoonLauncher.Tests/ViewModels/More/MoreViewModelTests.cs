@@ -206,6 +206,28 @@ namespace MoonLauncher.Tests.ViewModels.More
             Assert.Equal(3, harness.ViewModel.VersionText.Split('.').Length);
         }
 
+        [Fact]
+        public async Task ApplyUpdateShowsChangelogConfirmAndStopsWhenCancelled()
+        {
+            var harness = new Harness();
+            harness.Dialogs.ConfirmResult = false;
+            harness.Updates.PublishResult(new UpdateCheckResult
+            {
+                CurrentVersion = SemanticVersion.Parse("0.1.0"),
+                Feed = new UpdateFeed { Notes = "- 新功能说明" },
+                Artifact = new UpdateArtifact { Version = "0.2.0", Size = 1024 * 1024 },
+            });
+
+            Assert.True(harness.ViewModel.HasAvailableUpdate);
+            Assert.True(harness.ViewModel.ApplyUpdateCommand.CanExecute(null));
+
+            await harness.ViewModel.ApplyUpdateAsync();
+
+            Assert.Single(harness.Dialogs.Confirms);
+            Assert.Contains("新功能说明", harness.Dialogs.Confirms[0].Item2);
+            Assert.Equal(0, harness.Updates.ApplyCount);
+        }
+
         private sealed class Harness
         {
             public Harness()
@@ -281,6 +303,8 @@ namespace MoonLauncher.Tests.ViewModels.More
         private sealed class FakeUpdateFacade : IUpdateFacade
         {
             public UpdateCheckResult Result { get; set; }
+            public UpdateCheckResult LatestResult { get; private set; }
+            public event Action<UpdateCheckResult> CheckCompleted;
             public int CallCount { get; private set; }
             public int ApplyCount { get; private set; }
             public TaskCompletionSource<bool> CheckGate { get; set; }
@@ -301,7 +325,15 @@ namespace MoonLauncher.Tests.ViewModels.More
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                return Result ?? new UpdateCheckResult();
+                LatestResult = Result ?? new UpdateCheckResult();
+                CheckCompleted?.Invoke(LatestResult);
+                return LatestResult;
+            }
+
+            public void PublishResult(UpdateCheckResult result)
+            {
+                LatestResult = result;
+                CheckCompleted?.Invoke(result);
             }
 
             public Task<bool> DownloadAndApplyAsync(UpdateCheckResult result, IProgress<double> progress, System.Threading.CancellationToken cancellationToken)
@@ -335,6 +367,8 @@ namespace MoonLauncher.Tests.ViewModels.More
         {
             public readonly List<CrashReport> CrashReports = new List<CrashReport>();
             public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
+            public readonly List<Tuple<string, string>> Confirms = new List<Tuple<string, string>>();
+            public bool ConfirmResult { get; set; } = true;
 
             public Task ShowMessageAsync(string title, string message)
             {
@@ -349,7 +383,8 @@ namespace MoonLauncher.Tests.ViewModels.More
 
             public Task<bool> ShowConfirmAsync(string title, string message)
             {
-                return Task.FromResult(true);
+                Confirms.Add(Tuple.Create(title, message));
+                return Task.FromResult(ConfirmResult);
             }
 
             public Task ShowCrashAsync(CrashReport report)

@@ -5,17 +5,26 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
+using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Updates
 {
     public sealed class UpdateDownloader
     {
+        private static readonly TimeSpan PackageSlowWindow = TimeSpan.FromSeconds(30);
+        private const long PackageSlowMinBytes = 16L * 1024;
+
         private readonly Downloader _downloader;
 
         public UpdateDownloader(Downloader downloader)
         {
             if (downloader == null) throw new ArgumentNullException("downloader");
             _downloader = downloader;
+        }
+
+        public static Downloader CreateDownloader(IHttpClient http, SettingsStore settings)
+        {
+            return new Downloader(http, settings, PackageSlowWindow, PackageSlowMinBytes);
         }
 
         public async Task<string> DownloadAsync(

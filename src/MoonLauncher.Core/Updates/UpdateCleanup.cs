@@ -1,5 +1,9 @@
 using System;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using MoonLauncher.Core.Platform;
 
 namespace MoonLauncher.Core.Updates
@@ -8,8 +12,16 @@ namespace MoonLauncher.Core.Updates
     {
         public const string StagingPrefix = ".moonlauncher-update-";
         public const string ReadyFileEnvVar = "MOONLAUNCHER_UPDATE_READY_FILE";
+        public const string CleanupStagingEnvVar = "MOONLAUNCHER_UPDATE_STAGING_DIR";
+        public const string CleanupPackageEnvVar = "MOONLAUNCHER_UPDATE_PACKAGE_PATH";
+        public const string HelperPidEnvVar = "MOONLAUNCHER_UPDATE_HELPER_PID";
+        public const string RollbackReasonEnvVar = "MOONLAUNCHER_UPDATE_ROLLBACK_REASON";
         public const string ReadyMarkerFileName = ".moonlauncher-update-ready";
         public const int DefaultStartupConfirmSeconds = 30;
+
+        private const int HelperExitWaitMs = 10000;
+        private const int CleanupRetryAttempts = 20;
+        private const int CleanupRetryDelayMs = 250;
 
         public static void ConfirmStartup()
         {
@@ -27,9 +39,37 @@ namespace MoonLauncher.Core.Updates
                 {
                     File.WriteAllText(fullPath, "ok");
                 }
+
+                string staging = Environment.GetEnvironmentVariable(CleanupStagingEnvVar);
+                string package = Environment.GetEnvironmentVariable(CleanupPackageEnvVar);
+                string helperPidText = Environment.GetEnvironmentVariable(HelperPidEnvVar);
+                Environment.SetEnvironmentVariable(CleanupStagingEnvVar, null);
+                Environment.SetEnvironmentVariable(CleanupPackageEnvVar, null);
+                Environment.SetEnvironmentVariable(HelperPidEnvVar, null);
+
+                int helperPid;
+                int.TryParse(helperPidText, NumberStyles.Integer, CultureInfo.InvariantCulture, out helperPid);
+                if (!string.IsNullOrWhiteSpace(staging) || !string.IsNullOrWhiteSpace(package))
+                {
+                    var ignored = Task.Run(() => CleanupAfterHelperExit(helperPid, staging, package));
+                }
             }
             catch
             {
+            }
+        }
+
+        public static string ReadRollbackReason()
+        {
+            try
+            {
+                string reason = Environment.GetEnvironmentVariable(RollbackReasonEnvVar);
+                Environment.SetEnvironmentVariable(RollbackReasonEnvVar, null);
+                return string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            }
+            catch
+            {
+                return null;
             }
         }
 
@@ -53,6 +93,71 @@ namespace MoonLauncher.Core.Updates
                 catch
                 {
                 }
+            }
+        }
+
+        private static void CleanupAfterHelperExit(int helperPid, string staging, string package)
+        {
+            if (helperPid > 0)
+            {
+                try
+                {
+                    using (Process helper = Process.GetProcessById(helperPid))
+                    {
+                        helper.WaitForExit(HelperExitWaitMs);
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            for (int attempt = 0; attempt < CleanupRetryAttempts; attempt++)
+            {
+                bool packageDone = string.IsNullOrWhiteSpace(package) || TryDeleteFile(package);
+                bool stagingDone = string.IsNullOrWhiteSpace(staging) || TryDeleteDirectory(staging);
+                if (packageDone && stagingDone)
+                {
+                    return;
+                }
+
+                Thread.Sleep(CleanupRetryDelayMs);
+            }
+        }
+
+        private static bool TryDeleteFile(string path)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return true;
+                }
+
+                File.Delete(path);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (!Directory.Exists(path))
+                {
+                    return true;
+                }
+
+                Directory.Delete(path, true);
+                return true;
+            }
+            catch
+            {
+                return false;
             }
         }
 

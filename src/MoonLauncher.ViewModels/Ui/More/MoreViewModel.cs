@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Ui.Maintenance;
+using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.ViewModels.Ui.More
@@ -21,6 +22,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         private readonly IShellService _shell;
         private readonly IClipboardService _clipboard;
         private readonly INavigationService _navigation;
+        private readonly ITaskService _tasks;
 
         private string _selectedSection = "maintenance";
         private string _launcherLogText = string.Empty;
@@ -35,7 +37,10 @@ namespace MoonLauncher.ViewModels.Ui.More
         private IList<CrashReportOption> _crashReports = new List<CrashReportOption>();
         private CrashReportOption _selectedCrashReport;
         private bool _isSourcesDialogOpen;
+        private bool _isApplyingUpdate;
         private System.Threading.CancellationTokenSource _updateCheckCts;
+
+        public Action OpenTaskDrawerRequested { get; set; }
 
         public MoreViewModel(
             IUiDispatcher dispatcher,
@@ -46,7 +51,8 @@ namespace MoonLauncher.ViewModels.Ui.More
             INotificationService notifications,
             IShellService shell,
             IClipboardService clipboard = null,
-            INavigationService navigation = null)
+            INavigationService navigation = null,
+            ITaskService tasks = null)
             : base(dispatcher)
         {
             if (maintenance == null)
@@ -87,6 +93,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             _shell = shell;
             _clipboard = clipboard;
             _navigation = navigation;
+            _tasks = tasks;
 
             AnalyzeCrashCommand = new AsyncRelayCommand(AnalyzeCrashAsync, null);
             CloseCrashDialogCommand = new RelayCommand(CloseCrashDialog, null);
@@ -98,7 +105,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
             CheckUpdateCommand = new AsyncRelayCommand(CheckUpdateAsync, () => _updateCheckCts == null);
             CancelUpdateCheckCommand = new RelayCommand(CancelUpdateCheck, () => _updateCheckCts != null);
-            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => UpdateResult != null && UpdateResult.HasUpdate);
+            ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync, () => !_isApplyingUpdate && UpdateResult != null && UpdateResult.HasUpdate);
             OpenDataDirectoryCommand = new RelayCommand(() => _shell.OpenFolder(_maintenance.DataDirectory), null);
             CloseLogDialogCommand = new RelayCommand(CloseLogDialog, null);
             CopyLogCommand = new RelayCommand(CopyLog, null);
@@ -107,6 +114,11 @@ namespace MoonLauncher.ViewModels.Ui.More
             BackToMoreCommand = new RelayCommand(() => SelectSection("maintenance"), null);
             OpenWidgetsCommand = new RelayCommand(OpenWidgets, () => _navigation != null);
             InitializeDesign();
+            _updates.CheckCompleted += OnUpdateCheckCompleted;
+            if (_updates.LatestResult != null)
+            {
+                SyncUpdateResult(_updates.LatestResult);
+            }
         }
 
         public AsyncRelayCommand AnalyzeCrashCommand { get; private set; }
@@ -668,12 +680,31 @@ namespace MoonLauncher.ViewModels.Ui.More
         public async Task ApplyUpdateAsync()
         {
             UpdateCheckResult result = UpdateResult;
-            if (result == null || !result.HasUpdate)
+            if (result == null || !result.HasUpdate || _isApplyingUpdate)
             {
                 return;
             }
 
-            RunOnUi(() => SetStatus(StatusKind.UpdateDownloading));
+            bool confirmed = await _dialogs.ShowConfirmAsync(
+                UpdateDialogPrompt.BuildTitle(result),
+                UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(false);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            if (_tasks != null)
+            {
+                await ApplyUpdateTaskAsync(result).ConfigureAwait(false);
+                return;
+            }
+
+            RunOnUi(() =>
+            {
+                _isApplyingUpdate = true;
+                ApplyUpdateCommand.RaiseCanExecuteChanged();
+                SetStatus(StatusKind.UpdateDownloading);
+            });
             try
             {
                 bool applying = await _updates.DownloadAndApplyAsync(result, null, System.Threading.CancellationToken.None).ConfigureAwait(false);
@@ -683,6 +714,145 @@ namespace MoonLauncher.ViewModels.Ui.More
             {
                 string detail = UpdateErrorMessage.Describe(ex);
                 RunOnUi(() => SetStatus(StatusKind.UpdateApplyFailed, detail));
+            }
+            finally
+            {
+                RunOnUi(() =>
+                {
+                    _isApplyingUpdate = false;
+                    ApplyUpdateCommand.RaiseCanExecuteChanged();
+                });
+            }
+        }
+
+        private async Task ApplyUpdateTaskAsync(UpdateCheckResult result)
+        {
+            RunOnUi(() =>
+            {
+                _isApplyingUpdate = true;
+                ApplyUpdateCommand.RaiseCanExecuteChanged();
+                SetStatus(StatusKind.UpdateDownloading);
+                Action openDrawer = OpenTaskDrawerRequested;
+                if (openDrawer != null)
+                {
+                    openDrawer();
+                }
+            });
+
+            var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskWorkContext taskContext = null;
+            IProgress<double> progress = new InlineProgress<double>(ratio =>
+            {
+                if (taskContext != null)
+                {
+                    taskContext.ReportProgress(ratio * 100, 0, L.SettingsUi.UpdateDownloading);
+                }
+            });
+
+            try
+            {
+                string version = result.Artifact == null ? string.Empty : result.Artifact.Version;
+                string taskId = _tasks.Start(string.Format(L.Tasks.UpdateLauncherFormat, version), async context =>
+                {
+                    taskContext = context;
+                    try
+                    {
+                        bool applying = await _updates.DownloadAndApplyAsync(result, progress, context.CancellationToken).ConfigureAwait(false);
+                        RunOnUi(() => SetStatus(applying ? StatusKind.UpdateReady : StatusKind.UpdateApplyFailed));
+                    }
+                    catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                    {
+                        RunOnUi(() => SetStatus(StatusKind.UpdateAvailable, version));
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        string detail = UpdateErrorMessage.Describe(ex);
+                        RunOnUi(() => SetStatus(StatusKind.UpdateApplyFailed, detail));
+                        throw;
+                    }
+                }, L.SettingsUi.UpdateDownloading, false);
+
+                EventHandler taskEnded = null;
+                taskEnded = (sender, args) =>
+                {
+                    TaskSnapshot snapshot = null;
+                    foreach (TaskSnapshot item in _tasks.GetTasks())
+                    {
+                        if (item.Id == taskId)
+                        {
+                            snapshot = item;
+                            break;
+                        }
+                    }
+
+                    if (snapshot != null && snapshot.IsActive)
+                    {
+                        return;
+                    }
+
+                    if (snapshot != null && snapshot.State == TaskState.Cancelled)
+                    {
+                        RunOnUi(() => SetStatus(StatusKind.UpdateAvailable, version));
+                    }
+
+                    if (snapshot == null || snapshot.State == TaskState.Completed)
+                    {
+                        _tasks.Changed -= taskEnded;
+                    }
+
+                    finished.TrySetResult(true);
+                };
+                _tasks.Changed += taskEnded;
+                taskEnded(this, EventArgs.Empty);
+                await finished.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                RunOnUi(() =>
+                {
+                    _isApplyingUpdate = false;
+                    ApplyUpdateCommand.RaiseCanExecuteChanged();
+                });
+            }
+        }
+
+        private void OnUpdateCheckCompleted(UpdateCheckResult result)
+        {
+            if (result != null)
+            {
+                SyncUpdateResult(result);
+            }
+        }
+
+        private void SyncUpdateResult(UpdateCheckResult result)
+        {
+            RunOnUi(() =>
+            {
+                UpdateResult = result;
+                if (result.HasUpdate && result.Artifact != null)
+                {
+                    SetStatus(StatusKind.UpdateAvailable, result.Artifact.Version);
+                }
+                else
+                {
+                    SetStatus(StatusKind.NoUpdate);
+                }
+            });
+        }
+
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
             }
         }
 
