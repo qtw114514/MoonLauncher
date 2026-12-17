@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Platform;
 
 namespace MoonLauncher.Core.Game
 {
@@ -22,7 +23,7 @@ namespace MoonLauncher.Core.Game
             _manager = manager ?? throw new ArgumentNullException("manager");
         }
 
-        public Task<IList<JavaRuntimeOption>> ScanJavaAsync()
+        public async Task<IList<JavaRuntimeOption>> ScanJavaAsync()
         {
             var result = new List<JavaRuntimeOption>();
             if (Directory.Exists(_javaRoot))
@@ -37,7 +38,25 @@ namespace MoonLauncher.Core.Game
                 }
             }
 
-            return Task.FromResult<IList<JavaRuntimeOption>>(result);
+            IList<string> homes = JavaInstallLocator.EnumerateCandidateHomes();
+            for (int i = 0; i < homes.Count; i++)
+            {
+                string executable = JavaRuntime.FindExecutable(homes[i]);
+                if (executable == null)
+                {
+                    continue;
+                }
+
+                string version = await _manager.ProbeJavaVersionAsync(executable).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(version))
+                {
+                    continue;
+                }
+
+                result.Add(new JavaRuntimeOption("Java " + JavaRuntime.ParseMajor(version).ToString(), executable));
+            }
+
+            return result;
         }
 
         public async Task<JavaRuntimeOption> DownloadJavaAsync()

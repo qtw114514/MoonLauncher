@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -233,6 +234,103 @@ namespace MoonLauncher.Tests.Game
             string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
 
             Assert.Equal(systemJava, exe);
+        }
+
+        [Fact]
+        public async Task FallsBackToWellKnownInstallWhenPathMisses()
+        {
+            string home = Path.Combine(_dir, "installed-jdk");
+            Directory.CreateDirectory(Path.Combine(home, "bin"));
+            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+            File.WriteAllText(Path.Combine(home, "bin", consoleExe), "exe");
+            string windowedExe = PlatformInfo.IsWindows ? "javaw.exe" : null;
+            if (windowedExe != null)
+            {
+                File.WriteAllText(Path.Combine(home, "bin", windowedExe), "exe");
+            }
+
+            JavaInstallLocator.HomeDirectoriesOverride = () => new[] { home };
+            JavaManager.PathVariableOverride = () => Path.Combine(_dir, "empty-path");
+            try
+            {
+                var http = new FakeHttpClient();
+                var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+                {
+                    ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+                };
+
+                string exe = await manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None);
+
+                string expected = windowedExe != null ? Path.Combine(home, "bin", windowedExe) : Path.Combine(home, "bin", consoleExe);
+                Assert.Equal(expected, exe);
+            }
+            finally
+            {
+                JavaInstallLocator.HomeDirectoriesOverride = null;
+                JavaManager.PathVariableOverride = null;
+            }
+        }
+
+        [Fact]
+        public async Task IncompatibleWellKnownInstallIsSkipped()
+        {
+            string home = Path.Combine(_dir, "installed-old-jdk");
+            Directory.CreateDirectory(Path.Combine(home, "bin"));
+            File.WriteAllText(Path.Combine(home, "bin", PlatformInfo.IsWindows ? "java.exe" : "java"), "exe");
+
+            JavaInstallLocator.HomeDirectoriesOverride = () => new[] { home };
+            try
+            {
+                var http = new FakeHttpClient();
+                var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+                {
+                    ProbeVersionOverride = _ => Task.FromResult("1.8.0_392"),
+                };
+
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => manager.ResolveAsync(InfoWithComponent("java-runtime-gamma"), null, CancellationToken.None));
+
+                Assert.Equal(L.Game.JavaNotFound, error.Message);
+            }
+            finally
+            {
+                JavaInstallLocator.HomeDirectoriesOverride = null;
+            }
+        }
+
+        [Fact]
+        public async Task ScanJavaIncludesSystemInstallFromWellKnownHome()
+        {
+            string home = Path.Combine(_dir, "scanned-jdk");
+            Directory.CreateDirectory(Path.Combine(home, "bin"));
+            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+            File.WriteAllText(Path.Combine(home, "bin", consoleExe), "exe");
+            string expected = Path.Combine(home, "bin", consoleExe);
+            if (PlatformInfo.IsWindows)
+            {
+                string windowed = Path.Combine(home, "bin", "javaw.exe");
+                File.WriteAllText(windowed, "exe");
+                expected = windowed;
+            }
+
+            JavaInstallLocator.HomeDirectoriesOverride = () => new[] { home };
+            try
+            {
+                var http = new FakeHttpClient();
+                var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+                {
+                    ProbeVersionOverride = _ => Task.FromResult("17.0.8"),
+                };
+                var facade = new JavaSettingsFacade(_javaRoot, manager);
+
+                IList<JavaRuntimeOption> options = await facade.ScanJavaAsync();
+
+                Assert.Contains(options, o => o.Name == "Java 17" && o.Path == expected);
+            }
+            finally
+            {
+                JavaInstallLocator.HomeDirectoriesOverride = null;
+            }
         }
 
         [Fact]

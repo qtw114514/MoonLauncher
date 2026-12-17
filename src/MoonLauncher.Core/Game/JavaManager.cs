@@ -713,56 +713,85 @@ namespace MoonLauncher.Core.Game
             return ProbeVersionAsync(probeExe);
         }
 
-        private static async Task<string> ProbePathJavaAsync(int requiredMajor)
+        internal static Func<string> PathVariableOverride { get; set; }
+
+        private async Task<string> ProbePathJavaAsync(int requiredMajor)
         {
-            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
-            string pathVariable = Environment.GetEnvironmentVariable("PATH");
-            if (string.IsNullOrEmpty(pathVariable))
+            string pathVariable = PathVariableOverride != null
+                ? PathVariableOverride()
+                : Environment.GetEnvironmentVariable("PATH");
+            if (!string.IsNullOrEmpty(pathVariable))
             {
-                return null;
+                foreach (string rawDir in pathVariable.Split(Path.PathSeparator))
+                {
+                    if (string.IsNullOrWhiteSpace(rawDir))
+                    {
+                        continue;
+                    }
+
+                    string dir = Environment.ExpandEnvironmentVariables(rawDir.Trim().Trim('"'));
+                    string hit = await ProbeDirJavaAsync(dir, requiredMajor).ConfigureAwait(false);
+                    if (hit != null)
+                    {
+                        return hit;
+                    }
+                }
             }
 
-            foreach (string rawDir in pathVariable.Split(Path.PathSeparator))
+            IList<string> homes = JavaInstallLocator.EnumerateCandidateHomes();
+            for (int i = 0; i < homes.Count; i++)
             {
-                if (string.IsNullOrWhiteSpace(rawDir))
+                string hit = await ProbeDirJavaAsync(Path.Combine(homes[i], "bin"), requiredMajor).ConfigureAwait(false);
+                if (hit != null)
                 {
-                    continue;
-                }
-
-                try
-                {
-                    string dir = Environment.ExpandEnvironmentVariables(rawDir.Trim().Trim('"'));
-                    string exe = Path.Combine(dir, consoleExe);
-                    if (!File.Exists(exe))
-                    {
-                        continue;
-                    }
-
-                    string version = await ProbeVersionAsync(exe).ConfigureAwait(false);
-                    if (!IsCompatibleVersion(version, requiredMajor))
-                    {
-                        Log.Warn("ignore incompatible java " + exe + ": " + version);
-                        continue;
-                    }
-
-                    Log.Info("java from PATH: " + exe + " (version " + version + ")");
-                    if (PlatformInfo.IsWindows)
-                    {
-                        string windowed = Path.Combine(dir, "javaw.exe");
-                        if (File.Exists(windowed))
-                        {
-                            return windowed;
-                        }
-                    }
-
-                    return exe;
-                }
-                catch (Exception)
-                {
+                    return hit;
                 }
             }
 
             return null;
+        }
+
+        private async Task<string> ProbeDirJavaAsync(string dir, int requiredMajor)
+        {
+            try
+            {
+                string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+                string exe = Path.Combine(dir, consoleExe);
+                if (!File.Exists(exe))
+                {
+                    return null;
+                }
+
+                string version = ProbeVersionOverride != null
+                    ? await ProbeVersionOverride(exe).ConfigureAwait(false)
+                    : await ProbeVersionAsync(exe).ConfigureAwait(false);
+                if (!IsCompatibleVersion(version, requiredMajor))
+                {
+                    Log.Warn("ignore incompatible java " + exe + ": " + version);
+                    return null;
+                }
+
+                Log.Info("java from PATH: " + exe + " (version " + version + ")");
+                if (PlatformInfo.IsWindows)
+                {
+                    string windowed = Path.Combine(dir, "javaw.exe");
+                    if (File.Exists(windowed))
+                    {
+                        return windowed;
+                    }
+                }
+
+                return exe;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        internal Task<string> ProbeJavaVersionAsync(string exePath)
+        {
+            return ProbeForcedJavaAsync(exePath);
         }
 
         private static async Task<string> ProbeVersionAsync(string exe)
