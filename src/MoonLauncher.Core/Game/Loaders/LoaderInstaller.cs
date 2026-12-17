@@ -100,7 +100,12 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(string.Format(L.Game.VersionAlreadyExists, targetId));
             }
 
+            bool vanillaAlreadyInstalled = repo.IsInstalled(mcVersion);
             await EnsureVanillaAsync(mcVersion, progress, cancellationToken, checkpoint).ConfigureAwait(false);
+            if (!vanillaAlreadyInstalled)
+            {
+                repo.SetInternalDependency(mcVersion, true);
+            }
             bool modernRuntime = LoaderProfileBuilder.IsModernModRuntime(mcVersion);
             if (options.WithOptiFine && modernRuntime && loader == VersionLoader.Vanilla)
             {

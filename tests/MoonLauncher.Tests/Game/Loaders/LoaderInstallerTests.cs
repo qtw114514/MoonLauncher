@@ -967,6 +967,56 @@ namespace MoonLauncher.Tests.Game.Loaders
         }
 
         [Fact]
+        public async Task AutoDownloadedVanillaBaseIsHiddenFromInstalledList()
+        {
+            SeedFabricProfile();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            string installedId = await installer.InstallAsync(VersionLoader.Fabric, McVersion, "0.16.0", null, CancellationToken.None);
+
+            var repo = new GameRepo(_gameDir);
+            List<InstalledVersion> visible = repo.ListInstalled();
+            Assert.Single(visible);
+            Assert.Equal(installedId, visible[0].Id);
+            Assert.True(repo.IsInstalled(McVersion));
+            var vanillaJson = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(repo.VersionJsonPath(McVersion)));
+            Assert.True(vanillaJson[GameRepo.InternalDependencyProperty].AsBool());
+        }
+
+        [Fact]
+        public async Task PreExistingVanillaStaysVisibleAfterLoaderInstall()
+        {
+            SeedFabricProfile();
+            var vanillaInstaller = new GameInstaller(_http, _downloader, _fileDownloader, _gameDir, null);
+            await vanillaInstaller.InstallAsync(McVersion, null, CancellationToken.None);
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+
+            await installer.InstallAsync(VersionLoader.Fabric, McVersion, "0.16.0", null, CancellationToken.None);
+
+            var repo = new GameRepo(_gameDir);
+            List<InstalledVersion> visible = repo.ListInstalled();
+            Assert.Equal(2, visible.Count);
+            Assert.Contains(visible, v => v.Id == McVersion);
+            Assert.Contains(visible, v => v.Id == McVersion + "-fabric-0.16.0");
+            var vanillaJson = MoonLauncher.Core.Json.JNode.Parse(File.ReadAllText(repo.VersionJsonPath(McVersion)));
+            Assert.False(vanillaJson[GameRepo.InternalDependencyProperty] != null && vanillaJson[GameRepo.InternalDependencyProperty].AsBool());
+        }
+
+        private void SeedFabricProfile()
+        {
+            _http.Texts["https://meta.fabricmc.net/v2/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.16.0\"}}]";
+            byte[] loaderJar = Encoding.UTF8.GetBytes("fabric-loader-jar");
+            string libPath = "net/fabricmc/fabric-loader/0.16.0/fabric-loader-0.16.0.jar";
+            _http.Texts["https://meta.fabricmc.net/v2/versions/loader/" + McVersion + "/0.16.0/profile/json"] =
+                "{\"id\":\"fabric-loader-0.16.0-" + McVersion + "\",\"inheritsFrom\":\"" + McVersion + "\","
+                + "\"mainClass\":\"net.fabricmc.loader.impl.launch.knot.KnotClient\","
+                + "\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\",\"downloads\":{\"artifact\":{\"path\":\"" + libPath + "\",\"url\":\"https://maven.fabricmc.net/" + libPath + "\",\"sha1\":\"" + FileHash.Sha1Hex(loaderJar) + "\",\"size\":" + loaderJar.Length + "}}}],"
+                + "\"arguments\":{\"jvm\":[],\"game\":[]}}";
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + libPath] = loaderJar;
+            _http.Blobs["https://maven.fabricmc.net/" + libPath] = loaderJar;
+        }
+
+        [Fact]
         public async Task QuiltInstallUsesV3MetaApiWithMirrorFallback()
         {
             _http.Texts["https://meta.quiltmc.org/v3/versions/loader/" + McVersion] = "[{\"loader\":{\"version\":\"0.26.0\"}},{\"loader\":{\"version\":\"0.25.0\"}}]";
