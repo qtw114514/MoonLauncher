@@ -116,6 +116,9 @@
                                         </StackPanel>
                                         <TextBlock Margin="0,1,0,0" FontSize="11" TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Description}" />
+                                        <TextBlock Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Brush.Warning}" Text="{Binding FailureDisplayText}"
+                                                   Visibility="{Binding IsFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Margin="4,0,8,0" VerticalAlignment="Center" FontSize="11.5"
                                                Text="{Binding RowValueText}"
@@ -258,6 +261,10 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <Button Style="{DynamicResource Overlay.MiniButton}" Margin="0,2,0,4" HorizontalAlignment="Left"
+                Content="{Binding RetryLabel}" Command="{Binding RetryCommand}"
+                Visibility="{Binding HasLoadFailure, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
         <Border Margin="0,3,0,4" Padding="9,7" CornerRadius="6" BorderThickness="1"
                 Background="{DynamicResource Brush.SurfaceSubtle}" BorderBrush="{DynamicResource Brush.Warning}"

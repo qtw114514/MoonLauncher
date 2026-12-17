@@ -48,5 +48,35 @@ namespace MoonLauncher.Tests.ViewModels
                 Log.Written -= onWritten;
             }
         }
+
+        [Fact]
+        public async Task ExecuteInvokesUnhandledErrorHandler()
+        {
+            var captured = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+            AsyncRelayCommand.UnhandledErrorHandler = ex =>
+            {
+                captured.TrySetResult(ex);
+                return Task.CompletedTask;
+            };
+            try
+            {
+                var command = new AsyncRelayCommand(async () =>
+                {
+                    await Task.Yield();
+                    throw new InvalidOperationException("boom");
+                }, null);
+
+                command.Execute(null);
+
+                Task<Exception> timeout = Task.Delay(5000).ContinueWith(_ => (Exception)null);
+                Exception error = await await Task.WhenAny(captured.Task, timeout);
+                Assert.NotNull(error);
+                Assert.Equal("boom", error.Message);
+            }
+            finally
+            {
+                AsyncRelayCommand.UnhandledErrorHandler = null;
+            }
+        }
     }
 }

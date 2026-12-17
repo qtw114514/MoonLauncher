@@ -210,6 +210,9 @@ namespace MoonLauncher.Avalonia
 
             INavigationService navigation = new NavigationService();
             var dialogs = new DialogService();
+            MoonLauncher.ViewModels.AsyncRelayCommand.UnhandledErrorHandler = ex => dialogs.ShowMessageAsync(
+                L.Ui.ErrorTitle,
+                string.Format(L.Ui.UnhandledErrorFormat, ex.GetType().FullName, ex.Message));
             var filePicker = new FilePickerService();
             var shell = new ShellService();
             var clipboard = new ClipboardService();
@@ -248,7 +251,7 @@ namespace MoonLauncher.Avalonia
                 dialogs);
             mainViewModel.AttachAccounts(accounts);
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-            mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService));
+            mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService, dialogs));
             var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
             var home = new HomeViewModel(
                 dispatcher,

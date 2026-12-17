@@ -126,6 +126,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "tasks.action.retry"); }
             }
 
+            public static string ViewError
+            {
+                get { return Localizer.Get(_culture, "tasks.action.viewError"); }
+            }
+
             public static string Retrying
             {
                 get { return Localizer.Get(_culture, "tasks.detail.retrying"); }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
@@ -114,6 +115,25 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("1.20.1 Fabric OptiFine", vm.BuildInstanceName());
         }
 
+        [Fact]
+        public async Task FetchFailureExposesCardErrorMessage()
+        {
+            var service = new StubInstallService(new List<LoaderVersionInfo>())
+            {
+                ListError = new InvalidOperationException("HTTP 429 from mirror"),
+            };
+            var vm = new LoaderSelectionViewModel(service);
+
+            await vm.LoadAsync("1.20.1", VersionLoader.Fabric, null, false, null);
+
+            LoaderCardViewModel fabric = vm.Cards.Single(c => c.Loader == VersionLoader.Fabric);
+            Assert.True(vm.HasLoadFailure);
+            Assert.True(fabric.IsFailed);
+            Assert.Equal("HTTP 429 from mirror", fabric.FailureMessage);
+            Assert.Contains(L.Versions.VersionsLoadFailed, fabric.FailureDisplayText);
+            Assert.Contains("HTTP 429 from mirror", fabric.FailureDisplayText);
+        }
+
         private sealed class StubInstallService : IInstallService
         {
             private readonly List<LoaderVersionInfo> _versions;
@@ -125,8 +145,15 @@ namespace MoonLauncher.Tests.ViewModels
 
             public List<LoaderVersionInfo> OptiFineVersions { get; set; } = new List<LoaderVersionInfo>();
 
+            public Exception ListError { get; set; }
+
             public Task<List<LoaderVersionInfo>> ListLoaderVersionDetailsAsync(VersionLoader loader, string mcVersion, CancellationToken cancellationToken)
             {
+                if (ListError != null)
+                {
+                    return Task.FromException<List<LoaderVersionInfo>>(ListError);
+                }
+
                 return Task.FromResult(loader == VersionLoader.OptiFine ? OptiFineVersions : _versions);
             }
 

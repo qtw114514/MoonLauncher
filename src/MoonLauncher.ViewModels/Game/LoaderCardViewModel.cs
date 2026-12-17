@@ -114,6 +114,31 @@ namespace MoonLauncher.ViewModels.Game
             internal set { Set(ref _isFailed, value, "IsFailed"); }
         }
 
+        private string _failureMessage;
+
+        public string FailureMessage
+        {
+            get { return _failureMessage; }
+            internal set
+            {
+                if (Set(ref _failureMessage, value, "FailureMessage"))
+                {
+                    RaisePropertyChanged("HasFailureMessage");
+                    RaisePropertyChanged("FailureDisplayText");
+                }
+            }
+        }
+
+        public bool HasFailureMessage
+        {
+            get { return !string.IsNullOrEmpty(FailureMessage); }
+        }
+
+        public string FailureDisplayText
+        {
+            get { return HasFailureMessage ? L.Versions.VersionsLoadFailed + "：" + FailureMessage : L.Versions.VersionsLoadFailed; }
+        }
+
         public bool ShowFabricApi
         {
             get { return Loader == VersionLoader.Fabric; }
@@ -207,6 +232,7 @@ namespace MoonLauncher.ViewModels.Game
         {
             RaisePropertyChanged("Label");
             RaisePropertyChanged("Description");
+            RaisePropertyChanged("FailureDisplayText");
         }
 
         private bool Set<T>(ref T field, T value, string propertyName)

@@ -12,6 +12,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
     {
         private readonly IUiDispatcher _dispatcher;
         private readonly ITaskService _service;
+        private readonly IDialogService _dialogs;
         private readonly Dictionary<string, TaskRowViewModel> _rows =
             new Dictionary<string, TaskRowViewModel>(StringComparer.Ordinal);
         private TaskListFilter _filter;
@@ -19,7 +20,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         private int _refreshPending;
         private int _disposed;
 
-        public TasksViewModel(IUiDispatcher dispatcher, ITaskService service)
+        public TasksViewModel(IUiDispatcher dispatcher, ITaskService service, IDialogService dialogs = null)
         {
             if (dispatcher == null)
             {
@@ -33,6 +34,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 
             _dispatcher = dispatcher;
             _service = service;
+            _dialogs = dialogs;
             Tasks = new ObservableCollection<TaskRowViewModel>();
             ActiveTasks = new ObservableCollection<TaskRowViewModel>();
             ShowAllCommand = new RelayCommand(() => Filter = TaskListFilter.All, null);
@@ -256,7 +258,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
                 TaskRowViewModel row;
                 if (!_rows.TryGetValue(snapshot.Id, out row))
                 {
-                    row = new TaskRowViewModel(_service, snapshot);
+                    row = new TaskRowViewModel(_service, snapshot, _dialogs);
                     _rows.Add(snapshot.Id, row);
                 }
                 else

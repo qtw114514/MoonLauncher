@@ -32,6 +32,8 @@ namespace MoonLauncher.ViewModels
             _context = SynchronizationContext.Current;
         }
 
+        public static Func<Exception, Task> UnhandledErrorHandler { get; set; }
+
         public event EventHandler CanExecuteChanged;
 
         public bool IsRunning
@@ -62,6 +64,18 @@ namespace MoonLauncher.ViewModels
             {
                 Log.Error("async command failed: " + ex);
                 Debug.WriteLine("AsyncRelayCommand.Execute failed: " + ex);
+                var errorHandler = UnhandledErrorHandler;
+                if (errorHandler != null)
+                {
+                    try
+                    {
+                        await errorHandler(ex);
+                    }
+                    catch (Exception handlerEx)
+                    {
+                        Log.Warn("show async command error failed: " + handlerEx.Message);
+                    }
+                }
             }
             finally
             {

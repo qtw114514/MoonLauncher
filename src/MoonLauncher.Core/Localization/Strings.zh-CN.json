@@ -1051,7 +1051,8 @@
       "cancel": "取消",
       "pause": "暂停",
       "resume": "继续",
-      "retry": "重试"
+      "retry": "重试",
+      "viewError": "查看错误"
     },
     "clearEnded": "清除已结束",
     "description": "下载与安装任务",

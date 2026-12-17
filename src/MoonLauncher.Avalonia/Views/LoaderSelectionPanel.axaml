@@ -31,7 +31,7 @@
                     </StackPanel>
                     <TextBlock Classes="dl-field-hint" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.Warning}"
-                               Text="{Binding $parent[UserControl].DataContext.LoadFailedText}"
+                               Text="{Binding FailureDisplayText}" TextWrapping="Wrap"
                                IsVisible="{Binding IsFailed}" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Classes="dl-row-value" Classes.active="{Binding IsSelected}"
@@ -147,6 +147,10 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+
+    <Button Classes="dl-mini" HorizontalAlignment="Left" Padding="9,0" Height="26"
+            Content="{Binding RetryLabel}" Command="{Binding RetryCommand}"
+            IsVisible="{Binding HasLoadFailure}" />
 
     <Border Classes="dl-warning" IsVisible="{Binding HasWarning}">
       <TextBlock FontSize="11.5" LineHeight="17" TextWrapping="Wrap"

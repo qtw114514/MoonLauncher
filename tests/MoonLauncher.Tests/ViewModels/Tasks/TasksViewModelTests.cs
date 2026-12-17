@@ -207,6 +207,41 @@ namespace MoonLauncher.Tests.ViewModels.Tasks
             }
         }
 
+        [Fact]
+        public async Task FailedRowViewErrorCommandShowsFullError()
+        {
+            var service = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var dialogs = new RecordingDialogService();
+            using (var viewModel = new TasksViewModel(new InlineDispatcher(), service, dialogs))
+            {
+                string id = service.Start("Install 1.20.1", context => Task.FromException(new InvalidOperationException("SSL handshake failed")));
+                await WaitForState(service, id, TaskState.Failed);
+                await WaitUntil(() => viewModel.Tasks.Count == 1 && viewModel.Tasks[0].CanViewError);
+
+                TaskRowViewModel row = viewModel.Tasks[0];
+                Assert.Equal("SSL handshake failed", row.Error);
+                row.ViewErrorCommand.Execute(null);
+
+                Assert.Equal(Tuple.Create("Install 1.20.1", "SSL handshake failed"), Assert.Single(dialogs.Messages));
+            }
+        }
+
+        private sealed class RecordingDialogService : IDialogService
+        {
+            public readonly System.Collections.Generic.List<Tuple<string, string>> Messages =
+                new System.Collections.Generic.List<Tuple<string, string>>();
+
+            public Task ShowMessageAsync(string title, string message)
+            {
+                Messages.Add(Tuple.Create(title, message));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> ShowConfirmAsync(string title, string message) { return Task.FromResult(false); }
+            public Task<bool> ShowRetryAsync(string title, string message, string retryText) { return Task.FromResult(false); }
+            public Task ShowCrashAsync(MoonLauncher.Abstractions.Game.CrashReport report) { return Task.CompletedTask; }
+        }
+
         private static TaskCompletionSource<bool> Signal()
         {
             return new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

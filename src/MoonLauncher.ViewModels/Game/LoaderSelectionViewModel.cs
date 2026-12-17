@@ -327,6 +327,11 @@ namespace MoonLauncher.ViewModels.Game
             get { return !string.IsNullOrEmpty(WarningText); }
         }
 
+        public bool HasLoadFailure
+        {
+            get { return _allCards.Any(c => c.IsFailed); }
+        }
+
         public string WarningText
         {
             get
@@ -388,6 +393,7 @@ namespace MoonLauncher.ViewModels.Game
             {
                 card.Versions = new List<LoaderVersionItemViewModel>();
                 card.IsFailed = false;
+                card.FailureMessage = null;
                 card.IsAvailable = card.Loader != VersionLoader.LiteLoader || !modernRuntime;
                 card.WithOptiFine = false;
                 card.WithLiteLoader = false;
@@ -404,10 +410,10 @@ namespace MoonLauncher.ViewModels.Game
                     continue;
                 }
 
-                queries[card.Loader] = SafeListAsync(card.Loader, mcVersion);
+                queries[card.Loader] = SafeListAsync(card, mcVersion);
             }
 
-            Task<List<LoaderVersionInfo>> optiFineTask = SafeListAsync(VersionLoader.OptiFine, mcVersion);
+            Task<List<LoaderVersionInfo>> optiFineTask = SafeListAsync(_allCards.First(c => c.Loader == VersionLoader.OptiFine), mcVersion);
 
             await Task.WhenAll(queries.Values.Concat(new[] { optiFineTask })).ConfigureAwait(false);
             List<LoaderVersionInfo> optiFineList = optiFineTask.Result;
@@ -427,6 +433,7 @@ namespace MoonLauncher.ViewModels.Game
                     card.Versions = BuildVersionItems(card.Loader, list, isExistingInstance && card.Loader == initialLoader ? currentLoaderVersion : null);
                 }
             }
+            RaisePropertyChanged("HasLoadFailure");
 
             ConfigureAddOns(modernRuntime);
             OptiFineVersions = BuildOptiFineItems(optiFineList, null);
@@ -882,14 +889,15 @@ namespace MoonLauncher.ViewModels.Game
             return items;
         }
 
-        private async Task<List<LoaderVersionInfo>> SafeListAsync(VersionLoader loader, string mcVersion)
+        private async Task<List<LoaderVersionInfo>> SafeListAsync(LoaderCardViewModel card, string mcVersion)
         {
             try
             {
-                return await _installService.ListLoaderVersionDetailsAsync(loader, mcVersion, CancellationToken.None).ConfigureAwait(false);
+                return await _installService.ListLoaderVersionDetailsAsync(card.Loader, mcVersion, CancellationToken.None).ConfigureAwait(false);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                card.FailureMessage = ex.Message;
                 return null;
             }
         }

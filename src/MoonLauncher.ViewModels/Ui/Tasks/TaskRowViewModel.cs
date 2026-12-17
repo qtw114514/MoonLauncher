@@ -10,14 +10,16 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         private const int ZeroSpeedHoldTicks = 3;
 
         private readonly ITaskService _service;
+        private readonly MoonLauncher.Abstractions.Ui.IDialogService _dialogs;
         private TaskSnapshot _snapshot;
         private double _displaySpeed;
         private int _zeroSpeedTicks;
 
-        internal TaskRowViewModel(ITaskService service, TaskSnapshot snapshot)
+        internal TaskRowViewModel(ITaskService service, TaskSnapshot snapshot, MoonLauncher.Abstractions.Ui.IDialogService dialogs = null)
         {
             _service = service;
             _snapshot = snapshot;
+            _dialogs = dialogs;
             _displaySpeed = snapshot.IsActive && snapshot.State == TaskState.Running
                 ? Math.Max(0, snapshot.SpeedBytesPerSecond)
                 : 0;
@@ -25,6 +27,13 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             ResumeCommand = new RelayCommand(() => _service.Resume(Id), () => CanResume);
             CancelCommand = new RelayCommand(() => _service.Cancel(Id), () => CanCancel);
             RetryCommand = new RelayCommand(() => _service.Retry(Id), () => CanRetry);
+            ViewErrorCommand = new RelayCommand(() =>
+            {
+                if (_dialogs != null)
+                {
+                    var ignored = _dialogs.ShowMessageAsync(Title, Error);
+                }
+            }, () => CanViewError);
         }
 
         public string Id
@@ -178,6 +187,16 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             get { return State == TaskState.Failed || State == TaskState.Cancelled; }
         }
 
+        public bool CanViewError
+        {
+            get { return HasError && _dialogs != null; }
+        }
+
+        public string ViewErrorText
+        {
+            get { return L.Tasks.ViewError; }
+        }
+
         public string PauseText
         {
             get { return L.Tasks.Pause; }
@@ -205,6 +224,8 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         public RelayCommand CancelCommand { get; private set; }
 
         public RelayCommand RetryCommand { get; private set; }
+
+        public RelayCommand ViewErrorCommand { get; private set; }
 
         internal void Update(TaskSnapshot snapshot)
         {
@@ -236,6 +257,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             RaisePropertyChanged("SpeedText");
             RaisePropertyChanged("BytesText");
             RaisePropertyChanged("SourceText");
+            RaisePropertyChanged("ViewErrorText");
         }
 
         private void RefreshCommands()
@@ -244,6 +266,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             ResumeCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();
             RetryCommand.RaiseCanExecuteChanged();
+            ViewErrorCommand.RaiseCanExecuteChanged();
         }
 
         private static string FormatSpeed(double bytesPerSecond)

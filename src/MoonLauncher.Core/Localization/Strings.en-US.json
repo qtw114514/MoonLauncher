@@ -1051,7 +1051,8 @@
       "cancel": "Cancel",
       "pause": "Pause",
       "resume": "Resume",
-      "retry": "Retry"
+      "retry": "Retry",
+      "viewError": "View error"
     },
     "clearEnded": "Clear ended",
     "description": "Download and install tasks",

@@ -173,6 +173,19 @@
                                                             <StackPanel>
                                                                 <TextBlock Style="{StaticResource Overlay.TaskTitle}" Text="{Binding Title}" />
                                                                 <TextBlock Style="{StaticResource Overlay.TaskDetail}" Text="{Binding Detail}" />
+                                                                <Button Visibility="{Binding CanViewError, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                        Command="{Binding ViewErrorCommand}" Cursor="Hand" ToolTip="{Binding ViewErrorText}"
+                                                                        HorizontalAlignment="Left" Margin="0,2,0,0" Padding="0">
+                                                                    <Button.Template>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Border Background="Transparent">
+                                                                                <ContentPresenter HorizontalAlignment="Left" />
+                                                                            </Border>
+                                                                        </ControlTemplate>
+                                                                    </Button.Template>
+                                                                    <TextBlock Text="{Binding Error}" FontSize="11" TextWrapping="Wrap" MaxHeight="48"
+                                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Warning}" />
+                                                                </Button>
                                                             </StackPanel>
                                                             <TextBlock Grid.Column="1" Style="{StaticResource Overlay.TaskPercent}" Margin="12,0,0,0" Text="{Binding ProgressText}" />
                                                         </Grid>
