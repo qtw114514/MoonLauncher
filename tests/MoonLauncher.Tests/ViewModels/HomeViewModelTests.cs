@@ -835,6 +835,28 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void ModdedVersionUsesLoaderIconWhileVanillaKeepsCategoryIcon()
+        {
+            string fabricDir = Path.Combine(_dir, "game", "versions", "1.20-fabric");
+            Directory.CreateDirectory(fabricDir);
+            File.WriteAllText(
+                Path.Combine(fabricDir, "1.20-fabric.json"),
+                "{\"id\":\"1.20-fabric\",\"inheritsFrom\":\"1.20\",\"libraries\":[{\"name\":\"net.fabricmc:fabric-loader:0.16.0\"}]}");
+            HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: true);
+
+            HomeVersionItem fabric = viewModel.FilteredVersions.Single(v => v.Id == "1.20-fabric");
+            HomeVersionItem vanilla = viewModel.FilteredVersions.Single(v => v.Id == "1.20");
+
+            Assert.Equal(LoaderIcons.FabricAsset, fabric.IconAsset);
+            Assert.True(fabric.HasDefaultIcon);
+            Assert.False(fabric.HasVectorIcon);
+            Assert.Equal(GameVersionIcons.ReleaseAsset, vanilla.IconAsset);
+
+            viewModel.SelectedVersionItem = fabric;
+            Assert.Equal(LoaderIcons.FabricAsset, viewModel.SelectedVersionIconAsset);
+        }
+
+        [Fact]
         public async Task ChangeVersionIconDecodesAndCachesSelectedIcon()
         {
             var picker = new FakeFilePickerService();
