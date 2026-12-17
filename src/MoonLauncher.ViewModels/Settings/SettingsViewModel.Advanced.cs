@@ -179,11 +179,15 @@ namespace MoonLauncher.ViewModels.Settings
 
             try
             {
-                string path = await _filePicker.PickFileAsync(L.SettingsUi.JavaFileFilter).ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(path))
+                string directory = await _filePicker.PickFolderAsync().ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(directory))
                 {
-                    AddJavaRuntime(new JavaRuntimeOption(path, path));
-                    JavaPath = path;
+                    MoonLauncher.Core.Game.JavaRuntimeOption runtime = await MoonLauncher.Core.Game.JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(false);
+                    if (runtime != null)
+                    {
+                        AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
+                        JavaPath = runtime.Path;
+                    }
                 }
 
                 SetOperationFailed(false);

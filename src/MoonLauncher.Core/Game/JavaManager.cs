@@ -794,6 +794,26 @@ namespace MoonLauncher.Core.Game
             return ProbeForcedJavaAsync(exePath);
         }
 
+        public static async Task<JavaRuntimeOption> ResolveInstallDirectoryAsync(string directory)
+        {
+            if (string.IsNullOrEmpty(directory))
+            {
+                return null;
+            }
+
+            string executable = JavaRuntime.FindExecutable(directory);
+            if (executable == null)
+            {
+                return null;
+            }
+
+            string version = await ProbeVersionAsync(executable).ConfigureAwait(false);
+            string name = string.IsNullOrEmpty(version)
+                ? new DirectoryInfo(directory).Name
+                : "Java " + JavaRuntime.ParseMajor(version).ToString();
+            return new JavaRuntimeOption(name, executable);
+        }
+
         private static async Task<string> ProbeVersionAsync(string exe)
         {
             try

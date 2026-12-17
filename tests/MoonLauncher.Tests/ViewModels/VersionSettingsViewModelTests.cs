@@ -13,6 +13,7 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Nbt;
+using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Servers;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Tests.Content;
@@ -112,7 +113,13 @@ namespace MoonLauncher.Tests.ViewModels
 
             host.Dialogs.ConfirmResult = true;
             vm.Isolation = "all";
-            host.Picker.FileResult = Path.Combine(_dir, "custom-java", "javaw.exe");
+            string javaHome = Path.Combine(_dir, "custom-java-home");
+            string javaBin = Path.Combine(javaHome, "bin");
+            Directory.CreateDirectory(javaBin);
+            string pickedExe = Path.Combine(javaBin, PlatformInfo.IsWindows ? "javaw.exe" : "java");
+            File.WriteAllText(pickedExe, "exe");
+            File.WriteAllText(Path.Combine(javaBin, PlatformInfo.IsWindows ? "java.exe" : "java"), "exe");
+            host.Picker.FolderResult = javaHome;
             vm.BrowseJavaCommand.Execute(null);
             vm.MemoryMode = "manual";
             vm.MemoryMbText = "8192";
@@ -132,7 +139,7 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 InstanceSettings snapshot = reloaded.Read();
                 Assert.Equal("all", snapshot.Isolation);
-                Assert.Equal(host.Picker.FileResult, snapshot.JavaPath);
+                Assert.Equal(pickedExe, snapshot.JavaPath);
                 Assert.False(snapshot.MemoryAuto);
                 Assert.Equal(8192, snapshot.MemoryMb);
                 Assert.Equal("windowed", snapshot.WindowMode);
@@ -930,9 +937,9 @@ namespace MoonLauncher.Tests.ViewModels
         private sealed class FakeFilePickerService : IFilePickerService
         {
             public string SaveResult;
-            public string FileResult;
-            public Task<string> PickFileAsync(string filters) { return Task.FromResult(FileResult); }
-            public Task<string> PickFolderAsync() { return Task.FromResult<string>(null); }
+            public string FolderResult;
+            public Task<string> PickFileAsync(string filters) { return Task.FromResult<string>(null); }
+            public Task<string> PickFolderAsync() { return Task.FromResult(FolderResult); }
             public Task<string> SaveFileAsync(string defaultName) { return Task.FromResult(SaveResult); }
         }
     }

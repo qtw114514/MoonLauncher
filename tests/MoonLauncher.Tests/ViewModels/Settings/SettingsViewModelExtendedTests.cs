@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Updates;
 using MoonLauncher.ViewModels.Settings;
@@ -212,9 +213,16 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal(1, java.ScanCount);
             Assert.Equal(2, viewModel.JavaRuntimes.Count);
 
-            picker.NextPath = "java.exe";
+            string javaHome = Path.Combine(Path.GetTempPath(), "ml-addjava-" + Guid.NewGuid().ToString("N"));
+            string javaBin = Path.Combine(javaHome, "bin");
+            Directory.CreateDirectory(javaBin);
+            string pickedExe = Path.Combine(javaBin, PlatformInfo.IsWindows ? "javaw.exe" : "java");
+            File.WriteAllText(pickedExe, "exe");
+            File.WriteAllText(Path.Combine(javaBin, PlatformInfo.IsWindows ? "java.exe" : "java"), "exe");
+            picker.NextPath = javaHome;
             await viewModel.AddJavaAsync();
-            Assert.Equal("java.exe", viewModel.JavaPath);
+            Assert.Equal(pickedExe, viewModel.JavaPath);
+            Directory.Delete(javaHome, true);
 
             await viewModel.DownloadJavaAsync();
             Assert.Equal(1, java.DownloadCount);

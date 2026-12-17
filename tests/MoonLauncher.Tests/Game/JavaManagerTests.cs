@@ -334,6 +334,38 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public async Task ResolveInstallDirectoryFindsExecutableWithFallbackName()
+        {
+            string home = Path.Combine(_dir, "picked-jdk");
+            Directory.CreateDirectory(Path.Combine(home, "bin"));
+            string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
+            File.WriteAllText(Path.Combine(home, "bin", consoleExe), "not a real exe");
+            string expected = Path.Combine(home, "bin", consoleExe);
+            if (PlatformInfo.IsWindows)
+            {
+                string windowed = Path.Combine(home, "bin", "javaw.exe");
+                File.WriteAllText(windowed, "not a real exe");
+                expected = windowed;
+            }
+
+            JavaRuntimeOption option = await JavaManager.ResolveInstallDirectoryAsync(home);
+
+            Assert.NotNull(option);
+            Assert.Equal(expected, option.Path);
+            Assert.Equal(Path.GetFileName(home), option.Name);
+        }
+
+        [Fact]
+        public async Task ResolveInstallDirectoryReturnsNullForPlainDirectory()
+        {
+            string plain = Path.Combine(_dir, "not-a-jdk");
+            Directory.CreateDirectory(plain);
+
+            Assert.Null(await JavaManager.ResolveInstallDirectoryAsync(plain));
+            Assert.Null(await JavaManager.ResolveInstallDirectoryAsync(null));
+        }
+
+        [Fact]
         public async Task ThrowsLocalizedErrorWhenNothingWorks()
         {
             var http = new FakeHttpClient();

@@ -911,10 +911,13 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
-            string path = await _filePicker.PickFileAsync(L.VersionSettings.JavaFilter).ConfigureAwait(true);
-            if (!string.IsNullOrEmpty(path))
+            string directory = await _filePicker.PickFolderAsync().ConfigureAwait(true);
+            MoonLauncher.Core.Game.JavaRuntimeOption option = string.IsNullOrEmpty(directory)
+                ? null
+                : await JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(true);
+            if (option != null)
             {
-                JavaPath = path;
+                JavaPath = option.Path;
             }
             else
             {
