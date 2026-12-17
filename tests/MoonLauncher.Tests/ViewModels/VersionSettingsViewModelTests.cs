@@ -426,6 +426,16 @@ namespace MoonLauncher.Tests.ViewModels
                 Assert.False(host.VersionSettings.IsWorldsSection);
                 Assert.False(host.VersionSettings.IsServersSection);
 
+                host.VersionSettings.SelectSection("loaders");
+                Assert.True(host.VersionSettings.IsLoadersSection);
+                Assert.False(host.VersionSettings.IsModsSection);
+
+                host.VersionSettings.SelectSection("overview");
+                Assert.True(host.VersionSettings.IsOverviewSection);
+                Assert.False(host.VersionSettings.IsLoadersSection);
+
+                host.VersionSettings.SelectSection("mods");
+
                 host.VersionSettings.SelectSection("resourcepacks");
                 Assert.True(host.VersionSettings.IsResourcePacksSection);
                 Assert.False(host.VersionSettings.IsWorldsSection);

@@ -453,6 +453,7 @@ namespace MoonLauncher.ViewModels.Game
                 ExportScriptCommand.RaiseCanExecuteChanged();
                 RepairCommand.RaiseCanExecuteChanged();
                 DeleteCommand.RaiseCanExecuteChanged();
+                ApplyLoaderChangesCommand.RaiseCanExecuteChanged();
             }
         }
 
@@ -1467,6 +1468,7 @@ namespace MoonLauncher.ViewModels.Game
             switch (key)
             {
                 case OverviewSection:
+                case LoadersSection:
                 case LaunchSection:
                 case ModsSection:
                 case ResourcePacksSection:
