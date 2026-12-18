@@ -339,6 +339,7 @@ namespace MoonLauncher.Core.Game
 
             try
             {
+                GameLanguage.EnsureSystemLanguage(startInfo.WorkingDirectory, info.ReleaseTime);
                 if (!process.Start())
                 {
                     throw new InvalidOperationException(L.Launch.StartFailed);
