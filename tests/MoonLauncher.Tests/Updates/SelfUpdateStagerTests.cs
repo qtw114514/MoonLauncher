@@ -79,6 +79,22 @@ namespace MoonLauncher.Tests.Updates
         }
 
         [Fact]
+        public void ReplaceFileAtomicallyReplacesExistingTargetWithoutLeavingTempFiles()
+        {
+            Directory.CreateDirectory(_directory);
+            string target = Path.Combine(_directory, "app.exe");
+            string source = Path.Combine(_directory, "update.exe");
+            File.WriteAllText(target, "old-version");
+            File.WriteAllText(source, "new-version");
+
+            SelfUpdateApplier.ReplaceFileAtomically(source, target);
+
+            Assert.Equal("new-version", File.ReadAllText(target));
+            string[] files = Directory.GetFiles(_directory);
+            Assert.DoesNotContain(files, file => file.Contains(".ml-replace-"));
+        }
+
+        [Fact]
         public void ArchivesCannotBeMistakenForExecutable()
         {
             Directory.CreateDirectory(_directory);

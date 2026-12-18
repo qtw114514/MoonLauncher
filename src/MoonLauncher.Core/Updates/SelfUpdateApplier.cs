@@ -333,7 +333,7 @@ namespace MoonLauncher.Core.Updates
             RetryIo(() => ReplaceFileAtomically(request.BackupPath, request.TargetPath));
         }
 
-        private static void ReplaceFileAtomically(string source, string target)
+        internal static void ReplaceFileAtomically(string source, string target)
         {
             string fullTarget = Path.GetFullPath(target);
             string directory = Path.GetDirectoryName(fullTarget);
