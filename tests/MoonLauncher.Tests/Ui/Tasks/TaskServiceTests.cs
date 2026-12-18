@@ -312,6 +312,48 @@ namespace MoonLauncher.Tests.Ui.Tasks
             }
         }
 
+        [Fact]
+        public async Task CancellingTaskInsideStartChangedCallbackReleasesSlot()
+        {
+            string settingsPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ml-tasks-cancel-" + Guid.NewGuid().ToString("N") + ".json");
+            var settings = new MoonLauncher.Core.Settings.Settings(settingsPath);
+            settings.Set("download.maxTasks", 1);
+            try
+            {
+                var service = new TaskService(settings);
+                bool cancelledOnce = false;
+                service.Changed += (sender, args) =>
+                {
+                    if (cancelledOnce)
+                    {
+                        return;
+                    }
+
+                    TaskSnapshot first = service.GetTasks().FirstOrDefault(t => t.Title == "First");
+                    if (first != null && first.State == TaskState.Running)
+                    {
+                        cancelledOnce = true;
+                        service.Cancel(first.Id);
+                    }
+                };
+
+                string firstId = service.Start("First", context => Task.CompletedTask);
+                Assert.Equal(TaskState.Cancelled, service.GetTasks().First(t => t.Id == firstId).State);
+
+                string secondId = service.Start("Second", context => Task.CompletedTask);
+                TaskSnapshot second = await WaitForState(service, secondId, TaskState.Completed);
+                Assert.Equal(TaskState.Completed, second.State);
+            }
+            finally
+            {
+                settings.SaveNow();
+                if (System.IO.File.Exists(settingsPath))
+                {
+                    System.IO.File.Delete(settingsPath);
+                }
+            }
+        }
+
         private static TaskCompletionSource<bool> Signal()
         {
             return new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
