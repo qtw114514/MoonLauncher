@@ -87,6 +87,8 @@ namespace MoonLauncher.Tests.Ui.Maintenance
             string log = WriteFile("logs/launcher.log", new byte[] { 11 });
             string settingsTemp = WriteFile("settings.json.tmp", new byte[] { 12 });
             string downloadTemp = WriteFile("packages/item.download", new byte[] { 13 });
+            File.SetLastWriteTimeUtc(settingsTemp, DateTime.UtcNow.AddMinutes(-20));
+            File.SetLastWriteTimeUtc(downloadTemp, DateTime.UtcNow.AddMinutes(-20));
             string outside = Path.Combine(_dir + "-outside", "game.tmp");
             Directory.CreateDirectory(Path.GetDirectoryName(outside));
             File.WriteAllBytes(outside, new byte[] { 14 });
@@ -112,6 +114,22 @@ namespace MoonLauncher.Tests.Ui.Maintenance
             {
                 Directory.Delete(Path.GetDirectoryName(outside), true);
             }
+        }
+
+        [Fact]
+        public async Task CleanupSkipsRecentOrLockedTemporaryFiles()
+        {
+            string recentTmp = WriteFile("settings.json.tmp", new byte[] { 1, 2 });
+            string staleTmp = WriteFile("stale.mltmp", new byte[] { 3, 4 });
+            File.SetLastWriteTimeUtc(staleTmp, DateTime.UtcNow.AddMinutes(-20));
+            var service = CreateService(new GatedHttpClient());
+
+            CacheCleanupResult result = await service.CleanCacheAsync();
+
+            Assert.True(File.Exists(recentTmp));
+            Assert.False(File.Exists(staleTmp));
+            Assert.Equal(1, result.DeletedFileCount);
+            Assert.Empty(result.Failures);
         }
 
         [Fact]
