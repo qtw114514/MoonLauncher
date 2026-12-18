@@ -127,7 +127,7 @@ build_avalonia() {
   # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
   dotnet publish src/MoonLauncher.Avalonia/MoonLauncher.Avalonia.csproj \
     -c Release -r "$rid" --self-contained true \
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:NuGetAudit=false -o "$dir"
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:NuGetAudit=false -o "$dir"
 
   find "$dir" -name '*.pdb' -delete
 

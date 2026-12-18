@@ -41,7 +41,7 @@ function Invoke-Publish([string]$Project, [string]$OutputDir, [string]$Rid) {
     # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
     if ($Rid) {
         # 自包含单文件：原生库打进 exe，首次运行自解压
-        & dotnet publish $Project -c Release -o $OutputDir -p:NuGetAudit=false -r $Rid --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+        & dotnet publish $Project -c Release -o $OutputDir -p:NuGetAudit=false -r $Rid --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
     }
     else {
         & dotnet publish $Project -c Release -o $OutputDir -p:NuGetAudit=false
