@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Updates;
@@ -10,6 +11,7 @@ using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
 using Xunit;
+using JavaManager = MoonLauncher.Core.Game.JavaManager;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Tests.ViewModels.Settings
@@ -220,7 +222,16 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             File.WriteAllText(pickedExe, "exe");
             File.WriteAllText(Path.Combine(javaBin, PlatformInfo.IsWindows ? "java.exe" : "java"), "exe");
             picker.NextPath = javaHome;
-            await viewModel.AddJavaAsync();
+            JavaManager.InstallProbeOverride = _ => Task.FromResult("21.0.1");
+            try
+            {
+                await viewModel.AddJavaAsync();
+            }
+            finally
+            {
+                JavaManager.InstallProbeOverride = null;
+            }
+
             Assert.Equal(pickedExe, viewModel.JavaPath);
             Directory.Delete(javaHome, true);
 
@@ -231,6 +242,39 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             await viewModel.CheckUpdateAsync();
             Assert.Equal(1, updates.CheckCount);
             Assert.NotNull(viewModel.UpdateResult);
+        }
+
+        [Fact]
+        public async Task AddJavaRejectsUnusableDirectoryWithoutOverwritingPath()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            var picker = new FakeFilePicker { NextPath = _directory };
+            SettingsViewModel viewModel = CreateViewModel(settings, picker);
+            viewModel.JavaPath = "existing-java.exe";
+            JavaManager.InstallProbeOverride = _ => Task.FromResult<string>(null);
+            try
+            {
+                await viewModel.AddJavaAsync();
+            }
+            finally
+            {
+                JavaManager.InstallProbeOverride = null;
+            }
+
+            Assert.Equal("existing-java.exe", viewModel.JavaPath);
+            Assert.Equal(L.SettingsUi.OperationFailed, viewModel.OperationStatusText);
+        }
+
+        [Fact]
+        public void SelectedJavaRuntimeReflectsSavedCustomPath()
+        {
+            var settings = new CoreSettings(NewSettingsPath());
+            settings.Set("launch.javaPath", "custom-jdk/bin/javaw.exe");
+
+            SettingsViewModel viewModel = CreateViewModel(settings);
+
+            Assert.Equal("custom-jdk/bin/javaw.exe", viewModel.SelectedJavaRuntime.Path);
+            Assert.NotEqual(viewModel.JavaRuntimes[0], viewModel.SelectedJavaRuntime);
         }
 
         [Fact]

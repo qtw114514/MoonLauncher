@@ -120,7 +120,15 @@ namespace MoonLauncher.Tests.ViewModels
             File.WriteAllText(pickedExe, "exe");
             File.WriteAllText(Path.Combine(javaBin, PlatformInfo.IsWindows ? "java.exe" : "java"), "exe");
             host.Picker.FolderResult = javaHome;
-            vm.BrowseJavaCommand.Execute(null);
+            JavaManager.InstallProbeOverride = _ => Task.FromResult("21.0.1");
+            try
+            {
+                vm.BrowseJavaCommand.Execute(null);
+            }
+            finally
+            {
+                JavaManager.InstallProbeOverride = null;
+            }
             vm.MemoryMode = "manual";
             vm.MemoryMbText = "8192";
             vm.WindowMode = "windowed";

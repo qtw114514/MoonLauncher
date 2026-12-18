@@ -310,6 +310,7 @@ namespace MoonLauncher.ViewModels.Settings
 
                 _javaPath = value;
                 RaisePropertyChanged("JavaPath");
+                RaisePropertyChanged("SelectedJavaRuntime");
                 _settings.Set("launch.javaPath", value);
             }
         }

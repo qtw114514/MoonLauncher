@@ -913,18 +913,25 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             string directory = await _filePicker.PickFolderAsync().ConfigureAwait(true);
-            MoonLauncher.Core.Game.JavaRuntimeOption option = string.IsNullOrEmpty(directory)
-                ? null
-                : await JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(true);
-            if (option != null)
+            if (string.IsNullOrEmpty(directory))
             {
-                JavaPath = option.Path;
-            }
-            else
-            {
-                // 取消选择时若尚无自定义路径，确保下拉框回到“跟随全局”
                 RaisePropertyChanged("JavaMode");
+                return;
             }
+
+            MoonLauncher.Core.Game.JavaRuntimeOption option = await JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(true);
+            if (option == null)
+            {
+                RaisePropertyChanged("JavaMode");
+                if (_dialogs != null)
+                {
+                    await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, string.Format(L.Game.JavaInstallInvalid, directory)).ConfigureAwait(true);
+                }
+
+                return;
+            }
+
+            JavaPath = option.Path;
         }
 
         private void SelectVersion(InstalledVersion version)

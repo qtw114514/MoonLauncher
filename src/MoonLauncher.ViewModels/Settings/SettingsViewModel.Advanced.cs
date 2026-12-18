@@ -180,16 +180,25 @@ namespace MoonLauncher.ViewModels.Settings
             try
             {
                 string directory = await _filePicker.PickFolderAsync().ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(directory))
+                if (string.IsNullOrEmpty(directory))
                 {
-                    MoonLauncher.Core.Game.JavaRuntimeOption runtime = await MoonLauncher.Core.Game.JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(false);
-                    if (runtime != null)
-                    {
-                        AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
-                        JavaPath = runtime.Path;
-                    }
+                    return;
                 }
 
+                MoonLauncher.Core.Game.JavaRuntimeOption runtime = await MoonLauncher.Core.Game.JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(false);
+                if (runtime == null)
+                {
+                    SetOperationFailed(true);
+                    if (_dialogs != null)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, string.Format(L.Game.JavaInstallInvalid, directory)).ConfigureAwait(false);
+                    }
+
+                    return;
+                }
+
+                AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
+                JavaPath = runtime.Path;
                 SetOperationFailed(false);
             }
             catch (Exception)
@@ -250,6 +259,7 @@ namespace MoonLauncher.ViewModels.Settings
             {
                 new JavaRuntimeOption(L.SettingsUi.AutomaticJava, string.Empty),
             };
+            bool hasCurrent = string.IsNullOrEmpty(JavaPath);
             if (runtimes != null)
             {
                 foreach (JavaRuntimeOption runtime in runtimes)
@@ -257,8 +267,17 @@ namespace MoonLauncher.ViewModels.Settings
                     if (runtime != null && !string.IsNullOrEmpty(runtime.Path))
                     {
                         options.Add(runtime);
+                        if (string.Equals(runtime.Path, JavaPath, StringComparison.Ordinal))
+                        {
+                            hasCurrent = true;
+                        }
                     }
                 }
+            }
+
+            if (!hasCurrent)
+            {
+                options.Add(new JavaRuntimeOption(JavaPath, JavaPath));
             }
 
             JavaRuntimes = options;
