@@ -173,6 +173,8 @@ namespace MoonLauncher.Core.Ui.Maintenance
             return result;
         }
 
+        private const int MaxLauncherLogTailBytes = 256 * 1024;
+
         private string ReadLauncherLog()
         {
             string path = Path.Combine(DataDirectory, "logs", "launcher.log");
@@ -183,17 +185,31 @@ namespace MoonLauncher.Core.Ui.Maintenance
 
             var lines = new Queue<string>(RecentLogLineCount);
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(stream, Encoding.UTF8, true))
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
+                bool sought = false;
+                if (stream.Length > MaxLauncherLogTailBytes)
                 {
-                    if (lines.Count == RecentLogLineCount)
+                    stream.Seek(-MaxLauncherLogTailBytes, SeekOrigin.End);
+                    sought = true;
+                }
+
+                using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                {
+                    if (sought)
                     {
-                        lines.Dequeue();
+                        reader.ReadLine();
                     }
 
-                    lines.Enqueue(line);
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (lines.Count == RecentLogLineCount)
+                        {
+                            lines.Dequeue();
+                        }
+
+                        lines.Enqueue(line);
+                    }
                 }
             }
 

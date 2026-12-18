@@ -192,6 +192,11 @@ namespace MoonLauncher.Core.Game
             string latest = Path.Combine(gameDir, "logs", "latest.log");
             try
             {
+                if (!File.Exists(latest) || File.GetLastWriteTimeUtc(latest) < notBeforeUtc)
+                {
+                    return null;
+                }
+
                 string content = ReadTail(latest, LatestLogTailBytes);
                 if (content != null)
                 {
