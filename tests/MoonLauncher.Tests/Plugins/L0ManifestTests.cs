@@ -92,6 +92,13 @@ namespace MoonLauncher.Tests.Plugins
             Assert.Throws<PluginManifestException>(() => L0ManifestParser.Parse(json));
         }
 
+        [Fact]
+        public void RejectsExcessivelyDeepManifestJson()
+        {
+            string deep = new string('[', 80) + new string(']', 80);
+            Assert.Throws<PluginManifestException>(() => L0ManifestParser.Parse(deep));
+        }
+
         public void Dispose()
         {
             try

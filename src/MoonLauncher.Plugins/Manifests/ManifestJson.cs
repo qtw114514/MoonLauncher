@@ -136,10 +136,10 @@ namespace MoonLauncher.Plugins.Manifests
 
             public void Scan()
             {
-                ScanValue();
+                ScanValue(0);
             }
 
-            private void ScanValue()
+            private void ScanValue(int depth)
             {
                 SkipWhitespace();
                 if (_position >= _text.Length)
@@ -150,11 +150,11 @@ namespace MoonLauncher.Plugins.Manifests
                 char c = _text[_position];
                 if (c == '{')
                 {
-                    ScanObject();
+                    ScanObject(depth + 1);
                 }
                 else if (c == '[')
                 {
-                    ScanArray();
+                    ScanArray(depth + 1);
                 }
                 else if (c == '"')
                 {
@@ -166,8 +166,13 @@ namespace MoonLauncher.Plugins.Manifests
                 }
             }
 
-            private void ScanObject()
+            private void ScanObject(int depth)
             {
+                if (depth > JNode.MaxDepth)
+                {
+                    throw new PluginManifestException("JSON nesting depth exceeds limit");
+                }
+
                 _position++;
                 SkipWhitespace();
                 var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -191,7 +196,7 @@ namespace MoonLauncher.Plugins.Manifests
                         _position++;
                     }
 
-                    ScanValue();
+                    ScanValue(depth);
                     SkipWhitespace();
                     if (_position < _text.Length && _text[_position] == ',')
                     {
@@ -206,13 +211,18 @@ namespace MoonLauncher.Plugins.Manifests
                 }
             }
 
-            private void ScanArray()
+            private void ScanArray(int depth)
             {
+                if (depth > JNode.MaxDepth)
+                {
+                    throw new PluginManifestException("JSON nesting depth exceeds limit");
+                }
+
                 _position++;
                 SkipWhitespace();
                 while (_position < _text.Length && _text[_position] != ']')
                 {
-                    ScanValue();
+                    ScanValue(depth);
                     SkipWhitespace();
                     if (_position < _text.Length && _text[_position] == ',')
                     {
