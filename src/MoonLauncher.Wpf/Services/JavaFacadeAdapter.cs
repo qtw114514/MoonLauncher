@@ -33,5 +33,11 @@ namespace MoonLauncher.Wpf.Services
             CoreOption option = await _inner.DownloadJavaAsync().ConfigureAwait(false);
             return new VmOption(option.Name, option.Path);
         }
+
+        public async Task<VmOption> DownloadJavaAsync(string vendor, int major)
+        {
+            CoreOption option = await _inner.DownloadJavaAsync(vendor, major).ConfigureAwait(false);
+            return new VmOption(option.Name, option.Path);
+        }
     }
 }

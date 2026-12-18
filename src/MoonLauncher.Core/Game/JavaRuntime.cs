@@ -84,10 +84,17 @@ namespace MoonLauncher.Core.Game
         // 解压到 targetDir，返回定位到的 java 可执行文件；zip 结构非法时抛 InvalidDataException
         public static string ExtractZip(byte[] zipBytes, string targetDir)
         {
+            using (var stream = new MemoryStream(zipBytes))
+            {
+                return ExtractZip(stream, targetDir);
+            }
+        }
+
+        public static string ExtractZip(Stream zipStream, string targetDir)
+        {
             Directory.CreateDirectory(targetDir);
             string root = Path.GetFullPath(targetDir);
-            using (var stream = new MemoryStream(zipBytes))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Read, true))
             {
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {

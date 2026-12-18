@@ -13,6 +13,10 @@ namespace MoonLauncher.ViewModels.Settings
         private bool _bmclapiEnabled;
         private bool _mcimEnabled;
         private string _updateSources;
+        private List<SettingOption> _javaDownloadSources;
+        private SettingOption _selectedJavaDownloadSource;
+        private List<SettingOption> _javaDownloadVersions;
+        private SettingOption _selectedJavaDownloadVersion;
 
         public IList<JavaRuntimeOption> JavaRuntimes
         {
@@ -143,6 +147,40 @@ namespace MoonLauncher.ViewModels.Settings
         public string ScanJavaText { get { return L.SettingsUi.ScanJava; } }
         public string AddJavaText { get { return L.SettingsUi.AddJava; } }
         public string DownloadJavaText { get { return L.SettingsUi.DownloadJava; } }
+        public string JavaDownloadSourceLabel { get { return L.SettingsUi.JavaDownloadSource; } }
+        public string JavaDownloadVersionLabel { get { return L.SettingsUi.JavaDownloadVersion; } }
+        public IList<SettingOption> JavaDownloadSources { get { return _javaDownloadSources; } }
+        public IList<SettingOption> JavaDownloadVersions { get { return _javaDownloadVersions; } }
+
+        public SettingOption SelectedJavaDownloadSource
+        {
+            get { return _selectedJavaDownloadSource; }
+            set
+            {
+                if (value == null || ReferenceEquals(_selectedJavaDownloadSource, value))
+                {
+                    return;
+                }
+
+                _selectedJavaDownloadSource = value;
+                RaisePropertyChanged("SelectedJavaDownloadSource");
+            }
+        }
+
+        public SettingOption SelectedJavaDownloadVersion
+        {
+            get { return _selectedJavaDownloadVersion; }
+            set
+            {
+                if (value == null || ReferenceEquals(_selectedJavaDownloadVersion, value))
+                {
+                    return;
+                }
+
+                _selectedJavaDownloadVersion = value;
+                RaisePropertyChanged("SelectedJavaDownloadVersion");
+            }
+        }
         public string GlobalJavaLabel { get { return L.SettingsUi.GlobalJava; } }
         public string JvmArgumentsLabel { get { return L.SettingsUi.JvmArguments; } }
         public string GameArgumentsLabel { get { return L.SettingsUi.GameArguments; } }
@@ -216,7 +254,14 @@ namespace MoonLauncher.ViewModels.Settings
 
             try
             {
-                JavaRuntimeOption runtime = await _java.DownloadJavaAsync().ConfigureAwait(false);
+                int major;
+                if (!int.TryParse(_selectedJavaDownloadVersion == null ? null : _selectedJavaDownloadVersion.Value, out major) || major <= 0)
+                {
+                    major = 21;
+                }
+
+                string vendor = _selectedJavaDownloadSource == null ? "zulu" : _selectedJavaDownloadSource.Value;
+                JavaRuntimeOption runtime = await _java.DownloadJavaAsync(vendor, major).ConfigureAwait(false);
                 if (runtime == null || string.IsNullOrEmpty(runtime.Path))
                 {
                     SetOperationFailed(true);
@@ -240,6 +285,19 @@ namespace MoonLauncher.ViewModels.Settings
             _bmclapiEnabled = _settings.GetBool("mirrors.bmclapi", true);
             _mcimEnabled = _settings.GetBool("mirrors.mcim", true);
             _updateSources = _settings.GetString("updates.sources", string.Empty);
+            _javaDownloadSources = new List<SettingOption>
+            {
+                new SettingOption("zulu", () => "Azul Zulu"),
+                new SettingOption("mojang", () => "Mojang"),
+            };
+            _selectedJavaDownloadSource = _javaDownloadSources[0];
+            _javaDownloadVersions = new List<SettingOption>
+            {
+                new SettingOption("21", () => "Java 21"),
+                new SettingOption("17", () => "Java 17"),
+                new SettingOption("8", () => "Java 8"),
+            };
+            _selectedJavaDownloadVersion = _javaDownloadVersions[0];
             ReplaceJavaRuntimes(null);
 
             RestoreAutomaticJavaCommand = new RelayCommand(() => JavaPath = string.Empty, null);
@@ -306,6 +364,10 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("ScanJavaText");
             RaisePropertyChanged("AddJavaText");
             RaisePropertyChanged("DownloadJavaText");
+            RaisePropertyChanged("JavaDownloadSourceLabel");
+            RaisePropertyChanged("JavaDownloadVersionLabel");
+            RefreshOptionLabels(_javaDownloadSources);
+            RefreshOptionLabels(_javaDownloadVersions);
             RaisePropertyChanged("GlobalJavaLabel");
             RaisePropertyChanged("JvmArgumentsLabel");
             RaisePropertyChanged("GameArgumentsLabel");

@@ -545,10 +545,54 @@ namespace MoonLauncher.Tests.Game
             };
             var facade = new JavaSettingsFacade(_javaRoot, manager);
 
-            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync();
+            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync("mojang", 21);
 
             Assert.Equal(executable, downloaded.Path);
             Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task ResolveDownloadsZuluFirstAndFallsBackToMojangWhenZuluUnavailable()
+        {
+            string exeName = PlatformInfo.IsWindows ? "javaw.exe" : "java";
+            string relative = "zulu21/bin/" + exeName;
+            byte[] zipBytes = MoonLauncher.Tests.Game.TestZip.Build(relative);
+            string sha256;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                sha256 = BitConverter.ToString(sha.ComputeHash(zipBytes)).Replace("-", string.Empty).ToLowerInvariant();
+            }
+
+            var http = new FakeHttpClient();
+            http.Texts[ZuluJavaDownloader.BuildListUrl(21)] = "[{\"package_uuid\":\"uuid-1\"}]";
+            http.Texts[ZuluJavaDownloader.ApiBase + "uuid-1/"] =
+                "{\"download_url\":\"https://cdn.azul.com/zulu.zip\",\"sha256_hash\":\"" + sha256 + "\",\"size\":" + zipBytes.Length + "}";
+            http.Blobs["https://cdn.azul.com/zulu.zip"] = zipBytes;
+            string zuluRoot = Path.Combine(_dir, "zulu-first");
+            var zuluManager = new JavaManager(http, new Downloader(http, null), zuluRoot, null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.7"),
+            };
+
+            string zuluPath = await zuluManager.ResolveAsync(InfoWithComponent("java-runtime-delta"), null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(zuluRoot, "zulu-21", "zulu21", "bin", exeName), zuluPath);
+            Assert.Equal(relative, File.ReadAllText(zuluPath));
+
+            var fallbackHttp = new FakeHttpClient();
+            fallbackHttp.Texts[ZuluJavaDownloader.BuildListUrl(21)] = "[]";
+            byte[] mojangBinary = Encoding.UTF8.GetBytes("mojang-java");
+            ConfigureRuntimeHttp(fallbackHttp, "java-runtime-delta", "bin/" + exeName, mojangBinary, null, null);
+            string mojangRoot = Path.Combine(_dir, "mojang-fallback");
+            var fallbackManager = new JavaManager(fallbackHttp, new Downloader(fallbackHttp, null), mojangRoot, null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.7"),
+            };
+
+            string mojangPath = await fallbackManager.ResolveAsync(InfoWithComponent("java-runtime-delta"), null, CancellationToken.None);
+
+            Assert.Equal(Path.Combine(mojangRoot, "java-runtime-delta", "bin", exeName), mojangPath);
+            Assert.Equal(mojangBinary, File.ReadAllBytes(mojangPath));
         }
 
         [Fact]
@@ -637,7 +681,7 @@ namespace MoonLauncher.Tests.Game
             };
             var facade = new JavaSettingsFacade(_javaRoot, manager);
 
-            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync();
+            JavaRuntimeOption downloaded = await facade.DownloadJavaAsync("mojang", 21);
 
             Assert.Equal(expectedData, File.ReadAllBytes(Path.Combine(_javaRoot, "java-runtime-delta", "runtime.dat")));
             Assert.Equal(1, CountRequests(http, "/objects/data"));

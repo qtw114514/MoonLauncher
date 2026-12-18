@@ -144,6 +144,19 @@ namespace MoonLauncher.Core.Game
 
             try
             {
+                return await DownloadZuluExclusiveAsync(version.JavaMajor, version.JavaMaxMajor, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception zuluError)
+            {
+                Log.Warn("download zulu java failed, falling back to mojang runtime: " + zuluError.Message);
+            }
+
+            try
+            {
                 return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, version.JavaMaxMajor, stageProgress, cancellationToken, downloadProgress, checkpoint, verifyRuntimeContent).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -154,6 +167,50 @@ namespace MoonLauncher.Core.Game
             {
                 Log.Warn("download java runtime failed: " + ex.Message);
                 throw new InvalidOperationException(L.Game.JavaNotFound, ex);
+            }
+        }
+
+        internal async Task<string> DownloadZuluExclusiveAsync(
+            int major,
+            int maxMajor,
+            IProgress<string> stageProgress,
+            CancellationToken cancellationToken,
+            IProgress<DownloadProgress> downloadProgress = null,
+            Action checkpoint = null)
+        {
+            string key = "zulu-" + major;
+            SemaphoreSlim gate;
+            lock (_runtimeGateSync)
+            {
+                if (!_runtimeGates.TryGetValue(key, out gate))
+                {
+                    gate = new SemaphoreSlim(1, 1);
+                    _runtimeGates[key] = gate;
+                }
+            }
+
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var zulu = new ZuluJavaDownloader(_http, _downloader, _settings, _javaRoot);
+                string cached = zulu.FindReusableExecutable(major);
+                if (cached != null)
+                {
+                    string cachedVersion = await ProbeForcedJavaAsync(cached).ConfigureAwait(false);
+                    if (IsCompatibleVersion(cachedVersion, major, maxMajor))
+                    {
+                        return cached;
+                    }
+                }
+
+                string downloaded = await zulu.DownloadAsync(major, stageProgress, downloadProgress, checkpoint, cancellationToken).ConfigureAwait(false);
+                string probed = await ProbeForcedJavaAsync(downloaded).ConfigureAwait(false);
+                EnsureCompatibleVersion(probed, major, maxMajor);
+                return downloaded;
+            }
+            finally
+            {
+                gate.Release();
             }
         }
 

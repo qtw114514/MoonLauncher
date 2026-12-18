@@ -8,6 +8,8 @@ namespace MoonLauncher.ViewModels.Settings
         Task<IList<JavaRuntimeOption>> ScanJavaAsync();
 
         Task<JavaRuntimeOption> DownloadJavaAsync();
+
+        Task<JavaRuntimeOption> DownloadJavaAsync(string vendor, int major);
     }
 
     public sealed class JavaRuntimeOption

@@ -60,11 +60,30 @@ namespace MoonLauncher.Core.Game
             return result;
         }
 
-        public async Task<JavaRuntimeOption> DownloadJavaAsync()
+        public Task<JavaRuntimeOption> DownloadJavaAsync()
         {
-            VersionInfo info = VersionInfo.ForJavaRuntime(21, "java-runtime-delta");
-            string path = await _manager.ResolveAsync(info, null, CancellationToken.None, respectForcedPath: false, verifyRuntimeContent: true).ConfigureAwait(false);
-            return new JavaRuntimeOption("Java 21", path);
+            return DownloadJavaAsync("zulu", 21);
+        }
+
+        public async Task<JavaRuntimeOption> DownloadJavaAsync(string vendor, int major)
+        {
+            if (major <= 0)
+            {
+                major = 21;
+            }
+
+            if (string.Equals(vendor, "mojang", StringComparison.OrdinalIgnoreCase))
+            {
+                string component = major <= 8
+                    ? "jre-legacy"
+                    : (major <= 16 ? "java-runtime-alpha" : (major <= 17 ? "java-runtime-beta" : (major <= 24 ? "java-runtime-delta" : "java-runtime-epsilon")));
+                VersionInfo info = VersionInfo.ForJavaRuntime(major, component);
+                string path = await _manager.ResolveAsync(info, null, CancellationToken.None, respectForcedPath: false, verifyRuntimeContent: true).ConfigureAwait(false);
+                return new JavaRuntimeOption("Mojang Java " + major, path);
+            }
+
+            string zuluPath = await _manager.DownloadZuluExclusiveAsync(major, 0, null, CancellationToken.None).ConfigureAwait(false);
+            return new JavaRuntimeOption("Azul Zulu " + major, zuluPath);
         }
     }
 }

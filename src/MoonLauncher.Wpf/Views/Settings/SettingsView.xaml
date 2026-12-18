@@ -958,6 +958,18 @@
                                 <Border Style="{StaticResource SettingsCardBody}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource SettingsLead}" Margin="0,2,0,10" Text="{Binding JavaLead}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                            <TextBlock Text="{Binding JavaDownloadSourceLabel}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <ComboBox Width="140" Height="30" Margin="6,0,14,0"
+                                                      ItemsSource="{Binding JavaDownloadSources}" DisplayMemberPath="Label"
+                                                      SelectedItem="{Binding SelectedJavaDownloadSource, Mode=TwoWay}" />
+                                            <TextBlock Text="{Binding JavaDownloadVersionLabel}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <ComboBox Width="110" Height="30" Margin="6,0,0,0"
+                                                      ItemsSource="{Binding JavaDownloadVersions}" DisplayMemberPath="Label"
+                                                      SelectedItem="{Binding SelectedJavaDownloadVersion, Mode=TwoWay}" />
+                                        </StackPanel>
                                         <WrapPanel Margin="0,0,0,10">
                                             <Button Content="{Binding RestoreAutomaticJavaText}" Command="{Binding RestoreAutomaticJavaCommand}" Margin="0,0,8,8" />
                                             <Button Content="{Binding ScanJavaText}" Command="{Binding ScanJavaCommand}" Margin="0,0,8,8" />

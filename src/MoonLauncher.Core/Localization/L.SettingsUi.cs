@@ -70,6 +70,8 @@ namespace MoonLauncher.Core.Localization
             public static string ScanJava { get { return Localizer.Get(_culture, "settings.ui.java.scan"); } }
             public static string AddJava { get { return Localizer.Get(_culture, "settings.ui.java.add"); } }
             public static string DownloadJava { get { return Localizer.Get(_culture, "settings.ui.java.download"); } }
+            public static string JavaDownloadSource { get { return Localizer.Get(_culture, "settings.ui.java.downloadSource"); } }
+            public static string JavaDownloadVersion { get { return Localizer.Get(_culture, "settings.ui.java.downloadVersion"); } }
             public static string GlobalJava { get { return Localizer.Get(_culture, "settings.ui.java.global"); } }
             public static string AutomaticJava { get { return Localizer.Get(_culture, "settings.ui.java.automatic"); } }
             public static string JavaFileFilter { get { return Localizer.Get(_culture, "settings.ui.java.fileFilter"); } }

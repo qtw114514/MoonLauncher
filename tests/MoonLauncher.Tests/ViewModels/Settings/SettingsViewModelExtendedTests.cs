@@ -235,8 +235,13 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal(pickedExe, viewModel.JavaPath);
             Directory.Delete(javaHome, true);
 
+            Assert.Equal("zulu", viewModel.SelectedJavaDownloadSource.Value);
+            viewModel.SelectedJavaDownloadSource = viewModel.JavaDownloadSources[1];
+            viewModel.SelectedJavaDownloadVersion = viewModel.JavaDownloadVersions[1];
             await viewModel.DownloadJavaAsync();
             Assert.Equal(1, java.DownloadCount);
+            Assert.Equal("mojang", java.LastVendor);
+            Assert.Equal(17, java.LastMajor);
             Assert.Equal("downloaded-java.exe", viewModel.JavaPath);
 
             await viewModel.CheckUpdateAsync();
@@ -501,10 +506,20 @@ namespace MoonLauncher.Tests.ViewModels.Settings
                 return Task.FromResult(result);
             }
 
+            public string LastVendor { get; private set; }
+            public int LastMajor { get; private set; }
+
             public Task<JavaRuntimeOption> DownloadJavaAsync()
             {
+                return DownloadJavaAsync("zulu", 21);
+            }
+
+            public Task<JavaRuntimeOption> DownloadJavaAsync(string vendor, int major)
+            {
                 DownloadCount++;
-                return Task.FromResult(new JavaRuntimeOption("Java 21", "downloaded-java.exe"));
+                LastVendor = vendor;
+                LastMajor = major;
+                return Task.FromResult(new JavaRuntimeOption("Java " + major, "downloaded-java.exe"));
             }
         }
 
