@@ -24,6 +24,7 @@
   <Window.DataTemplates>
     <DataTemplate DataType="vmgame:HomeViewModel"><views:HomeView /></DataTemplate>
     <DataTemplate DataType="vmgame:VersionsViewModel"><views:DownloadView /></DataTemplate>
+    <DataTemplate DataType="vmgame:InstallGameViewModel"><views:InstallGameView /></DataTemplate>
     <DataTemplate DataType="vmcontent:ContentViewModel"><views:ContentView /></DataTemplate>
     <DataTemplate DataType="vmsettings:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vmgame:VersionSettingsViewModel"><views:VersionSettingsView /></DataTemplate>
@@ -214,65 +215,6 @@
 
       </Grid>
     </Grid>
-    <Grid x:Name="InstallLayer" Classes="dl-layer" Classes.open="{Binding Download.IsInstallDialogOpen}">
-      <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
-      <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog" Width="680" MaxHeight="660">
-        <Grid RowDefinitions="Auto,*">
-          <Grid Classes="dl-dialog-head" ColumnDefinitions="Auto,Auto,*,Auto">
-            <Image Source="{Binding Download.LoaderSelection.GameIconAsset, Converter={StaticResource VersionIconAssetConverter}}"
-                   Width="22" Height="22" Stretch="Uniform" Margin="0,0,8,0" />
-            <TextBlock Grid.Column="1" Classes="dl-dialog-title" Text="{Binding Download.LoaderSelection.McVersion}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"
-                       Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Download.InstallDialogTitle}" />
-            <Button Grid.Column="3" Classes="dl-x" Command="{Binding Download.CloseInstallDialogCommand}">
-              <Path Data="{DynamicResource Icon.Close}" />
-            </Button>
-          </Grid>
-
-          <Grid Grid.Row="1" ColumnDefinitions="250,*">
-            <Border Grid.Column="0" Padding="18,16" Margin="0,12,0,0"
-                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,1,0"
-                    Background="{DynamicResource Brush.SurfaceSubtle}">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="dl-section-title" Text="{Binding Download.InstallDialogSummaryLabel}" />
-                <Border Padding="10,9" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
-                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
-                  <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
-                             Foreground="{DynamicResource Brush.TextPrimary}"
-                             Text="{Binding Download.LoaderSelection.SelectionSummary}" />
-                </Border>
-                <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding Download.InstallDialogVersionNameLabel}" />
-                <Border Classes="input-wrap">
-                  <TextBox Classes="dl-input" Height="34" Text="{Binding Download.InstallDialogVersionName, Mode=TwoWay}" />
-                </Border>
-                <TextBlock Classes="dl-field-hint" Text="{Binding Download.InstallDialogVersionNameHint}" />
-                <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding Download.InstallDialogTargetLabel}" />
-                <Border Classes="dl-targetbox">
-                  <Grid ColumnDefinitions="Auto,*">
-                    <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
-                    <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding Download.InstallDialogTarget}" />
-                  </Grid>
-                </Border>
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
-                  <Button Classes="dl-btn" Height="34" Padding="14,0"
-                          Content="{Binding Download.InstallDialogCancelLabel}"
-                          Command="{Binding Download.CloseInstallDialogCommand}" />
-                  <Button Classes="dl-btn dl-btn-primary" Height="34" Padding="14,0"
-                          Content="{Binding Download.InstallDialogStartLabel}"
-                          Command="{Binding Download.StartInstallCommand}" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <Border Classes="dl-dialog-body">
-                <views:LoaderSelectionPanel DataContext="{Binding Download.LoaderSelection}" />
-              </Border>
-            </ScrollViewer>
-          </Grid>
-        </Grid>
-      </Border>
-    </Grid>
-
     <Grid x:Name="ImportLayer" Classes="dl-layer" Classes.open="{Binding Content.IsImportDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="440" MaxHeight="420">

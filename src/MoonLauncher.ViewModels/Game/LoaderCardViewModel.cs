@@ -96,6 +96,22 @@ namespace MoonLauncher.ViewModels.Game
             internal set { Set(ref _isSelected, value, "IsSelected"); }
         }
 
+        private bool _canClear;
+
+        public bool CanClear
+        {
+            get { return _canClear; }
+            internal set { Set(ref _canClear, value, "CanClear"); }
+        }
+
+        private bool _canUndo;
+
+        public bool CanUndo
+        {
+            get { return _canUndo; }
+            internal set { Set(ref _canUndo, value, "CanUndo"); }
+        }
+
         public bool IsExpanded
         {
             get { return _isExpanded; }

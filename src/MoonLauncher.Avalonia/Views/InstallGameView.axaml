@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:MoonLauncher.Avalonia.Views"
+             x:Class="MoonLauncher.Avalonia.Views.InstallGameView">
+  <Grid RowDefinitions="Auto,*" Margin="20,14,20,16">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Image Source="{Binding Download.LoaderSelection.GameIconAsset, Converter={StaticResource VersionIconAssetConverter}}"
+               Width="24" Height="24" Stretch="Uniform" />
+        <TextBlock Classes="dl-dialog-title" Text="{Binding Title}" VerticalAlignment="Center" />
+        <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12.5"
+                   Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Download.InstallDialogTitle}" />
+      </StackPanel>
+      <Button Grid.Column="1" Classes="dl-btn" Height="30" Padding="14,0"
+              Content="{Binding BackText}" Command="{Binding BackCommand}" />
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="270,*">
+      <Border Grid.Column="0" Classes="st-card" Margin="0,0,14,0" Padding="16,14">
+        <StackPanel DataContext="{Binding Download}" Spacing="10">
+          <TextBlock Classes="dl-section-title" Text="{Binding InstallDialogSummaryLabel}" />
+          <Border Padding="10,9" CornerRadius="6" Background="{DynamicResource Brush.SurfaceSubtle}"
+                  BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+            <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Brush.TextPrimary}"
+                       Text="{Binding LoaderSelection.SelectionSummary}" />
+          </Border>
+          <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding InstallDialogVersionNameLabel}" />
+          <Border Classes="input-wrap">
+            <TextBox Classes="dl-input" Height="34" Text="{Binding InstallDialogVersionName, Mode=TwoWay}" />
+          </Border>
+          <TextBlock Classes="dl-field-hint" Text="{Binding InstallDialogVersionNameHint}" TextWrapping="Wrap" />
+          <TextBlock Classes="dl-section-title" Margin="0,4,0,0" Text="{Binding InstallDialogTargetLabel}" />
+          <Border Classes="dl-targetbox">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path Grid.Column="0" Classes="dl-target-icon" Data="{DynamicResource Icon.Folder}" />
+              <TextBlock Grid.Column="1" Classes="dl-target-path" Text="{Binding InstallDialogTarget}" TextWrapping="Wrap" />
+            </Grid>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Classes="dl-btn" Height="34" Padding="14,0"
+                    Content="{Binding InstallDialogCancelLabel}"
+                    Command="{Binding $parent[UserControl].DataContext.BackCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Height="34" Padding="14,0"
+                    Content="{Binding InstallDialogStartLabel}"
+                    Command="{Binding $parent[UserControl].DataContext.StartCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <views:LoaderSelectionPanel DataContext="{Binding Download.LoaderSelection}" />
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

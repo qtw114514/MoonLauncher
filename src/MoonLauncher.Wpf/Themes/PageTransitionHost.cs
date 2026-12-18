@@ -361,24 +361,29 @@ namespace MoonLauncher.Wpf.Themes
                 return 1;
             }
 
-            if (content is SettingsViewModel)
+            if (content is InstallGameViewModel)
             {
                 return 2;
             }
 
-            if (content is MoreViewModel)
+            if (content is SettingsViewModel)
             {
                 return 3;
             }
 
-            if (content is WidgetsViewModel)
+            if (content is MoreViewModel)
             {
                 return 4;
             }
 
-            if (content is MultiplayerViewModel)
+            if (content is WidgetsViewModel)
             {
                 return 5;
+            }
+
+            if (content is MultiplayerViewModel)
+            {
+                return 6;
             }
 
             return -1;

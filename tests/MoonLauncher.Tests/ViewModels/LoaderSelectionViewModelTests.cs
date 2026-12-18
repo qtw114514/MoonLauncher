@@ -134,6 +134,81 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Contains("HTTP 429 from mirror", fabric.FailureDisplayText);
         }
 
+        [Fact]
+        public async Task EditModeOptiFineClearUndoAndVersionDiff()
+        {
+            var service = new StubInstallService(new List<LoaderVersionInfo>
+            {
+                new LoaderVersionInfo { Version = "11.15.1.2318-1.8.9", Label = "11.15.1.2318-1.8.9", IsStable = true },
+            });
+            service.OptiFineVersions = new List<LoaderVersionInfo>
+            {
+                new LoaderVersionInfo { Version = "HD_U_H6", Label = "HD_U_H6", IsStable = true },
+                new LoaderVersionInfo { Version = "HD_U_H5", Label = "HD_U_H5", IsStable = true },
+            };
+            var vm = new LoaderSelectionViewModel(service);
+            await vm.LoadAsync("1.8.9", VersionLoader.Forge,
+                new LoaderInstallOptions { WithOptiFine = true, OptiFineVersion = "HD_U_H5" }, true, "11.15.1.2318-1.8.9");
+
+            LoaderCardViewModel optiCard = vm.Cards.Single(c => c.Loader == VersionLoader.OptiFine);
+            Assert.False(vm.HasPendingChanges);
+            Assert.True(optiCard.IsSelected);
+            Assert.Equal("HD_U_H5", vm.BuildOptions().OptiFineVersion);
+
+            vm.ClearCardCommand.Execute(optiCard);
+            Assert.False(optiCard.IsSelected);
+            Assert.True(vm.HasPendingChanges);
+            Assert.Contains(L.Versions.RowRemoved, optiCard.RowValueText);
+            Assert.Contains("OptiFine", vm.PendingSummaryText);
+
+            vm.UndoCardCommand.Execute(optiCard);
+            Assert.True(optiCard.IsSelected);
+            Assert.False(vm.HasPendingChanges);
+
+            vm.SelectLoaderCommand.Execute(optiCard);
+            vm.SelectedOptiFineVersion = vm.OptiFineVersions.Single(v => v.Value == "HD_U_H6");
+            Assert.True(vm.HasPendingChanges);
+            Assert.Equal("HD_U_H5 → HD_U_H6", optiCard.RowValueText);
+
+            vm.UndoAllChangesCommand.Execute(null);
+            Assert.False(vm.HasPendingChanges);
+            Assert.Equal("HD_U_H5", vm.BuildOptions().OptiFineVersion);
+        }
+
+        [Fact]
+        public async Task EditModeMainLoaderSwitchClearAndVersionDiff()
+        {
+            var service = new StubInstallService(new List<LoaderVersionInfo>
+            {
+                new LoaderVersionInfo { Version = "47.2.0", Label = "47.2.0", IsStable = true },
+                new LoaderVersionInfo { Version = "47.1.0", Label = "47.1.0", IsStable = true },
+            });
+            var vm = new LoaderSelectionViewModel(service);
+            await vm.LoadAsync("1.20.1", VersionLoader.Forge, null, true, "47.2.0");
+
+            LoaderCardViewModel forge = vm.Cards.Single(c => c.Loader == VersionLoader.Forge);
+            LoaderCardViewModel fabric = vm.Cards.Single(c => c.Loader == VersionLoader.Fabric);
+            Assert.False(vm.HasPendingChanges);
+
+            vm.SelectLoaderCommand.Execute(fabric);
+            Assert.True(vm.HasPendingChanges);
+            Assert.Contains("Forge", fabric.RowValueText);
+            Assert.True(vm.Cards[0].CanUndo);
+
+            vm.ClearCardCommand.Execute(fabric);
+            Assert.Same(forge, vm.SelectedCard);
+            Assert.False(vm.HasPendingChanges);
+
+            vm.SelectLoaderCommand.Execute(forge);
+            vm.SelectedVersion = vm.VisibleVersions.Single(v => v.Value == "47.1.0");
+            Assert.True(vm.HasPendingChanges);
+            Assert.Equal("47.2.0 → 47.1.0", forge.RowValueText);
+
+            vm.UndoCardCommand.Execute(forge);
+            Assert.False(vm.HasPendingChanges);
+            Assert.Equal("47.2.0", vm.SelectedLoaderVersionValue);
+        }
+
         private sealed class StubInstallService : IInstallService
         {
             private readonly List<LoaderVersionInfo> _versions;

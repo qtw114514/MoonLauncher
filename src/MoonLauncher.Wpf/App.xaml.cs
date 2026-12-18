@@ -195,6 +195,9 @@ namespace MoonLauncher.Wpf
             mainViewModel.RegisterPage(PageKeys.Download, () => versions);
             mainViewModel.RegisterPage(PageKeys.Versions, () => versions);
             mainViewModel.RegisterPage(PageKeys.Content, () => content);
+            var installGame = new InstallGameViewModel(versions, navigation);
+            versions.OpenInstallPageRequested = installGame.Open;
+            mainViewModel.RegisterPage(PageKeys.Install, () => installGame);
             var settingsViewModel = new SettingsViewModel(
                 dispatcher,
                 settings,

@@ -309,6 +309,36 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.rowCanAdd"); }
             }
 
+            public static string RowRemoved
+            {
+                get { return Localizer.Get(_culture, "versions.rowRemoved"); }
+            }
+
+            public static string CardRemove
+            {
+                get { return Localizer.Get(_culture, "versions.cardRemove"); }
+            }
+
+            public static string CardUndo
+            {
+                get { return Localizer.Get(_culture, "versions.cardUndo"); }
+            }
+
+            public static string UndoAllLoaderChanges
+            {
+                get { return Localizer.Get(_culture, "versions.undoAllLoaderChanges"); }
+            }
+
+            public static string PendingLoaderChangesFormat
+            {
+                get { return Localizer.Get(_culture, "versions.pendingLoaderChangesFormat"); }
+            }
+
+            public static string InstallPageTitle
+            {
+                get { return Localizer.Get(_culture, "versions.installPageTitle"); }
+            }
+
             public static string BadgeSelected
             {
                 get { return Localizer.Get(_culture, "versions.badgeSelected"); }

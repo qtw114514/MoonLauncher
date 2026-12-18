@@ -213,7 +213,6 @@ namespace MoonLauncher.Wpf
         {
             switch (propertyName)
             {
-                case "IsInstallDialogOpen": return "InstallLayer";
                 case "IsImportDialogOpen": return "ImportLayer";
                 case "IsCrashDialogOpen": return "CrashLayer";
                 case "IsLogDialogOpen": return "LogLayer";

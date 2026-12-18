@@ -90,69 +90,87 @@
                 <DataTemplate>
                     <Border Style="{StaticResource CardContainer}">
                         <StackPanel>
-                            <Button Style="{StaticResource CardHeaderButton}"
-                                    IsEnabled="{Binding IsAvailable}"
-                                    Command="{Binding DataContext.ToggleCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    CommandParameter="{Binding}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
-                                          Width="19" Height="19" Stroke="{DynamicResource Brush.Accent}"
-                                          VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
-                                            <Border Style="{StaticResource VersionBadge}"
-                                                    Visibility="{Binding IsSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <TextBlock FontSize="10" Foreground="{DynamicResource Brush.AccentText}"
-                                                           Text="{Binding DataContext.SelectedBadgeText, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                                            </Border>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Style="{StaticResource CardHeaderButton}"
+                                        IsEnabled="{Binding IsAvailable}"
+                                        Command="{Binding DataContext.ToggleCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Path Style="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                                              Width="19" Height="19" Stroke="{DynamicResource Brush.Accent}"
+                                              VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Brush.TextPrimary}" />
+                                                <Border Style="{StaticResource VersionBadge}"
+                                                        Visibility="{Binding IsSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock FontSize="10" Foreground="{DynamicResource Brush.AccentText}"
+                                                               Text="{Binding DataContext.SelectedBadgeText, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Margin="0,1,0,0" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Description}" />
+                                            <TextBlock Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Brush.Warning}" Text="{Binding FailureDisplayText}"
+                                                       Visibility="{Binding IsFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         </StackPanel>
-                                        <TextBlock Margin="0,1,0,0" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource Brush.TextTertiary}" Text="{Binding Description}" />
-                                        <TextBlock Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Brush.Warning}" Text="{Binding FailureDisplayText}"
-                                                   Visibility="{Binding IsFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2" Margin="4,0,8,0" VerticalAlignment="Center" FontSize="11.5"
-                                               Text="{Binding RowValueText}"
-                                               Visibility="{Binding HasRowValue, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
-                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <Path Grid.Column="3" Width="10" Height="10" VerticalAlignment="Center"
-                                          Stroke="{DynamicResource Brush.TextTertiary}">
-                                        <Path.Style>
-                                            <Style TargetType="Path" BasedOn="{StaticResource Icon.ChevronRight}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                        <Setter Property="RenderTransform">
-                                                            <Setter.Value>
-                                                                <RotateTransform Angle="90" />
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Path.Style>
-                                    </Path>
-                                </Grid>
-                            </Button>
+                                        <TextBlock Grid.Column="2" Margin="4,0,8,0" VerticalAlignment="Center" FontSize="11.5"
+                                                   Text="{Binding RowValueText}"
+                                                   Visibility="{Binding HasRowValue, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Path Grid.Column="3" Width="10" Height="10" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource Brush.TextTertiary}">
+                                            <Path.Style>
+                                                <Style TargetType="Path" BasedOn="{StaticResource Icon.ChevronRight}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                            <Setter Property="RenderTransform">
+                                                                <Setter.Value>
+                                                                    <RotateTransform Angle="90" />
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </Grid>
+                                </Button>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <Button Style="{DynamicResource Overlay.MiniButton}" Margin="0,0,4,0"
+                                            Content="{Binding DataContext.CardUndoText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Command="{Binding DataContext.UndoCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding CanUndo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Style="{DynamicResource Overlay.MiniButton}"
+                                            Content="{Binding DataContext.CardRemoveText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Command="{Binding DataContext.ClearCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding CanClear, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </StackPanel>
+                            </Grid>
 
                             <Border BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0" Padding="10,8"
                                     Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">

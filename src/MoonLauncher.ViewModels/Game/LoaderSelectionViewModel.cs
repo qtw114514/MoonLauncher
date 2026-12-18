@@ -29,6 +29,15 @@ namespace MoonLauncher.ViewModels.Game
         private List<LoaderVersionItemViewModel> _optiFineVersions = new List<LoaderVersionItemViewModel>();
         private LoaderVersionItemViewModel _selectedOptiFineVersion;
         private LoaderVersionItemViewModel _selectedVersion;
+        private bool _isExistingInstance;
+        private VersionLoader _initialMainLoader = VersionLoader.Vanilla;
+        private string _initialMainVersion;
+        private bool _initialWithOptiFine;
+        private string _initialOptiFineVersion;
+        private string _initialOptiFineLabel;
+        private bool _initialWithFabricApi = true;
+        private bool _initialWithQsl = true;
+        private bool _initialWithLiteLoader;
 
         public LoaderSelectionViewModel(IInstallService installService)
         {
@@ -53,6 +62,9 @@ namespace MoonLauncher.ViewModels.Game
             ToggleShowAllCommand = new RelayCommand(() => { ShowAllVersions = !ShowAllVersions; }, null);
             ToggleShowAllOptiFineCommand = new RelayCommand(() => { ShowAllOptiFineVersions = !ShowAllOptiFineVersions; }, null);
             RetryCommand = new AsyncRelayCommand(() => LoadAsync(_mcVersion, SelectedMainLoader, BuildOptions(), _currentInstalledLoader != VersionLoader.Vanilla, _currentLoaderVersion), null);
+            ClearCardCommand = new RelayCommand(parameter => ClearCard(parameter as LoaderCardViewModel), null);
+            UndoCardCommand = new RelayCommand(parameter => UndoCard(parameter as LoaderCardViewModel), null);
+            UndoAllChangesCommand = new RelayCommand(UndoAllChanges, () => HasPendingChanges);
         }
 
         public event EventHandler SelectionChanged;
@@ -66,6 +78,26 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand ToggleShowAllOptiFineCommand { get; private set; }
 
         public AsyncRelayCommand RetryCommand { get; private set; }
+
+        public RelayCommand ClearCardCommand { get; private set; }
+
+        public RelayCommand UndoCardCommand { get; private set; }
+
+        public RelayCommand UndoAllChangesCommand { get; private set; }
+
+        public string CardRemoveText { get { return L.Versions.CardRemove; } }
+
+        public string CardUndoText { get { return L.Versions.CardUndo; } }
+
+        public string UndoAllChangesText { get { return L.Versions.UndoAllLoaderChanges; } }
+
+        public bool IsEditMode { get { return _isExistingInstance; } }
+
+        public bool HasPendingChanges { get; private set; }
+
+        public string PendingSummaryText { get; private set; } = string.Empty;
+
+        public bool HasPendingSummary { get { return !string.IsNullOrEmpty(PendingSummaryText); } }
 
         public IList<LoaderCardViewModel> Cards { get { return _allCards; } }
 
@@ -379,6 +411,8 @@ namespace MoonLauncher.ViewModels.Game
 
             _currentInstalledLoader = initialLoader;
             _currentLoaderVersion = currentLoaderVersion;
+            _isExistingInstance = isExistingInstance;
+            RaisePropertyChanged("IsEditMode");
             _selectionTouched = false;
             bool modernRuntime = IsModern(mcVersion);
             string gameIcon = GameVersionIcons.AssetForEntry(gameEntry);
@@ -400,6 +434,8 @@ namespace MoonLauncher.ViewModels.Game
                 card.IsExpanded = false;
                 card.RowValueText = string.Empty;
                 card.HasRowValue = false;
+                card.CanClear = false;
+                card.CanUndo = false;
             }
 
             var queries = new Dictionary<VersionLoader, Task<List<LoaderVersionInfo>>>();
@@ -460,8 +496,21 @@ namespace MoonLauncher.ViewModels.Game
             RefreshOptiFineOrdering();
             OptiFineCard.IsSelected = initial.WithOptiFine && initial.CanOptiFine;
             IsLoading = false;
+            CaptureBaseline();
             RefreshRowStatuses();
             RaiseSelectionChanged();
+        }
+
+        private void CaptureBaseline()
+        {
+            _initialMainLoader = SelectedMainLoader;
+            _initialMainVersion = _initialMainLoader == VersionLoader.Vanilla ? null : SelectedLoaderVersionValue;
+            _initialWithOptiFine = OptiFineCard.IsSelected;
+            _initialOptiFineVersion = _initialWithOptiFine && _selectedOptiFineVersion != null ? _selectedOptiFineVersion.Value : null;
+            _initialOptiFineLabel = _initialWithOptiFine && _selectedOptiFineVersion != null ? _selectedOptiFineVersion.Label : null;
+            _initialWithFabricApi = _allCards.First(c => c.Loader == VersionLoader.Fabric).WithFabricApi;
+            _initialWithQsl = _allCards.First(c => c.Loader == VersionLoader.Quilt).WithQsl;
+            _initialWithLiteLoader = _allCards.First(c => c.Loader == VersionLoader.Forge).WithLiteLoader;
         }
 
         private LoaderCardViewModel OptiFineCard
@@ -527,8 +576,10 @@ namespace MoonLauncher.ViewModels.Game
                 LoaderCardViewModel card = _allCards[i];
                 if (card.Loader == VersionLoader.Vanilla)
                 {
-                    card.RowValueText = string.Empty;
-                    card.HasRowValue = false;
+                    card.HasRowValue = _isExistingInstance && SelectedMainLoader != _initialMainLoader;
+                    card.RowValueText = card.HasRowValue ? LoaderDisplayName(_initialMainLoader) + " → " + L.Versions.LoaderVanilla : string.Empty;
+                    card.CanClear = false;
+                    card.CanUndo = _isExistingInstance && SelectedMainLoader != _initialMainLoader;
                     continue;
                 }
 
@@ -554,17 +605,259 @@ namespace MoonLauncher.ViewModels.Game
                         card.IsSelected = _selectedCard != null && _selectedCard.WithOptiFine && _selectedCard.CanOptiFine;
                     }
 
+                    bool enabled = card.IsSelected && _selectedOptiFineVersion != null;
+                    string current = enabled ? _selectedOptiFineVersion.Label : L.Versions.RowCanAdd;
                     card.HasRowValue = true;
-                    card.RowValueText = card.IsSelected && _selectedOptiFineVersion != null
-                        ? _selectedOptiFineVersion.Label
-                        : L.Versions.RowCanAdd;
+                    card.RowValueText = current;
+                    bool optiDirty = false;
+                    if (_isExistingInstance)
+                    {
+                        string initialLabel = _initialOptiFineLabel ?? _initialOptiFineVersion ?? L.Versions.LoaderOptiFine;
+                        if (_initialWithOptiFine && !enabled)
+                        {
+                            card.RowValueText = initialLabel + " → " + L.Versions.RowRemoved;
+                            optiDirty = true;
+                        }
+                        else if (!_initialWithOptiFine && enabled)
+                        {
+                            optiDirty = true;
+                        }
+                        else if (enabled && !string.Equals(_selectedOptiFineVersion.Value, _initialOptiFineVersion, StringComparison.OrdinalIgnoreCase))
+                        {
+                            card.RowValueText = initialLabel + " → " + current;
+                            optiDirty = true;
+                        }
+                    }
+
+                    card.CanClear = enabled;
+                    card.CanUndo = optiDirty;
                     continue;
                 }
 
+                bool isInitial = card.Loader == _initialMainLoader;
+                bool isCurrent = ReferenceEquals(card, _selectedCard);
+                string label = isCurrent && _selectedVersion != null ? _selectedVersion.Label : L.Versions.RowCanAdd;
                 card.HasRowValue = true;
-                card.RowValueText = ReferenceEquals(card, _selectedCard) && _selectedVersion != null
-                    ? _selectedVersion.Label
-                    : L.Versions.RowCanAdd;
+                card.RowValueText = label;
+                bool versionDirty = false;
+                if (_isExistingInstance && isInitial)
+                {
+                    string initialLabel = FindVersionLabel(card, _initialMainVersion);
+                    if (!isCurrent)
+                    {
+                        card.RowValueText = initialLabel + " → " + L.Versions.RowRemoved;
+                        versionDirty = true;
+                    }
+                    else if (!string.Equals(SelectedLoaderVersionValue, _initialMainVersion, StringComparison.OrdinalIgnoreCase))
+                    {
+                        card.RowValueText = initialLabel + " → " + label;
+                        versionDirty = true;
+                    }
+                }
+                else if (_isExistingInstance && !isInitial && isCurrent)
+                {
+                    card.RowValueText = LoaderDisplayName(_initialMainLoader) + " → " + label;
+                }
+
+                card.CanClear = isCurrent;
+                card.CanUndo = _isExistingInstance && (versionDirty || (!isInitial && isCurrent));
+            }
+
+            RefreshChangeState();
+        }
+
+        private void RefreshChangeState()
+        {
+            var parts = new List<string>();
+            if (_isExistingInstance && _selectedCard != null)
+            {
+                if (SelectedMainLoader != _initialMainLoader)
+                {
+                    parts.Add(LoaderDisplayName(_initialMainLoader) + " → " + _selectedCard.Label);
+                }
+                else if (SelectedMainLoader != VersionLoader.Vanilla
+                    && !string.Equals(SelectedLoaderVersionValue, _initialMainVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    parts.Add(_selectedCard.Label + " " + FindVersionLabel(_selectedCard, _initialMainVersion) + " → " + (_selectedVersion == null ? string.Empty : _selectedVersion.Label));
+                }
+
+                bool withOptiFine = OptiFineCard.IsSelected && _selectedOptiFineVersion != null;
+                string optiInitial = _initialOptiFineLabel ?? _initialOptiFineVersion ?? L.Versions.LoaderOptiFine;
+                if (_initialWithOptiFine && !withOptiFine)
+                {
+                    parts.Add(L.Versions.LoaderOptiFine + " " + optiInitial + " → " + L.Versions.RowRemoved);
+                }
+                else if (!_initialWithOptiFine && withOptiFine)
+                {
+                    parts.Add(L.Versions.LoaderOptiFine + " " + _selectedOptiFineVersion.Label);
+                }
+                else if (withOptiFine && !string.Equals(_selectedOptiFineVersion.Value, _initialOptiFineVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    parts.Add(L.Versions.LoaderOptiFine + " " + optiInitial + " → " + _selectedOptiFineVersion.Label);
+                }
+
+                if (SelectedMainLoader == VersionLoader.Fabric
+                    && _allCards.First(c => c.Loader == VersionLoader.Fabric).WithFabricApi != _initialWithFabricApi)
+                {
+                    parts.Add(FabricApiLabel);
+                }
+
+                if (SelectedMainLoader == VersionLoader.Quilt
+                    && _allCards.First(c => c.Loader == VersionLoader.Quilt).WithQsl != _initialWithQsl)
+                {
+                    parts.Add(QslLabel);
+                }
+
+                if (SelectedMainLoader == VersionLoader.Forge && _selectedCard.ShowLiteLoader
+                    && _selectedCard.WithLiteLoader != _initialWithLiteLoader)
+                {
+                    parts.Add(LiteLoaderLabel);
+                }
+            }
+
+            string summary = string.Join("；", parts);
+            bool changed = parts.Count > 0;
+            if (!string.Equals(PendingSummaryText, summary, StringComparison.Ordinal))
+            {
+                PendingSummaryText = summary;
+                RaisePropertyChanged("PendingSummaryText");
+                RaisePropertyChanged("HasPendingSummary");
+            }
+
+            if (HasPendingChanges != changed)
+            {
+                HasPendingChanges = changed;
+                RaisePropertyChanged("HasPendingChanges");
+                UndoAllChangesCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        private static string LoaderDisplayName(VersionLoader loader)
+        {
+            switch (loader)
+            {
+                case VersionLoader.Forge: return L.Versions.LoaderForge;
+                case VersionLoader.NeoForge: return L.Versions.LoaderNeoForge;
+                case VersionLoader.Fabric: return L.Versions.LoaderFabric;
+                case VersionLoader.Quilt: return L.Versions.LoaderQuilt;
+                case VersionLoader.LiteLoader: return L.Versions.LoaderLiteLoader;
+                case VersionLoader.OptiFine: return L.Versions.LoaderOptiFine;
+                default: return L.Versions.LoaderVanilla;
+            }
+        }
+
+        private static string FindVersionLabel(LoaderCardViewModel card, string version)
+        {
+            if (card == null || string.IsNullOrEmpty(version))
+            {
+                return version ?? string.Empty;
+            }
+
+            LoaderVersionItemViewModel match = card.Versions.FirstOrDefault(v => string.Equals(v.Value, version, StringComparison.OrdinalIgnoreCase) && string.Equals(v.Label, v.Version, StringComparison.Ordinal))
+                ?? card.Versions.FirstOrDefault(v => string.Equals(v.Value, version, StringComparison.OrdinalIgnoreCase));
+            return match != null ? match.Label : version;
+        }
+
+        private void ClearCard(LoaderCardViewModel card)
+        {
+            if (card == null || !card.CanClear)
+            {
+                return;
+            }
+
+            if (card.IsAddOnRow)
+            {
+                if (_selectedCard != null)
+                {
+                    _selectedCard.WithOptiFine = false;
+                }
+
+                NotifyAddOnChanged();
+                return;
+            }
+
+            if (_isExistingInstance && card.Loader != _initialMainLoader)
+            {
+                SelectMainCard(_allCards.First(c => c.Loader == _initialMainLoader));
+            }
+            else
+            {
+                SelectMainCard(_allCards[0]);
+            }
+        }
+
+        private void UndoCard(LoaderCardViewModel card)
+        {
+            if (card == null || !card.CanUndo)
+            {
+                return;
+            }
+
+            if (card.IsAddOnRow)
+            {
+                if (_selectedCard != null)
+                {
+                    _selectedCard.WithOptiFine = _initialWithOptiFine && _selectedCard.CanOptiFine;
+                }
+
+                if (_initialWithOptiFine && _initialOptiFineVersion != null)
+                {
+                    LoaderVersionItemViewModel match = OptiFineVersions.FirstOrDefault(v => string.Equals(v.Value, _initialOptiFineVersion, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                    {
+                        _selectedOptiFineVersion = match;
+                        RaisePropertyChanged("SelectedOptiFineVersion");
+                        RefreshVisibleOptiFineVersions();
+                    }
+                }
+
+                NotifyAddOnChanged();
+                return;
+            }
+
+            RestoreInitialMainCard();
+        }
+
+        private void UndoAllChanges()
+        {
+            if (!HasPendingChanges)
+            {
+                return;
+            }
+
+            RestoreInitialMainCard();
+            if (_selectedCard != null)
+            {
+                _selectedCard.WithOptiFine = _initialWithOptiFine && _selectedCard.CanOptiFine;
+            }
+
+            _allCards.First(c => c.Loader == VersionLoader.Fabric).WithFabricApi = _initialWithFabricApi;
+            _allCards.First(c => c.Loader == VersionLoader.Quilt).WithQsl = _initialWithQsl;
+            _allCards.First(c => c.Loader == VersionLoader.Forge).WithLiteLoader = _initialWithLiteLoader;
+            if (_initialWithOptiFine && _initialOptiFineVersion != null)
+            {
+                LoaderVersionItemViewModel match = OptiFineVersions.FirstOrDefault(v => string.Equals(v.Value, _initialOptiFineVersion, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    _selectedOptiFineVersion = match;
+                    RaisePropertyChanged("SelectedOptiFineVersion");
+                }
+            }
+
+            NotifyAddOnChanged();
+        }
+
+        private void RestoreInitialMainCard()
+        {
+            LoaderCardViewModel initial = _allCards.First(c => c.Loader == _initialMainLoader);
+            SelectMainCard(initial);
+            if (_initialMainVersion != null)
+            {
+                LoaderVersionItemViewModel match = VisibleVersions.FirstOrDefault(v => string.Equals(v.Value, _initialMainVersion, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    SelectedVersion = match;
+                }
             }
         }
 
@@ -594,6 +887,15 @@ namespace MoonLauncher.ViewModels.Game
             if (options.WithOptiFine && card.CanOptiFine)
             {
                 card.WithOptiFine = true;
+                if (!string.IsNullOrEmpty(options.OptiFineVersion))
+                {
+                    LoaderVersionItemViewModel match = OptiFineVersions.FirstOrDefault(v => string.Equals(v.Value, options.OptiFineVersion, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                    {
+                        _selectedOptiFineVersion = match;
+                        RaisePropertyChanged("SelectedOptiFineVersion");
+                    }
+                }
             }
 
             if (options.WithLiteLoader && card.ShowLiteLoader)
@@ -702,7 +1004,8 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("VisibleVersions");
             RaisePropertyChanged("ToggleShowAllText");
 
-            LoaderVersionItemViewModel match = filtered.FirstOrDefault(v => v.IsInstalled)
+            LoaderVersionItemViewModel match = filtered.FirstOrDefault(v => v.IsInstalled && v.Value != null)
+                ?? filtered.FirstOrDefault(v => v.IsInstalled)
                 ?? (_selectedVersion != null ? filtered.FirstOrDefault(v => v.Value == _selectedVersion.Value) : null)
                 ?? filtered.FirstOrDefault();
             if (!ReferenceEquals(match, _selectedVersion))
@@ -909,6 +1212,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private void RaiseSelectionChanged()
         {
+            RefreshRowStatuses();
             RaisePropertyChanged("SelectionSummary");
             RaisePropertyChanged("HasWarning");
             RaisePropertyChanged("WarningText");

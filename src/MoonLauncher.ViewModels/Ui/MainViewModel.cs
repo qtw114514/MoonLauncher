@@ -657,11 +657,6 @@ namespace MoonLauncher.ViewModels.Ui
         {
             IsTaskDrawerOpen = false;
             IsSearchOpen = false;
-            if (Download != null && Download.IsInstallDialogOpen)
-            {
-                Download.CloseInstallDialog();
-            }
-
             if (Content != null && Content.IsImportDialogOpen)
             {
                 Content.CloseImportDialog();

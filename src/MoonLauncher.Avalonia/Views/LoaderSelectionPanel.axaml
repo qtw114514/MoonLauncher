@@ -12,36 +12,51 @@
         <DataTemplate>
           <Border Classes="dl-card" Classes.active="{Binding IsSelected}">
             <StackPanel>
-              <Button Classes="dl-card-head"
-                      IsEnabled="{Binding IsAvailable}"
-                      Command="{Binding $parent[UserControl].DataContext.ToggleCardCommand}"
-                      CommandParameter="{Binding}">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                  <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
-                        Width="19" Height="19" Stretch="Uniform" Fill="{DynamicResource Brush.Accent}"
-                        VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center" Spacing="1">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                      <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
-                                 Foreground="{DynamicResource Brush.TextPrimary}" />
-                      <Border Classes="dl-badge" IsVisible="{Binding IsSelected}">
-                        <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.AccentText}"
-                                   Text="{Binding $parent[UserControl].DataContext.SelectedBadgeText}" />
-                      </Border>
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Grid.Column="0" Classes="dl-card-head"
+                        IsEnabled="{Binding IsAvailable}"
+                        Command="{Binding $parent[UserControl].DataContext.ToggleCardCommand}"
+                        CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <Path Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"
+                          Width="19" Height="19" Stretch="Uniform" Fill="{DynamicResource Brush.Accent}"
+                          VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center" Spacing="1">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                        <Border Classes="dl-badge" IsVisible="{Binding IsSelected}">
+                          <TextBlock Classes="dl-badge-text" Foreground="{DynamicResource Brush.AccentText}"
+                                     Text="{Binding $parent[UserControl].DataContext.SelectedBadgeText}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Classes="dl-field-hint" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.Warning}"
+                                 Text="{Binding FailureDisplayText}" TextWrapping="Wrap"
+                                 IsVisible="{Binding IsFailed}" />
                     </StackPanel>
-                    <TextBlock Classes="dl-field-hint" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="dl-field-hint" Foreground="{DynamicResource Brush.Warning}"
-                               Text="{Binding FailureDisplayText}" TextWrapping="Wrap"
-                               IsVisible="{Binding IsFailed}" />
-                  </StackPanel>
-                  <TextBlock Grid.Column="2" Classes="dl-row-value" Classes.active="{Binding IsSelected}"
-                             Margin="4,0,8,0" VerticalAlignment="Center" FontSize="11.5"
-                             Text="{Binding RowValueText}" IsVisible="{Binding HasRowValue}" />
-                  <Path Grid.Column="3" Classes="dl-chevron" Classes.open="{Binding IsExpanded}"
-                        Data="{DynamicResource Icon.ChevronRight}" Width="10" Height="10"
-                        Stretch="Uniform" Fill="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
-                </Grid>
-              </Button>
+                    <TextBlock Grid.Column="2" Classes="dl-row-value" Classes.active="{Binding IsSelected}"
+                               Margin="4,0,8,0" VerticalAlignment="Center" FontSize="11.5"
+                               Text="{Binding RowValueText}" IsVisible="{Binding HasRowValue}" />
+                    <Path Grid.Column="3" Classes="dl-chevron" Classes.open="{Binding IsExpanded}"
+                          Data="{DynamicResource Icon.ChevronRight}" Width="10" Height="10"
+                          Stretch="Uniform" Fill="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                            VerticalAlignment="Center" Margin="0,0,8,0">
+                  <Button Classes="dl-btn" Height="24" Padding="8,0" FontSize="11"
+                          Content="{Binding $parent[UserControl].DataContext.CardUndoText}"
+                          Command="{Binding $parent[UserControl].DataContext.UndoCardCommand}"
+                          CommandParameter="{Binding}"
+                          IsVisible="{Binding CanUndo}" />
+                  <Button Classes="dl-btn" Height="24" Padding="8,0" FontSize="11"
+                          Content="{Binding $parent[UserControl].DataContext.CardRemoveText}"
+                          Command="{Binding $parent[UserControl].DataContext.ClearCardCommand}"
+                          CommandParameter="{Binding}"
+                          IsVisible="{Binding CanClear}" />
+                </StackPanel>
+              </Grid>
 
               <Border Classes="dl-card-body" IsVisible="{Binding IsExpanded}">
                 <StackPanel Spacing="6">

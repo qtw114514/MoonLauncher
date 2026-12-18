@@ -207,9 +207,18 @@
                         <ProgressBar IsIndeterminate="True" />
                         <TextBlock Classes="st-row-hint" Text="{Binding OperationText}" TextWrapping="Wrap" />
                       </StackPanel>
-                      <Button Classes="dl-btn dl-btn-primary" HorizontalAlignment="Right"
-                              Content="{Binding ApplyLoaderChangesLabel}"
-                              Command="{Binding ApplyLoaderChangesCommand}" />
+                      <Border Classes="dl-warning" IsVisible="{Binding HasPendingLoaderSummary}">
+                        <TextBlock FontSize="11.5" LineHeight="17" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Brush.Warning}" Text="{Binding PendingLoaderSummary}" />
+                      </Border>
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Button Grid.Column="0" Classes="dl-btn" Height="30"
+                                Content="{Binding LoaderManager.UndoAllChangesText}"
+                                Command="{Binding LoaderManager.UndoAllChangesCommand}" />
+                        <Button Grid.Column="1" Classes="dl-btn dl-btn-primary" HorizontalAlignment="Right"
+                                Content="{Binding ApplyLoaderChangesLabel}"
+                                Command="{Binding ApplyLoaderChangesCommand}" />
+                      </Grid>
                     </StackPanel>
                   </Border>
                 </StackPanel>

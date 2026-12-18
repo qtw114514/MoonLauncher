@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -624,6 +625,45 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(McVersion + " Fabric", viewModel.InstallDialogVersionName);
         }
 
+
+        [Fact]
+        public void OpenInstallDialogUsesInstallPageHookAndKeepsAutoNaming()
+        {
+            var installService = new FakeInstallService
+            {
+                DetailsHandler = (loader, mcVersion) => Task.FromResult(new List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>
+                {
+                    new MoonLauncher.Core.Game.Loaders.LoaderVersionInfo { Version = "47.2.0", Label = "47.2.0", IsStable = true },
+                }),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            var navigation = new RecordingNavigation();
+            var page = new InstallGameViewModel(viewModel, navigation);
+            viewModel.OpenInstallPageRequested = page.Open;
+            var row = Row(new VersionEntry { Id = McVersion, Type = "release" });
+
+            page.Open(row);
+
+            Assert.Same(row, viewModel.SelectedAvailableVersion);
+            Assert.False(viewModel.IsInstallDialogOpen);
+            Assert.Equal(PageKeys.Install, navigation.CurrentPageKey);
+            viewModel.LoaderSelection.SelectLoaderCommand.Execute(
+                viewModel.LoaderSelection.Cards.Single(c => c.Loader == VersionLoader.Forge));
+            Assert.Equal(McVersion + " Forge", viewModel.InstallDialogVersionName);
+
+            page.BackCommand.Execute(null);
+            Assert.Equal(1, navigation.BackCalls);
+        }
+
+        private sealed class RecordingNavigation : INavigationService
+        {
+            public int BackCalls { get; private set; }
+            public string CurrentPageKey { get; private set; }
+            public bool CanGoBack { get { return BackCalls == 0; } }
+            public event Action CurrentPageChanged { add { } remove { } }
+            public void NavigateTo(string pageKey) { CurrentPageKey = pageKey; }
+            public void Back() { BackCalls++; }
+        }
 
         [Fact]
         public void ReopeningInstallDialogResetsToggles()

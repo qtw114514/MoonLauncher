@@ -47,6 +47,7 @@ namespace MoonLauncher.ViewModels.Game
         private int _installLoaderChoicesSeq;
         private LoaderOption _selectedLoader;
         private bool _isInstallDialogOpen;
+        private bool _isInstallConfiguring;
         private string _installDialogVersionName = string.Empty;
         private bool _installDialogVersionNameCustomized;
         private bool _withFabricApi = true;
@@ -227,7 +228,7 @@ namespace MoonLauncher.ViewModels.Game
             get { return _installDialogVersionName; }
             set
             {
-                if (_isInstallDialogOpen)
+                if (_isInstallDialogOpen || _isInstallConfiguring)
                 {
                     _installDialogVersionNameCustomized = true;
                 }
@@ -1112,6 +1113,8 @@ namespace MoonLauncher.ViewModels.Game
             }
         }
 
+        public Action<AvailableVersionRow> OpenInstallPageRequested { get; set; }
+
         public void OpenInstallDialog(AvailableVersionRow version)
         {
             if (version == null)
@@ -1119,16 +1122,40 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            PrepareInstall(version);
+            if (OpenInstallPageRequested != null)
+            {
+                OpenInstallPageRequested(version);
+            }
+            else
+            {
+                IsInstallDialogOpen = true;
+            }
+        }
+
+        public void PrepareInstall(AvailableVersionRow version)
+        {
+            if (version == null)
+            {
+                return;
+            }
+
             _installDialogVersionNameCustomized = false;
+            _isInstallConfiguring = true;
             SelectedAvailableVersion = version;
             SelectedLoader = _loaderChoices[0];
             WithFabricApi = true;
             WithOptiFine = false;
             SetAutomaticInstallDialogVersionName();
-            IsInstallDialogOpen = true;
+            IsInstallDialogOpen = false;
             _loaderCardsLoaded = true;
             Task load = ReloadInstallLoaderChoices(version);
             _loaderSelectionTask = LoaderSelection.LoadAsync(version.Id, VersionLoader.Vanilla, null, false, null, version.Entry);
+        }
+
+        public Task StartInstallAsync()
+        {
+            return StartInstallFromDialogAsync();
         }
 
         private void OnLoaderSelectionChanged()
@@ -1164,7 +1191,7 @@ namespace MoonLauncher.ViewModels.Game
                 _syncingLoaderSelection = false;
             }
 
-            if (_isInstallDialogOpen && !_installDialogVersionNameCustomized && _selectedAvailableVersion != null)
+            if ((_isInstallDialogOpen || _isInstallConfiguring) && !_installDialogVersionNameCustomized && _selectedAvailableVersion != null)
             {
                 SetAutomaticInstallDialogVersionName();
             }
@@ -1190,6 +1217,7 @@ namespace MoonLauncher.ViewModels.Game
 
         public void CloseInstallDialog()
         {
+            _isInstallConfiguring = false;
             IsInstallDialogOpen = false;
         }
 
@@ -1210,6 +1238,7 @@ namespace MoonLauncher.ViewModels.Game
                 ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
                 : _installDialogVersionName;
             bool allowExisting = !_installDialogVersionNameCustomized;
+            _isInstallConfiguring = false;
             IsInstallDialogOpen = false;
             if (ToastRequested != null)
             {

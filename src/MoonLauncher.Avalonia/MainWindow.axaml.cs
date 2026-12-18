@@ -388,8 +388,6 @@ namespace MoonLauncher.Avalonia
         {
             switch (propertyName)
             {
-                case "IsInstallDialogOpen":
-                    return "InstallLayer";
                 case "IsImportDialogOpen":
                     return "ImportLayer";
                 case "IsCrashDialogOpen":
@@ -554,13 +552,6 @@ namespace MoonLauncher.Avalonia
             {
                 case "CommandPaletteLayer":
                     viewModel.CloseSearchCommand.Execute(null);
-                    break;
-                case "InstallLayer":
-                    if (viewModel.Download != null)
-                    {
-                        viewModel.Download.CloseInstallDialog();
-                    }
-
                     break;
                 case "ImportLayer":
                     if (viewModel.Content != null)

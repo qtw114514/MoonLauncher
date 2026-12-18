@@ -199,7 +199,12 @@ namespace MoonLauncher.ViewModels.Game
             RepairCommand = new AsyncRelayCommand(RepairAsync, () => HasVersion && _installService != null && !IsBusy);
             DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => HasVersion && _installService != null && !IsBusy);
             LoaderManager = installService != null ? new LoaderSelectionViewModel(installService) : null;
-            ApplyLoaderChangesCommand = new AsyncRelayCommand(ApplyLoaderChangesAsync, () => HasVersion && _installService != null && !IsBusy);
+            if (LoaderManager != null)
+            {
+                LoaderManager.SelectionChanged += (sender, args) => RefreshLoaderChangeState();
+            }
+
+            ApplyLoaderChangesCommand = new AsyncRelayCommand(ApplyLoaderChangesAsync, () => HasVersion && _installService != null && !IsBusy && HasLoaderChanges);
             _content = new VersionContentViewModel(dispatcher, repo, settings, dialogs, shell);
             _content.ToastRequested = Notify;
             _worlds = new VersionWorldsViewModel(repo, settings, dialogs, shell);
@@ -232,6 +237,28 @@ namespace MoonLauncher.ViewModels.Game
         public AsyncRelayCommand DeleteCommand { get; private set; }
         public AsyncRelayCommand ApplyLoaderChangesCommand { get; private set; }
         public LoaderSelectionViewModel LoaderManager { get; private set; }
+
+        public bool HasLoaderChanges { get { return LoaderManager != null && LoaderManager.HasPendingChanges; } }
+
+        public string PendingLoaderSummary
+        {
+            get
+            {
+                return LoaderManager != null && LoaderManager.HasPendingSummary
+                    ? string.Format(L.Versions.PendingLoaderChangesFormat, LoaderManager.PendingSummaryText)
+                    : string.Empty;
+            }
+        }
+
+        public bool HasPendingLoaderSummary { get { return LoaderManager != null && LoaderManager.HasPendingSummary; } }
+
+        private void RefreshLoaderChangeState()
+        {
+            RaisePropertyChanged("HasLoaderChanges");
+            RaisePropertyChanged("PendingLoaderSummary");
+            RaisePropertyChanged("HasPendingLoaderSummary");
+            ApplyLoaderChangesCommand.RaiseCanExecuteChanged();
+        }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -453,7 +480,7 @@ namespace MoonLauncher.ViewModels.Game
                 ExportScriptCommand.RaiseCanExecuteChanged();
                 RepairCommand.RaiseCanExecuteChanged();
                 DeleteCommand.RaiseCanExecuteChanged();
-                ApplyLoaderChangesCommand.RaiseCanExecuteChanged();
+                RefreshLoaderChangeState();
             }
         }
 
@@ -1002,10 +1029,13 @@ namespace MoonLauncher.ViewModels.Game
             ExportScriptCommand.RaiseCanExecuteChanged();
             RepairCommand.RaiseCanExecuteChanged();
             DeleteCommand.RaiseCanExecuteChanged();
-            ApplyLoaderChangesCommand.RaiseCanExecuteChanged();
+            RefreshLoaderChangeState();
             if (_version != null && LoaderManager != null)
             {
-                Task load = LoaderManager.LoadAsync(_version.McVersion, _version.Loader, null, true, _repo.GetLoaderVersion(_version.Id));
+                string optiFineVersion;
+                bool hasOptiFine = _repo.TryGetInstalledOptiFine(_version.Id, _version.McVersion, out optiFineVersion);
+                var initialOptions = new LoaderInstallOptions { WithOptiFine = hasOptiFine, OptiFineVersion = optiFineVersion };
+                Task load = LoaderManager.LoadAsync(_version.McVersion, _version.Loader, initialOptions, true, _repo.GetLoaderVersion(_version.Id));
             }
 
             RefreshLocalContentTarget(false);

@@ -224,9 +224,22 @@
                                             <ProgressBar IsIndeterminate="True" Height="6" />
                                             <TextBlock Margin="0,6,0,0" Style="{DynamicResource HintText}" Text="{Binding OperationText}" />
                                         </StackPanel>
-                                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Style="{DynamicResource PrimaryButton}" Content="{Binding ApplyLoaderChangesLabel}" Command="{Binding ApplyLoaderChangesCommand}" />
-                                        </StackPanel>
+                                        <Border Margin="0,6,0,0" Padding="9,7" CornerRadius="6" BorderThickness="1"
+                                                Background="{DynamicResource Brush.SurfaceSubtle}" BorderBrush="{DynamicResource Brush.Warning}"
+                                                Visibility="{Binding HasPendingLoaderSummary, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock FontSize="11.5" LineHeight="17" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" Text="{Binding PendingLoaderSummary}" />
+                                        </Border>
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0" Style="{DynamicResource Overlay.Button}"
+                                                    Content="{Binding LoaderManager.UndoAllChangesText}"
+                                                    Command="{Binding LoaderManager.UndoAllChangesCommand}" />
+                                            <Button Grid.Column="1" Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Right"
+                                                    Content="{Binding ApplyLoaderChangesLabel}" Command="{Binding ApplyLoaderChangesCommand}" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
