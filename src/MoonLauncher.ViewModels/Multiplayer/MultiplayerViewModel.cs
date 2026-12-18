@@ -168,6 +168,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             CloseRoomCommand = new AsyncRelayCommand(CloseRoomAsync, () => CanCloseRoom);
             RegisterProtocolCommand = new AsyncRelayCommand(RegisterProtocolAsync, () => !IsBusy);
             InstallCoreCommand = new AsyncRelayCommand(InstallCoreAsync, () => !IsBusy && !IsCoreInstalled);
+            ConfigureCoreCommand = new AsyncRelayCommand(PickCoreBinaryAsync, () => !IsBusy);
             LaunchGameCommand = new AsyncRelayCommand(LaunchGameAsync, () => !IsBusy && HasSelectedInstance);
             CopyInviteCommand = new RelayCommand(CopyInvite, () => CanCopyInvite);
             ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
@@ -190,6 +191,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public AsyncRelayCommand CloseRoomCommand { get; private set; }
         public AsyncRelayCommand RegisterProtocolCommand { get; private set; }
         public AsyncRelayCommand InstallCoreCommand { get; private set; }
+        public AsyncRelayCommand ConfigureCoreCommand { get; private set; }
         public AsyncRelayCommand LaunchGameCommand { get; private set; }
         public RelayCommand CopyInviteCommand { get; private set; }
         public RelayCommand ToggleConnectionLogCommand { get; private set; }
@@ -765,6 +767,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             CloseRoomCommand.RaiseCanExecuteChanged();
             RegisterProtocolCommand.RaiseCanExecuteChanged();
             InstallCoreCommand.RaiseCanExecuteChanged();
+            ConfigureCoreCommand.RaiseCanExecuteChanged();
             LaunchGameCommand.RaiseCanExecuteChanged();
             CopyInviteCommand.RaiseCanExecuteChanged();
         }
