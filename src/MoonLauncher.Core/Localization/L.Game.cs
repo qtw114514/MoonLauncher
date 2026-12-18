@@ -119,6 +119,16 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "game.java.versionIncompatible"); }
             }
 
+            public static string JavaVersionTooNew
+            {
+                get { return Localizer.Get(_culture, "game.java.versionTooNew"); }
+            }
+
+            public static string JavaInstallInvalid
+            {
+                get { return Localizer.Get(_culture, "game.java.installInvalid"); }
+            }
+
             public static string ProcessorFailed
             {
                 get { return Localizer.Get(_culture, "game.loader.processorFailed"); }

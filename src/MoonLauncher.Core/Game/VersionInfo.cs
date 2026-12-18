@@ -69,6 +69,11 @@ namespace MoonLauncher.Core.Game
             get { return JsonFields.String(JsonFields.Nav(Json, "javaVersion"), "component"); }
         }
 
+        public int JavaMaxMajor
+        {
+            get { return UsesLaunchWrapper() ? 8 : 0; }
+        }
+
         public bool UsesLegacyArguments
         {
             get { return JsonFields.Nav(Json, "arguments") == null && JsonFields.String(Json, "minecraftArguments") != null; }
@@ -328,6 +333,49 @@ namespace MoonLauncher.Core.Game
             java["component"] = JNode.CreateString(component);
             json["javaVersion"] = java;
             return FromJson("java-runtime", json);
+        }
+
+        private bool UsesLaunchWrapper()
+        {
+            string mainClass = MainClass;
+            if (mainClass != null && mainClass.StartsWith("net.minecraft.launchwrapper.", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < Libraries.Count; i++)
+            {
+                string name = Libraries[i].Name;
+                if (name != null
+                    && (name.StartsWith("net.minecraft:launchwrapper:", StringComparison.Ordinal)
+                        || name.StartsWith("optifine:launchwrapper-of:", StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+            }
+
+            for (int i = 0; i < Chain.Count; i++)
+            {
+                string id = Chain[i];
+                if (id == null || !id.StartsWith("1.", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int end = 2;
+                while (end < id.Length && char.IsDigit(id[end]))
+                {
+                    end++;
+                }
+
+                int minor;
+                if (end > 2 && int.TryParse(id.Substring(2, end - 2), out minor) && minor <= 12)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static DateTime ParseReleaseTime(string text)

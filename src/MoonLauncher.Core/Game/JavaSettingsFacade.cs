@@ -26,34 +26,35 @@ namespace MoonLauncher.Core.Game
         public async Task<IList<JavaRuntimeOption>> ScanJavaAsync()
         {
             var result = new List<JavaRuntimeOption>();
+            var seen = new HashSet<string>(PlatformInfo.PathComparison == StringComparison.OrdinalIgnoreCase
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
             if (Directory.Exists(_javaRoot))
             {
                 foreach (string directory in Directory.GetDirectories(_javaRoot))
                 {
                     string executable = JavaRuntime.FindExecutable(directory);
-                    if (executable != null)
+                    if (executable == null)
                     {
-                        result.Add(new JavaRuntimeOption(Path.GetFileName(directory), executable));
+                        continue;
+                    }
+
+                    string version = await _manager.ProbeJavaVersionAsync(executable).ConfigureAwait(false);
+                    int major = JavaRuntime.ParseMajor(version);
+                    if (major > 0 && seen.Add(executable))
+                    {
+                        result.Add(new JavaRuntimeOption("Java " + major.ToString(), executable));
                     }
                 }
             }
 
-            IList<string> homes = JavaInstallLocator.EnumerateCandidateHomes();
-            for (int i = 0; i < homes.Count; i++)
+            IList<JavaRuntimeOption> local = await _manager.ScanLocalJavaAsync().ConfigureAwait(false);
+            for (int i = 0; i < local.Count; i++)
             {
-                string executable = JavaRuntime.FindExecutable(homes[i]);
-                if (executable == null)
+                if (seen.Add(local[i].Path))
                 {
-                    continue;
+                    result.Add(local[i]);
                 }
-
-                string version = await _manager.ProbeJavaVersionAsync(executable).ConfigureAwait(false);
-                if (string.IsNullOrEmpty(version))
-                {
-                    continue;
-                }
-
-                result.Add(new JavaRuntimeOption("Java " + JavaRuntime.ParseMajor(version).ToString(), executable));
             }
 
             return result;

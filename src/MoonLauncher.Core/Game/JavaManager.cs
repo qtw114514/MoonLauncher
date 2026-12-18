@@ -92,9 +92,14 @@ namespace MoonLauncher.Core.Game
                 {
                 }
 
-                if (!File.Exists(full))
+                if (Directory.Exists(full))
                 {
-                    throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
+                    full = JavaRuntime.FindExecutable(full);
+                }
+
+                if (string.IsNullOrEmpty(full) || !File.Exists(full))
+                {
+                    throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, forced));
                 }
 
                 string probed = await ProbeForcedJavaAsync(full).ConfigureAwait(false);
@@ -103,11 +108,7 @@ namespace MoonLauncher.Core.Game
                     throw new InvalidOperationException(string.Format(L.Game.JavaPathInvalid, full));
                 }
 
-                if (!IsCompatibleVersion(probed, version.JavaMajor))
-                {
-                    throw new InvalidOperationException(string.Format(L.Game.JavaVersionIncompatible, probed, version.JavaMajor));
-                }
-
+                EnsureCompatibleVersion(probed, version.JavaMajor, version.JavaMaxMajor);
                 return full;
             }
 
@@ -117,17 +118,33 @@ namespace MoonLauncher.Core.Game
                 component = ComponentForMajor(version.JavaMajor);
             }
 
-            string runtimeDir = Path.Combine(_javaRoot, component);
-            string existing = await FindReusableRuntimeAsync(runtimeDir, version.JavaMajor, verifyRuntimeContent).ConfigureAwait(false);
+            string runtimeDir = GetRuntimeDirectory(component);
+            string existing = await FindReusableRuntimeAsync(runtimeDir, version.JavaMajor, version.JavaMaxMajor, verifyRuntimeContent).ConfigureAwait(false);
             if (existing != null)
             {
                 return existing;
             }
 
-            Exception downloadError = null;
+            if (!_validatesSystemMajor)
+            {
+                string custom = await _systemProbe().ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(custom))
+                {
+                    return custom;
+                }
+            }
+            else
+            {
+                string local = await FindBestLocalJavaAsync(version.JavaMajor, version.JavaMaxMajor).ConfigureAwait(false);
+                if (local != null)
+                {
+                    return local;
+                }
+            }
+
             try
             {
-                return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, stageProgress, cancellationToken, downloadProgress, checkpoint, verifyRuntimeContent).ConfigureAwait(false);
+                return await DownloadRuntimeExclusiveAsync(component, version.JavaMajor, version.JavaMaxMajor, stageProgress, cancellationToken, downloadProgress, checkpoint, verifyRuntimeContent).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -135,24 +152,15 @@ namespace MoonLauncher.Core.Game
             }
             catch (Exception ex)
             {
-                downloadError = ex;
                 Log.Warn("download java runtime failed: " + ex.Message);
+                throw new InvalidOperationException(L.Game.JavaNotFound, ex);
             }
-
-            string system = _validatesSystemMajor
-                ? await ProbePathJavaAsync(version.JavaMajor).ConfigureAwait(false)
-                : await _systemProbe().ConfigureAwait(false);
-            if (system != null)
-            {
-                return system;
-            }
-
-            throw new InvalidOperationException(L.Game.JavaNotFound, downloadError);
         }
 
         private async Task<string> DownloadRuntimeExclusiveAsync(
             string component,
             int major,
+            int maxMajor,
             IProgress<string> stageProgress,
             CancellationToken cancellationToken,
             IProgress<DownloadProgress> downloadProgress,
@@ -172,8 +180,8 @@ namespace MoonLauncher.Core.Game
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                string runtimeDir = Path.Combine(_javaRoot, component);
-                string existing = await FindReusableRuntimeAsync(runtimeDir, major, verifyRuntimeContent).ConfigureAwait(false);
+                string runtimeDir = GetRuntimeDirectory(component);
+                string existing = await FindReusableRuntimeAsync(runtimeDir, major, maxMajor, verifyRuntimeContent).ConfigureAwait(false);
                 if (existing != null)
                 {
                     return existing;
@@ -187,7 +195,7 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private async Task<string> FindReusableRuntimeAsync(string runtimeDir, int major, bool verifyRuntimeContent)
+        private async Task<string> FindReusableRuntimeAsync(string runtimeDir, int major, int maxMajor, bool verifyRuntimeContent)
         {
             string executable = FindValidCachedExecutable(runtimeDir, verifyRuntimeContent);
             if (executable == null)
@@ -206,7 +214,7 @@ namespace MoonLauncher.Core.Game
                 return null;
             }
 
-            if (string.IsNullOrEmpty(probed) || !IsCompatibleVersion(probed, major))
+            if (string.IsNullOrEmpty(probed) || !IsCompatibleVersion(probed, major, maxMajor))
             {
                 Log.Warn("ignore incompatible cached java " + executable + ": " + probed);
                 return null;
@@ -337,7 +345,7 @@ namespace MoonLauncher.Core.Game
                 throw new InvalidDataException("java runtime manifest has no files");
             }
 
-            string runtimeDir = Path.Combine(_javaRoot, component);
+            string runtimeDir = GetRuntimeDirectory(component);
             string stagingDir = runtimeDir + ".mltmp";
             TryDeleteDirectory(stagingDir);
             Directory.CreateDirectory(stagingDir);
@@ -584,8 +592,13 @@ namespace MoonLauncher.Core.Game
                 }
 
                 JNode candidate = FirstEntryWithManifest(pair.Value);
+                if (candidate == null)
+                {
+                    continue;
+                }
+
                 string name = JsonFields.String(JsonFields.Nav(candidate, "version"), "name");
-                if (candidate == null || JavaRuntime.ParseMajor(name) != major)
+                if (JavaRuntime.ParseMajor(name) != major)
                 {
                     continue;
                 }
@@ -636,7 +649,31 @@ namespace MoonLauncher.Core.Game
                 return "java-runtime-beta";
             }
 
-            return "java-runtime-gamma";
+            if (major <= 20)
+            {
+                return "java-runtime-gamma";
+            }
+
+            if (major <= 24)
+            {
+                return "java-runtime-delta";
+            }
+
+            return "java-runtime-epsilon";
+        }
+
+        private string GetRuntimeDirectory(string component)
+        {
+            if (string.IsNullOrWhiteSpace(component)
+                || component.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || component.IndexOf('/') >= 0
+                || component.IndexOf('\\') >= 0
+                || component.IndexOf(':') >= 0)
+            {
+                throw new InvalidDataException("invalid java runtime component: " + component);
+            }
+
+            return SafeRuntimePath(_javaRoot, component);
         }
 
         private async Task<JNode> GetJsonFirstWorking(IList<string> urls, CancellationToken cancellationToken)
@@ -665,8 +702,34 @@ namespace MoonLauncher.Core.Game
 
         internal static bool IsCompatibleVersion(string version, int requiredMajor)
         {
+            return IsCompatibleVersion(version, requiredMajor, 0);
+        }
+
+        internal static bool IsCompatibleVersion(string version, int requiredMajor, int maxMajor)
+        {
             int actual = JavaRuntime.ParseMajor(version);
-            return requiredMajor <= 0 || actual >= requiredMajor;
+            if (actual <= 0 || (requiredMajor > 0 && actual < requiredMajor))
+            {
+                return false;
+            }
+
+            return maxMajor <= 0 || actual <= maxMajor;
+        }
+
+        private static void EnsureCompatibleVersion(string version, int requiredMajor, int maxMajor)
+        {
+            if (IsCompatibleVersion(version, requiredMajor, maxMajor))
+            {
+                return;
+            }
+
+            int actual = JavaRuntime.ParseMajor(version);
+            if (maxMajor > 0 && actual > maxMajor)
+            {
+                throw new InvalidOperationException(string.Format(L.Game.JavaVersionTooNew, version, maxMajor));
+            }
+
+            throw new InvalidOperationException(string.Format(L.Game.JavaVersionIncompatible, version, requiredMajor));
         }
 
         private async Task<string> GetStringFirstWorking(IList<string> urls, CancellationToken cancellationToken)
@@ -694,9 +757,14 @@ namespace MoonLauncher.Core.Game
 
         private Task<string> ProbeForcedJavaAsync(string exePath)
         {
-            if (ProbeVersionOverride != null)
+            return ProbeConsoleVersionAsync(exePath, ProbeVersionOverride);
+        }
+
+        private static Task<string> ProbeConsoleVersionAsync(string exePath, Func<string, Task<string>> probeOverride)
+        {
+            if (probeOverride != null)
             {
-                return ProbeVersionOverride(exePath);
+                return probeOverride(exePath);
             }
 
             string probeExe = exePath;
@@ -715,25 +783,33 @@ namespace MoonLauncher.Core.Game
 
         internal static Func<string> PathVariableOverride { get; set; }
 
-        private async Task<string> ProbePathJavaAsync(int requiredMajor)
+        internal static Func<string, Task<string>> InstallProbeOverride { get; set; }
+
+        private sealed class LocalJavaCandidate
         {
+            public string Path { get; set; }
+            public string Version { get; set; }
+            public int Major { get; set; }
+        }
+
+        private static List<KeyValuePair<string, string>> EnumerateLocalJavaFiles()
+        {
+            var pairs = new List<KeyValuePair<string, string>>();
+            var seen = new HashSet<string>(PlatformInfo.PathComparison == StringComparison.OrdinalIgnoreCase
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
+            string consoleName = PlatformInfo.IsWindows ? "java.exe" : "java";
             string pathVariable = PathVariableOverride != null
                 ? PathVariableOverride()
                 : Environment.GetEnvironmentVariable("PATH");
+            var dirs = new List<string>();
             if (!string.IsNullOrEmpty(pathVariable))
             {
                 foreach (string rawDir in pathVariable.Split(Path.PathSeparator))
                 {
-                    if (string.IsNullOrWhiteSpace(rawDir))
+                    if (!string.IsNullOrWhiteSpace(rawDir))
                     {
-                        continue;
-                    }
-
-                    string dir = Environment.ExpandEnvironmentVariables(rawDir.Trim().Trim('"'));
-                    string hit = await ProbeDirJavaAsync(dir, requiredMajor).ConfigureAwait(false);
-                    if (hit != null)
-                    {
-                        return hit;
+                        dirs.Add(Environment.ExpandEnvironmentVariables(rawDir.Trim().Trim('"')));
                     }
                 }
             }
@@ -741,52 +817,120 @@ namespace MoonLauncher.Core.Game
             IList<string> homes = JavaInstallLocator.EnumerateCandidateHomes();
             for (int i = 0; i < homes.Count; i++)
             {
-                string hit = await ProbeDirJavaAsync(Path.Combine(homes[i], "bin"), requiredMajor).ConfigureAwait(false);
-                if (hit != null)
-                {
-                    return hit;
-                }
+                dirs.Add(Path.Combine(homes[i], "bin"));
             }
 
-            return null;
-        }
-
-        private async Task<string> ProbeDirJavaAsync(string dir, int requiredMajor)
-        {
-            try
+            for (int i = 0; i < dirs.Count; i++)
             {
-                string consoleExe = PlatformInfo.IsWindows ? "java.exe" : "java";
-                string exe = Path.Combine(dir, consoleExe);
-                if (!File.Exists(exe))
+                try
                 {
-                    return null;
-                }
-
-                string version = ProbeVersionOverride != null
-                    ? await ProbeVersionOverride(exe).ConfigureAwait(false)
-                    : await ProbeVersionAsync(exe).ConfigureAwait(false);
-                if (!IsCompatibleVersion(version, requiredMajor))
-                {
-                    Log.Warn("ignore incompatible java " + exe + ": " + version);
-                    return null;
-                }
-
-                Log.Info("java from PATH: " + exe + " (version " + version + ")");
-                if (PlatformInfo.IsWindows)
-                {
-                    string windowed = Path.Combine(dir, "javaw.exe");
-                    if (File.Exists(windowed))
+                    string dir = dirs[i];
+                    if (PlatformInfo.IsWindows
+                        && dir.IndexOf(@"\Common Files\Oracle\Java\", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        return windowed;
+                        continue;
+                    }
+
+                    string consoleExe = Path.Combine(dir, consoleName);
+                    if (!File.Exists(consoleExe))
+                    {
+                        continue;
+                    }
+
+                    string launchExe = consoleExe;
+                    if (PlatformInfo.IsWindows)
+                    {
+                        string windowed = Path.Combine(dir, "javaw.exe");
+                        if (File.Exists(windowed))
+                        {
+                            launchExe = windowed;
+                        }
+                    }
+
+                    string key = Path.GetFullPath(launchExe);
+                    if (seen.Add(key))
+                    {
+                        pairs.Add(new KeyValuePair<string, string>(consoleExe, launchExe));
                     }
                 }
+                catch (Exception)
+                {
+                }
+            }
 
-                return exe;
-            }
-            catch (Exception)
+            return pairs;
+        }
+
+        private async Task<List<LocalJavaCandidate>> ProbeLocalJavaAsync()
+        {
+            var result = new List<LocalJavaCandidate>();
+            List<KeyValuePair<string, string>> files = EnumerateLocalJavaFiles();
+            for (int i = 0; i < files.Count; i++)
             {
-                return null;
+                try
+                {
+                    string version = await ProbeConsoleVersionAsync(files[i].Key, ProbeVersionOverride).ConfigureAwait(false);
+                    int major = JavaRuntime.ParseMajor(version);
+                    if (major <= 0)
+                    {
+                        continue;
+                    }
+
+                    result.Add(new LocalJavaCandidate
+                    {
+                        Path = files[i].Value,
+                        Version = version,
+                        Major = major,
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("probe local java failed " + files[i].Key + ": " + ex.Message);
+                }
             }
+
+            return result;
+        }
+
+        internal async Task<IList<JavaRuntimeOption>> ScanLocalJavaAsync()
+        {
+            List<LocalJavaCandidate> candidates = await ProbeLocalJavaAsync().ConfigureAwait(false);
+            var options = new List<JavaRuntimeOption>();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                options.Add(new JavaRuntimeOption("Java " + candidates[i].Major.ToString(), candidates[i].Path));
+            }
+
+            return options;
+        }
+
+        private async Task<string> FindBestLocalJavaAsync(int requiredMajor, int maxMajor)
+        {
+            List<LocalJavaCandidate> candidates = await ProbeLocalJavaAsync().ConfigureAwait(false);
+            LocalJavaCandidate best = null;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                LocalJavaCandidate candidate = candidates[i];
+                if (!IsCompatibleVersion(candidate.Version, requiredMajor, maxMajor))
+                {
+                    Log.Warn("ignore incompatible java " + candidate.Path + ": " + candidate.Version);
+                    continue;
+                }
+
+                if (best == null
+                    || candidate.Major < best.Major
+                    || (candidate.Major == best.Major && string.CompareOrdinal(candidate.Version, best.Version) > 0))
+                {
+                    best = candidate;
+                }
+            }
+
+            if (best != null)
+            {
+                Log.Info("selected local java: " + best.Path + " (version " + best.Version + ")");
+            }
+
+            return best == null ? null : best.Path;
         }
 
         internal Task<string> ProbeJavaVersionAsync(string exePath)
@@ -807,11 +951,14 @@ namespace MoonLauncher.Core.Game
                 return null;
             }
 
-            string version = await ProbeVersionAsync(executable).ConfigureAwait(false);
-            string name = string.IsNullOrEmpty(version)
-                ? new DirectoryInfo(directory).Name
-                : "Java " + JavaRuntime.ParseMajor(version).ToString();
-            return new JavaRuntimeOption(name, executable);
+            string version = await ProbeConsoleVersionAsync(executable, InstallProbeOverride).ConfigureAwait(false);
+            int major = JavaRuntime.ParseMajor(version);
+            if (string.IsNullOrEmpty(version) || major <= 0)
+            {
+                return null;
+            }
+
+            return new JavaRuntimeOption("Java " + major.ToString(), executable);
         }
 
         private static async Task<string> ProbeVersionAsync(string exe)

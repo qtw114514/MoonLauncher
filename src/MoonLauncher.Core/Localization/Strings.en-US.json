@@ -257,7 +257,9 @@
       "stageDownload": "Downloading Java runtime",
       "notFound": "No Java runtime able to run this version was found, and automatic download failed",
       "pathInvalid": "The Java path configured in settings is invalid: {0}",
-      "versionIncompatible": "Selected Java version ({0}) is incompatible with this game version (requires Java {1})"
+      "versionIncompatible": "Selected Java version ({0}) is incompatible with this game version (requires Java {1})",
+      "versionTooNew": "Selected Java version ({0}) is too new; this game version supports up to Java {1}",
+      "installInvalid": "The selected folder is not a usable Java installation: {0}"
     },
     "loader": {
       "processorFailed": "The loader processor failed. Installation aborted",

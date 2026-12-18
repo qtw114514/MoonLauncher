@@ -25,11 +25,16 @@ namespace MoonLauncher.Tests.Game
             _dir = Path.Combine(Path.GetTempPath(), "ml-javamgr-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
             _javaRoot = Path.Combine(_dir, "java");
+            JavaManager.PathVariableOverride = () => string.Empty;
+            JavaInstallLocator.HomeDirectoriesOverride = () => new string[0];
         }
 
         public void Dispose()
         {
             MirrorRules.ResetFailureCounts();
+            JavaManager.PathVariableOverride = null;
+            JavaManager.InstallProbeOverride = null;
+            JavaInstallLocator.HomeDirectoriesOverride = null;
             try
             {
                 Directory.Delete(_dir, true);
@@ -348,11 +353,12 @@ namespace MoonLauncher.Tests.Game
                 expected = windowed;
             }
 
+            JavaManager.InstallProbeOverride = _ => Task.FromResult("21.0.1");
             JavaRuntimeOption option = await JavaManager.ResolveInstallDirectoryAsync(home);
 
             Assert.NotNull(option);
             Assert.Equal(expected, option.Path);
-            Assert.Equal(Path.GetFileName(home), option.Name);
+            Assert.Equal("Java 21", option.Name);
         }
 
         [Fact]
@@ -363,6 +369,131 @@ namespace MoonLauncher.Tests.Game
 
             Assert.Null(await JavaManager.ResolveInstallDirectoryAsync(plain));
             Assert.Null(await JavaManager.ResolveInstallDirectoryAsync(null));
+        }
+
+        [Fact]
+        public async Task ResolveInstallDirectoryReturnsNullWhenProbeFails()
+        {
+            string home = Path.Combine(_dir, "broken-jdk");
+            WriteFakeJava(home, 21);
+            JavaManager.InstallProbeOverride = _ => Task.FromResult<string>(null);
+
+            Assert.Null(await JavaManager.ResolveInstallDirectoryAsync(home));
+        }
+
+        [Fact]
+        public async Task MaliciousComponentCannotEscapeJavaRoot()
+        {
+            string victim = Path.Combine(_dir, "victim");
+            Directory.CreateDirectory(victim);
+            string sentinel = Path.Combine(victim, "keep.txt");
+            File.WriteAllText(sentinel, "keep");
+            var info = VersionInfo.FromJson("evil", JNode.Parse(
+                "{\"id\":\"evil\",\"javaVersion\":{\"component\":\"../victim\",\"majorVersion\":21}}"));
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot);
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None));
+
+            Assert.True(File.Exists(sentinel));
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task LocalExactMajorPreferredOverNewerWithoutDownload()
+        {
+            string jdk8 = Path.Combine(_dir, "jdk8");
+            string jdk21 = Path.Combine(_dir, "jdk21");
+            string exe8 = WriteFakeJava(jdk8, 8);
+            string exe21 = WriteFakeJava(jdk21, 21);
+            JavaInstallLocator.HomeDirectoriesOverride = () => new[] { jdk8, jdk21 };
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+            {
+                ProbeVersionOverride = exe => Task.FromResult(exe.StartsWith(jdk8, StringComparison.Ordinal) ? "1.8.0_402" : "21.0.1"),
+            };
+            var modern = VersionInfo.FromJson("1.20.5", JNode.Parse("{\"id\":\"1.20.5\",\"javaVersion\":{\"majorVersion\":21}}"));
+            var legacy = VersionInfo.FromJson("1.12.2", JNode.Parse("{\"id\":\"1.12.2\",\"javaVersion\":{\"majorVersion\":8}}"));
+
+            Assert.Equal(PreferWindowed(jdk21), await manager.ResolveAsync(modern, null, CancellationToken.None));
+            Assert.Equal(PreferWindowed(jdk8), await manager.ResolveAsync(legacy, null, CancellationToken.None));
+            Assert.Empty(http.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task LegacyVersionRejectsForcedJavaNewerThan8()
+        {
+            string forced = WriteFakeJava(Path.Combine(_dir, "forced21"), 21);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "settings-cap.json"));
+            settings.Set("launch.javaPath", forced);
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, settings), _javaRoot, settings, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+            var info = VersionInfo.FromJson("1.12.2", JNode.Parse(
+                "{\"id\":\"1.12.2\",\"mainClass\":\"net.minecraft.launchwrapper.Launch\",\"javaVersion\":{\"majorVersion\":8}}"));
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None));
+
+            Assert.Equal(string.Format(L.Game.JavaVersionTooNew, "21.0.1", 8), ex.Message);
+        }
+
+        [Fact]
+        public async Task LegacyVersionDoesNotFallBackToLocalJava21()
+        {
+            string jdk21 = Path.Combine(_dir, "only21");
+            WriteFakeJava(jdk21, 21);
+            JavaManager.PathVariableOverride = () => Path.Combine(jdk21, "bin");
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("21.0.1"),
+            };
+            var info = VersionInfo.FromJson("1.12.2", JNode.Parse("{\"id\":\"1.12.2\",\"javaVersion\":{\"majorVersion\":8}}"));
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => manager.ResolveAsync(info, null, CancellationToken.None));
+
+            Assert.Equal(L.Game.JavaNotFound, ex.Message);
+        }
+
+        [Fact]
+        public async Task ScanJavaIncludesPathEntries()
+        {
+            string jdk17 = Path.Combine(_dir, "path-jdk17");
+            string exe17 = WriteFakeJava(jdk17, 17);
+            JavaManager.PathVariableOverride = () => Path.Combine(jdk17, "bin");
+            var http = new FakeHttpClient();
+            var manager = new JavaManager(http, new Downloader(http, null), _javaRoot, null, null)
+            {
+                ProbeVersionOverride = _ => Task.FromResult("17.0.8"),
+            };
+            var facade = new JavaSettingsFacade(_javaRoot, manager);
+
+            IList<JavaRuntimeOption> options = await facade.ScanJavaAsync();
+
+            Assert.Contains(options, o => o.Name == "Java 17" && o.Path == PreferWindowed(jdk17));
+        }
+
+        private static string WriteFakeJava(string home, int major)
+        {
+            string bin = Path.Combine(home, "bin");
+            Directory.CreateDirectory(bin);
+            File.WriteAllText(Path.Combine(bin, PlatformInfo.IsWindows ? "java.exe" : "java"), major.ToString());
+            if (PlatformInfo.IsWindows)
+            {
+                File.WriteAllText(Path.Combine(bin, "javaw.exe"), major.ToString());
+            }
+
+            return PreferWindowed(home);
+        }
+
+        private static string PreferWindowed(string home)
+        {
+            return Path.Combine(home, "bin", PlatformInfo.IsWindows ? "javaw.exe" : "java");
         }
 
         [Fact]
