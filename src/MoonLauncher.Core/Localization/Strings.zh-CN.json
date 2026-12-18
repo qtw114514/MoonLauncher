@@ -928,6 +928,7 @@
       "updateDriver": "到显卡厂商官网下载并安装最新的显卡驱动",
       "dedicatedGpu": "笔记本电脑请在系统设置中让游戏使用独立显卡运行",
       "reinstallOptiFine": "在版本设置里移除并重新安装与当前 Forge 版本匹配的 OptiFine",
+      "fixMixinVersion": "将「{0}」更新或更换为适配当前游戏版本的版本；1.12.2 及更早的 Forge 可安装 MixinBootstrap 提供新版 Mixin，或暂时移除该 Mod",
       "checkRecentMods": "回想最近安装或更新过哪个 Mod，先把它移出 mods 文件夹再试",
       "shareLog": "如果以上方法都不奏效，把日志文件发给其他人帮忙分析"
     }

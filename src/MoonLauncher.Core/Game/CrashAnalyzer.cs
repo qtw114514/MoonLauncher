@@ -69,6 +69,14 @@ namespace MoonLauncher.Core.Game
             @"---- Minecraft Crash Report ----[\s\S]{0,2000}?Description: ([^\r\n]*)",
             RegexOptions.CultureInvariant, RegexTimeout);
 
+        private static readonly Regex ReMixinSubsystem = new Regex(
+            @"(?:Required mixin config\s+)?([^\s/:]+\.mixins?\.json) requires mixin subsystem version ([\d.]+)(?: but ([\d.]+) was found)?",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
+
+        private static readonly Regex ReUncaughtException = new Regex(
+            @"(?:Caused by:\s*|Exception in thread ""[^""]+""\s*|uncaughtException:\d+\]\s*:\s*)([\w.$]*(?:Exception|Error)\b[^\r\n]*)",
+            RegexOptions.CultureInvariant, RegexTimeout);
+
         public CrashReport Analyze(string logText)
         {
             string text = logText ?? string.Empty;
@@ -459,6 +467,20 @@ namespace MoonLauncher.Core.Game
                     L.Crash.SuggestReinstallOptiFine));
             }
 
+            Match subsystem = SafeMatch(ReMixinSubsystem, text);
+            if (subsystem.Success)
+            {
+                string mod = ModNameFromMixinConfig(subsystem.Groups[1].Value);
+                string required = subsystem.Groups[2].Value;
+                string found = subsystem.Groups[3].Success ? subsystem.Groups[3].Value : "?";
+                entries.Add(Create(
+                    CrashCauseKind.ModConflict,
+                    string.Format(L.Crash.MessageMixinVersion, mod, required, found),
+                    LineAt(text, subsystem.Index),
+                    string.Format(L.Crash.SuggestFixMixinVersion, mod)));
+                return;
+            }
+
             bool duplicateHeader = Contains(text, "DuplicateModsFoundException")
                 || Contains(text, "Found a duplicate mod")
                 || Contains(text, "Duplicate mandatory mods");
@@ -566,6 +588,10 @@ namespace MoonLauncher.Core.Game
                 {
                     details = m.Groups[1].Value.Trim();
                 }
+                else
+                {
+                    details = FindExceptionSummary(text);
+                }
             }
 
             report.Causes.Add(new CrashCause
@@ -576,6 +602,53 @@ namespace MoonLauncher.Core.Game
             });
             report.Suggestions.Add(L.Crash.SuggestCheckRecentMods);
             report.Suggestions.Add(L.Crash.SuggestShareLog);
+        }
+
+        private static string FindExceptionSummary(string text)
+        {
+            string first = null;
+            string rootCause = null;
+            foreach (Match match in SafeMatches(ReUncaughtException, text))
+            {
+                string summary = match.Groups[1].Value.Trim();
+                if (summary.Length == 0)
+                {
+                    continue;
+                }
+
+                if (first == null)
+                {
+                    first = summary;
+                }
+
+                if (match.Value.StartsWith("Caused by:", StringComparison.Ordinal))
+                {
+                    rootCause = summary;
+                }
+            }
+
+            string chosen = rootCause ?? first;
+            return chosen != null && chosen.Length > 400 ? chosen.Substring(0, 400) : chosen;
+        }
+
+        private static string ModNameFromMixinConfig(string fileName)
+        {
+            string name = fileName ?? string.Empty;
+            if (name.EndsWith(".mixins.json", StringComparison.OrdinalIgnoreCase))
+            {
+                name = name.Substring(0, name.Length - ".mixins.json".Length);
+            }
+            else if (name.EndsWith(".mixin.json", StringComparison.OrdinalIgnoreCase))
+            {
+                name = name.Substring(0, name.Length - ".mixin.json".Length);
+            }
+
+            if (name.StartsWith("mixins.", StringComparison.OrdinalIgnoreCase))
+            {
+                name = name.Substring("mixins.".Length);
+            }
+
+            return name.Length == 0 ? fileName : name;
         }
     }
 }

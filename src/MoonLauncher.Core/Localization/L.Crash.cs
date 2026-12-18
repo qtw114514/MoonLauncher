@@ -79,6 +79,26 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "crash.message.optifineForgePatch"); }
             }
 
+            public static string MessageMixinVersion
+            {
+                get { return Localizer.Get(_culture, "crash.message.mixinVersion"); }
+            }
+
+            public static string SuggestFixMixinVersion
+            {
+                get { return Localizer.Get(_culture, "crash.suggestion.fixMixinVersion"); }
+            }
+
+            public static string ExportButton
+            {
+                get { return Localizer.Get(_culture, "crash.exportButton"); }
+            }
+
+            public static string ExportedButton
+            {
+                get { return Localizer.Get(_culture, "crash.exportedButton"); }
+            }
+
             public static string MessageUnknown
             {
                 get { return Localizer.Get(_culture, "crash.message.unknown"); }
