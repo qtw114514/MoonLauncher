@@ -127,13 +127,24 @@ namespace MoonLauncher.Core.Content
                         throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, fileName));
                     }
 
+                    List<KeyValuePair<string, string>> backedUpMods = null;
                     if (type == ContentProjectType.Mod)
                     {
-                        RemoveSupersededMods(targetDir, temp, fileName);
+                        backedUpMods = BackupSupersededMods(targetDir, temp, fileName);
                     }
 
-                    File.Move(temp, target);
-                    committed = true;
+                    try
+                    {
+                        File.Move(temp, target);
+                        committed = true;
+                    }
+                    catch
+                    {
+                        RestoreBackedUpMods(backedUpMods);
+                        throw;
+                    }
+
+                    DeleteBackedUpMods(backedUpMods);
                     return target;
                 }
                 catch (OperationCanceledException)
@@ -803,8 +814,9 @@ namespace MoonLauncher.Core.Content
                 || root.StartsWith(versionsDir + Path.AltDirectorySeparatorChar, Platform.PlatformInfo.PathComparison);
         }
 
-        private static void RemoveSupersededMods(string targetDir, string newFilePath, string newFileName)
+        private static List<KeyValuePair<string, string>> BackupSupersededMods(string targetDir, string newFilePath, string newFileName)
         {
+            var backups = new List<KeyValuePair<string, string>>();
             string newId = TryReadModId(newFilePath);
             string newStem = StemOf(newFileName);
             string[] existing;
@@ -814,11 +826,16 @@ namespace MoonLauncher.Core.Content
             }
             catch (Exception)
             {
-                return;
+                return backups;
             }
 
             foreach (string path in existing)
             {
+                if (string.Equals(path, newFilePath, Platform.PlatformInfo.PathComparison))
+                {
+                    continue;
+                }
+
                 string name = Path.GetFileName(path);
                 string logical = name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
                     ? name.Substring(0, name.Length - ".disabled".Length)
@@ -834,8 +851,53 @@ namespace MoonLauncher.Core.Content
                     : string.Equals(StemOf(logical), newStem, StringComparison.OrdinalIgnoreCase);
                 if (same)
                 {
-                    TryDelete(path);
+                    string backupPath = path + ".mlbak-" + Guid.NewGuid().ToString("N");
+                    try
+                    {
+                        File.Move(path, backupPath);
+                        backups.Add(new KeyValuePair<string, string>(path, backupPath));
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
+            }
+
+            return backups;
+        }
+
+        private static void RestoreBackedUpMods(List<KeyValuePair<string, string>> backups)
+        {
+            if (backups == null)
+            {
+                return;
+            }
+
+            for (int i = backups.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    if (File.Exists(backups[i].Value) && !File.Exists(backups[i].Key))
+                    {
+                        File.Move(backups[i].Value, backups[i].Key);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static void DeleteBackedUpMods(List<KeyValuePair<string, string>> backups)
+        {
+            if (backups == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < backups.Count; i++)
+            {
+                TryDelete(backups[i].Value);
             }
         }
 

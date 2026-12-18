@@ -730,7 +730,7 @@ namespace MoonLauncher.Tests.Content
             string secondPack = Path.Combine(_dir, "rollback-v2.mrpack");
             WritePack(secondPack, "modrinth.index.json", MinimalIndex("1.20.1"),
                 new KeyValuePair<string, string>("overrides/mods/b.jar", "new"));
-            Directory.CreateDirectory(manifest + ".tmp");
+            importer.BeforeWriteManagedFiles = () => { throw new IOException("simulated manifest write failure"); };
 
             await Assert.ThrowsAnyAsync<Exception>(() => importer.ImportAsync(secondPack, "1.20.1", null, CancellationToken.None));
 

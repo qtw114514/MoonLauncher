@@ -56,6 +56,24 @@ namespace MoonLauncher.Core.Content
         private const int MaxManifestBytes = 16 * 1024 * 1024;
         private const int MaxIconBytes = 1024 * 1024;
         private const long MinFreeDiskBytes = 256L * 1024 * 1024;
+        private static readonly object ImportGatesSync = new object();
+        private static readonly Dictionary<string, SemaphoreSlim> ImportGates = new Dictionary<string, SemaphoreSlim>(Platform.PlatformInfo.PathComparer);
+
+        private static SemaphoreSlim InstanceGate(string gameDir, string versionId)
+        {
+            string key = Path.GetFullPath(gameDir) + "|" + versionId;
+            lock (ImportGatesSync)
+            {
+                SemaphoreSlim gate;
+                if (!ImportGates.TryGetValue(key, out gate))
+                {
+                    gate = new SemaphoreSlim(1, 1);
+                    ImportGates[key] = gate;
+                }
+
+                return gate;
+            }
+        }
 
         private static readonly string[] IconEntryNames = { "icon.png", "pack.png", "overrides/pack.png" };
 
@@ -127,8 +145,6 @@ namespace MoonLauncher.Core.Content
                 && bytes[2] == 0x4E && bytes[3] == 0x47;
         }
 
-        // 目标版本缺失、原版或加载器不满足时抛 InvalidOperationException（对应词条），UI 据此引导安装
-        // fileProgress 按包内文件数报 0-1 比例；progress 是阶段文案
         public async Task<ImportedPack> ImportAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken, Action checkpoint = null, IProgress<double> fileProgress = null)
         {
             if (string.IsNullOrEmpty(packPath))
@@ -141,6 +157,20 @@ namespace MoonLauncher.Core.Content
                 throw new ArgumentNullException("targetVersionId");
             }
 
+            SemaphoreSlim instanceGate = InstanceGate(_repo.GameDir, targetVersionId);
+            await instanceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await ImportSerializedAsync(packPath, targetVersionId, progress, cancellationToken, checkpoint, fileProgress).ConfigureAwait(false);
+            }
+            finally
+            {
+                instanceGate.Release();
+            }
+        }
+
+        private async Task<ImportedPack> ImportSerializedAsync(string packPath, string targetVersionId, IProgress<string> progress, CancellationToken cancellationToken, Action checkpoint, IProgress<double> fileProgress)
+        {
             cancellationToken.ThrowIfCancellationRequested();
             ParsedPack parsed;
             using (ZipArchive zip = ZipFile.OpenRead(packPath))
@@ -450,18 +480,43 @@ namespace MoonLauncher.Core.Content
                     }
 
                     matches.Sort((left, right) => string.CompareOrdinal(left.Value, right.Value));
+                    long totalExtractedBytes = 0;
                     foreach (KeyValuePair<ZipArchiveEntry, string> match in matches)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         string target = ToStagingPath(ResolvePackPath(match.Value, targetVersion), stagingDir);
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
-                        match.Key.ExtractToFile(target, true);
+                        totalExtractedBytes = ExtractEntryBounded(match.Key, target, totalExtractedBytes, MaxTotalUncompressedBytes, cancellationToken);
                         count++;
                     }
                 }
             }
 
             return count;
+        }
+
+        private static long ExtractEntryBounded(ZipArchiveEntry entry, string target, long totalExtracted, long maxTotalBytes, CancellationToken cancellationToken)
+        {
+            using (Stream input = entry.Open())
+            using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var buffer = new byte[65536];
+                long total = totalExtracted;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    total += read;
+                    if (total > maxTotalBytes)
+                    {
+                        throw new InvalidOperationException(L.Content.Pack.Invalid);
+                    }
+
+                    output.Write(buffer, 0, read);
+                }
+
+                return total;
+            }
         }
 
         private static string StripMinecraftPrefix(string relative)
@@ -1000,10 +1055,17 @@ namespace MoonLauncher.Core.Content
             return result;
         }
 
+        internal Action BeforeWriteManagedFiles { get; set; }
+
         private void WriteManagedFiles(string versionId, List<string> managed, Dictionary<string, string> hashes)
         {
+            if (BeforeWriteManagedFiles != null)
+            {
+                BeforeWriteManagedFiles();
+            }
+
             string path = ManagedFilesPath(versionId);
-            string temp = path + ".tmp";
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var root = JNode.CreateObject();
             var array = JNode.CreateArray();
@@ -1021,14 +1083,33 @@ namespace MoonLauncher.Core.Content
             }
 
             root["files"] = array;
-            File.WriteAllText(temp, root.Serialize());
-            if (File.Exists(path))
+            try
             {
-                File.Replace(temp, path, null);
+                File.WriteAllText(temp, root.Serialize());
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        File.Replace(temp, path, null, true);
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        File.Move(temp, path);
+                    }
+                }
+                else
+                {
+                    File.Move(temp, path);
+                }
+
+                temp = null;
             }
-            else
+            finally
             {
-                File.Move(temp, path);
+                if (temp != null)
+                {
+                    TryDelete(temp);
+                }
             }
         }
 
@@ -1525,8 +1606,36 @@ namespace MoonLauncher.Core.Content
                 throw new InvalidOperationException(L.Content.Pack.Invalid);
             }
 
+            byte[] raw;
+            using (Stream stream = entry.Open())
+            using (var memory = new MemoryStream())
+            {
+                var buffer = new byte[16384];
+                int total = 0;
+                while (true)
+                {
+                    int toRead = Math.Min(buffer.Length, MaxManifestBytes + 1 - total);
+                    int read = stream.Read(buffer, 0, toRead);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    total += read;
+                    if (total > MaxManifestBytes)
+                    {
+                        throw new InvalidOperationException(L.Content.Pack.Invalid);
+                    }
+
+                    memory.Write(buffer, 0, read);
+                }
+
+                raw = memory.ToArray();
+            }
+
             string text;
-            using (var reader = new StreamReader(entry.Open()))
+            using (var ms = new MemoryStream(raw))
+            using (var reader = new StreamReader(ms))
             {
                 text = reader.ReadToEnd();
             }
