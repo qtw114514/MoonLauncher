@@ -253,17 +253,28 @@ namespace MoonLauncher.ViewModels.Content
 
         private string InstallTargetKey(ContentInstallRequest request, ContentTarget target)
         {
+            string fileName = request == null || request.File == null ? null : request.File.FileName;
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return string.Empty;
+            }
+
             if (target == null)
             {
-                return "modpack\n" + request.File.FileName;
+                return "modpack\n" + fileName;
             }
 
             string directory = _targetService.GetLocalDirectory(request.Type, request.VersionId, request.Loader, request.WorldDirectory);
-            return Path.GetFullPath(Path.Combine(directory, request.File.FileName));
+            return Path.GetFullPath(Path.Combine(directory, fileName));
         }
 
         private string InstallTargetKey(ProjectFileEntry file, ContentTarget target)
         {
+            if (file == null || string.IsNullOrWhiteSpace(file.FileName))
+            {
+                return string.Empty;
+            }
+
             if (target == null)
             {
                 return "modpack\n" + file.FileName;
@@ -282,7 +293,7 @@ namespace MoonLauncher.ViewModels.Content
 
         private bool CanInstallTarget(ProjectFileEntry file)
         {
-            if (file == null)
+            if (file == null || string.IsNullOrWhiteSpace(file.FileName))
             {
                 return false;
             }
@@ -1031,17 +1042,17 @@ namespace MoonLauncher.ViewModels.Content
 
         private void OpenProjectWebsite()
         {
-            if (_shell != null && Details != null && !string.IsNullOrEmpty(Details.WebUrl))
+            if (Details != null)
             {
-                _shell.OpenUrl(Details.WebUrl);
+                OpenSafeLink(Details.WebUrl);
             }
         }
 
         private void OpenMcmodWebsite()
         {
-            if (_shell != null && McmodIntro != null && !string.IsNullOrEmpty(McmodIntro.Url))
+            if (McmodIntro != null)
             {
-                _shell.OpenUrl(McmodIntro.Url);
+                OpenSafeLink(McmodIntro.Url);
             }
         }
 

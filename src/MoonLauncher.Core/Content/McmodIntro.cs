@@ -48,7 +48,7 @@ namespace MoonLauncher.Core.Content
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string html = await _http.GetStringAsync(SearchBase + Uri.EscapeDataString(name.Trim())).ConfigureAwait(false);
+                string html = await _http.GetStringAsync(SearchBase + Uri.EscapeDataString(name.Trim()), cancellationToken).ConfigureAwait(false);
                 return ExtractClassId(html, name);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
@@ -69,7 +69,7 @@ namespace MoonLauncher.Core.Content
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string url = ClassBase + Uri.EscapeDataString(classId.Trim()) + ".html";
-                string html = await _http.GetStringAsync(url).ConfigureAwait(false);
+                string html = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
                 string text = ExtractIntro(html);
                 if (string.IsNullOrEmpty(text))
                 {

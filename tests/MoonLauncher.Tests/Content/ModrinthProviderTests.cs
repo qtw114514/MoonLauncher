@@ -310,5 +310,20 @@ namespace MoonLauncher.Tests.Content
 
             Assert.Equal("这个内容源当前不可用", ex.Message);
         }
+
+        [Fact]
+        public async Task ListFilesSkipsEntriesWithMissingFileName()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.modrinth.com/v2/project/AABBCC/version"] =
+                "[{\"id\":\"v1\",\"name\":\"Broken\",\"files\":[{\"url\":\"https://cdn.example/a.jar\"}]},"
+                + "{\"id\":\"v2\",\"name\":\"Good\",\"files\":[{\"url\":\"https://cdn.example/b.jar\",\"filename\":\"b.jar\"}]}]";
+            var provider = new ModrinthProvider(fake);
+
+            var files = await provider.ListFilesAsync("AABBCC", string.Empty, CancellationToken.None);
+
+            ProjectFileEntry only = Assert.Single(files);
+            Assert.Equal("b.jar", only.FileName);
+        }
     }
 }

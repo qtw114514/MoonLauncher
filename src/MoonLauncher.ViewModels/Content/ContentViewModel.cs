@@ -1360,6 +1360,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
             }
 
+            var baseRows = reset ? null : new List<SearchResultRow>(_results);
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
             {
@@ -1376,12 +1377,12 @@ namespace MoonLauncher.ViewModels.Content
 
                 var rows = new List<SearchResultRow>();
                 var seen = new HashSet<string>(StringComparer.Ordinal);
-                if (!reset)
+                if (baseRows != null)
                 {
-                    rows.AddRange(_results);
-                    for (int i = 0; i < _results.Count; i++)
+                    rows.AddRange(baseRows);
+                    for (int i = 0; i < baseRows.Count; i++)
                     {
-                        SearchHit existing = _results[i].Hit;
+                        SearchHit existing = baseRows[i].Hit;
                         seen.Add(((int)existing.Source).ToString() + ":" + (existing.ProjectId ?? string.Empty));
                     }
                 }
@@ -1454,6 +1455,11 @@ namespace MoonLauncher.ViewModels.Content
 
                 RunOnUi(delegate
                 {
+                    if (sequence != _searchSequence)
+                    {
+                        return;
+                    }
+
                     Results = sorted;
                     CanLoadMore = anyHasMore;
                     if (anyHasMore)
@@ -1614,6 +1620,11 @@ namespace MoonLauncher.ViewModels.Content
                 string iconUrl = details != null && !string.IsNullOrEmpty(details.IconUrl) ? details.IconUrl : hit.IconUrl;
                 RunOnUi(delegate
                 {
+                    if (sequence != _detailsSequence)
+                    {
+                        return;
+                    }
+
                     Details = details;
                     Files = files;
                     SelectedFile = defaultFile;
@@ -1699,6 +1710,11 @@ namespace MoonLauncher.ViewModels.Content
 
                 RunOnUi(delegate
                 {
+                    if (sequence != _introSequence)
+                    {
+                        return;
+                    }
+
                     McmodIntro = intro;
                     SetStatus(intro == null ? StatusKind.McmodIntroUnavailable : StatusKind.Ready);
                 });

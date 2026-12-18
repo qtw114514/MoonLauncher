@@ -454,7 +454,8 @@ namespace MoonLauncher.Core.Content
 
             picked = picked ?? files.Get(0);
             string url = JsonFields.String(picked, "url");
-            if (string.IsNullOrEmpty(url))
+            string fileName = JsonFields.String(picked, "filename");
+            if (string.IsNullOrEmpty(url) || string.IsNullOrWhiteSpace(fileName))
             {
                 return null;
             }
@@ -463,7 +464,7 @@ namespace MoonLauncher.Core.Content
             {
                 FileId = JsonFields.String(version, "id"),
                 DisplayName = JsonFields.String(version, "name") ?? JsonFields.String(version, "version_number"),
-                FileName = JsonFields.String(picked, "filename"),
+                FileName = fileName,
                 Url = url,
                 Sha1 = JsonFields.String(picked["hashes"], "sha1"),
                 Size = JsonFields.Long(picked, "size", -1),
