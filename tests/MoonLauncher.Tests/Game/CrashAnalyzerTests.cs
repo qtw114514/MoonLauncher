@@ -309,6 +309,71 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void MixinSubsystemVersionMismatchNamesModAndVersions()
+        {
+            const string log = "[20:46:33] [main/WARN]: Mixin config zume.mixins.json requires mixin subsystem version 0.8 but 0.7.11 was found. The mixin config will not be applied.\n"
+                + "[20:46:33] [main/INFO]: [java.lang.ThreadGroup:uncaughtException:1052]: org.spongepowered.asm.launch.MixinInitialisationError: Required mixin config zume.mixins.json requires mixin subsystem version 0.8\n";
+
+            CrashReport report = _analyzer.Analyze(log);
+
+            CrashCause cause = Assert.Single(report.Causes);
+            Assert.Equal(CrashCauseKind.ModConflict, cause.Kind);
+            Assert.Contains("zume", cause.Message);
+            Assert.Contains("0.8", cause.Message);
+            Assert.Contains("0.7.11", cause.Message);
+            Assert.Contains("zume.mixins.json", cause.Details);
+            Assert.Contains(report.Suggestions, s => s.Contains("zume") && s.Contains("MixinBootstrap"));
+        }
+
+        [Fact]
+        public void UnknownStartupCrashShowsRootExceptionLine()
+        {
+            const string log = "Exception in thread \"main\" java.lang.RuntimeException: Failed to start\n"
+                + "\tat net.minecraft.launchwrapper.Launch.launch(Launch.java:114)\n"
+                + "Caused by: java.io.IOException: Disk full while writing options\n";
+
+            CrashReport report = _analyzer.Analyze(log);
+
+            CrashCause cause = Assert.Single(report.Causes);
+            Assert.Equal(CrashCauseKind.Unknown, cause.Kind);
+            Assert.Contains("java.io.IOException: Disk full while writing options", cause.Details);
+        }
+
+        [Fact]
+        public void AnalyzeLatestCapturesSourceLogAndExportZipBundlesFiles()
+        {
+            Directory.CreateDirectory(Path.Combine(_dir, "logs"));
+            File.WriteAllText(Path.Combine(_dir, "logs", "latest.log"),
+                "[20:46:33] [main/INFO]: org.spongepowered.asm.launch.MixinInitialisationError: Required mixin config zume.mixins.json requires mixin subsystem version 0.8\n");
+            CrashReport report = _analyzer.AnalyzeLatest(_dir);
+            report.SourceLogName = "../latest.log";
+            string zipPath = Path.Combine(_dir, "bundle.zip");
+            string launcherLogPath = Path.Combine(_dir, "launcher-sample.log");
+            File.WriteAllText(launcherLogPath, "line1\nline2\nline3\n");
+
+            CrashLogExporter.ExportZip(zipPath, report, CrashLogExporter.ReadTail(launcherLogPath, 12));
+
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(zipPath))
+            {
+                var names = zip.Entries.Select(e => e.FullName).ToArray();
+                Assert.Contains("analysis.txt", names);
+                Assert.Contains("latest.log", names);
+                Assert.Contains("launcher.log", names);
+                using (var reader = new StreamReader(zip.GetEntry("analysis.txt").Open()))
+                {
+                    string summary = reader.ReadToEnd();
+                    Assert.Contains("zume", summary);
+                    Assert.Contains("MixinBootstrap", summary);
+                }
+
+                using (var reader = new StreamReader(zip.GetEntry("launcher.log").Open()))
+                {
+                    Assert.Equal("line3\n", reader.ReadToEnd());
+                }
+            }
+        }
+
+        [Fact]
         public void ReportIsLocalizedForCurrentCulture()
         {
             L.UseCulture("en-US");

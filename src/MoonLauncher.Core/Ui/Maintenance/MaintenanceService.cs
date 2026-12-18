@@ -119,7 +119,11 @@ namespace MoonLauncher.Core.Ui.Maintenance
                 using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (var reader = new StreamReader(stream, Encoding.UTF8, true))
                 {
-                    return _crashAnalyzer.Analyze(reader.ReadToEnd());
+                    string text = reader.ReadToEnd();
+                    CrashReport report = _crashAnalyzer.Analyze(text);
+                    report.SourceLogName = Path.GetFileName(filePath);
+                    report.LogText = text;
+                    return report;
                 }
             });
         }

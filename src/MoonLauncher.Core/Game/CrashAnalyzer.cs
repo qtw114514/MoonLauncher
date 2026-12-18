@@ -121,7 +121,8 @@ namespace MoonLauncher.Core.Game
         // notBeforeUtc 之前的 crash 报告是上次启动的残留，忽略
         public CrashReport AnalyzeLatest(string gameDir, DateTime notBeforeUtc)
         {
-            string text = ReadLatestCrashLog(gameDir, notBeforeUtc);
+            string sourcePath;
+            string text = ReadLatestCrashLog(gameDir, notBeforeUtc, out sourcePath);
             if (text == null)
             {
                 var report = new CrashReport { Title = L.Crash.Title };
@@ -129,11 +130,15 @@ namespace MoonLauncher.Core.Game
                 return report;
             }
 
-            return Analyze(text);
+            CrashReport result = Analyze(text);
+            result.SourceLogName = sourcePath == null ? null : Path.GetFileName(sourcePath);
+            result.LogText = text;
+            return result;
         }
 
-        private static string ReadLatestCrashLog(string gameDir, DateTime notBeforeUtc)
+        private static string ReadLatestCrashLog(string gameDir, DateTime notBeforeUtc, out string sourcePath)
         {
+            sourcePath = null;
             if (string.IsNullOrEmpty(gameDir))
             {
                 return null;
@@ -170,7 +175,9 @@ namespace MoonLauncher.Core.Game
             {
                 try
                 {
-                    return File.ReadAllText(newest);
+                    string content = File.ReadAllText(newest);
+                    sourcePath = newest;
+                    return content;
                 }
                 catch (IOException)
                 {
@@ -185,7 +192,13 @@ namespace MoonLauncher.Core.Game
             string latest = Path.Combine(gameDir, "logs", "latest.log");
             try
             {
-                return ReadTail(latest, LatestLogTailBytes);
+                string content = ReadTail(latest, LatestLogTailBytes);
+                if (content != null)
+                {
+                    sourcePath = latest;
+                }
+
+                return content;
             }
             catch (IOException)
             {

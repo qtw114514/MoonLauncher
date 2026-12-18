@@ -10,7 +10,10 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Wpf.Services
@@ -48,30 +51,7 @@ namespace MoonLauncher.Wpf.Services
                 }));
             }
 
-            var text = new StringBuilder();
-            if (report != null)
-            {
-                for (int i = 0; i < report.Causes.Count; i++)
-                {
-                    CrashCause cause = report.Causes[i];
-                    text.AppendLine("• " + cause.Message);
-                    if (!string.IsNullOrEmpty(cause.Details))
-                    {
-                        text.AppendLine("  " + cause.Details);
-                    }
-                }
-
-                if (report.Suggestions.Count > 0)
-                {
-                    text.AppendLine();
-                    for (int i = 0; i < report.Suggestions.Count; i++)
-                    {
-                        text.AppendLine("• " + report.Suggestions[i]);
-                    }
-                }
-            }
-
-            await ShowAsync(report == null ? L.Crash.Title : report.Title, text.ToString(), false);
+            await ShowAsync(report == null ? L.Crash.Title : report.Title, CrashLogExporter.BuildReportText(report), false, crashReport: report);
         }
 
         private static Window Owner
@@ -79,7 +59,7 @@ namespace MoonLauncher.Wpf.Services
             get { return Application.Current == null ? null : Application.Current.MainWindow; }
         }
 
-        private static async Task<bool> ShowAsync(string title, string message, bool confirm, string retryText = null)
+        private static async Task<bool> ShowAsync(string title, string message, bool confirm, string retryText = null, CrashReport crashReport = null)
         {
             Window owner = Owner;
             if (owner == null)
@@ -89,7 +69,7 @@ namespace MoonLauncher.Wpf.Services
 
             if (!owner.Dispatcher.CheckAccess())
             {
-                return await owner.Dispatcher.InvokeAsync(() => ShowAsync(title, message, confirm, retryText)).Task.Unwrap();
+                return await owner.Dispatcher.InvokeAsync(() => ShowAsync(title, message, confirm, retryText, crashReport)).Task.Unwrap();
             }
 
             var host = owner.FindName("SystemDialogHost") as Grid;
@@ -153,9 +133,7 @@ namespace MoonLauncher.Wpf.Services
             {
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(20, 0, 20, 18),
             };
-            Grid.SetRow(buttons, 2);
 
             if (confirm)
             {
@@ -182,9 +160,29 @@ namespace MoonLauncher.Wpf.Services
             ok.Click += (sender, args) => CloseDialog(host, layer, result, true);
             buttons.Children.Add(ok);
 
+            UIElement footer = buttons;
+            if (crashReport != null)
+            {
+                var footerGrid = new Grid { Margin = new Thickness(20, 0, 20, 18) };
+                footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var export = FooterButton(owner, L.Crash.ExportButton, false);
+                export.HorizontalAlignment = HorizontalAlignment.Left;
+                export.Click += async (sender, args) => await ExportCrashAsync(export, crashReport);
+                footerGrid.Children.Add(export);
+                Grid.SetColumn(buttons, 1);
+                footerGrid.Children.Add(buttons);
+                footer = footerGrid;
+            }
+            else
+            {
+                buttons.Margin = new Thickness(20, 0, 20, 18);
+            }
+
+            Grid.SetRow(footer, 2);
             root.Children.Add(head);
             root.Children.Add(bodyScroll);
-            root.Children.Add(buttons);
+            root.Children.Add(footer);
             dialog.Child = root;
             dialog.KeyDown += (sender, args) =>
             {
@@ -214,6 +212,32 @@ namespace MoonLauncher.Wpf.Services
             bool value = await result.Task;
             owner.Closed -= ownerClosed;
             return value;
+        }
+
+        private static async Task ExportCrashAsync(Button button, CrashReport report)
+        {
+            button.IsEnabled = false;
+            try
+            {
+                string defaultName = "MoonLauncher-crash-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip";
+                string path = await new FilePickerService().SaveFileAsync(defaultName);
+                if (string.IsNullOrEmpty(path))
+                {
+                    button.IsEnabled = true;
+                    return;
+                }
+
+                string launcherLog = null;
+                try { launcherLog = CrashLogExporter.ReadTail(AppPaths.LogFile, 128 * 1024); } catch (Exception) { }
+                await Task.Run(() => CrashLogExporter.ExportZip(path, report, launcherLog));
+                button.Content = L.Crash.ExportedButton;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("export crash bundle failed: " + ex.Message);
+                button.Content = L.SettingsUi.OperationFailed;
+                button.IsEnabled = true;
+            }
         }
 
         private static void PlayOpenAnimation(Grid layer, Border dialog, TranslateTransform translate)

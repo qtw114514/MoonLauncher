@@ -26,6 +26,10 @@ namespace MoonLauncher.Abstractions.Game
     {
         public string Title { get; set; }
 
+        public string SourceLogName { get; set; }
+
+        public string LogText { get; set; }
+
         public List<CrashCause> Causes { get; } = new List<CrashCause>();
 
         public List<string> Suggestions { get; } = new List<string>();
