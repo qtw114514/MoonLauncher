@@ -26,5 +26,7 @@ namespace MoonLauncher.Core.Content
 
         // 读取元数据失败的原因；文件仍会列出
         public string LoadError { get; internal set; }
+
+        public byte[] Icon { get; internal set; }
     }
 }

@@ -28,6 +28,8 @@ namespace MoonLauncher.Core.Content
 
         public string LoadError { get; internal set; }
 
+        public byte[] Icon { get; internal set; }
+
         public string FileName
         {
             get { return Path.GetFileName(FilePath); }

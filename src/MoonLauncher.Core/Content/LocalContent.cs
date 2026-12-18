@@ -57,6 +57,10 @@ namespace MoonLauncher.Core.Content
                 using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
                 {
                     ModJarMeta.Read(zip, item);
+                    if (item.Icon == null)
+                    {
+                        item.Icon = ModJarMeta.ReadFallbackIcon(zip);
+                    }
                 }
             }
             catch (Exception ex)

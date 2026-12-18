@@ -243,6 +243,60 @@ namespace MoonLauncher.Tests.Content
             Assert.True(sodium.Entry.Enabled);
         }
 
+        [Fact]
+        public void ScanModsExtractsDeclaredAndFallbackIcons()
+        {
+            string mods = Path.Combine(_dir, "mods");
+            Directory.CreateDirectory(mods);
+            byte[] forgeIcon = { 1, 2, 3, 4 };
+            byte[] fabricIcon = { 9, 8, 7 };
+            byte[] fallbackIcon = { 5, 5, 5 };
+            ContentTestFiles.WriteZipBytes(Path.Combine(mods, "forge.jar"),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("META-INF/mods.toml",
+                    System.Text.Encoding.UTF8.GetBytes("[[mods]]\nmodId=\"alpha\"\ndisplayName=\"Alpha\"\nlogoFile=\"assets/alpha/logo.png\"\n")),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("assets/alpha/logo.png", forgeIcon));
+            ContentTestFiles.WriteZipBytes(Path.Combine(mods, "fabric.jar"),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("fabric.mod.json",
+                    System.Text.Encoding.UTF8.GetBytes("{\"id\":\"beta\",\"icon\":{\"32x32\":\"icon32.png\",\"64x64\":\"icon64.png\"}}")),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("icon32.png", new byte[] { 1 }),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("icon64.png", fabricIcon));
+            ContentTestFiles.WriteZipBytes(Path.Combine(mods, "fallback.jar"),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("icon.png", fallbackIcon));
+            ContentTestFiles.WriteJar(Path.Combine(mods, "plain.jar"), "fabric.mod.json", "{\"id\":\"plain\"}");
+
+            var items = _service.ScanMods(mods);
+            var byName = items.ToDictionary(i => i.FileName);
+
+            Assert.Equal("Alpha", byName["forge.jar"].DisplayName);
+            Assert.Equal(forgeIcon, byName["forge.jar"].Icon);
+            Assert.Equal(fabricIcon, byName["fabric.jar"].Icon);
+            Assert.Equal(fallbackIcon, byName["fallback.jar"].Icon);
+            Assert.Null(byName["plain.jar"].Icon);
+            Assert.True(new MoonLauncher.ViewModels.Game.LocalContentItemViewModel(byName["forge.jar"]).HasIcon);
+            Assert.False(new MoonLauncher.ViewModels.Game.LocalContentItemViewModel(byName["plain.jar"]).HasIcon);
+        }
+
+        [Fact]
+        public void ScanPacksExtractsPackPngFromZipAndFolder()
+        {
+            string packs = Path.Combine(_dir, "resourcepacks");
+            string folder = Path.Combine(packs, "folder-pack");
+            Directory.CreateDirectory(folder);
+            byte[] zipIcon = { 4, 3, 2, 1 };
+            byte[] folderIcon = { 6, 6 };
+            ContentTestFiles.WriteZipBytes(Path.Combine(packs, "zip-pack.zip"),
+                new System.Collections.Generic.KeyValuePair<string, byte[]>("pack.png", zipIcon));
+            File.WriteAllBytes(Path.Combine(folder, "pack.png"), folderIcon);
+            Directory.CreateDirectory(Path.Combine(packs, "no-icon"));
+
+            var items = _service.ScanPacks(packs, LocalContentKind.ResourcePack);
+            var byName = items.ToDictionary(i => i.FileName);
+
+            Assert.Equal(zipIcon, byName["zip-pack.zip"].Icon);
+            Assert.Equal(folderIcon, byName["folder-pack"].Icon);
+            Assert.Null(byName["no-icon"].Icon);
+        }
+
         private static bool TryCreateDirectoryLink(string linkPath, string targetPath)
         {
             try

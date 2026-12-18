@@ -33,6 +33,8 @@ namespace MoonLauncher.ViewModels.Game
         public string SizeText { get { return FormatSize(_entry.Size); } }
         public string StatusText { get { return Enabled ? L.VersionSettings.EnabledStatus : L.VersionSettings.DisabledStatus; } }
         public string ToggleLabel { get { return Enabled ? L.ContentUi.Disable : L.ContentUi.Enable; } }
+        public byte[] Icon { get { return _entry.Icon; } }
+        public bool HasIcon { get { return _entry.Icon != null && _entry.Icon.Length > 0; } }
 
         public string KindLabel
         {

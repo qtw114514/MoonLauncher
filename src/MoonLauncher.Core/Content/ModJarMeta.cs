@@ -104,6 +104,7 @@ namespace MoonLauncher.Core.Content
             item.DisplayName = JsonFields.String(json, "name") ?? JsonFields.String(json, "id");
             item.Version = JsonFields.String(json, "version");
             item.Description = JsonFields.String(json, "description");
+            item.Icon = ReadDeclaredIcon(zip, json["icon"]);
             return true;
         }
 
@@ -128,6 +129,7 @@ namespace MoonLauncher.Core.Content
             item.DisplayName = name ?? modId;
             item.Version = JsonFields.String(loader, "version");
             item.Description = TrimToNull(metadata == null ? null : JsonFields.String(metadata, "description"));
+            item.Icon = ReadDeclaredIcon(zip, metadata == null ? null : metadata["icon"]);
             return true;
         }
 
@@ -161,6 +163,7 @@ namespace MoonLauncher.Core.Content
             item.Loader = loader;
             item.Version = Get(values, "version");
             item.Description = TrimToNull(Get(values, "description"));
+            item.Icon = ReadZipImage(zip, Get(values, "logoFile"));
 
             if (string.IsNullOrEmpty(item.Version) || item.Version.Contains("${"))
             {
@@ -199,7 +202,93 @@ namespace MoonLauncher.Core.Content
             }
 
             item.Description = TrimToNull(JsonFields.String(info, "description"));
+            item.Icon = ReadZipImage(zip, JsonFields.String(info, "logoFile"));
             return !string.IsNullOrEmpty(item.DisplayName);
+        }
+
+        internal static byte[] ReadFallbackIcon(ZipArchive zip)
+        {
+            return ReadZipImage(zip, "icon.png") ?? ReadZipImage(zip, "logo.png") ?? ReadZipImage(zip, "pack.png");
+        }
+
+        internal static byte[] ReadPackIcon(ZipArchive zip)
+        {
+            return ReadZipImage(zip, "pack.png") ?? ReadZipImage(zip, "icon.png") ?? ReadZipImage(zip, "logo.png");
+        }
+
+        private static byte[] ReadDeclaredIcon(ZipArchive zip, JNode iconNode)
+        {
+            if (iconNode == null)
+            {
+                return null;
+            }
+
+            if (iconNode.Type == JNodeType.String)
+            {
+                return ReadZipImage(zip, iconNode.AsString());
+            }
+
+            if (iconNode.Type == JNodeType.Object)
+            {
+                string bestPath = null;
+                int bestSize = -1;
+                foreach (var pair in iconNode.Properties())
+                {
+                    string path = pair.Value == null || pair.Value.Type != JNodeType.String ? null : pair.Value.AsString();
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        continue;
+                    }
+
+                    int digits = 0;
+                    for (int i = 0; i < pair.Key.Length; i++)
+                    {
+                        if (char.IsDigit(pair.Key[i]))
+                        {
+                            digits = digits * 10 + (pair.Key[i] - '0');
+                        }
+                    }
+
+                    if (digits > bestSize)
+                    {
+                        bestSize = digits;
+                        bestPath = path;
+                    }
+                }
+
+                return ReadZipImage(zip, bestPath);
+            }
+
+            return null;
+        }
+
+        private static byte[] ReadZipImage(ZipArchive zip, string entryName)
+        {
+            if (string.IsNullOrWhiteSpace(entryName))
+            {
+                return null;
+            }
+
+            try
+            {
+                string normalized = entryName.Trim().TrimStart('/').Replace('\\', '/');
+                ZipArchiveEntry entry = zip.GetEntry(normalized);
+                if (entry == null || entry.Length <= 0 || entry.Length > 2 * 1024 * 1024)
+                {
+                    return null;
+                }
+
+                using (var stream = entry.Open())
+                using (var memory = new System.IO.MemoryStream())
+                {
+                    stream.CopyTo(memory);
+                    return memory.ToArray();
+                }
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static JNode ParseEntry(ZipArchive zip, string entryName)

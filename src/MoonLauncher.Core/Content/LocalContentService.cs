@@ -39,6 +39,7 @@ namespace MoonLauncher.Core.Content
                     Size = meta.Size,
                     DisplayName = meta.DisplayName,
                     LoadError = meta.LoadError,
+                    Icon = meta.Icon,
                 });
             }
 
@@ -79,6 +80,7 @@ namespace MoonLauncher.Core.Content
                     Enabled = !HasDisabledSuffix(path),
                     Size = CalculateDirectorySize(path),
                     DisplayName = StripDisabled(name),
+                    Icon = ReadFileIcon(Path.Combine(path, "pack.png")) ?? ReadFileIcon(Path.Combine(path, "icon.png")),
                 });
             }
 
@@ -91,9 +93,15 @@ namespace MoonLauncher.Core.Content
                 }
 
                 long size = 0;
+                byte[] icon = null;
                 try
                 {
                     size = new FileInfo(path).Length;
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read))
+                    {
+                        icon = ModJarMeta.ReadPackIcon(zip);
+                    }
                 }
                 catch (Exception)
                 {
@@ -108,11 +116,30 @@ namespace MoonLauncher.Core.Content
                     Enabled = !HasDisabledSuffix(path),
                     Size = size,
                     DisplayName = Path.GetFileNameWithoutExtension(logical),
+                    Icon = icon,
                 });
             }
 
             SortEntries(result);
             return result;
+        }
+
+        private static byte[] ReadFileIcon(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length <= 0 || info.Length > 2 * 1024 * 1024)
+                {
+                    return null;
+                }
+
+                return File.ReadAllBytes(path);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         // xxx.jar ↔ xxx.jar.disabled；资源包目录同理。重名时抛错，绝不覆盖已有文件或目录
