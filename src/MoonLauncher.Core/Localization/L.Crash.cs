@@ -74,6 +74,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "crash.message.graphics"); }
             }
 
+            public static string MessageOptiFineForgePatch
+            {
+                get { return Localizer.Get(_culture, "crash.message.optifineForgePatch"); }
+            }
+
             public static string MessageUnknown
             {
                 get { return Localizer.Get(_culture, "crash.message.unknown"); }
@@ -127,6 +132,11 @@ namespace MoonLauncher.Core.Localization
             public static string SuggestDedicatedGpu
             {
                 get { return Localizer.Get(_culture, "crash.suggestion.dedicatedGpu"); }
+            }
+
+            public static string SuggestReinstallOptiFine
+            {
+                get { return Localizer.Get(_culture, "crash.suggestion.reinstallOptiFine"); }
             }
 
             public static string SuggestCheckRecentMods

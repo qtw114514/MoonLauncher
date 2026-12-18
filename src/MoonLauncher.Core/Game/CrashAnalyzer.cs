@@ -449,6 +449,16 @@ namespace MoonLauncher.Core.Game
 
         private void DetectModConflict(string text, List<Entry> entries)
         {
+            int patchConflict = text.IndexOf("binary discrepency", StringComparison.OrdinalIgnoreCase);
+            if (patchConflict >= 0 && Contains(text, "Checksum on disk is"))
+            {
+                entries.Add(Create(
+                    CrashCauseKind.ModConflict,
+                    L.Crash.MessageOptiFineForgePatch,
+                    LineAt(text, patchConflict),
+                    L.Crash.SuggestReinstallOptiFine));
+            }
+
             bool duplicateHeader = Contains(text, "DuplicateModsFoundException")
                 || Contains(text, "Found a duplicate mod")
                 || Contains(text, "Duplicate mandatory mods");

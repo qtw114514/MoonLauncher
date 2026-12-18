@@ -294,6 +294,21 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void OptiFineForgeBinaryDiscrepancyReportsPatchConflict()
+        {
+            const string log = "[18:20:43] [main/ERROR]: There is a binary discrepency between the expected input class aly (aly) and the actual class. Checksum on disk is 6eba1c48, in patch 904fbc30. Things are probably about to go very wrong. Did you put something into the jar file?\n"
+                + "[18:20:43] [main/ERROR]: The game is going to exit, because this is a critical error, and it is very improbable that the modded game will work, please obtain clean jar files.\n";
+
+            CrashReport report = _analyzer.Analyze(log);
+
+            CrashCause cause = Assert.Single(report.Causes);
+            Assert.Equal(CrashCauseKind.ModConflict, cause.Kind);
+            Assert.Equal(L.Crash.MessageOptiFineForgePatch, cause.Message);
+            Assert.Contains("aly", cause.Details);
+            Assert.Contains(L.Crash.SuggestReinstallOptiFine, report.Suggestions);
+        }
+
+        [Fact]
         public void ReportIsLocalizedForCurrentCulture()
         {
             L.UseCulture("en-US");

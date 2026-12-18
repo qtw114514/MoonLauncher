@@ -881,6 +881,7 @@
       "mixinConflict": "Mixin injection from \"{0}\" failed; it may be incompatible with this game version or another mod",
       "mixinUnknown": "A mod's Mixin injection failed; it may be incompatible with this game version or another mod",
       "graphics": "The graphics driver does not support the OpenGL version the game needs, or the driver is broken",
+      "optifineForgePatch": "OptiFine and Forge binary patches conflict; the game failed its startup file check",
       "unknown": "Could not identify the crash cause from the log"
     },
     "suggestion": {
@@ -894,6 +895,7 @@
       "updateOrRemoveMod": "Update or temporarily remove \"{0}\" and make sure it matches your Minecraft version and loader",
       "updateDriver": "Download and install the latest graphics driver from the GPU vendor's website",
       "dedicatedGpu": "On a laptop, set the game to run on the dedicated GPU in system settings",
+      "reinstallOptiFine": "Remove and reinstall OptiFine for your current Forge version in version settings",
       "checkRecentMods": "Think about which mod you installed or updated recently, then move it out of the mods folder and try again",
       "shareLog": "If none of the above works, share the log file with someone for help"
     }
