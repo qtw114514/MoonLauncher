@@ -133,9 +133,8 @@ namespace MoonLauncher.Core.Game.Loaders
             try
             {
                 context.Report(L.Loaders.StageInstaller, 0.2);
-                List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
                 string installerPath = Path.Combine(tempDir, entry.FileName);
-                await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+                await DownloadInstallerAsync(context, entry, installerPath).ConfigureAwait(false);
 
                 string launchwrapperName = ExtractLaunchWrapper(context, installerPath) ?? "net.minecraft:launchwrapper:1.12";
                 Directory.CreateDirectory(Path.GetDirectoryName(localPath));
@@ -211,6 +210,47 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
+        private static async Task DownloadInstallerAsync(LoaderInstallContext context, OptiFineVersion entry, string installerPath)
+        {
+            string mode = context.Settings == null
+                ? MirrorRules.ModeMirrorFirst
+                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+            string mirror = BuildMirrorUrl(context.McVersion, entry);
+            bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+            if (!officialFirst && mirrorEnabled)
+            {
+                try
+                {
+                    await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, new List<string> { mirror })).ConfigureAwait(false);
+                    return;
+                }
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
+            await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+        }
+
+        private static string BuildMirrorUrl(string mcVersion, OptiFineVersion entry)
+        {
+            string[] parts = entry.Name.Split('_');
+            if (parts.Length < 2)
+            {
+                return null;
+            }
+
+            string type = string.Join("_", parts, 0, parts.Length - 1);
+            return "https://bmclapi2.bangbang93.com/optifine/" + mcVersion + "/" + type + "/" + parts[parts.Length - 1];
+        }
+
         private static async Task<List<string>> ResolveDownloadUrlsAsync(LoaderInstallContext context, OptiFineVersion entry)
         {
             var urls = new List<string>();
@@ -219,13 +259,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
             bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
             bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
-            string mirror = null;
-            string[] parts = entry.Name.Split('_');
-            if (parts.Length >= 2)
-            {
-                string type = string.Join("_", parts, 0, parts.Length - 1);
-                mirror = "https://bmclapi2.bangbang93.com/optifine/" + context.McVersion + "/" + type + "/" + parts[parts.Length - 1];
-            }
+            string mirror = BuildMirrorUrl(context.McVersion, entry);
 
             bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
             string directUrl = "https://optifine.net/download?f=" + Uri.EscapeDataString(entry.FileName);

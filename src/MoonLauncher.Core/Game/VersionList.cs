@@ -66,14 +66,15 @@ namespace MoonLauncher.Core.Game
             {
                 string rawJson = await FetchManifestTextAsync(cancellationToken).ConfigureAwait(false);
                 List<VersionEntry> entries = ParseEntries(JNode.Parse(rawJson));
+                if (entries.Count == 0)
+                {
+                    throw new FormatException("version manifest contains no valid entries");
+                }
+
                 TryWriteCache(rawJson);
                 return entries;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (FormatException)
             {
                 throw;
             }
