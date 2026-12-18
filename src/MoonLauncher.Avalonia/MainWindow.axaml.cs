@@ -400,6 +400,8 @@ namespace MoonLauncher.Avalonia
                     return "AccountManagerLayer";
                 case "IsAddDialogOpen":
                     return "AddAccountLayer";
+                case "IsOfflineSkinDialogOpen":
+                    return "OfflineSkinLayer";
                 case "IsInstanceDialogOpen":
                     return "InstanceLayer";
                 case "IsLocalDialogOpen":

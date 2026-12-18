@@ -225,6 +225,21 @@ namespace MoonLauncher.Core.Localization
             public static string SkinUpdated { get { return Localizer.Get(_culture, "accountsUi.skinUpdated"); } }
             public static string ChangeAvatar { get { return Localizer.Get(_culture, "accountsUi.changeAvatar"); } }
             public static string ResetAvatar { get { return Localizer.Get(_culture, "accountsUi.resetAvatar"); } }
+            public static string RefreshAvatar { get { return Localizer.Get(_culture, "accountsUi.refreshAvatar"); } }
+            public static string SkinChangeUnsupported { get { return Localizer.Get(_culture, "accountsUi.skinChangeUnsupported"); } }
+            public static string ChangeGameSkin { get { return Localizer.Get(_culture, "accountsUi.changeGameSkin"); } }
+            public static string CapesLabel { get { return Localizer.Get(_culture, "accountsUi.capesLabel"); } }
+            public static string NoCape { get { return Localizer.Get(_culture, "accountsUi.noCape"); } }
+            public static string SkinUploadDone { get { return Localizer.Get(_culture, "accountsUi.skinUploadDone"); } }
+            public static string SkinUploadNeedsLogin { get { return Localizer.Get(_culture, "accountsUi.skinUploadNeedsLogin"); } }
+            public static string SkinUploadInvalid { get { return Localizer.Get(_culture, "accountsUi.skinUploadInvalid"); } }
+            public static string OfflineSkinTitle { get { return Localizer.Get(_culture, "accountsUi.offlineSkinTitle"); } }
+            public static string SkinModelClassic { get { return Localizer.Get(_culture, "accountsUi.skinModelClassic"); } }
+            public static string SkinModelSlim { get { return Localizer.Get(_culture, "accountsUi.skinModelSlim"); } }
+            public static string PickSkinPng { get { return Localizer.Get(_culture, "accountsUi.pickSkinPng"); } }
+            public static string ClearCustomSkin { get { return Localizer.Get(_culture, "accountsUi.clearCustomSkin"); } }
+            public static string SkinModelLabel { get { return Localizer.Get(_culture, "accountsUi.skinModelLabel"); } }
+            public static string CapeUpdated { get { return Localizer.Get(_culture, "accountsUi.capeUpdated"); } }
             public static string AvatarUpdated { get { return Localizer.Get(_culture, "accountsUi.avatarUpdated"); } }
             public static string AvatarReset { get { return Localizer.Get(_culture, "accountsUi.avatarReset"); } }
             public static string AvatarInvalid { get { return Localizer.Get(_culture, "accountsUi.avatarInvalid"); } }

@@ -110,6 +110,9 @@ namespace MoonLauncher.ViewModels.Settings
             ResetAccountAvatarCommand = new RelayCommand(
                 ResetAccountAvatar,
                 () => HasAccount && HasCustomAvatar);
+            RefreshAccountAvatarCommand = new AsyncRelayCommand(
+                () => LoadAccountAvatarAsync(forceRefresh: true),
+                () => HasAccount && _avatarService != null && _imageDecoder != null);
             OpenMirrorDialogCommand = new RelayCommand(OpenMirrorDialog, null);
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
@@ -121,6 +124,7 @@ namespace MoonLauncher.ViewModels.Settings
         public RelayCommand ManageAccountsCommand { get; private set; }
         public AsyncRelayCommand ChangeAccountAvatarCommand { get; private set; }
         public RelayCommand ResetAccountAvatarCommand { get; private set; }
+        public AsyncRelayCommand RefreshAccountAvatarCommand { get; private set; }
         public RelayCommand OpenMirrorDialogCommand { get; private set; }
         public RelayCommand CloseMirrorDialogCommand { get; private set; }
         public RelayCommand ConfirmMirrorCommand { get; private set; }

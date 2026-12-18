@@ -221,6 +221,7 @@ namespace MoonLauncher.ViewModels.Settings
 
         public string ChangeAvatarLabel { get { return L.AccountsUi.ChangeAvatar; } }
         public string ResetAvatarLabel { get { return L.AccountsUi.ResetAvatar; } }
+        public string RefreshAvatarLabel { get { return L.AccountsUi.RefreshAvatar; } }
 
         public bool IsMirrorDialogOpen
         {
@@ -628,7 +629,7 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        private async Task LoadAccountAvatarAsync()
+        private async Task LoadAccountAvatarAsync(bool forceRefresh = false)
         {
             int sequence = ++_avatarLoadSequence;
             IAccount account = _accountService == null ? null : _accountService.SelectedAccount;
@@ -640,7 +641,7 @@ namespace MoonLauncher.ViewModels.Settings
 
             try
             {
-                byte[] avatar = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, account).ConfigureAwait(false);
+                byte[] avatar = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, account, forceRefresh).ConfigureAwait(false);
                 RunOnUi(() =>
                 {
                     if (sequence == _avatarLoadSequence)
@@ -724,7 +725,7 @@ namespace MoonLauncher.ViewModels.Settings
                 "HeadTitle", "HeadSubtitle", "AccountNone", "MemoryText", "JavaRuntimeItems", "SaveHint", "SaveDone", "CommonTitle", "CommonSubtitle", "AdvancedTitle", "AdvancedSubtitle",
                 "BackToMore", "BasicLaunchTitle", "IsolationHint", "AfterLaunchHint", "AutoMemoryHint",
                 "WindowSizeLabel", "WindowSizeHint", "WindowTitleHint", "WindowTitleNote", "GameSourceHint",
-                "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead", "ChangeAvatarLabel", "ResetAvatarLabel", "AccountTypeLabel",
+                "ModSourceHint", "SpeedLimitHint", "ProxyHint", "AccountTitle", "AccountManage", "AccountLead", "ChangeAvatarLabel", "ResetAvatarLabel", "RefreshAvatarLabel", "AccountTypeLabel",
                 "AppearanceLead", "ThemeLabel", "ThemeLight", "ThemeDark", "MotionLabel", "MotionHint", "MotionFull", "MotionReduced", "GlowLabel",
                 "GlowHint", "BlurLabel", "BlurHint", "AppearanceReset", "UpdateStatusLabel",
                 "UpdateAutoCheckHint", "JavaLead", "JavaGlobalHint", "JavaBits64", "JavaSourceScan",

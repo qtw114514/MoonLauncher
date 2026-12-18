@@ -219,6 +219,7 @@ namespace MoonLauncher.Wpf
                 case "IsSourcesDialogOpen": return "SourcesLayer";
                 case "IsManagerDialogOpen": return "AccountManagerLayer";
                 case "IsAddDialogOpen": return "AddAccountLayer";
+                case "IsOfflineSkinDialogOpen": return "OfflineSkinLayer";
                 case "IsInstanceDialogOpen": return "InstanceLayer";
                 case "IsLocalDialogOpen": return "LocalContentLayer";
                 case "IsMirrorDialogOpen": return "MirrorLayer";

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
@@ -574,9 +575,22 @@ namespace MoonLauncher.Core.Accounts
             }
 
             var offline = account as OfflineAccount;
-            if (offline != null && !string.IsNullOrEmpty(offline.Skin))
+            if (offline != null)
             {
-                node["skin"] = JNode.CreateString(offline.Skin);
+                if (!string.IsNullOrEmpty(offline.Skin))
+                {
+                    node["skin"] = JNode.CreateString(offline.Skin);
+                }
+
+                if (!string.IsNullOrEmpty(offline.CustomSkinPath))
+                {
+                    node["customSkinPath"] = JNode.CreateString(offline.CustomSkinPath);
+                    node["customSlim"] = JNode.CreateBool(offline.CustomSlim);
+                    if (!string.IsNullOrEmpty(offline.CustomCapePath))
+                    {
+                        node["customCapePath"] = JNode.CreateString(offline.CustomCapePath);
+                    }
+                }
             }
 
             return node;
@@ -627,6 +641,9 @@ namespace MoonLauncher.Core.Accounts
                     var offline = new OfflineAccount(userName, false);
                     offline.Id = id;
                     offline.Skin = AuthErrors.Str(node["skin"]);
+                    offline.CustomSkinPath = AuthErrors.Str(node["customSkinPath"]);
+                    offline.CustomSlim = JsonFields.Bool(node, "customSlim", false);
+                    offline.CustomCapePath = AuthErrors.Str(node["customCapePath"]);
                     return offline;
                 default:
                     return null;

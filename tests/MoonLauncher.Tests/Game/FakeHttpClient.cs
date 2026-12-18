@@ -8,13 +8,16 @@ using MoonLauncher.Core.Json;
 
 namespace MoonLauncher.Tests.Game
 {
-    internal sealed class FakeHttpClient : IHttpClient
+    internal sealed class FakeHttpClient : IHttpRawClient
     {
         public readonly Dictionary<string, string> Texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, byte[]> Blobs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, JNode> PostResponses = new Dictionary<string, JNode>(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> RequestedUrls = new List<string>();
         public readonly List<JNode> PostedBodies = new List<JNode>();
+        public byte[] LastRawBody;
+        public string LastRawContentType;
+        public Dictionary<string, string> LastRawHeaders;
         public int OpenRangeDelayMilliseconds;
         public int MetadataDelayMilliseconds;
         public TaskCompletionSource<bool> MetadataStarted;
@@ -205,6 +208,23 @@ namespace MoonLauncher.Tests.Game
             {
                 Interlocked.Decrement(ref _activeRanges);
             }
+        }
+
+        public Task<JNode> SendRawAsync(string method, string url, string contentType, byte[] body, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            lock (RequestedUrls)
+            {
+                RequestedUrls.Add(method + " " + url);
+            }
+
+            LastRawBody = body;
+            LastRawContentType = contentType;
+            LastRawHeaders = headers;
+
+            JNode response;
+            return PostResponses.TryGetValue(url, out response)
+                ? Task.FromResult(response)
+                : Task.FromResult(JNode.CreateObject());
         }
     }
 }

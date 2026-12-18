@@ -248,7 +248,9 @@ namespace MoonLauncher.Avalonia
                 imageDecoder,
                 shell,
                 clipboard,
-                dialogs);
+                dialogs,
+                filePicker,
+                http);
             mainViewModel.AttachAccounts(accounts);
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService, dialogs));

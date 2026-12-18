@@ -6,10 +6,11 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
 
 namespace MoonLauncher.Avalonia.Services
 {
-    public sealed class ImageDecoder : IImageDecoder
+    public sealed class ImageDecoder : IImageDecoder, ISkinImageDecoder
     {
         public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
         {
@@ -70,13 +71,12 @@ namespace MoonLauncher.Avalonia.Services
                         return output.ToArray();
                     }
 
-                    if (skin.PixelSize.Width < 48 || skin.PixelSize.Height < 16)
+                    int width = skin.PixelSize.Width;
+                    int height = skin.PixelSize.Height;
+                    if (!AvatarComposer.IsValidSkinSize(width, height))
                     {
                         return null;
                     }
-
-                    int width = skin.PixelSize.Width;
-                    int height = skin.PixelSize.Height;
                     using (var readable = new WriteableBitmap(
                         new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
                     using (var avatar = new WriteableBitmap(
@@ -95,7 +95,7 @@ namespace MoonLauncher.Avalonia.Services
                         Unpremultiply(skinPixels);
                         using (ILockedFramebuffer frame = avatar.Lock())
                         {
-                            byte[] avatarPixels = ComposeAvatar(skinPixels, skinStride, frame.RowBytes, height >= 64);
+                            byte[] avatarPixels = AvatarComposer.ComposeAvatarBgra(skinPixels, width, height, skinStride);
                             Marshal.Copy(avatarPixels, 0, frame.Address, avatarPixels.Length);
                         }
 
@@ -128,47 +128,113 @@ namespace MoonLauncher.Avalonia.Services
             }
         }
 
-        private static byte[] ComposeAvatar(byte[] skin, int skinStride, int avatarStride, bool hasHat)
+        public Task<SkinUploadData> DecodeForUploadAsync(byte[] source)
         {
-            var avatar = new byte[avatarStride * 8];
-            for (int y = 0; y < 8; y++)
+            return Task.Run(() =>
             {
-                for (int x = 0; x < 8; x++)
+                using (Bitmap skin = LoadSkin(source, false))
                 {
-                    int sourceIndex = (y + 8) * skinStride + (x + 8) * 4;
-                    int targetIndex = y * avatarStride + x * 4;
-                    Array.Copy(skin, sourceIndex, avatar, targetIndex, 4);
-                    if (hasHat)
+                    int width = skin.PixelSize.Width;
+                    int height = skin.PixelSize.Height;
+                    if (!AvatarComposer.IsValidSkinSize(width, height))
                     {
-                        BlendPixel(skin, (y + 8) * skinStride + (x + 40) * 4, avatar, targetIndex);
+                        return null;
+                    }
+
+                    using (var readable = new WriteableBitmap(
+                        new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
+                    {
+                        byte[] pixels;
+                        int stride;
+                        using (ILockedFramebuffer frame = readable.Lock())
+                        {
+                            stride = frame.RowBytes;
+                            pixels = new byte[stride * height];
+                            skin.CopyPixels(new PixelRect(0, 0, width, height), frame.Address, pixels.Length, stride);
+                            Marshal.Copy(frame.Address, pixels, 0, pixels.Length);
+                        }
+
+                        Unpremultiply(pixels);
+                        byte[] normalized = SkinNormalizer.Normalize(pixels, width, height, stride);
+                        if (normalized == null)
+                        {
+                            return null;
+                        }
+
+                        bool slim = AvatarComposer.DetectSlim(normalized, 64, 64, 64 * 4);
+                        using (var output = new MemoryStream())
+                        using (var target = new WriteableBitmap(
+                            new PixelSize(64, 64), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul))
+                        {
+                            using (ILockedFramebuffer frame = target.Lock())
+                            {
+                                Marshal.Copy(normalized, 0, frame.Address, normalized.Length);
+                            }
+
+                            target.Save(output);
+                            return new SkinUploadData { PngBytes = output.ToArray(), IsSlim = slim };
+                        }
                     }
                 }
-            }
-
-            return avatar;
+            });
         }
 
-        private static void BlendPixel(byte[] source, int sourceIndex, byte[] target, int targetIndex)
+        public Task<byte[]> EncodePreviewAsync(SkinPreviewFrame frame)
         {
-            int sourceAlpha = source[sourceIndex + 3];
-            if (sourceAlpha == 0)
+            return Task.Run(() =>
             {
-                return;
-            }
+                if (frame == null || frame.Pixels == null || frame.Width <= 0 || frame.Height <= 0)
+                {
+                    return null;
+                }
 
-            int targetAlpha = target[targetIndex + 3];
-            int outputAlpha = sourceAlpha + (targetAlpha * (255 - sourceAlpha) + 127) / 255;
-            for (int channel = 0; channel < 3; channel++)
+                using (var target = new WriteableBitmap(
+                    new PixelSize(frame.Width, frame.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul))
+                using (var output = new MemoryStream())
+                {
+                    using (ILockedFramebuffer buffer = target.Lock())
+                    {
+                        Marshal.Copy(frame.Pixels, 0, buffer.Address, frame.Pixels.Length);
+                    }
+
+                    target.Save(output);
+                    return output.ToArray();
+                }
+            });
+        }
+
+        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor)
+        {
+            return Task.Run(() =>
             {
-                int numerator = source[sourceIndex + channel] * sourceAlpha * 255
-                    + target[targetIndex + channel] * targetAlpha * (255 - sourceAlpha);
-                int denominator = outputAlpha * 255;
-                target[targetIndex + channel] = denominator == 0
-                    ? (byte)0
-                    : (byte)((numerator + denominator / 2) / denominator);
-            }
+                using (Bitmap skin = LoadSkin(source, false))
+                {
+                    int width = skin.PixelSize.Width;
+                    int height = skin.PixelSize.Height;
+                    if (!AvatarComposer.IsValidSkinSize(width, height))
+                    {
+                        return null;
+                    }
 
-            target[targetIndex + 3] = (byte)outputAlpha;
+                    using (var readable = new WriteableBitmap(
+                        new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
+                    {
+                        byte[] pixels;
+                        int stride;
+                        using (ILockedFramebuffer frame = readable.Lock())
+                        {
+                            stride = frame.RowBytes;
+                            pixels = new byte[stride * height];
+                            skin.CopyPixels(new PixelRect(0, 0, width, height), frame.Address, pixels.Length, stride);
+                            Marshal.Copy(frame.Address, pixels, 0, pixels.Length);
+                        }
+
+                        Unpremultiply(pixels);
+                        byte[] normalized = SkinNormalizer.Normalize(pixels, width, height, stride);
+                        return normalized == null ? null : SkinPreviewRenderer.RenderFront(normalized, slim, scaleFactor);
+                    }
+                }
+            });
         }
 
         private static Bitmap LoadSkin(byte[] source, bool alex)

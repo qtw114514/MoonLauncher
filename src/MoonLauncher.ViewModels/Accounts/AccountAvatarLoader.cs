@@ -16,8 +16,14 @@ namespace MoonLauncher.ViewModels.Accounts
         public static Task<byte[]> LoadAsync(
             IAvatarService avatarService,
             IImageDecoder imageDecoder,
-            IAccount account)
+            IAccount account,
+            bool forceRefresh = false)
         {
+            if (forceRefresh)
+            {
+                avatarService.ClearCache(account);
+            }
+
             byte[] custom = avatarService.GetCustomAvatar(account);
             if (custom != null && custom.Length > 0)
             {
@@ -29,10 +35,10 @@ namespace MoonLauncher.ViewModels.Accounts
             Task<byte[]> task;
             lock (InflightSync)
             {
-                if (!Inflight.TryGetValue(key, out task))
+                if (forceRefresh || !Inflight.TryGetValue(key, out task))
                 {
                     task = LoadCoreAsync(avatarService, imageDecoder, account, defaultSkin);
-                    Inflight.Add(key, task);
+                    Inflight[key] = task;
                 }
             }
 

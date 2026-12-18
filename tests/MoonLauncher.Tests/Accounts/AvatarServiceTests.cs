@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Json;
 using MoonLauncher.Tests.Game;
 using Xunit;
 
@@ -38,7 +39,7 @@ namespace MoonLauncher.Tests.Accounts
         public async Task MicrosoftSkinUsesSessionProfileAndTextureUrl()
         {
             var fake = new FakeHttpClient();
-            byte[] png = { 1, 2, 3 };
+            byte[] png = FakePng(64, 64, 1);
             fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
             fake.Blobs[SkinUrl] = png;
             var service = new AvatarService(fake, _dir);
@@ -52,7 +53,7 @@ namespace MoonLauncher.Tests.Accounts
         {
             const string baseUrl = "https://littleskin.cn/api/yggdrasil";
             var fake = new FakeHttpClient();
-            byte[] png = { 4, 5, 6 };
+            byte[] png = FakePng(64, 64, 2);
             fake.Texts[baseUrl + "/sessionserver/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
             fake.Blobs[SkinUrl] = png;
             var service = new AvatarService(fake, _dir);
@@ -65,7 +66,7 @@ namespace MoonLauncher.Tests.Accounts
         public async Task NetworkFailureFallsBackToCachedSkin()
         {
             var account = new MicrosoftAccount { Uuid = Uuid };
-            byte[] png = { 7, 8, 9 };
+            byte[] png = FakePng(64, 64, 3);
             var online = new FakeHttpClient();
             online.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
             online.Blobs[SkinUrl] = png;
@@ -148,7 +149,7 @@ namespace MoonLauncher.Tests.Accounts
         {
             const string liveSkin = "https://textures.minecraft.net/texture/live";
             var fake = new FakeHttpClient();
-            byte[] png = { 41, 42, 43 };
+            byte[] png = FakePng(64, 64, 4);
             fake.Texts["https://api.minecraftservices.com/minecraft/profile"] =
                 "{\"skins\":[{\"url\":\"https://textures.minecraft.net/texture/old\",\"state\":\"INACTIVE\"},{\"url\":\"" + liveSkin + "\",\"state\":\"ACTIVE\"}]}";
             fake.Blobs[liveSkin] = png;
@@ -170,7 +171,7 @@ namespace MoonLauncher.Tests.Accounts
         public async Task MicrosoftUsesSessionServerDirectlyWhenTokenExpired()
         {
             var fake = new FakeHttpClient();
-            byte[] png = { 51, 52, 53 };
+            byte[] png = FakePng(64, 64, 5);
             fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
             fake.Blobs[SkinUrl] = png;
             var service = new AvatarService(fake, _dir);
@@ -200,7 +201,7 @@ namespace MoonLauncher.Tests.Accounts
         public async Task FreshCacheSkipsNetwork()
         {
             var account = new MicrosoftAccount { Uuid = Uuid };
-            byte[] png = { 61, 62, 63 };
+            byte[] png = FakePng(64, 64, 6);
             var online = new FakeHttpClient();
             online.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
             online.Blobs[SkinUrl] = png;
@@ -211,6 +212,62 @@ namespace MoonLauncher.Tests.Accounts
 
             Assert.Equal(png, cached);
             Assert.Empty(offline.RequestedUrls);
+        }
+
+        [Fact]
+        public void ParseTextureInfoAndPngValidationAreIndependent()
+        {
+            JNode profile = JNode.Parse(ProfileJson(SkinUrl));
+            JNode properties = profile["properties"];
+            Assert.True(properties != null && properties.Count > 0, "properties missing");
+            JNode property = properties.Get(0);
+            string name = property["name"] == null ? null : property["name"].AsString();
+            Assert.Equal("textures", name);
+            string encoded = property["value"] == null ? null : property["value"].AsString();
+            JNode root = JNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(encoded)));
+            JNode skin = root["textures"]["SKIN"];
+            Assert.True(skin != null, "SKIN node missing");
+            string url = skin["url"] == null ? null : skin["url"].AsString();
+            Assert.Equal(SkinUrl, url);
+            SkinTextureInfo info = AvatarService.ReadSkinTextureInfo(profile);
+
+            Assert.NotNull(info);
+            Assert.Equal(SkinUrl, info.SkinUrl);
+            Assert.True(AvatarService.IsValidSkinPng(FakePng(64, 64, 1)));
+        }
+
+        [Fact]
+        public async Task OfflineCustomSkinIsPreferredForAvatar()
+        {
+            var fake = new FakeHttpClient();
+            byte[] png = FakePng(64, 64, 9);
+            string source = Path.Combine(_dir, "offline-skin.png");
+            File.WriteAllBytes(source, png);
+            var account = new OfflineAccount("Steve") { CustomSkinPath = source };
+            var service = new AvatarService(fake, _dir);
+
+            Assert.Equal(png, await service.GetAvatarAsync(account, CancellationToken.None));
+            Assert.Empty(fake.RequestedUrls);
+        }
+
+        [Fact]
+        public async Task MissingOfflineCustomSkinFallsBackToNull()
+        {
+            var account = new OfflineAccount("Steve") { CustomSkinPath = Path.Combine(_dir, "missing.png") };
+            var service = new AvatarService(new FakeHttpClient(), _dir);
+
+            Assert.Null(await service.GetAvatarAsync(account, CancellationToken.None));
+        }
+
+        private static byte[] FakePng(int width, int height, byte seed)
+        {
+            var bytes = new byte[25];
+            bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
+            bytes[12] = (byte)'I'; bytes[13] = (byte)'H'; bytes[14] = (byte)'D'; bytes[15] = (byte)'R';
+            bytes[16] = (byte)(width >> 24); bytes[17] = (byte)(width >> 16); bytes[18] = (byte)(width >> 8); bytes[19] = (byte)width;
+            bytes[20] = (byte)(height >> 24); bytes[21] = (byte)(height >> 16); bytes[22] = (byte)(height >> 8); bytes[23] = (byte)height;
+            bytes[24] = seed;
+            return bytes;
         }
 
         private static string ProfileJson(string skinUrl)

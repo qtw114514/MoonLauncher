@@ -591,10 +591,25 @@
     "skinUpdated": "皮肤已更换",
     "changeAvatar": "自定义头像",
     "resetAvatar": "恢复默认头像",
+    "refreshAvatar": "刷新头像",
     "avatarUpdated": "头像已更新",
     "avatarReset": "已恢复默认头像",
     "avatarInvalid": "不是有效的 PNG 或 JPEG 图片",
-    "avatarUpdateFailed": "头像保存失败，请检查文件和目录权限"
+    "avatarUpdateFailed": "头像保存失败，请检查文件和目录权限",
+    "skinChangeUnsupported": "当前网络组件不支持换肤操作",
+    "changeGameSkin": "更换游戏皮肤",
+    "capesLabel": "披风",
+    "noCape": "无披风",
+    "skinUploadDone": "游戏皮肤已更新",
+    "skinUploadNeedsLogin": "登录状态已失效，请先重新登录后再上传皮肤",
+    "skinUploadInvalid": "皮肤图片无效，请选择 64×64 或 64×32 的 PNG 图片",
+    "offlineSkinTitle": "自定义离线皮肤",
+    "skinModelClassic": "经典体型（粗手臂）",
+    "skinModelSlim": "纤细体型（细手臂）",
+    "pickSkinPng": "选择皮肤 PNG",
+    "clearCustomSkin": "清除自定义皮肤",
+    "skinModelLabel": "体型",
+    "capeUpdated": "披风已切换"
   },
   "content": {
     "search": {

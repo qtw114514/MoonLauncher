@@ -13,7 +13,7 @@ using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Http
 {
-    public sealed class NetHttpClient : IHttpClient
+    public sealed class NetHttpClient : IHttpRawClient
     {
         public const string UserAgent = "MoonLauncher/0.1.1";
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
@@ -287,6 +287,24 @@ namespace MoonLauncher.Core.Http
                     Content = new FormUrlEncodedContent(form ?? new Dictionary<string, string>()),
                 };
                 request.Headers.Accept.ParseAdd("application/json");
+                AddHeaders(request, headers);
+                return request;
+            }, true, cancellationToken, true).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
+        }
+
+        public async Task<JNode> SendRawAsync(string method, string url, string contentType, byte[] body, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            string text = await SendForTextWithFallbackAsync(() =>
+            {
+                var request = new HttpRequestMessage(new HttpMethod(method), url);
+                if (body != null)
+                {
+                    var content = new ByteArrayContent(body);
+                    content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+                    request.Content = content;
+                }
+
                 AddHeaders(request, headers);
                 return request;
             }, true, cancellationToken, true).ConfigureAwait(false);

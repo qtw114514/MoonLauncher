@@ -33,6 +33,12 @@ namespace MoonLauncher.Core.Accounts
 
         public string Skin { get; set; }
 
+        public string CustomSkinPath { get; set; }
+
+        public bool CustomSlim { get; set; }
+
+        public string CustomCapePath { get; set; }
+
         public IGameSession ToSession()
         {
             return new OfflineGameSession(UserName);

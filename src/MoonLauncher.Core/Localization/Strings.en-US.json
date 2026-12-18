@@ -591,10 +591,25 @@
     "skinUpdated": "Skin changed",
     "changeAvatar": "Custom avatar",
     "resetAvatar": "Reset avatar",
+    "refreshAvatar": "Refresh avatar",
     "avatarUpdated": "Avatar updated",
     "avatarReset": "Default avatar restored",
     "avatarInvalid": "Not a valid PNG or JPEG image",
-    "avatarUpdateFailed": "Could not save the avatar. Check the file and folder permissions"
+    "avatarUpdateFailed": "Could not save the avatar. Check the file and folder permissions",
+    "skinChangeUnsupported": "Skin changing is not supported by the current network client",
+    "changeGameSkin": "Change game skin",
+    "capesLabel": "Capes",
+    "noCape": "No cape",
+    "skinUploadDone": "Game skin updated",
+    "skinUploadNeedsLogin": "Your session has expired. Please sign in again before uploading a skin",
+    "skinUploadInvalid": "Invalid skin image. Choose a 64×64 or 64×32 PNG file",
+    "offlineSkinTitle": "Custom offline skin",
+    "skinModelClassic": "Classic (wide arms)",
+    "skinModelSlim": "Slim (narrow arms)",
+    "pickSkinPng": "Choose skin PNG",
+    "clearCustomSkin": "Clear custom skin",
+    "skinModelLabel": "Body model",
+    "capeUpdated": "Cape changed"
   },
   "content": {
     "search": {

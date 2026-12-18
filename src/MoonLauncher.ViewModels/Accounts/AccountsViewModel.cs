@@ -4,8 +4,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.ViewModels.Settings;
 
 namespace MoonLauncher.ViewModels.Accounts
 {
@@ -23,6 +26,15 @@ namespace MoonLauncher.ViewModels.Accounts
         private readonly IShellService _shell;
         private readonly IClipboardService _clipboard;
         private readonly IDialogService _dialogs;
+        private readonly IFilePickerService _filePicker;
+        private readonly SkinChangeService _skinChangeService;
+        private readonly OfflineSkinStore _offlineSkinStore;
+        private OfflineAccount _editingOfflineAccount;
+        private bool _isSkinBusy;
+        private bool _isOfflineSkinDialogOpen;
+        private byte[] _offlineSkinPreview;
+        private SettingOption _selectedOfflineSkinModel;
+        private IList<SettingOption> _offlineSkinModelOptions;
 
         private List<AccountRow> _accountsList = new List<AccountRow>();
         private AccountRow _selectedAccount;
@@ -53,7 +65,9 @@ namespace MoonLauncher.ViewModels.Accounts
             IImageDecoder imageDecoder,
             IShellService shell,
             IClipboardService clipboard,
-            IDialogService dialogs)
+            IDialogService dialogs,
+            IFilePickerService filePicker = null,
+            IHttpClient http = null)
             : base(dispatcher)
         {
             if (accounts == null)
@@ -104,6 +118,15 @@ namespace MoonLauncher.ViewModels.Accounts
             _shell = shell;
             _clipboard = clipboard;
             _dialogs = dialogs;
+            _filePicker = filePicker;
+            _skinChangeService = new SkinChangeService(http ?? new NetHttpClient());
+            _offlineSkinStore = new OfflineSkinStore(AppPaths.ConfigDir);
+            _offlineSkinModelOptions = new List<SettingOption>
+            {
+                new SettingOption("classic", () => L.AccountsUi.SkinModelClassic),
+                new SettingOption("slim", () => L.AccountsUi.SkinModelSlim),
+            };
+            _selectedOfflineSkinModel = _offlineSkinModelOptions[0];
 
             DeleteAccountCommand = new AsyncRelayCommand(parameter => DeleteAccountAsync((AccountRow)parameter), null);
             ReloginAccountCommand = new AsyncRelayCommand(parameter => ReloginAccountAsync((AccountRow)parameter), null);
@@ -120,6 +143,12 @@ namespace MoonLauncher.ViewModels.Accounts
             SelectAddKindCommand = new RelayCommand(parameter => SelectAddKind(parameter as string), parameter => !_isWaitingDeviceCode);
             ConfirmAddCommand = new AsyncRelayCommand(ConfirmAddAsync, () => !_isWaitingDeviceCode);
             SelectAccountCommand = new RelayCommand(parameter => SelectedAccount = parameter as AccountRow, null);
+            UploadGameSkinCommand = new AsyncRelayCommand(parameter => UploadGameSkinAsync((AccountRow)parameter), parameter => CanEditSkin);
+            ApplyCapeCommand = new AsyncRelayCommand(parameter => ApplyCapeAsync((AccountRow)parameter, parameter as SettingOption), parameter => CanEditSkin);
+            OpenOfflineSkinCommand = new RelayCommand(parameter => { var ignored = OpenOfflineSkinAsync((AccountRow)parameter); }, null);
+            PickOfflineSkinCommand = new AsyncRelayCommand(PickOfflineSkinAsync, () => CanEditOfflineSkin);
+            ClearOfflineSkinCommand = new RelayCommand(ClearOfflineSkin, () => CanEditOfflineSkin);
+            CloseOfflineSkinCommand = new RelayCommand(CloseOfflineSkinDialog, null);
 
             _statusText = L.App.StatusReady;
             _accounts.Store.Changed += OnStoreChanged;
@@ -157,6 +186,82 @@ namespace MoonLauncher.ViewModels.Accounts
         public AsyncRelayCommand ConfirmAddCommand { get; private set; }
 
         public RelayCommand SelectAccountCommand { get; private set; }
+        public AsyncRelayCommand UploadGameSkinCommand { get; private set; }
+        public AsyncRelayCommand ApplyCapeCommand { get; private set; }
+
+        public string ChangeGameSkinLabel { get { return L.AccountsUi.ChangeGameSkin; } }
+        public string CapesLabel { get { return L.AccountsUi.CapesLabel; } }
+        public bool CanEditSkin { get { return !_isSkinBusy && _filePicker != null && _imageDecoder is ISkinImageDecoder; } }
+
+        private void SetSkinBusy(bool value)
+        {
+            if (_isSkinBusy == value)
+            {
+                return;
+            }
+
+            _isSkinBusy = value;
+            RaisePropertyChanged("CanEditSkin");
+            UploadGameSkinCommand.RaiseCanExecuteChanged();
+            ApplyCapeCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged("CanEditOfflineSkin");
+            PickOfflineSkinCommand.RaiseCanExecuteChanged();
+            ClearOfflineSkinCommand.RaiseCanExecuteChanged();
+        }
+
+        public RelayCommand OpenOfflineSkinCommand { get; private set; }
+        public AsyncRelayCommand PickOfflineSkinCommand { get; private set; }
+        public RelayCommand ClearOfflineSkinCommand { get; private set; }
+        public RelayCommand CloseOfflineSkinCommand { get; private set; }
+        public IList<SettingOption> OfflineSkinModelOptions { get { return _offlineSkinModelOptions; } }
+        public string OfflineSkinTitleLabel { get { return L.AccountsUi.OfflineSkinTitle; } }
+        public string PickSkinPngLabel { get { return L.AccountsUi.PickSkinPng; } }
+        public string ClearCustomSkinLabel { get { return L.AccountsUi.ClearCustomSkin; } }
+        public bool CanEditOfflineSkin { get { return _editingOfflineAccount != null && _filePicker != null && _imageDecoder is ISkinImageDecoder && !_isSkinBusy; } }
+
+        public bool IsOfflineSkinDialogOpen
+        {
+            get { return _isOfflineSkinDialogOpen; }
+            private set
+            {
+                if (_isOfflineSkinDialogOpen == value)
+                {
+                    return;
+                }
+
+                _isOfflineSkinDialogOpen = value;
+                RaisePropertyChanged("IsOfflineSkinDialogOpen");
+            }
+        }
+
+        public byte[] OfflineSkinPreview
+        {
+            get { return _offlineSkinPreview; }
+            private set
+            {
+                _offlineSkinPreview = value;
+                RaisePropertyChanged("OfflineSkinPreview");
+                RaisePropertyChanged("HasOfflineSkinPreview");
+            }
+        }
+
+        public bool HasOfflineSkinPreview { get { return _offlineSkinPreview != null && _offlineSkinPreview.Length > 0; } }
+
+        public SettingOption SelectedOfflineSkinModel
+        {
+            get { return _selectedOfflineSkinModel; }
+            set
+            {
+                if (value == null || ReferenceEquals(_selectedOfflineSkinModel, value))
+                {
+                    return;
+                }
+
+                _selectedOfflineSkinModel = value;
+                RaisePropertyChanged("SelectedOfflineSkinModel");
+                var ignored = RefreshOfflinePreviewAsync();
+            }
+        }
 
         public Action<string> ToastRequested { get; set; }
 
@@ -1003,6 +1108,15 @@ namespace MoonLauncher.ViewModels.Accounts
             for (int i = 0; i < rows.Count; i++)
             {
                 Task load = LoadAvatarAsync(rows[i]);
+                if (rows[i].IsMicrosoft && !rows[i].CapesLoaded)
+                {
+                    Task capes = LoadCapesAsync(rows[i]);
+                }
+
+                rows[i].CapeChanged = option =>
+                {
+                    var ignored = ApplyCapeAsync(rows[i], option);
+                };
             }
         }
 
@@ -1025,6 +1139,213 @@ namespace MoonLauncher.ViewModels.Accounts
                 {
                     RunOnUi(() => row.SetAvatar(png));
                 }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public async Task UploadGameSkinAsync(AccountRow row)
+        {
+            if (row == null || _filePicker == null || !(_imageDecoder is ISkinImageDecoder decoder) || _isSkinBusy)
+            {
+                return;
+            }
+
+            if (row.Account.Kind == AccountKind.Offline)
+            {
+                return;
+            }
+
+            try
+            {
+                string path = await _filePicker.PickFileAsync(L.Versions.IconFileFilter).ConfigureAwait(true);
+                if (string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
+
+                SetSkinBusy(true);
+                await _skinChangeService.UploadPickedFileAsync(row.Account, path, decoder, CancellationToken.None).ConfigureAwait(false);
+                _avatarService.ClearCache(row.Account);
+                byte[] avatar = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, row.Account, true).ConfigureAwait(false);
+                if (avatar != null && avatar.Length > 0)
+                {
+                    RunOnUi(() => row.SetAvatar(avatar));
+                }
+
+                Notify(L.AccountsUi.SkinUploadDone);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                SetSkinBusy(false);
+            }
+        }
+
+        private async Task LoadCapesAsync(AccountRow row)
+        {
+            if (row == null || row.Account.Kind != AccountKind.Microsoft)
+            {
+                return;
+            }
+
+            var microsoft = row.Account as MicrosoftAccount;
+            if (microsoft == null || string.IsNullOrEmpty(microsoft.AccessToken) || microsoft.NeedsRefresh)
+            {
+                return;
+            }
+
+            try
+            {
+                IList<CapeInfo> capes = await _skinChangeService.ListMicrosoftCapesAsync(microsoft.AccessToken, CancellationToken.None).ConfigureAwait(false);
+                var options = new List<SettingOption> { new SettingOption(string.Empty, () => L.AccountsUi.NoCape) };
+                string selectedId = string.Empty;
+                for (int i = 0; i < capes.Count; i++)
+                {
+                    CapeInfo cape = capes[i];
+                    options.Add(new SettingOption(cape.Id, () => string.IsNullOrEmpty(cape.Alias) ? cape.Id : cape.Alias));
+                    if (cape.IsActive)
+                    {
+                        selectedId = cape.Id;
+                    }
+                }
+
+                RunOnUi(() =>
+                {
+                    row.SetCapes(options, selectedId);
+                });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private async Task ApplyCapeAsync(AccountRow row, SettingOption option)
+        {
+            if (row == null || option == null)
+            {
+                return;
+            }
+
+            var microsoft = row.Account as MicrosoftAccount;
+            if (microsoft == null || string.IsNullOrEmpty(microsoft.AccessToken) || microsoft.NeedsRefresh)
+            {
+                return;
+            }
+
+            try
+            {
+                SetSkinBusy(true);
+                await _skinChangeService.SetMicrosoftCapeAsync(microsoft.AccessToken, option.Value, CancellationToken.None).ConfigureAwait(false);
+                Notify(L.AccountsUi.CapeUpdated);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                SetSkinBusy(false);
+            }
+        }
+
+        private async Task OpenOfflineSkinAsync(AccountRow row)
+        {
+            if (row == null || row.Account.Kind != AccountKind.Offline)
+            {
+                return;
+            }
+
+            _editingOfflineAccount = row.Account as OfflineAccount;
+            if (_editingOfflineAccount == null)
+            {
+                return;
+            }
+
+            if (_offlineSkinModelOptions != null && _offlineSkinModelOptions.Count > 0)
+            {
+                _selectedOfflineSkinModel = _offlineSkinModelOptions[_editingOfflineAccount.CustomSlim ? 1 : 0];
+            }
+
+            IsOfflineSkinDialogOpen = true;
+            await RefreshOfflinePreviewAsync().ConfigureAwait(false);
+        }
+
+        private async Task PickOfflineSkinAsync()
+        {
+            if (_editingOfflineAccount == null || _filePicker == null || !(_imageDecoder is ISkinImageDecoder))
+            {
+                return;
+            }
+
+            try
+            {
+                string path = await _filePicker.PickFileAsync(L.Versions.IconFileFilter).ConfigureAwait(true);
+                if (string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
+
+                SetSkinBusy(true);
+                bool slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
+                await _offlineSkinStore.ImportAsync(_editingOfflineAccount, path, slim, CancellationToken.None).ConfigureAwait(false);
+                await RefreshOfflinePreviewAsync().ConfigureAwait(false);
+                Notify(L.AccountsUi.SkinUpdated);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                SetSkinBusy(false);
+            }
+        }
+
+        private void ClearOfflineSkin()
+        {
+            if (_editingOfflineAccount == null)
+            {
+                return;
+            }
+
+            _offlineSkinStore.ClearCustomSkin(_editingOfflineAccount);
+            var ignored = RefreshOfflinePreviewAsync();
+        }
+
+        private void CloseOfflineSkinDialog()
+        {
+            IsOfflineSkinDialogOpen = false;
+        }
+
+        private async Task RefreshOfflinePreviewAsync()
+        {
+            if (_editingOfflineAccount == null || !(_imageDecoder is ISkinImageDecoder decoder))
+            {
+                return;
+            }
+
+            try
+            {
+                byte[] source = null;
+                if (!string.IsNullOrEmpty(_editingOfflineAccount.CustomSkinPath))
+                {
+                    source = await _offlineSkinStore.ReadCustomSkinAsync(_editingOfflineAccount, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                bool slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
+                if (!slim && _editingOfflineAccount.CustomSlim)
+                {
+                    slim = true;
+                }
+
+                SkinPreviewFrame frame = await decoder.DecodeForPreviewAsync(source, slim, 4).ConfigureAwait(false);
+                byte[] png = await decoder.EncodePreviewAsync(frame).ConfigureAwait(false);
+                RunOnUi(() => OfflineSkinPreview = png);
             }
             catch (Exception)
             {
@@ -1155,6 +1476,54 @@ namespace MoonLauncher.ViewModels.Accounts
             public bool HasAvatar
             {
                 get { return _avatar != null && _avatar.Length > 0; }
+            }
+
+            public IList<SettingOption> CapeOptions { get; private set; } = new List<SettingOption>();
+            public bool CapesLoaded { get; private set; }
+            public bool HasCapes { get { return CapeOptions.Count > 1; } }
+
+            private SettingOption _selectedCape;
+
+            public Action<SettingOption> CapeChanged { get; set; }
+
+            public SettingOption SelectedCape
+            {
+                get { return _selectedCape; }
+                set
+                {
+                    if (value == null || ReferenceEquals(_selectedCape, value))
+                    {
+                        return;
+                    }
+
+                    _selectedCape = value;
+                    RaisePropertyChanged("SelectedCape");
+                    CapeChanged?.Invoke(value);
+                }
+            }
+
+            public void SetCapes(IList<SettingOption> options, string selectedId)
+            {
+                CapeOptions = options;
+                CapesLoaded = true;
+                for (int i = 0; i < options.Count; i++)
+                {
+                    if (string.Equals(options[i].Value, selectedId, StringComparison.Ordinal))
+                    {
+                        _selectedCape = options[i];
+                        break;
+                    }
+                }
+
+                if (_selectedCape == null && options.Count > 0)
+                {
+                    _selectedCape = options[0];
+                }
+
+                RaisePropertyChanged("CapeOptions");
+                RaisePropertyChanged("HasCapes");
+                RaisePropertyChanged("CapesLoaded");
+                RaisePropertyChanged("SelectedCape");
             }
 
             public void SetAvatar(byte[] png)

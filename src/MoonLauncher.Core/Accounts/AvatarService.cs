@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Logging;
@@ -35,6 +36,23 @@ namespace MoonLauncher.Core.Accounts
 
         public async Task<byte[]> GetAvatarAsync(IAccount account, CancellationToken cancellationToken)
         {
+            var offline = account as OfflineAccount;
+            if (offline != null && !string.IsNullOrEmpty(offline.CustomSkinPath))
+            {
+                try
+                {
+                    byte[] customSkin = File.ReadAllBytes(offline.CustomSkinPath);
+                    if (IsValidSkinPng(customSkin))
+                    {
+                        return customSkin;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("offline custom skin read failed: " + ex.Message);
+                }
+            }
+
             string cachedSkinPath = CachePath(account, ".skin.png");
             string cachedAvatarPath = CachePath(account, ".avatar.png");
             byte[] fresh = ReadFresh(cachedSkinPath) ?? ReadFresh(cachedAvatarPath);
@@ -52,59 +70,19 @@ namespace MoonLauncher.Core.Accounts
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                string skinUrl = null;
-                try
+                SkinTextureInfo info = await FetchSkinInfoAsync(account, profileUrl, cancellationToken).ConfigureAwait(false);
+                if (info != null && !string.IsNullOrEmpty(info.SkinUrl))
                 {
-                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-                    {
-                        timeout.CancelAfter(ProfileTimeout);
-                        JNode profile = await _http.GetJsonAsync(profileUrl, timeout.Token).ConfigureAwait(false);
-                        skinUrl = ReadSkinUrl(profile);
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("session server profile fetch failed: " + ex.Message);
-                }
-
-                var microsoft = account as MicrosoftAccount;
-                if (string.IsNullOrEmpty(skinUrl) && microsoft != null && !string.IsNullOrEmpty(microsoft.AccessToken) && !microsoft.NeedsRefresh)
-                {
-                    try
-                    {
-                        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-                        {
-                            timeout.CancelAfter(ProfileTimeout);
-                            JNode liveProfile = await _http.GetJsonAsync(
-                                MinecraftProfileUrl,
-                                new System.Collections.Generic.Dictionary<string, string> { { "Authorization", "Bearer " + microsoft.AccessToken } },
-                                timeout.Token).ConfigureAwait(false);
-                            skinUrl = ReadActiveSkinUrl(liveProfile);
-                        }
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warn("live minecraft profile fetch failed: " + ex.Message);
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(skinUrl))
-                {
-                    byte[] skin = await _http.GetBytesAsync(skinUrl, cancellationToken).ConfigureAwait(false);
+                    byte[] skin = await _http.GetBytesAsync(info.SkinUrl, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (skin != null && skin.Length > 0)
+                    if (IsValidSkinPng(skin))
                     {
                         TryWrite(cachedSkinPath, skin);
+                        TryWriteMetadata(CachePath(account, ".skin.json"), info);
                         return skin;
                     }
+
+                    Log.Warn("ignore invalid skin image for " + account.Kind);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -120,7 +98,105 @@ namespace MoonLauncher.Core.Accounts
             return TryRead(cachedSkinPath) ?? TryRead(cachedAvatarPath);
         }
 
+        public async Task<SkinTextureInfo> GetSkinInfoAsync(IAccount account, CancellationToken cancellationToken)
+        {
+            if (account == null)
+            {
+                return null;
+            }
+
+            string metadataPath = CachePath(account, ".skin.json");
+            SkinTextureInfo cached = ReadMetadata(metadataPath);
+            if (cached != null && !string.IsNullOrEmpty(cached.SkinUrl)
+                && File.Exists(CachePath(account, ".skin.png"))
+                && DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(account, ".skin.png")) < CacheFreshFor)
+            {
+                return cached;
+            }
+
+            string profileUrl = GetProfileUrl(account);
+            if (profileUrl == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                SkinTextureInfo info = await FetchSkinInfoAsync(account, profileUrl, cancellationToken).ConfigureAwait(false);
+                if (info != null && !string.IsNullOrEmpty(info.SkinUrl))
+                {
+                    TryWriteMetadata(metadataPath, info);
+                }
+
+                return info;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("skin info fetch failed: " + ex.Message);
+                return cached;
+            }
+        }
+
+        private async Task<SkinTextureInfo> FetchSkinInfoAsync(IAccount account, string profileUrl, CancellationToken cancellationToken)
+        {
+            SkinTextureInfo info = null;
+            try
+            {
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    timeout.CancelAfter(ProfileTimeout);
+                    JNode profile = await _http.GetJsonAsync(profileUrl, timeout.Token).ConfigureAwait(false);
+                    info = ReadSkinTextureInfo(profile);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("session server profile fetch failed: " + ex.Message);
+            }
+
+            var microsoft = account as MicrosoftAccount;
+            if ((info == null || string.IsNullOrEmpty(info.SkinUrl)) && microsoft != null && !string.IsNullOrEmpty(microsoft.AccessToken) && !microsoft.NeedsRefresh)
+            {
+                try
+                {
+                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                    {
+                        timeout.CancelAfter(ProfileTimeout);
+                        JNode liveProfile = await _http.GetJsonAsync(
+                            MinecraftProfileUrl,
+                            new System.Collections.Generic.Dictionary<string, string> { { "Authorization", "Bearer " + microsoft.AccessToken } },
+                            timeout.Token).ConfigureAwait(false);
+                        info = ReadActiveSkinInfo(liveProfile) ?? info;
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("live minecraft profile fetch failed: " + ex.Message);
+                }
+            }
+
+            return info;
+        }
+
         internal static string ReadActiveSkinUrl(JNode profile)
+        {
+            SkinTextureInfo info = ReadActiveSkinInfo(profile);
+            return info == null ? null : info.SkinUrl;
+        }
+
+        internal static SkinTextureInfo ReadActiveSkinInfo(JNode profile)
         {
             JNode skins = profile == null ? null : profile["skins"];
             if (skins == null || skins.Type != JNodeType.Array)
@@ -128,22 +204,27 @@ namespace MoonLauncher.Core.Accounts
                 return null;
             }
 
-            string fallback = null;
+            SkinTextureInfo fallback = null;
             for (int i = 0; i < skins.Count; i++)
             {
                 JNode skin = skins.Get(i);
-                string url = AuthErrors.Str(skin == null ? null : skin["url"]);
+                string url = NormalizeTextureUrl(AuthErrors.Str(skin == null ? null : skin["url"]));
                 if (string.IsNullOrEmpty(url))
                 {
                     continue;
                 }
 
+                var info = new SkinTextureInfo
+                {
+                    SkinUrl = url,
+                    IsSlim = string.Equals(AuthErrors.Str(skin["variant"]), "SLIM", StringComparison.OrdinalIgnoreCase),
+                };
                 if (string.Equals(AuthErrors.Str(skin["state"]), "ACTIVE", StringComparison.Ordinal))
                 {
-                    return url;
+                    return info;
                 }
 
-                fallback = fallback ?? url;
+                fallback = fallback ?? info;
             }
 
             return fallback;
@@ -208,6 +289,7 @@ namespace MoonLauncher.Core.Accounts
         {
             TryDelete(CachePath(account, ".skin.png"));
             TryDelete(CachePath(account, ".avatar.png"));
+            TryDelete(CachePath(account, ".skin.json"));
         }
 
         private static void TryDelete(string path)
@@ -228,6 +310,12 @@ namespace MoonLauncher.Core.Accounts
 
         internal static string ReadSkinUrl(JNode profile)
         {
+            SkinTextureInfo info = ReadSkinTextureInfo(profile);
+            return info == null ? null : info.SkinUrl;
+        }
+
+        internal static SkinTextureInfo ReadSkinTextureInfo(JNode profile)
+        {
             JNode properties = profile == null ? null : profile["properties"];
             if (properties == null || properties.Type != JNodeType.Array)
             {
@@ -245,8 +333,22 @@ namespace MoonLauncher.Core.Accounts
                 try
                 {
                     string encoded = AuthErrors.Str(property["value"]);
-                    JNode textures = JNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(encoded)));
-                    return AuthErrors.Str(textures["textures"]["SKIN"]["url"]);
+                    JNode root = JNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(encoded)));
+                    JNode skin = root["textures"]["SKIN"];
+                    string url = NormalizeTextureUrl(AuthErrors.Str(skin == null ? null : skin["url"]));
+                    if (string.IsNullOrEmpty(url))
+                    {
+                        return null;
+                    }
+
+                    JNode metadata = skin["metadata"];
+                    JNode cape = root["textures"]["CAPE"];
+                    return new SkinTextureInfo
+                    {
+                        SkinUrl = url,
+                        IsSlim = string.Equals(AuthErrors.Str(metadata == null ? null : metadata["model"]), "slim", StringComparison.OrdinalIgnoreCase),
+                        CapeUrl = NormalizeTextureUrl(AuthErrors.Str(cape == null ? null : cape["url"])),
+                    };
                 }
                 catch (Exception)
                 {
@@ -255,6 +357,86 @@ namespace MoonLauncher.Core.Accounts
             }
 
             return null;
+        }
+
+        private static string NormalizeTextureUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url))
+            {
+                return url;
+            }
+
+            Uri parsed;
+            if (Uri.TryCreate(url, UriKind.Absolute, out parsed)
+                && parsed.Scheme == "http"
+                && parsed.Host.EndsWith(".minecraft.net", StringComparison.OrdinalIgnoreCase))
+            {
+                return "https://" + url.Substring("http://".Length);
+            }
+
+            return url;
+        }
+
+        internal static bool IsValidSkinPng(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 24
+                || bytes[0] != 0x89 || bytes[1] != 0x50 || bytes[2] != 0x4E || bytes[3] != 0x47
+                || bytes[12] != (byte)'I' || bytes[13] != (byte)'H' || bytes[14] != (byte)'D' || bytes[15] != (byte)'R')
+            {
+                return false;
+            }
+
+            int width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+            int height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+            return width <= 4096 && height <= 4096 && AvatarComposer.IsValidSkinSize(width, height);
+        }
+
+        private static void TryWriteMetadata(string path, SkinTextureInfo info)
+        {
+            if (path == null || info == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var json = JNode.CreateObject();
+                json["skinUrl"] = JNode.CreateString(info.SkinUrl);
+                json["isSlim"] = JNode.CreateBool(info.IsSlim);
+                if (!string.IsNullOrEmpty(info.CapeUrl))
+                {
+                    json["capeUrl"] = JNode.CreateString(info.CapeUrl);
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, json.Serialize(), Encoding.UTF8);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static SkinTextureInfo ReadMetadata(string path)
+        {
+            try
+            {
+                if (path == null || !File.Exists(path))
+                {
+                    return null;
+                }
+
+                JNode json = JNode.Parse(File.ReadAllText(path));
+                return new SkinTextureInfo
+                {
+                    SkinUrl = JsonFields.String(json, "skinUrl"),
+                    IsSlim = JsonFields.Bool(json, "isSlim", false),
+                    CapeUrl = JsonFields.String(json, "capeUrl"),
+                };
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         private static string GetProfileUrl(IAccount account)

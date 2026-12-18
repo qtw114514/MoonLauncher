@@ -4,10 +4,11 @@ using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Accounts;
 
 namespace MoonLauncher.Wpf.Services
 {
-    public sealed class ImageDecoder : IImageDecoder
+    public sealed class ImageDecoder : IImageDecoder, ISkinImageDecoder
     {
         public Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
         {
@@ -63,7 +64,7 @@ namespace MoonLauncher.Wpf.Services
                     return Encode(skin);
                 }
 
-                if (skin.PixelWidth < 48 || skin.PixelHeight < 16)
+                if (!AvatarComposer.IsValidSkinSize(skin.PixelWidth, skin.PixelHeight))
                 {
                     return null;
                 }
@@ -74,7 +75,7 @@ namespace MoonLauncher.Wpf.Services
                 bgra.CopyPixels(skinPixels, stride, 0);
                 var avatar = new WriteableBitmap(8, 8, 96, 96, PixelFormats.Bgra32, null);
                 avatar.WritePixels(new System.Windows.Int32Rect(0, 0, 8, 8),
-                    ComposeAvatar(skinPixels, stride, bgra.PixelHeight >= 64), 32, 0);
+                    AvatarComposer.ComposeAvatarBgra(skinPixels, bgra.PixelWidth, bgra.PixelHeight, stride), 32, 0);
                 avatar.Freeze();
                 return Encode(avatar);
             }
@@ -100,49 +101,6 @@ namespace MoonLauncher.Wpf.Services
             return converted;
         }
 
-        private static byte[] ComposeAvatar(byte[] skin, int skinStride, bool hasHat)
-        {
-            var avatar = new byte[8 * 4 * 8];
-            for (int y = 0; y < 8; y++)
-            {
-                for (int x = 0; x < 8; x++)
-                {
-                    int sourceIndex = (y + 8) * skinStride + (x + 8) * 4;
-                    int targetIndex = (y * 8 + x) * 4;
-                    Array.Copy(skin, sourceIndex, avatar, targetIndex, 4);
-                    if (hasHat)
-                    {
-                        BlendPixel(skin, (y + 8) * skinStride + (x + 40) * 4, avatar, targetIndex);
-                    }
-                }
-            }
-
-            return avatar;
-        }
-
-        private static void BlendPixel(byte[] source, int sourceIndex, byte[] target, int targetIndex)
-        {
-            int sourceAlpha = source[sourceIndex + 3];
-            if (sourceAlpha == 0)
-            {
-                return;
-            }
-
-            int targetAlpha = target[targetIndex + 3];
-            int outputAlpha = sourceAlpha + (targetAlpha * (255 - sourceAlpha) + 127) / 255;
-            for (int channel = 0; channel < 3; channel++)
-            {
-                int numerator = source[sourceIndex + channel] * sourceAlpha * 255
-                    + target[targetIndex + channel] * targetAlpha * (255 - sourceAlpha);
-                int denominator = outputAlpha * 255;
-                target[targetIndex + channel] = denominator == 0
-                    ? (byte)0
-                    : (byte)((numerator + denominator / 2) / denominator);
-            }
-
-            target[targetIndex + 3] = (byte)outputAlpha;
-        }
-
         private static BitmapSource LoadSkin(byte[] source, bool alex)
         {
             if (source != null && source.Length > 0)
@@ -161,6 +119,66 @@ namespace MoonLauncher.Wpf.Services
 
             string name = alex ? "alex" : "steve";
             return BitmapFrame.Create(new Uri("pack://application:,,,/Assets/Skins/" + name + ".png", UriKind.Absolute));
+        }
+
+        public Task<SkinUploadData> DecodeForUploadAsync(byte[] source)
+        {
+            return Task.Run(() =>
+            {
+                BitmapSource skin = LoadSkin(source, false);
+                if (!AvatarComposer.IsValidSkinSize(skin.PixelWidth, skin.PixelHeight))
+                {
+                    return null;
+                }
+
+                BitmapSource bgra = ToBgra32(skin);
+                int stride = bgra.PixelWidth * 4;
+                var pixels = new byte[stride * bgra.PixelHeight];
+                bgra.CopyPixels(pixels, stride, 0);
+                byte[] normalized = SkinNormalizer.Normalize(pixels, bgra.PixelWidth, bgra.PixelHeight, stride);
+                if (normalized == null)
+                {
+                    return null;
+                }
+
+                bool slim = AvatarComposer.DetectSlim(normalized, 64, 64, 64 * 4);
+                var normalizedBitmap = new WriteableBitmap(64, 64, 96, 96, PixelFormats.Bgra32, null);
+                normalizedBitmap.WritePixels(new System.Windows.Int32Rect(0, 0, 64, 64), normalized, 64 * 4, 0);
+                normalizedBitmap.Freeze();
+                return new SkinUploadData { PngBytes = Encode(normalizedBitmap), IsSlim = slim };
+            });
+        }
+
+        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor)
+        {
+            return Task.Run(() =>
+            {
+                BitmapSource skin = LoadSkin(source, false);
+                if (!AvatarComposer.IsValidSkinSize(skin.PixelWidth, skin.PixelHeight))
+                {
+                    return null;
+                }
+
+                BitmapSource bgra = ToBgra32(skin);
+                int stride = bgra.PixelWidth * 4;
+                var pixels = new byte[stride * bgra.PixelHeight];
+                bgra.CopyPixels(pixels, stride, 0);
+                byte[] normalized = SkinNormalizer.Normalize(pixels, bgra.PixelWidth, bgra.PixelHeight, stride);
+                return normalized == null ? null : SkinPreviewRenderer.RenderFront(normalized, slim, scaleFactor);
+            });
+        }
+
+        public Task<byte[]> EncodePreviewAsync(SkinPreviewFrame frame)
+        {
+            if (frame == null || frame.Pixels == null || frame.Width <= 0 || frame.Height <= 0)
+            {
+                return Task.FromResult<byte[]>(null);
+            }
+
+            var bitmap = new WriteableBitmap(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null);
+            bitmap.WritePixels(new System.Windows.Int32Rect(0, 0, frame.Width, frame.Height), frame.Pixels, frame.Width * 4, 0);
+            bitmap.Freeze();
+            return Task.FromResult(Encode(bitmap));
         }
 
         private static byte[] Encode(BitmapSource frame)

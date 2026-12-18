@@ -299,6 +299,8 @@
                                 Command="{Binding ChangeAccountAvatarCommand}" />
                         <Button Classes="dl-btn" Content="{Binding ResetAvatarLabel}"
                                 Command="{Binding ResetAccountAvatarCommand}" IsEnabled="{Binding HasCustomAvatar}" />
+                        <Button Classes="dl-btn" Content="{Binding RefreshAvatarLabel}"
+                                Command="{Binding RefreshAccountAvatarCommand}" />
                         <Button Classes="dl-btn" Content="{Binding AccountManage}"
                                 Command="{Binding $parent[Window].DataContext.Accounts.OpenManagerCommand}" />
                       </StackPanel>
