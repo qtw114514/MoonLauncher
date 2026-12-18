@@ -142,6 +142,11 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("childJson");
             }
 
+            if (childJson.Type != JNodeType.Object)
+            {
+                throw new FormatException(L.Game.VersionJsonMissing + " (" + id + ")");
+            }
+
             var chain = new List<string> { id };
             JNode merged = JNode.Parse(childJson.Serialize());
             string current = JsonFields.String(childJson, "inheritsFrom");
@@ -159,6 +164,11 @@ namespace MoonLauncher.Core.Game
                 }
 
                 JNode json = JNode.Parse(File.ReadAllText(path));
+                if (json == null || json.Type != JNodeType.Object)
+                {
+                    throw new FormatException(L.Game.ParentVersionMissing + " (" + current + ")");
+                }
+
                 chain.Add(current);
                 merged = Combine(merged, json);
                 current = JsonFields.String(json, "inheritsFrom");
@@ -382,7 +392,11 @@ namespace MoonLauncher.Core.Game
         {
             DateTime value;
             return text != null
-                && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value)
+                && DateTime.TryParse(
+                    text,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                    out value)
                 ? value
                 : DateTime.MinValue;
         }

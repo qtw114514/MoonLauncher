@@ -447,6 +447,55 @@ namespace MoonLauncher.Tests.Game
                 "OptiFine 需排在原版 jar 与 Forge 依赖（如已签名的 vecmath）之后，避免类路径抢先加载未签名副本");
         }
 
+        [Fact]
+        public void RulesRespectOsArchAndFalseFeatureConditions()
+        {
+            string json = "{"
+                + "\"id\":\"26.4\",\"mainClass\":\"Main\",\"libraries\":[],"
+                + "\"arguments\":{"
+                + "\"jvm\":["
+                + "{\"rules\":[{\"action\":\"allow\",\"os\":{\"arch\":\"x86\"}}],\"value\":\"-Xss1M\"},"
+                + "{\"rules\":[{\"action\":\"allow\",\"features\":{\"has_custom_resolution\":false}}],\"value\":\"-DnoCustomRes=true\"}"
+                + "],"
+                + "\"game\":[]"
+                + "}}";
+            VersionInfo info = VersionInfo.FromJson("26.4", JNode.Parse(json));
+            var service = new LaunchService(_gameDir);
+
+            List<string> defaultArgs = service.BuildArguments(info, new FakeSession(), new LaunchOptions());
+            if (MoonLauncher.Core.Platform.PlatformInfo.Arch != "x86")
+            {
+                Assert.DoesNotContain("-Xss1M", defaultArgs);
+            }
+
+            Assert.Contains("-DnoCustomRes=true", defaultArgs);
+
+            List<string> customResArgs = service.BuildArguments(info, new FakeSession(), new LaunchOptions { WindowWidth = 1280, WindowHeight = 720 });
+            Assert.DoesNotContain("-DnoCustomRes=true", customResArgs);
+        }
+
+        [Fact]
+        public void RemoteFileRejectsTraversalAndRootedPaths()
+        {
+            string root = Path.Combine(_gameDir, "libraries");
+            Assert.Throws<InvalidDataException>(() => RemoteFile.CombineLibrariesPath(root, "../../evil.jar"));
+            Assert.Throws<InvalidDataException>(() => RemoteFile.CombineLibrariesPath(root, Path.Combine(root, "abs.jar")));
+        }
+
+        [Fact]
+        public void VersionInfoRejectsNonObjectParentJsonAndParsesReleaseTimeInUtc()
+        {
+            WriteChainVersion("bad-parent", "[]");
+            WriteChainVersion("child", "{\"id\":\"child\",\"inheritsFrom\":\"bad-parent\"}");
+            var repo = new GameRepo(_gameDir);
+
+            Assert.Throws<FormatException>(() => VersionInfo.Load(repo.VersionsDir, "child"));
+
+            VersionInfo utcInfo = VersionInfo.FromJson("t", JNode.Parse("{\"id\":\"t\",\"releaseTime\":\"2024-04-01T00:00:00+00:00\"}"));
+            Assert.Equal(DateTimeKind.Utc, utcInfo.ReleaseTime.Kind);
+            Assert.Equal(new DateTime(2024, 4, 1, 0, 0, 0, DateTimeKind.Utc), utcInfo.ReleaseTime);
+        }
+
         private void WriteChainVersion(string id, string json)
         {
             string dir = Path.Combine(_gameDir, "versions", id);

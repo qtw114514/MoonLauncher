@@ -523,7 +523,7 @@ namespace MoonLauncher.ViewModels.Game
 
         public bool IsVersionRunning(string versionId)
         {
-            return IsGameRunning && string.Equals(RunningVersionId, versionId, MoonLauncher.Core.Platform.PlatformInfo.PathComparison);
+            return (IsGameRunning || IsPreparing) && string.Equals(RunningVersionId, versionId, MoonLauncher.Core.Platform.PlatformInfo.PathComparison);
         }
 
         public bool IsGameRunning
@@ -767,6 +767,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             StatusText = string.Empty;
+            _runningVersionId = SelectedVersion.Id;
             IsLaunching = true;
             IsPreparing = true;
             ClearGameLog();
@@ -775,12 +776,13 @@ namespace MoonLauncher.ViewModels.Game
             {
                 LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(true);
                 _launchCts.Token.ThrowIfCancellationRequested();
+                _runningVersionId = plan.Info.Id;
                 DateTime launchedUtc = DateTime.UtcNow;
                 MoonLauncher.Core.Logging.Log.Info("launch: starting game process");
-                RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options).ConfigureAwait(true);
+                RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options, _launchCts.Token).ConfigureAwait(true);
                 MoonLauncher.Core.Logging.Log.Info("launch: game process started");
                 _runningGame = game;
-                _runningVersionId = SelectedVersion == null ? null : SelectedVersion.Id;
+                _runningVersionId = plan.Info.Id;
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
                 IsGameRunning = true;

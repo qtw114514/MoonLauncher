@@ -254,7 +254,8 @@ namespace MoonLauncher.Core.Game
             return arguments;
         }
 
-        // 组装 ProcessStartInfo；单测只测到这一层，不真正启动进程
+        private const int WindowsCommandLineArgFileThreshold = 30000;
+
         public ProcessStartInfo BuildStartInfo(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
             if (string.IsNullOrEmpty(javaPath))
@@ -269,21 +270,42 @@ namespace MoonLauncher.Core.Game
                 quoted.Add(QuoteArg(arguments[i]));
             }
 
+            string workingDirectory = ResolveGameDirectory(new GameRepo(GameDir), info);
+            string argumentString = string.Join(" ", quoted);
+            if (PlatformInfo.IsWindows && argumentString.Length > WindowsCommandLineArgFileThreshold && info.JavaMajor >= 9)
+            {
+                argumentString = WriteArgFile(workingDirectory, quoted);
+            }
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = javaPath,
-                WorkingDirectory = ResolveGameDirectory(new GameRepo(GameDir), info),
+                WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                Arguments = argumentString,
             };
-            startInfo.Arguments = string.Join(" ", quoted);
 
-            // 这些环境变量会注入 JVM 参数，干扰启动参数的唯一来源
             startInfo.EnvironmentVariables.Remove("JAVA_TOOL_OPTIONS");
             startInfo.EnvironmentVariables.Remove("_JAVA_OPTIONS");
             startInfo.EnvironmentVariables.Remove("JDK_JAVA_OPTIONS");
             return startInfo;
+        }
+
+        private static string WriteArgFile(string workingDirectory, List<string> quotedArguments)
+        {
+            string logsDir = Path.Combine(workingDirectory, "logs");
+            Directory.CreateDirectory(logsDir);
+            string argFilePath = Path.Combine(logsDir, "ml-args-" + Guid.NewGuid().ToString("N") + ".txt");
+            var content = new StringBuilder();
+            for (int i = 0; i < quotedArguments.Count; i++)
+            {
+                content.AppendLine(quotedArguments[i].Replace("\\", "\\\\"));
+            }
+
+            File.WriteAllText(argFilePath, content.ToString(), new UTF8Encoding(false));
+            return "@" + QuoteArg(argFilePath);
         }
 
         public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
@@ -325,6 +347,14 @@ namespace MoonLauncher.Core.Game
                 {
                 }
 
+                try
+                {
+                    process.Dispose();
+                }
+                catch (Exception)
+                {
+                }
+
                 if (code == 0)
                 {
                     Log.Info("game exited normally, log: " + logPath);
@@ -358,15 +388,22 @@ namespace MoonLauncher.Core.Game
             return running;
         }
 
-        public async Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
+        public Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
+            return LaunchAsync(info, session, javaPath, options, CancellationToken.None);
+        }
+
+        public async Task<RunningGame> LaunchAsync(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var authServer = session as IAuthServerSession;
             if (AuthlibInjector != null && authServer != null && !string.IsNullOrEmpty(authServer.AuthServerUrl))
             {
-                await AuthlibInjector.EnsureJarAsync(CancellationToken.None).ConfigureAwait(false);
+                await AuthlibInjector.EnsureJarAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            return await Task.Run(() => Launch(info, session, javaPath, options)).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return await Task.Run(() => Launch(info, session, javaPath, options), cancellationToken).ConfigureAwait(false);
         }
 
         public string BuildScriptText(ProcessStartInfo startInfo, bool windowsStyle)
@@ -647,6 +684,12 @@ namespace MoonLauncher.Core.Game
                 {
                     return false;
                 }
+
+                string arch = JsonFields.String(os, "arch");
+                if (arch != null && !ArchMatches(arch))
+                {
+                    return false;
+                }
             }
 
             JNode ruleFeatures = JsonFields.Nav(rule, "features");
@@ -654,9 +697,15 @@ namespace MoonLauncher.Core.Game
             {
                 foreach (var pair in ruleFeatures.Properties())
                 {
-                    bool required = pair.Value != null && pair.Value.Type == JNodeType.Bool && pair.Value.AsBool();
+                    if (pair.Value == null || pair.Value.Type != JNodeType.Bool)
+                    {
+                        return false;
+                    }
+
+                    bool required = pair.Value.AsBool();
                     bool enabled;
-                    if (required && (!features.TryGetValue(pair.Key, out enabled) || !enabled))
+                    bool actual = features.TryGetValue(pair.Key, out enabled) && enabled;
+                    if (actual != required)
                     {
                         return false;
                     }
@@ -664,6 +713,28 @@ namespace MoonLauncher.Core.Game
             }
 
             return true;
+        }
+
+        private static bool ArchMatches(string ruleArch)
+        {
+            string normalized = (ruleArch ?? string.Empty).Trim().ToLowerInvariant();
+            string current = PlatformInfo.Arch;
+            if (normalized == "x86")
+            {
+                return current == "x86";
+            }
+
+            if (normalized == "x86_64" || normalized == "amd64" || normalized == "x64")
+            {
+                return current == "x64";
+            }
+
+            if (normalized == "arm64" || normalized == "aarch64")
+            {
+                return current == "arm64";
+            }
+
+            return string.Equals(normalized, current, StringComparison.Ordinal);
         }
 
         private static string Substitute(string text, Dictionary<string, string> vars)
