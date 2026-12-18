@@ -143,5 +143,29 @@ namespace MoonLauncher.Tests.Settings
                 Assert.Equal(i, reloaded.GetInt("stress." + i, -1));
             }
         }
+
+        [Fact]
+        public void ConcurrentSaveNowDoesNotCorruptOrLeaveTempFiles()
+        {
+            string path = NewFilePath();
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("init", 1);
+            settings.SaveNow();
+
+            System.Threading.Tasks.Parallel.For(0, 40, i =>
+            {
+                settings.Set("k" + i, i);
+                settings.SaveNow();
+            });
+
+            var reloaded = new MoonLauncher.Core.Settings.Settings(path);
+            for (int i = 0; i < 40; i++)
+            {
+                Assert.Equal(i, reloaded.GetInt("k" + i, -1));
+            }
+
+            string[] leftover = Directory.GetFiles(Path.GetDirectoryName(path), "*.tmp");
+            Assert.Empty(leftover);
+        }
     }
 }
