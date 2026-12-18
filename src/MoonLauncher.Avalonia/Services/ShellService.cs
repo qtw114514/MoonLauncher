@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Platform;
@@ -58,8 +60,84 @@ namespace MoonLauncher.Avalonia.Services
 
         public bool TryMoveToRecycle(string path)
         {
-            return false;
+            if (!PlatformInfo.IsWindows || string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            if (!File.Exists(path) && !Directory.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                string doubleNullTerminated = Path.GetFullPath(path) + "\0\0";
+                const uint foDelete = 0x0003;
+                const ushort fofSilent = 0x0004;
+                const ushort fofNoConfirmation = 0x0010;
+                const ushort fofAllowUndo = 0x0040;
+                const ushort fofNoErrorUi = 0x0400;
+                ushort flags = fofSilent | fofNoConfirmation | fofAllowUndo | fofNoErrorUi;
+
+                if (IntPtr.Size == 8)
+                {
+                    var op64 = new ShFileOpStruct64
+                    {
+                        wFunc = foDelete,
+                        pFrom = doubleNullTerminated,
+                        fFlags = flags,
+                    };
+                    return SHFileOperation64(ref op64) == 0 && !op64.fAnyOperationsAborted;
+                }
+
+                var op32 = new ShFileOpStruct32
+                {
+                    wFunc = foDelete,
+                    pFrom = doubleNullTerminated,
+                    fFlags = flags,
+                };
+                return SHFileOperation32(ref op32) == 0 && !op32.fAnyOperationsAborted;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct ShFileOpStruct64
+        {
+            public IntPtr hwnd;
+            public uint wFunc;
+            public string pFrom;
+            public string pTo;
+            public ushort fFlags;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fAnyOperationsAborted;
+            public IntPtr hNameMappings;
+            public string lpszProgressTitle;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 1)]
+        private struct ShFileOpStruct32
+        {
+            public IntPtr hwnd;
+            public uint wFunc;
+            public string pFrom;
+            public string pTo;
+            public ushort fFlags;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fAnyOperationsAborted;
+            public IntPtr hNameMappings;
+            public string lpszProgressTitle;
+        }
+
+        [DllImport("shell32.dll", EntryPoint = "SHFileOperationW", CharSet = CharSet.Unicode)]
+        private static extern int SHFileOperation64(ref ShFileOpStruct64 fileOp);
+
+        [DllImport("shell32.dll", EntryPoint = "SHFileOperationW", CharSet = CharSet.Unicode)]
+        private static extern int SHFileOperation32(ref ShFileOpStruct32 fileOp);
 
         private static string Quote(string value)
         {

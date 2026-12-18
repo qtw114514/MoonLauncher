@@ -40,6 +40,7 @@ namespace MoonLauncher.Avalonia
     {
         public static Window MainWindow { get; private set; }
         private static bool _themeUpdateQueued;
+        private static int _showingUnhandledError;
 
         public override void Initialize()
         {
@@ -120,20 +121,21 @@ namespace MoonLauncher.Avalonia
             }
 
             Log.Error("unhandled " + source + " exception: " + exception);
-            if (IsFatal(source, exception))
+            if (ShouldShowUnhandledError(source, exception))
             {
                 TryShowUnhandledError(exception);
             }
         }
 
-        private static bool IsFatal(string source, Exception exception)
+        private static bool ShouldShowUnhandledError(string source, Exception exception)
         {
             if (source == "TaskScheduler")
             {
                 return false;
             }
 
-            return source == "AppDomain"
+            return source == "UI thread"
+                || source == "AppDomain"
                 || exception is OutOfMemoryException
                 || exception is AccessViolationException;
         }
@@ -153,10 +155,16 @@ namespace MoonLauncher.Avalonia
                     return;
                 }
 
+                if (Interlocked.CompareExchange(ref _showingUnhandledError, 1, 0) != 0)
+                {
+                    return;
+                }
+
                 ShowUnhandledErrorAsync(exception);
             }
             catch (Exception dialogException)
             {
+                Interlocked.Exchange(ref _showingUnhandledError, 0);
                 System.Diagnostics.Debug.WriteLine("show unhandled error failed: " + dialogException);
             }
         }
@@ -174,6 +182,10 @@ namespace MoonLauncher.Avalonia
             catch (Exception dialogException)
             {
                 System.Diagnostics.Debug.WriteLine("show unhandled error failed: " + dialogException);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _showingUnhandledError, 0);
             }
         }
 
@@ -409,6 +421,13 @@ namespace MoonLauncher.Avalonia
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
+            window.Closed += (sender, args) =>
+            {
+                if (ReferenceEquals(MainWindow, window))
+                {
+                    MainWindow = null;
+                }
+            };
             window.Opened += (sender, args) =>
             {
                 accounts.NotifyRecoveryIfNeeded();
