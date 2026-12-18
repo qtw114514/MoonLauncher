@@ -7,6 +7,7 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Content
 {
@@ -25,6 +26,8 @@ namespace MoonLauncher.Core.Content
         private readonly Func<string> _apiKey;
         private readonly Func<bool> _mirrorEnabled;
         private readonly MoonLauncher.Core.Settings.Settings _settings;
+        private readonly SemaphoreSlim _categoryLock = new SemaphoreSlim(1, 1);
+        private readonly Dictionary<int, List<CategoryEntry>> _categoryCache = new Dictionary<int, List<CategoryEntry>>();
 
         public CurseForgeProvider(IHttpClient http, string apiKey, Func<bool> mirrorEnabled = null)
             : this(http, () => apiKey, mirrorEnabled)
@@ -83,12 +86,18 @@ namespace MoonLauncher.Core.Content
             return page.Hits;
         }
 
-        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        public Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        {
+            return SearchPageAsync(query, mcVersion, type, loader, sort, null, offset, cancellationToken);
+        }
+
+        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, string category, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            int classId = ClassId(type);
             string path = "/mods/search?gameId=" + GameId
-                + "&classId=" + ClassId(type)
+                + "&classId=" + classId
                 + "&sortField=" + SortField(sort) + "&sortOrder=desc&index=" + Math.Max(0, offset) + "&pageSize=" + SearchPageSize;
             if (!string.IsNullOrWhiteSpace(query))
             {
@@ -104,6 +113,12 @@ namespace MoonLauncher.Core.Content
             if (loaderType > 0)
             {
                 path += "&modLoaderType=" + loaderType;
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                string categoryQuery = await ResolveCategoryQueryAsync(classId, category.Trim(), cancellationToken).ConfigureAwait(false);
+                path += categoryQuery;
             }
 
             JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
@@ -605,6 +620,18 @@ namespace MoonLauncher.Core.Content
                 details.Author = JsonFields.String(authors.Get(0), "name");
             }
 
+            JNode categories = mod["categories"];
+            if (categories != null && categories.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < categories.Count; i++)
+                {
+                    JNode item = categories.Get(i);
+                    string mapped = ContentCategories.NormalizeCurseForge(
+                        JsonFields.String(item, "slug"), JsonFields.Int(item, "id", 0));
+                    ContentCategories.AddDistinct(details.Categories, mapped);
+                }
+            }
+
             JNode indexes = mod["latestFilesIndexes"];
             if (indexes != null && indexes.Type == JNodeType.Array)
             {
@@ -623,7 +650,7 @@ namespace MoonLauncher.Core.Content
         {
             var details = new ProjectDetails();
             FillDetails(details, mod);
-            return new SearchHit
+            var hit = new SearchHit
             {
                 Source = details.Source,
                 ProjectId = details.ProjectId,
@@ -636,6 +663,106 @@ namespace MoonLauncher.Core.Content
                 CreatedAtUtc = details.CreatedAtUtc,
                 GameVersions = details.GameVersions,
             };
+            for (int i = 0; i < details.Categories.Count; i++)
+            {
+                hit.Categories.Add(details.Categories[i]);
+            }
+
+            return hit;
+        }
+
+        private async Task<string> ResolveCategoryQueryAsync(int classId, string category, CancellationToken cancellationToken)
+        {
+            try
+            {
+                List<CategoryEntry> entries = await GetCategoriesAsync(classId, cancellationToken).ConfigureAwait(false);
+                string slug = ContentCategories.ToCurseForgeSlug(category);
+                var ids = new List<int>();
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    CategoryEntry entry = entries[i];
+                    if (string.Equals(entry.Slug, slug, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(ContentCategories.NormalizeCurseForge(entry.Slug, entry.Id), category, StringComparison.Ordinal))
+                    {
+                        if (!ids.Contains(entry.Id))
+                        {
+                            ids.Add(entry.Id);
+                        }
+
+                        for (int j = 0; j < entries.Count; j++)
+                        {
+                            if (entries[j].ParentId == entry.Id && !ids.Contains(entries[j].Id))
+                            {
+                                ids.Add(entries[j].Id);
+                            }
+                        }
+                    }
+                }
+
+                if (ids.Count == 1)
+                {
+                    return "&categoryId=" + ids[0];
+                }
+
+                if (ids.Count > 1)
+                {
+                    return "&categoryIds=" + string.Join(",", ids);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("resolve curseforge category failed: " + ex.Message);
+            }
+
+            return string.Empty;
+        }
+
+        private async Task<List<CategoryEntry>> GetCategoriesAsync(int classId, CancellationToken cancellationToken)
+        {
+            await _categoryLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                List<CategoryEntry> cached;
+                if (_categoryCache.TryGetValue(classId, out cached))
+                {
+                    return cached;
+                }
+
+                JNode json = await GetJsonWithFallbackAsync("/categories?gameId=" + GameId + "&classId=" + classId, cancellationToken).ConfigureAwait(false);
+                var entries = new List<CategoryEntry>();
+                JNode data = json == null ? null : json["data"];
+                if (data != null && data.Type == JNodeType.Array)
+                {
+                    for (int i = 0; i < data.Count; i++)
+                    {
+                        JNode item = data.Get(i);
+                        entries.Add(new CategoryEntry
+                        {
+                            Id = JsonFields.Int(item, "id", 0),
+                            Slug = JsonFields.String(item, "slug") ?? string.Empty,
+                            ParentId = JsonFields.Int(item, "parentCategoryId", JsonFields.Int(item, "parentId", 0)),
+                        });
+                    }
+                }
+
+                _categoryCache[classId] = entries;
+                return entries;
+            }
+            finally
+            {
+                _categoryLock.Release();
+            }
+        }
+
+        private sealed class CategoryEntry
+        {
+            public int Id { get; set; }
+            public string Slug { get; set; }
+            public int ParentId { get; set; }
         }
 
         private static List<ProjectFileEntry> ParseFileList(JNode json)

@@ -911,8 +911,11 @@
       "mixinUnknown": "某个 Mod 的代码注入（Mixin）失败，可能与游戏版本或其他 Mod 不兼容",
       "graphics": "显卡驱动不支持游戏需要的 OpenGL 版本，或驱动已损坏",
       "optifineForgePatch": "OptiFine 与 Forge 的底层文件补丁冲突，游戏启动校验未通过",
+      "mixinVersion": "「{0}」需要 Mixin {1}，但当前环境只有 {2}，游戏无法启动",
       "unknown": "无法从日志中识别出具体的崩溃原因"
     },
+    "exportButton": "导出日志与分析",
+    "exportedButton": "已导出",
     "suggestion": {
       "memoryIncrease": "在启动器设置中调高游戏内存（原版建议 2–4 GB，大型整合包建议 6–8 GB）",
       "memoryDecrease": "在启动器设置中调低游戏内存，并关闭其他占用内存的程序",

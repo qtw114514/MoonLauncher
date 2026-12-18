@@ -39,6 +39,8 @@ namespace MoonLauncher.Core.Content
 
         Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken);
 
+        Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, string category, int offset, CancellationToken cancellationToken);
+
         Task<ProjectDetails> GetDetailsAsync(string projectId, CancellationToken cancellationToken);
 
         Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, CancellationToken cancellationToken);

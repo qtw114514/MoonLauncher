@@ -577,6 +577,13 @@
                                                VerticalAlignment="Center" Foreground="{DynamicResource Brush.Danger}"
                                                Visibility="{Binding Content.ShowNoWorldsHint, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,6">
+                                    <TextBlock Text="{Binding Content.CategoryLabel}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    <ComboBox Width="128" Height="30" Margin="6,0,0,0"
+                                              ItemsSource="{Binding Content.Categories}" DisplayMemberPath="Label"
+                                              SelectedItem="{Binding Content.SelectedCategory, Mode=TwoWay}" />
+                                </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <TextBlock Text="{Binding Content.SortLabel}" VerticalAlignment="Center"
                                                Foreground="{DynamicResource Brush.TextTertiary}" />
@@ -665,6 +672,23 @@
                                                                LineHeight="19" MaxHeight="38" TextWrapping="Wrap"
                                                                TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                    <ItemsControl ItemsSource="{Binding CategoryBadges}" Margin="0,3,0,0"
+                                                                  Visibility="{Binding HasCategoryBadges, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Padding="6,1" Margin="0,0,4,0" CornerRadius="4"
+                                                                        Background="{DynamicResource Brush.SurfaceSubtle}"
+                                                                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
                                                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                                         <TextBlock Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}"
                                                                    FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5"
@@ -774,6 +798,25 @@
                                             </MultiBinding>
                                         </TextBlock.Text>
                                     </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Content.DetailCategoryBadges}" Margin="0,4,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Padding="6,1" Margin="0,0,4,0" MinHeight="0"
+                                                        Background="{DynamicResource Brush.SurfaceSubtle}"
+                                                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                                                        Command="{Binding DataContext.SearchCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        IsEnabled="{Binding CanSearch}">
+                                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Style="{DynamicResource SmallButton}" Margin="0,0,8,0"

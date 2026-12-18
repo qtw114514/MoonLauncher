@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Tests.Game;
@@ -15,6 +16,39 @@ namespace MoonLauncher.Tests.Content
     {
         private const string SearchUrl = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
             + "&sortField=1&sortOrder=desc&index=0&pageSize=50&searchFilter=sodium&gameVersion=1.20.1";
+
+        [Fact]
+        public async Task CategoryFilterResolvesIdsAndParsesNormalizedCategories()
+        {
+            const string categoriesUrl = "https://api.curseforge.com/v1/categories?gameId=432&classId=6";
+            var fake = new FakeHttpClient();
+            fake.Texts[categoriesUrl] = "{\"data\":["
+                + "{\"id\":412,\"name\":\"Technology\",\"slug\":\"technology\"},"
+                + "{\"id\":999,\"name\":\"Automation\",\"slug\":\"automation\",\"parentCategoryId\":412}]}";
+            fake.Texts[SearchUrl + "&categoryIds=412,999"] =
+                "{\"data\":[{\"id\":238222,\"name\":\"Sodium\",\"summary\":\"tech\","
+                + "\"categories\":[{\"id\":412,\"slug\":\"technology\"},{\"id\":419,\"slug\":\"magic\"}],"
+                + "\"latestFilesIndexes\":[{\"gameVersion\":\"1.20.1\"}]}]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            ContentSearchPage page = await provider.SearchPageAsync("sodium", "1.20.1", ContentProjectType.Mod, VersionLoader.Vanilla, null, "technology", 0, CancellationToken.None);
+
+            SearchHit hit = Assert.Single(page.Hits);
+            Assert.Equal(new[] { "technology", "magic" }, hit.Categories);
+        }
+
+        [Fact]
+        public async Task CategoryLookupFailureStillSearchesWithoutCategoryFilter()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts[SearchUrl] = "{\"data\":[{\"id\":1,\"name\":\"Sodium\",\"latestFilesIndexes\":[]}]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            ContentSearchPage page = await provider.SearchPageAsync("sodium", "1.20.1", ContentProjectType.Mod, VersionLoader.Vanilla, null, "magic", 0, CancellationToken.None);
+
+            Assert.Single(page.Hits);
+            Assert.Contains(SearchUrl, fake.RequestedUrls);
+        }
 
         [Fact]
         public async Task MissingKeyDisablesSource()

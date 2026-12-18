@@ -28,9 +28,12 @@ namespace MoonLauncher.Core.Content
 
         public List<string> GameVersions { get; set; }
 
+        public List<string> Categories { get; private set; }
+
         public SearchHit()
         {
             GameVersions = new List<string>();
+            Categories = new List<string>();
         }
     }
 }

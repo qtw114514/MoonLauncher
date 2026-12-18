@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
 
 namespace MoonLauncher.ViewModels.Content
@@ -73,6 +75,58 @@ namespace MoonLauncher.ViewModels.Content
         public string Label
         {
             get { return _label(); }
+        }
+    }
+
+    public sealed class ContentCategoryBadge
+    {
+        private ContentCategoryBadge(string key)
+        {
+            Key = key;
+        }
+
+        public string Key { get; private set; }
+
+        public string Label { get { return ContentCategories.DisplayName(Key); } }
+
+        public bool CanSearch { get { return !string.Equals(Key, ContentCategories.Other, StringComparison.Ordinal); } }
+
+        public static IList<ContentCategoryBadge> Build(IList<string> categories)
+        {
+            var badges = new List<ContentCategoryBadge>();
+            if (categories != null)
+            {
+                for (int i = 0; i < categories.Count; i++)
+                {
+                    string key = categories[i];
+                    if (string.IsNullOrEmpty(key))
+                    {
+                        continue;
+                    }
+
+                    bool exists = false;
+                    for (int j = 0; j < badges.Count; j++)
+                    {
+                        if (string.Equals(badges[j].Key, key, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+
+                    if (!exists)
+                    {
+                        badges.Add(new ContentCategoryBadge(key));
+                    }
+                }
+            }
+
+            if (badges.Count == 0)
+            {
+                badges.Add(new ContentCategoryBadge(ContentCategories.Other));
+            }
+
+            return badges;
         }
     }
 }

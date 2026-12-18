@@ -83,6 +83,9 @@ namespace MoonLauncher.ViewModels.Content
         private StatusKind _statusKind;
         private object _statusArgument;
         private bool _ready;
+        private List<ContentFilterOption> _categories = new List<ContentFilterOption>();
+        private ContentFilterOption _selectedCategory;
+        private IList<ContentCategoryBadge> _detailCategoryBadges = new List<ContentCategoryBadge>();
 
         public ContentViewModel(
             IUiDispatcher dispatcher,
@@ -200,9 +203,14 @@ namespace MoonLauncher.ViewModels.Content
                 new ContentFilterOption(string.Empty, () => L.ContentUi.AllVersions),
             };
             _selectedGameVersion = _gameVersions[0];
+            _categories = BuildCategoryOptions(ContentProjectType.Mod);
+            _selectedCategory = _categories[0];
 
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
             SearchCommand = new AsyncRelayCommand(SearchAsync, () => !IsGameSection);
+            SearchCategoryCommand = new AsyncRelayCommand(
+                parameter => SearchByCategoryAsync(parameter as ContentCategoryBadge),
+                parameter => parameter is ContentCategoryBadge badge && badge.CanSearch);
             RequestMoreCommand = new AsyncRelayCommand(RequestMoreAsync, () => CanLoadMore && !IsSearching);
             OpenDetailsCommand = new AsyncRelayCommand(parameter => OpenDetailsAsync(ResolveHit(parameter)), parameter => ResolveHit(parameter) != null);
             CloseDetailsCommand = new RelayCommand(CloseDetails, null);
@@ -271,10 +279,31 @@ namespace MoonLauncher.ViewModels.Content
 
         public RelayCommand SelectSectionCommand { get; private set; }
         public AsyncRelayCommand SearchCommand { get; private set; }
+        public AsyncRelayCommand SearchCategoryCommand { get; private set; }
         public AsyncRelayCommand RequestMoreCommand { get; private set; }
         public AsyncRelayCommand OpenDetailsCommand { get; private set; }
         public AsyncRelayCommand InstallVersionItemCommand { get; private set; }
         public AsyncRelayCommand RetryDetailsCommand { get; private set; }
+
+        public IList<ContentFilterOption> Categories { get { return _categories; } }
+        public string CategoryLabel { get { return L.ContentUi.CategoryLabel; } }
+        public string DetailCategoriesLabel { get { return L.ContentUi.DetailCategoriesLabel; } }
+        public IList<ContentCategoryBadge> DetailCategoryBadges { get { return _detailCategoryBadges; } private set { _detailCategoryBadges = value; RaisePropertyChanged("DetailCategoryBadges"); } }
+
+        public ContentFilterOption SelectedCategory
+        {
+            get { return _selectedCategory; }
+            set
+            {
+                if (ReferenceEquals(_selectedCategory, value) || value == null)
+                {
+                    return;
+                }
+
+                _selectedCategory = value;
+                RaisePropertyChanged("SelectedCategory");
+            }
+        }
 
         public string DetailDownloadsLabel { get { return L.ContentUi.DetailDownloads; } }
         public string DetailVersionsLabel { get { return L.ContentUi.DetailVersions; } }
@@ -611,6 +640,10 @@ namespace MoonLauncher.ViewModels.Content
                 _sections[i].IsSelected = _sections[i].Value == section;
             }
 
+            _categories = BuildCategoryOptions(ProjectType);
+            _selectedCategory = _categories[0];
+            RaisePropertyChanged("Categories");
+            RaisePropertyChanged("SelectedCategory");
             RefreshWorlds();
             RefreshLocalContent();
             SearchCommand.RaiseCanExecuteChanged();
@@ -618,6 +651,55 @@ namespace MoonLauncher.ViewModels.Content
             {
                 Task pending = SearchAsync();
             }
+        }
+
+        private static List<ContentFilterOption> BuildCategoryOptions(ContentProjectType type)
+        {
+            var options = new List<ContentFilterOption>
+            {
+                new ContentFilterOption(string.Empty, () => L.ContentUi.AllCategories),
+            };
+            IReadOnlyList<string> keys = ContentCategories.ForType(type);
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string key = keys[i];
+                options.Add(new ContentFilterOption(key, () => L.ContentUi.Category(key)));
+            }
+
+            return options;
+        }
+
+        private async Task SearchByCategoryAsync(ContentCategoryBadge badge)
+        {
+            if (badge == null || !badge.CanSearch)
+            {
+                return;
+            }
+
+            CloseDetails();
+            ContentFilterOption target = null;
+            for (int i = 0; i < _categories.Count; i++)
+            {
+                if (string.Equals(_categories[i].Value, badge.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    target = _categories[i];
+                    break;
+                }
+            }
+
+            if (target == null)
+            {
+                var expanded = new List<ContentFilterOption>(_categories)
+                {
+                    new ContentFilterOption(badge.Key, () => ContentCategories.DisplayName(badge.Key)),
+                };
+                _categories = expanded;
+                target = expanded[expanded.Count - 1];
+                RaisePropertyChanged("Categories");
+            }
+
+            SelectedCategory = target;
+            await SearchAsync().ConfigureAwait(false);
         }
 
         public string SearchText
@@ -1233,6 +1315,7 @@ namespace MoonLauncher.ViewModels.Content
             VersionLoader loader = _selectedLoader == null || _selectedLoader.IsAll ? VersionLoader.Vanilla : _selectedLoader.Loader;
             string source = _selectedSource == null ? string.Empty : _selectedSource.Value;
             string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
+            string category = _selectedCategory == null || string.IsNullOrEmpty(_selectedCategory.Value) ? null : _selectedCategory.Value;
             string query;
             try
             {
@@ -1256,7 +1339,7 @@ namespace MoonLauncher.ViewModels.Content
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
             {
-                tasks.Add(SearchProviderAsync(selectedProviders[i], query, mcVersion, type, loader, sort, offset, cts.Token));
+                tasks.Add(SearchProviderAsync(selectedProviders[i], query, mcVersion, type, loader, sort, category, offset, cts.Token));
             }
 
             try
@@ -1472,6 +1555,7 @@ namespace MoonLauncher.ViewModels.Content
             McmodIntro = null;
             DetailsLoadFailed = false;
             DetailErrorText = string.Empty;
+            DetailCategoryBadges = new List<ContentCategoryBadge>();
             IsDetailsOpen = true;
             IsLoadingDetails = true;
             VersionLoader loader = IsModpackSection
@@ -1511,6 +1595,8 @@ namespace MoonLauncher.ViewModels.Content
                     SelectedFile = defaultFile;
                     DetailGroups = groups;
                     DetailFileGroups = fileGroups;
+                    DetailCategoryBadges = ContentCategoryBadge.Build(
+                        details != null && details.Categories.Count > 0 ? details.Categories : hit.Categories);
                     SetStatus(StatusKind.Ready);
                 });
                 Task pendingIcon = LoadDetailsIconAsync(iconUrl, iconToken);
@@ -1741,6 +1827,10 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Sorts");
             RaisePropertyChanged("Loaders");
             RaisePropertyChanged("GameVersions");
+            RaisePropertyChanged("CategoryLabel");
+            RaisePropertyChanged("DetailCategoriesLabel");
+            RaisePropertyChanged("Categories");
+            RaisePropertyChanged("DetailCategoryBadges");
             RaisePropertyChanged("DetailFileGroups");
         }
 
@@ -1751,12 +1841,13 @@ namespace MoonLauncher.ViewModels.Content
             ContentProjectType type,
             VersionLoader loader,
             string sort,
+            string category,
             int offset,
             CancellationToken cancellationToken)
         {
             try
             {
-                ContentSearchPage page = await provider.SearchPageAsync(query, mcVersion, type, loader, sort, offset, cancellationToken).ConfigureAwait(false);
+                ContentSearchPage page = await provider.SearchPageAsync(query, mcVersion, type, loader, sort, category, offset, cancellationToken).ConfigureAwait(false);
                 return new ProviderSearchResult
                 {
                     Source = provider.Source,

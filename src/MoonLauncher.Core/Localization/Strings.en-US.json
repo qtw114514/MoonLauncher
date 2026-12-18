@@ -911,8 +911,11 @@
       "mixinUnknown": "A mod's Mixin injection failed; it may be incompatible with this game version or another mod",
       "graphics": "The graphics driver does not support the OpenGL version the game needs, or the driver is broken",
       "optifineForgePatch": "OptiFine and Forge binary patches conflict; the game failed its startup file check",
+      "mixinVersion": "\"{0}\" requires Mixin {1}, but the current environment only has {2}",
       "unknown": "Could not identify the crash cause from the log"
     },
+    "exportButton": "Export logs & analysis",
+    "exportedButton": "Exported",
     "suggestion": {
       "memoryIncrease": "Raise the game memory in the launcher settings (2-4 GB for vanilla, 6-8 GB for large modpacks)",
       "memoryDecrease": "Lower the game memory in the launcher settings and close other memory-hungry programs",

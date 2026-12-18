@@ -4,10 +4,10 @@ using MoonLauncher.Core.Content;
 
 namespace MoonLauncher.ViewModels.Content
 {
-    // 行对象字段名与 SearchHit 一致，两端 XAML 绑定逐字透传
     public sealed class SearchResultRow : ViewModelBase
     {
         private byte[] _icon;
+        private IList<ContentCategoryBadge> _categoryBadges;
 
         internal SearchResultRow(SearchHit hit)
         {
@@ -20,6 +20,13 @@ namespace MoonLauncher.ViewModels.Content
         }
 
         public SearchHit Hit { get; private set; }
+
+        public IList<ContentCategoryBadge> CategoryBadges
+        {
+            get { return _categoryBadges ?? (_categoryBadges = ContentCategoryBadge.Build(Hit.Categories)); }
+        }
+
+        public bool HasCategoryBadges { get { return CategoryBadges.Count > 0; } }
 
         public ContentSource Source { get { return Hit.Source; } }
 

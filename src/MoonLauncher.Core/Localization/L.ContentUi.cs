@@ -16,6 +16,10 @@ namespace MoonLauncher.Core.Localization
             public static string SearchHint { get { return Localizer.Get(_culture, "content.ui.searchHint"); } }
             public static string Source { get { return Localizer.Get(_culture, "content.ui.source"); } }
             public static string AllSources { get { return Localizer.Get(_culture, "content.ui.allSources"); } }
+            public static string CategoryLabel { get { return Localizer.Get(_culture, "content.ui.categoryLabel"); } }
+            public static string AllCategories { get { return Localizer.Get(_culture, "content.ui.allCategories"); } }
+            public static string DetailCategoriesLabel { get { return Localizer.Get(_culture, "content.ui.detailCategories"); } }
+            public static string Category(string key) { return Localizer.Get(_culture, "content.ui.categories." + key); }
             public static string Modrinth { get { return Localizer.Get(_culture, "content.ui.modrinth"); } }
             public static string CurseForge { get { return Localizer.Get(_culture, "content.ui.curseForge"); } }
             public static string Target { get { return Localizer.Get(_culture, "content.ui.target"); } }

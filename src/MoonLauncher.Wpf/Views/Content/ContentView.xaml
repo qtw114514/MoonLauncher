@@ -107,8 +107,27 @@
                                         <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3"
                                                    LineHeight="18" MaxHeight="36" TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource Brush.TextSecondary}" />
-                                        <TextBlock Text="{Binding Downloads}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Downloads}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <ItemsControl ItemsSource="{Binding CategoryBadges}" Margin="8,0,0,0"
+                                                          Visibility="{Binding HasCategoryBadges, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Padding="6,1" Margin="0,0,4,0" CornerRadius="4"
+                                                                Background="{DynamicResource Brush.SurfaceSubtle}"
+                                                                BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                                                            <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                         <Button Content="{Binding DataContext.DetailsLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"

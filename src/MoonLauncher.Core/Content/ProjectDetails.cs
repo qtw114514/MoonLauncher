@@ -32,10 +32,13 @@ namespace MoonLauncher.Core.Content
 
         public List<ProjectFileEntry> Files { get; private set; }
 
+        public List<string> Categories { get; private set; }
+
         public ProjectDetails()
         {
             GameVersions = new List<string>();
             Files = new List<ProjectFileEntry>();
+            Categories = new List<string>();
         }
     }
 

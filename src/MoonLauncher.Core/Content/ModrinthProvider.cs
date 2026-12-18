@@ -66,7 +66,12 @@ namespace MoonLauncher.Core.Content
             return page.Hits;
         }
 
-        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        public Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+        {
+            return SearchPageAsync(query, mcVersion, type, loader, sort, null, offset, cancellationToken);
+        }
+
+        public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, string category, int offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -81,6 +86,12 @@ namespace MoonLauncher.Core.Content
             if (loaderName != null)
             {
                 facetGroups.Add("[\"categories:" + loaderName + "\"]");
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                string categorySlug = ContentCategories.ToModrinthSlug(category.Trim());
+                facetGroups.Add("[\"categories:" + categorySlug + "\"]");
             }
 
             string facets = "[" + string.Join(",", facetGroups) + "]";
@@ -144,6 +155,7 @@ namespace MoonLauncher.Core.Content
                 WebUrl = "https://modrinth.com/" + typeSlug + "/" + slug,
             };
             AppendStrings(details.GameVersions, json["game_versions"]);
+            AppendModrinthCategories(details.Categories, json["categories"]);
             return details;
         }
 
@@ -372,8 +384,25 @@ namespace MoonLauncher.Core.Content
                 CreatedAtUtc = ParseTime(JsonFields.String(hit, "date_created")),
             };
             result.LoaderLabel = ParseLoaderLabel(hit["categories"]);
+            AppendModrinthCategories(result.Categories, hit["categories"]);
+            AppendModrinthCategories(result.Categories, hit["display_categories"]);
             AppendStrings(result.GameVersions, hit["versions"]);
             return result;
+        }
+
+        private static void AppendModrinthCategories(List<string> target, JNode categories)
+        {
+            if (categories == null || categories.Type != JNodeType.Array)
+            {
+                return;
+            }
+
+            for (int i = 0; i < categories.Count; i++)
+            {
+                JNode item = categories.Get(i);
+                string category = ContentCategories.NormalizeModrinth(item == null ? null : item.AsString());
+                ContentCategories.AddDistinct(target, category);
+            }
         }
 
         private static string ParseLoaderLabel(JNode categories)

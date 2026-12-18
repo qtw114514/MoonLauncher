@@ -116,7 +116,23 @@
                     <TextBlock Text="{Binding Author}" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                Margin="0,3" Foreground="{DynamicResource Brush.TextSecondary}" />
-                    <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Downloads}" FontSize="11" Foreground="{DynamicResource Brush.TextTertiary}" MaxLines="1" VerticalAlignment="Center" />
+                      <ItemsControl ItemsSource="{Binding CategoryBadges}" IsVisible="{Binding HasCategoryBadges}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="dl-tag-category">
+                              <TextBlock Text="{Binding Label}" FontSize="11" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
                     <Button Content="{Binding $parent[UserControl].DataContext.DetailsLabel}"

@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Tests.Game;
 using Xunit;
@@ -50,6 +51,26 @@ namespace MoonLauncher.Tests.Content
             var hits = await provider.SearchAsync("sodium", "1.20.1", ContentProjectType.Mod, 0, CancellationToken.None);
 
             Assert.Equal("Fabric", Assert.Single(hits).LoaderLabel);
+        }
+
+        [Fact]
+        public async Task CategoryFilterMapsSlugAndParsesNormalizedCategories()
+        {
+            string facets = Uri.EscapeDataString("[[\"project_type:mod\"],[\"categories:vanilla-like\"]]");
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.modrinth.com/v2/search?limit=50&offset=0&index=relevance&query=&facets=" + facets] =
+                "{\"hits\":[{\"project_id\":\"P1\",\"title\":\"Pack\",\"categories\":[\"optimization\",\"vanilla-like\",\"fabric\"],"
+                + "\"display_categories\":[\"optimization\"],\"versions\":[\"1.20.1\"]}],\"total_hits\":1}";
+            fake.Texts["https://api.modrinth.com/v2/project/P1"] =
+                "{\"id\":\"P1\",\"slug\":\"pack\",\"title\":\"Pack\",\"project_type\":\"mod\",\"categories\":[\"magic\",\"library\"]}";
+            var provider = new ModrinthProvider(fake);
+
+            ContentSearchPage page = await provider.SearchPageAsync(string.Empty, null, ContentProjectType.Mod, VersionLoader.Vanilla, null, "vanilla", 0, CancellationToken.None);
+            ProjectDetails details = await provider.GetDetailsAsync("P1", CancellationToken.None);
+
+            SearchHit hit = Assert.Single(page.Hits);
+            Assert.Equal(new[] { "optimization", "vanilla", "fabric" }, hit.Categories);
+            Assert.Equal(new[] { "magic", "library" }, details.Categories);
         }
 
         [Fact]

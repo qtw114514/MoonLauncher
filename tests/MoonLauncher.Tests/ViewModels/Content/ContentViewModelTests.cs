@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
@@ -40,6 +41,54 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal(2, harness.ViewModel.Results.Count);
             Assert.Contains(harness.ViewModel.Results, hit => hit.ProjectId == "mr");
             Assert.Contains(harness.ViewModel.Results, hit => hit.ProjectId == "cf");
+        }
+
+        [Fact]
+        public async Task CategoryDropdownWaitsForSearchAndResetsOnSectionChange()
+        {
+            var modrinth = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(modrinth);
+            ContentFilterOption optimization = harness.ViewModel.Categories.Single(c => c.Value == "optimization");
+
+            harness.ViewModel.SelectedCategory = optimization;
+            Assert.Empty(modrinth.SearchCalls);
+
+            await harness.ViewModel.SearchAsync();
+            Assert.Equal("optimization", Assert.Single(modrinth.SearchCalls).Category);
+
+            harness.ViewModel.SelectSection(ContentSection.Shader);
+            Assert.Equal(string.Empty, harness.ViewModel.SelectedCategory.Value);
+            Assert.Contains(harness.ViewModel.Categories, c => c.Value == "low_performance");
+        }
+
+        [Fact]
+        public async Task ClickingDetailCategoryBadgeClosesDetailsAndSearchesCategory()
+        {
+            var modrinth = new FakeProvider(ContentSource.Modrinth)
+            {
+                Details = new ProjectDetails { Source = ContentSource.Modrinth },
+            };
+            modrinth.Details.Categories.Add("magic");
+            var harness = new Harness(modrinth);
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "mr", "Arcane", 10));
+            ContentCategoryBadge badge = Assert.Single(harness.ViewModel.DetailCategoryBadges);
+            Assert.Equal(L.ContentUi.Category("magic"), badge.Label);
+
+            harness.ViewModel.SearchCategoryCommand.Execute(badge);
+            for (int i = 0; i < 100 && harness.ViewModel.SearchCategoryCommand.IsRunning; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.False(harness.ViewModel.IsDetailsOpen);
+            Assert.Equal("magic", harness.ViewModel.SelectedCategory.Value);
+            Assert.Equal("magic", Assert.Single(modrinth.SearchCalls).Category);
+
+            modrinth.Details.Categories.Clear();
+            await harness.ViewModel.OpenDetailsAsync(Hit(ContentSource.Modrinth, "mr2", "Plain", 5));
+            ContentCategoryBadge fallback = Assert.Single(harness.ViewModel.DetailCategoryBadges);
+            Assert.Equal("other", fallback.Key);
+            Assert.False(fallback.CanSearch);
         }
 
         [Fact]
@@ -1930,6 +1979,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public ContentProjectType Type;
             public VersionLoader Loader;
             public string Sort;
+            public string Category;
             public int Offset;
         }
 
@@ -1970,9 +2020,14 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 return page.Hits;
             }
 
-            public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
+            public Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, int offset, CancellationToken cancellationToken)
             {
-                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Sort = sort, Offset = offset });
+                return SearchPageAsync(query, mcVersion, type, loader, sort, null, offset, cancellationToken);
+            }
+
+            public async Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, string category, int offset, CancellationToken cancellationToken)
+            {
+                SearchCalls.Add(new SearchCall { Query = query, McVersion = mcVersion, Type = type, Loader = loader, Sort = sort, Category = category, Offset = offset });
                 List<SearchHit> hits = SearchHandler == null
                     ? Results
                     : await SearchHandler(query, mcVersion, type, loader, offset, cancellationToken);
