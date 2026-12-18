@@ -284,6 +284,57 @@ namespace MoonLauncher.Tests.Accounts
             Assert.True(service.NeedsRelogin(ms));
         }
 
+        [Fact]
+        public async Task ConcurrentMicrosoftRefreshRunsOnlyOnceAndPersistsRotatedTokenBeforeFailure()
+        {
+            var http = new FakeAccountHttp();
+            http.Enqueue(MicrosoftAuth.TokenUrl, "{\"access_token\":\"ms-new\",\"refresh_token\":\"refresh-rotated\"}");
+            http.Enqueue(MicrosoftAuth.XblUrl, new HttpStatusException(500, MicrosoftAuth.XblUrl, "{}"));
+            AccountStore store = NewStore(NewSettings());
+            var ms = new MicrosoftAccount
+            {
+                UserName = "Notch",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                AccessToken = "old-access",
+                RefreshToken = "refresh-old",
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5),
+            };
+            store.Add(ms);
+            var service = new AccountService(store);
+            var auth = new MicrosoftAuth(http);
+
+            await Assert.ThrowsAsync<AccountAuthException>(() => service.OpenSessionAsync(ms, auth, CancellationToken.None));
+
+            AccountStore reloaded = NewStore(NewSettings());
+            var persisted = Assert.IsType<MicrosoftAccount>(reloaded.Get(ms.Id));
+            Assert.Equal("refresh-rotated", persisted.RefreshToken);
+        }
+
+        [Fact]
+        public async Task RefreshDoesNotResurrectDeletedAccount()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            var http = new FakeAccountHttp();
+            http.Enqueue(baseUrl + "/authserver/refresh",
+                "{\"accessToken\":\"fresh-yg\",\"selectedProfile\":{\"id\":\"069a79f444e94726a5befca90e38aaf5\",\"name\":\"SkinUser\"}}");
+            AccountStore store = NewStore(NewSettings());
+            var ygg = new YggdrasilAccount
+            {
+                UserName = "SkinUser",
+                Uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                BaseUrl = baseUrl,
+                AccessToken = "tok-1",
+            };
+            store.Add(ygg);
+            store.Remove(ygg.Id);
+            var service = new AccountService(store);
+            service.YggdrasilAuth = new YggdrasilAuth(http);
+
+            await service.OpenSessionAsync(ygg, new MicrosoftAuth(http), CancellationToken.None);
+
+            Assert.Empty(store.List());
+        }
+
         private Settings NewSettings()
         {
             return new Settings(Path.Combine(_dir, "settings.json"));

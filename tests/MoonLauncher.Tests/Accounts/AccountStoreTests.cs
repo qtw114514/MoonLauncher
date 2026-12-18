@@ -85,12 +85,13 @@ namespace MoonLauncher.Tests.Accounts
         [Fact]
         public void SaveFailureIsReportedAndDoesNotReplaceExistingFile()
         {
-            AccountStore store = NewStore(new ReverseCipher());
-            store.Add(new OfflineAccount("Alice"));
+            var cipher = new SwitchableCipher();
+            AccountStore store = NewStore(cipher);
+            store.Add(new MicrosoftAccount { UserName = "Alice", RefreshToken = "tok-1" });
             string original = File.ReadAllText(StorePath());
-            Directory.CreateDirectory(StorePath() + ".tmp");
+            cipher.Fail = true;
 
-            Assert.Throws<IOException>(() => store.Add(new OfflineAccount("Bob")));
+            Assert.Throws<IOException>(() => store.Add(new MicrosoftAccount { UserName = "Bob", RefreshToken = "tok-2" }));
 
             Assert.Equal(original, File.ReadAllText(StorePath()));
         }
@@ -345,6 +346,34 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Contains("\"enc\":true", rewritten);
         }
 
+        [Fact]
+        public void ConcurrentSavesDoNotThrowOrLeaveTempFiles()
+        {
+            AccountStore store = NewStore(new ReverseCipher());
+            store.Add(new OfflineAccount("Steve"));
+
+            System.Threading.Tasks.Parallel.For(0, 20, i =>
+            {
+                store.Save();
+            });
+
+            string[] leftovers = Directory.GetFiles(_dir, "*.tmp");
+            Assert.Empty(leftovers);
+            Assert.Single(NewStore(new ReverseCipher()).List());
+        }
+
+        [Fact]
+        public void UpdateIfExistsDoesNotAddRemovedAccount()
+        {
+            AccountStore store = NewStore(new ReverseCipher());
+            var account = new OfflineAccount("Steve");
+            store.Add(account);
+            store.Remove(account.Id);
+
+            Assert.False(store.UpdateIfExists(account));
+            Assert.Empty(store.List());
+        }
+
         private string StorePath()
         {
             return Path.Combine(_dir, "accounts.json");
@@ -409,6 +438,28 @@ namespace MoonLauncher.Tests.Accounts
             {
                 plainText = null;
                 return false;
+            }
+        }
+
+        private sealed class SwitchableCipher : IAccountCipher
+        {
+            private readonly ReverseCipher _inner = new ReverseCipher();
+            public bool Fail { get; set; }
+
+            public bool TryProtect(string plainText, out string protectedText)
+            {
+                if (Fail)
+                {
+                    protectedText = null;
+                    return false;
+                }
+
+                return _inner.TryProtect(plainText, out protectedText);
+            }
+
+            public bool TryUnprotect(string protectedText, out string plainText)
+            {
+                return _inner.TryUnprotect(protectedText, out plainText);
             }
         }
     }

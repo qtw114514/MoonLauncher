@@ -360,9 +360,8 @@ namespace MoonLauncher.Tests.Accounts
             await Assert.ThrowsAsync<AccountAuthException>(
                 () => new MicrosoftAuth(http).RefreshAsync(account, "client-id-1", CancellationToken.None));
 
-            // 整条链失败，旧令牌原样保留
             Assert.Equal("mc-token-1", account.AccessToken);
-            Assert.Equal("ms-refresh-1", account.RefreshToken);
+            Assert.Equal("ms-refresh-2", account.RefreshToken);
             Assert.Equal("xsts-1", account.XstsToken);
             Assert.Equal("uhs-1", account.XstsUhs);
         }
