@@ -77,7 +77,7 @@
         "download": "下载 Java",
         "downloadSource": "下载源",
         "downloadVersion": "下载版本",
-        "fileFilter": "Java 可执行文件|java",
+        "fileFilter": "Java 可执行文件|*.exe;java;javaw|所有文件|*.*",
         "global": "全局 Java",
         "restoreAutomatic": "恢复自动",
         "scan": "重新扫描",
