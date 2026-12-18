@@ -34,21 +34,6 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "versions.noSearchResultsHint"); }
             }
 
-            public static string PagerPrev
-            {
-                get { return Localizer.Get(_culture, "versions.pagerPrev"); }
-            }
-
-            public static string PagerNext
-            {
-                get { return Localizer.Get(_culture, "versions.pagerNext"); }
-            }
-
-            public static string PagerFormat
-            {
-                get { return Localizer.Get(_culture, "versions.pagerFormat"); }
-            }
-
             public static string InstalledSection
             {
                 get { return Localizer.Get(_culture, "versions.installed"); }

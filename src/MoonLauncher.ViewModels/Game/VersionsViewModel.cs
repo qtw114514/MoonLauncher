@@ -22,8 +22,6 @@ namespace MoonLauncher.ViewModels.Game
         private const string FilterOld = "old";
         private const string FilterFools = "fools";
         private static readonly TimeSpan ManifestCacheLifetime = TimeSpan.FromMinutes(10);
-        private const int AvailablePageSize = 20;
-
         private readonly GameRepo _repo;
         private readonly VersionList _versionList;
         private readonly IInstallService _installService;
@@ -34,9 +32,7 @@ namespace MoonLauncher.ViewModels.Game
         private InstalledVersionRow _selectedVersion;
         private List<VersionEntry> _availableVersions = new List<VersionEntry>();
         private List<AvailableVersionRow> _availableRows = new List<AvailableVersionRow>();
-        private List<AvailableVersionRow> _pagedRows = new List<AvailableVersionRow>();
         private AvailableVersionRow _selectedAvailableVersion;
-        private int _pageIndex;
         private string _filter = FilterAll;
         private string _searchText = string.Empty;
         private readonly List<FilterOption> _typeFilters;
@@ -162,8 +158,6 @@ namespace MoonLauncher.ViewModels.Game
             StartInstallCommand = new AsyncRelayCommand(StartInstallFromDialogAsync, () => SelectedAvailableVersion != null);
             CancelInstallCommand = new RelayCommand(CancelInstall, () => _isInstalling);
             SelectDownloadSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
-            NextPageCommand = new RelayCommand(() => SetAvailablePage(_pageIndex + 1), () => HasNextPage);
-            PrevPageCommand = new RelayCommand(() => SetAvailablePage(_pageIndex - 1), () => HasPrevPage);
 
             _statusText = L.App.StatusReady;
             RefreshInstalled();
@@ -180,10 +174,6 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand CancelInstallCommand { get; private set; }
 
         public RelayCommand SelectDownloadSectionCommand { get; private set; }
-
-        public RelayCommand NextPageCommand { get; private set; }
-
-        public RelayCommand PrevPageCommand { get; private set; }
 
         public RelayCommand OpenInstallDialogCommand { get; private set; }
 
@@ -676,42 +666,7 @@ namespace MoonLauncher.ViewModels.Game
 
         public IList<AvailableVersionRow> AvailableVersions
         {
-            get { return _pagedRows; }
-        }
-
-        public int PageIndex
-        {
-            get { return _pageIndex; }
-        }
-
-        public int PageCount
-        {
-            get { return (_availableRows.Count + AvailablePageSize - 1) / AvailablePageSize; }
-        }
-
-        public bool HasPrevPage
-        {
-            get { return _pageIndex > 0; }
-        }
-
-        public bool HasNextPage
-        {
-            get { return _pageIndex + 1 < PageCount; }
-        }
-
-        public string PageText
-        {
-            get { return string.Format(L.Versions.PagerFormat, _pageIndex + 1, PageCount); }
-        }
-
-        public string PagerPrevLabel
-        {
-            get { return L.Versions.PagerPrev; }
-        }
-
-        public string PagerNextLabel
-        {
-            get { return L.Versions.PagerNext; }
+            get { return _availableRows; }
         }
 
         public AvailableVersionRow SelectedAvailableVersion
@@ -1645,9 +1600,6 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("InstallStage");
-            RaisePropertyChanged("PageText");
-            RaisePropertyChanged("PagerPrevLabel");
-            RaisePropertyChanged("PagerNextLabel");
         }
 
         internal static string LoaderLabelOf(VersionLoader loader)
@@ -1698,8 +1650,7 @@ namespace MoonLauncher.ViewModels.Game
             }
 
             _availableRows = rows;
-            _pageIndex = 0;
-            UpdateAvailablePage(previousId);
+            RefreshAvailableSelection(previousId);
             RaisePropertyChanged("GameCountText");
             RaisePropertyChanged("HasGameVersions");
             RaisePropertyChanged("IsGameEmpty");
@@ -1718,58 +1669,23 @@ namespace MoonLauncher.ViewModels.Game
             Task load = ReloadLoaderVersions();
         }
 
-        private void SetAvailablePage(int index)
+        private void RefreshAvailableSelection(string preferredId)
         {
-            string previousId = _selectedAvailableVersion == null ? null : _selectedAvailableVersion.Id;
-            _pageIndex = index;
-            UpdateAvailablePage(previousId);
-        }
-
-        // 只保留当前页内的选中项；翻页或筛选后不在页内的选中项清空
-        private void UpdateAvailablePage(string preferredId)
-        {
-            int pageCount = PageCount;
-            if (_pageIndex >= pageCount)
-            {
-                _pageIndex = pageCount > 0 ? pageCount - 1 : 0;
-            }
-
-            int start = _pageIndex * AvailablePageSize;
-            int count = Math.Min(AvailablePageSize, _availableRows.Count - start);
-            if (count < 0)
-            {
-                count = 0;
-            }
-
-            var page = new List<AvailableVersionRow>(count);
-            for (int i = 0; i < count; i++)
-            {
-                page.Add(_availableRows[start + i]);
-            }
-
-            _pagedRows = page;
             RaisePropertyChanged("AvailableVersions");
 
             _selectedAvailableVersion = null;
-            for (int i = 0; i < page.Count; i++)
+            for (int i = 0; i < _availableRows.Count; i++)
             {
-                if (string.Equals(page[i].Id, preferredId, StringComparison.Ordinal))
+                if (string.Equals(_availableRows[i].Id, preferredId, StringComparison.Ordinal))
                 {
-                    _selectedAvailableVersion = page[i];
+                    _selectedAvailableVersion = _availableRows[i];
                     break;
                 }
             }
 
             RaisePropertyChanged("SelectedAvailableVersion");
-            RaisePropertyChanged("PageIndex");
-            RaisePropertyChanged("PageCount");
-            RaisePropertyChanged("HasPrevPage");
-            RaisePropertyChanged("HasNextPage");
-            RaisePropertyChanged("PageText");
             InstallCommand.RaiseCanExecuteChanged();
             StartInstallCommand.RaiseCanExecuteChanged();
-            NextPageCommand.RaiseCanExecuteChanged();
-            PrevPageCommand.RaiseCanExecuteChanged();
         }
 
         private async Task ReloadInstallLoaderChoices(AvailableVersionRow version)

@@ -152,14 +152,8 @@
               </Grid>
             </Border>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10"
-                        Margin="0,12,0,0">
-              <Button Classes="dl-mini" Content="{Binding PagerPrevLabel}" Command="{Binding PrevPageCommand}"
-                      IsEnabled="{Binding HasPrevPage}" />
-              <TextBlock Classes="dl-count" Text="{Binding PageText}" VerticalAlignment="Center" />
-              <Button Classes="dl-mini" Content="{Binding PagerNextLabel}" Command="{Binding NextPageCommand}"
-                      IsEnabled="{Binding HasNextPage}" />
-            </StackPanel>
+            <TextBlock Grid.Row="2" Classes="dl-count" HorizontalAlignment="Center"
+                       Margin="0,10,0,0" Text="{Binding GameCountText}" />
           </Grid>
         </Grid>
 

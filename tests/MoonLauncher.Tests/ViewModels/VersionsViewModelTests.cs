@@ -821,81 +821,61 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public async Task PagerSplitsFortyFiveVersionsIntoThreePages()
+        public async Task AvailableListShowsAllFilteredVersionsWithoutPaging()
         {
             VersionsViewModel viewModel = CreateViewModel(
                 new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
             await WaitForAvailableVersions(viewModel);
 
-            Assert.Equal(3, viewModel.PageCount);
-            Assert.Equal(0, viewModel.PageIndex);
-            Assert.False(viewModel.HasPrevPage);
-            Assert.True(viewModel.HasNextPage);
-            Assert.Equal(20, viewModel.AvailableVersions.Count);
+            Assert.Equal(45, viewModel.AvailableVersions.Count);
             Assert.Equal("v0", viewModel.AvailableVersions[0].Id);
-            Assert.Equal("v19", viewModel.AvailableVersions[19].Id);
-            Assert.Contains("1", viewModel.PageText);
-            Assert.Contains("3", viewModel.PageText);
+            Assert.Equal("v44", viewModel.AvailableVersions[44].Id);
+            Assert.Contains("45", viewModel.GameCountText);
         }
 
         [Fact]
-        public async Task NextAndPrevPageCommandsSliceAvailableVersions()
+        public async Task SearchNarrowsAndRestoresFullList()
         {
             VersionsViewModel viewModel = CreateViewModel(
                 new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
             await WaitForAvailableVersions(viewModel);
 
-            viewModel.NextPageCommand.Execute(null);
-            Assert.Equal(1, viewModel.PageIndex);
-            Assert.True(viewModel.HasPrevPage);
-            Assert.True(viewModel.HasNextPage);
-            Assert.Equal("v20", viewModel.AvailableVersions[0].Id);
-            Assert.Equal(20, viewModel.AvailableVersions.Count);
-            Assert.Null(viewModel.SelectedAvailableVersion);
+            viewModel.SearchText = "v40";
+            var row = Assert.Single(viewModel.AvailableVersions);
+            Assert.Equal("v40", row.Id);
 
-            viewModel.NextPageCommand.Execute(null);
-            Assert.Equal(2, viewModel.PageIndex);
-            Assert.False(viewModel.HasNextPage);
-            Assert.Equal(5, viewModel.AvailableVersions.Count);
-            Assert.Equal("v40", viewModel.AvailableVersions[0].Id);
-
-            viewModel.PrevPageCommand.Execute(null);
-            Assert.Equal(1, viewModel.PageIndex);
-            Assert.Equal("v20", viewModel.AvailableVersions[0].Id);
+            viewModel.SearchText = string.Empty;
+            Assert.Equal(45, viewModel.AvailableVersions.Count);
         }
 
         [Fact]
-        public async Task SelectionClearedWhenVersionLeavesCurrentPage()
+        public async Task SelectionClearedWhenVersionLeavesFilter()
         {
             VersionsViewModel viewModel = CreateViewModel(
                 new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
             await WaitForAvailableVersions(viewModel);
 
             viewModel.SelectedAvailableVersion = viewModel.AvailableVersions[0];
-            viewModel.NextPageCommand.Execute(null);
+            viewModel.SearchText = "v20";
             Assert.Null(viewModel.SelectedAvailableVersion);
 
-            viewModel.SelectedAvailableVersion = viewModel.AvailableVersions[0];
-            viewModel.NextPageCommand.Execute(null);
+            viewModel.SearchText = string.Empty;
+            Assert.Equal(45, viewModel.AvailableVersions.Count);
             Assert.Null(viewModel.SelectedAvailableVersion);
         }
 
         [Fact]
-        public async Task FilterChangeResetsPageIndexAndRecountsPages()
+        public async Task FilterChangeUpdatesAvailableListAndCount()
         {
             VersionsViewModel viewModel = CreateViewModel(
                 new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
             await WaitForAvailableVersions(viewModel);
-            viewModel.NextPageCommand.Execute(null);
-            Assert.Equal(1, viewModel.PageIndex);
 
             viewModel.SearchText = "v0";
 
-            Assert.Equal(0, viewModel.PageIndex);
-            Assert.Equal(1, viewModel.PageCount);
             var row = Assert.Single(viewModel.AvailableVersions);
             Assert.Equal("v0", row.Id);
-            Assert.False(viewModel.HasNextPage);
+            Assert.Contains("1", viewModel.GameCountText);
         }
 
         private const string BmclManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
@@ -1005,21 +985,20 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public async Task SwitchingLoaderKeepsPageAndSelection()
+        public async Task SwitchingLoaderKeepsListAndSelection()
         {
             VersionsViewModel viewModel = CreateViewModel(
                 new FakeDialogService(), new FakeInstallService(), http: FakeHttp(ManifestJson(45)));
             await WaitForAvailableVersions(viewModel);
-            viewModel.NextPageCommand.Execute(null);
-            viewModel.SelectedAvailableVersion = viewModel.AvailableVersions[0];
+            viewModel.SelectedAvailableVersion = viewModel.AvailableVersions[25];
             string selectedId = viewModel.SelectedAvailableVersion.Id;
 
             viewModel.SelectedLoader = LoaderChoice(viewModel, VersionLoader.Forge);
 
-            Assert.Equal(1, viewModel.PageIndex);
+            Assert.Equal(45, viewModel.AvailableVersions.Count);
             Assert.NotNull(viewModel.SelectedAvailableVersion);
             Assert.Equal(selectedId, viewModel.SelectedAvailableVersion.Id);
-            Assert.Equal(selectedId, viewModel.AvailableVersions[0].Id);
+            Assert.Equal(selectedId, viewModel.AvailableVersions[25].Id);
         }
 
         [Fact]
@@ -1084,7 +1063,7 @@ namespace MoonLauncher.Tests.ViewModels
 
         private static async Task WaitForAvailableVersions(VersionsViewModel viewModel)
         {
-            for (int i = 0; i < 200 && viewModel.PageCount == 0; i++)
+            for (int i = 0; i < 200 && viewModel.AvailableVersions.Count == 0; i++)
             {
                 await Task.Delay(10);
             }
@@ -1517,8 +1496,6 @@ namespace MoonLauncher.Tests.ViewModels
                 viewModel.RefreshManifestCommand.CanExecuteChanged += requireUi;
                 viewModel.InstallCommand.CanExecuteChanged += requireUi;
                 viewModel.StartInstallCommand.CanExecuteChanged += requireUi;
-                viewModel.NextPageCommand.CanExecuteChanged += requireUi;
-                viewModel.PrevPageCommand.CanExecuteChanged += requireUi;
 
                 await viewModel.LoadManifestAsync(false);
 
