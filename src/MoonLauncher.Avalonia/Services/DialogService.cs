@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -69,7 +70,7 @@ namespace MoonLauncher.Avalonia.Services
 
             if (!Dispatcher.UIThread.CheckAccess())
             {
-                var marshaled = new TaskCompletionSource<bool>();
+                var marshaled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 Dispatcher.UIThread.Post(async () =>
                 {
                     try
@@ -84,6 +85,12 @@ namespace MoonLauncher.Avalonia.Services
                 return await marshaled.Task;
             }
 
+            owner = App.MainWindow;
+            if (owner == null)
+            {
+                return false;
+            }
+
             Grid host = owner.FindControl<Grid>("SystemDialogHost");
             if (host == null)
             {
@@ -91,7 +98,7 @@ namespace MoonLauncher.Avalonia.Services
             }
 
             bool reducedMotion = owner.Classes.Contains("reduced-motion");
-            var result = new TaskCompletionSource<bool>();
+            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var dialog = new Border
             {
                 Classes = { "dl-dialog" },
@@ -219,9 +226,11 @@ namespace MoonLauncher.Avalonia.Services
             dialog.VerticalAlignment = VerticalAlignment.Center;
             dialog.RenderTransform = translate;
             dialog.Opacity = reducedMotion ? 1 : 0;
-            dialog.KeyDown += (sender, args) =>
+            EventHandler<KeyEventArgs> ownerPreviewKeyDown = (sender, args) =>
             {
-                if (args.Key == Key.Escape)
+                if (args.Key == Key.Escape
+                    && host.Children.Count > 0
+                    && ReferenceEquals(host.Children[host.Children.Count - 1], layer))
                 {
                     args.Handled = true;
                     CloseDialog(host, layer, dialog, result, false);
@@ -229,23 +238,31 @@ namespace MoonLauncher.Avalonia.Services
             };
 
             EventHandler ownerClosed = (sender, args) => CloseDialog(host, layer, dialog, result, false);
+            owner.AddHandler(InputElement.KeyDownEvent, ownerPreviewKeyDown, RoutingStrategies.Tunnel);
             owner.Closed += ownerClosed;
             host.Children.Add(layer);
             host.IsHitTestVisible = true;
 
-            Dispatcher.UIThread.Post(() =>
+            try
             {
-                if (!reducedMotion)
+                Dispatcher.UIThread.Post(() =>
                 {
-                    PlayOpenAnimation(layer, dialog, translate);
-                }
+                    if (!reducedMotion)
+                    {
+                        PlayOpenAnimation(layer, dialog, translate);
+                    }
 
-                ok.Focus();
-            }, DispatcherPriority.Loaded);
+                    ok.Focus();
+                }, DispatcherPriority.Loaded);
 
-            bool value = await result.Task;
-            owner.Closed -= ownerClosed;
-            return value;
+                return await result.Task;
+            }
+            finally
+            {
+                owner.RemoveHandler(InputElement.KeyDownEvent, ownerPreviewKeyDown);
+                owner.Closed -= ownerClosed;
+                CloseDialog(host, layer, dialog, result, false);
+            }
         }
 
         private static async Task ExportCrashAsync(Button button, CrashReport report)

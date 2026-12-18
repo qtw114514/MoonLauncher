@@ -328,11 +328,13 @@ namespace MoonLauncher.Avalonia
             if (args.Key == Key.Down)
             {
                 viewModel.MoveSearchSelection(1);
+                ScrollCommandResultIntoView(viewModel.SelectedSearchResult);
                 args.Handled = true;
             }
             else if (args.Key == Key.Up)
             {
                 viewModel.MoveSearchSelection(-1);
+                ScrollCommandResultIntoView(viewModel.SelectedSearchResult);
                 args.Handled = true;
             }
             else if (args.Key == Key.Enter)
@@ -344,6 +346,20 @@ namespace MoonLauncher.Avalonia
             {
                 viewModel.CloseSearchCommand.Execute(null);
                 args.Handled = true;
+            }
+        }
+
+        private void ScrollCommandResultIntoView(object item)
+        {
+            if (item == null)
+            {
+                return;
+            }
+
+            ListBox list = this.FindControl<ListBox>("CommandResultsList");
+            if (list != null)
+            {
+                list.ScrollIntoView(item);
             }
         }
 

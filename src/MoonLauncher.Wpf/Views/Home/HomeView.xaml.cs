@@ -4,6 +4,8 @@ namespace MoonLauncher.Wpf.Views.Home
 {
     public partial class HomeView : UserControl
     {
+        private const double AutoScrollBottomThreshold = 24.0;
+
         public HomeView()
         {
             InitializeComponent();
@@ -11,7 +13,18 @@ namespace MoonLauncher.Wpf.Views.Home
 
         private void OnGameLogTextChanged(object sender, TextChangedEventArgs args)
         {
-            GameLogBox.CaretIndex = GameLogBox.Text.Length;
+            if (GameLogBox.SelectionLength > 0)
+            {
+                return;
+            }
+
+            bool nearBottom = GameLogBox.ExtentHeight <= GameLogBox.ViewportHeight
+                || GameLogBox.VerticalOffset + GameLogBox.ViewportHeight >= GameLogBox.ExtentHeight - AutoScrollBottomThreshold;
+            if (!nearBottom)
+            {
+                return;
+            }
+
             GameLogBox.ScrollToEnd();
         }
     }

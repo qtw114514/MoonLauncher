@@ -62,7 +62,7 @@ namespace MoonLauncher.Wpf.Services
         private static async Task<bool> ShowAsync(string title, string message, bool confirm, string retryText = null, CrashReport crashReport = null)
         {
             Window owner = Owner;
-            if (owner == null)
+            if (owner == null || owner.Dispatcher.HasShutdownStarted || owner.Dispatcher.HasShutdownFinished)
             {
                 return false;
             }
@@ -70,6 +70,11 @@ namespace MoonLauncher.Wpf.Services
             if (!owner.Dispatcher.CheckAccess())
             {
                 return await owner.Dispatcher.InvokeAsync(() => ShowAsync(title, message, confirm, retryText, crashReport)).Task.Unwrap();
+            }
+
+            if (!owner.IsLoaded && !owner.IsVisible)
+            {
+                return false;
             }
 
             var host = owner.FindName("SystemDialogHost") as Grid;
@@ -80,7 +85,7 @@ namespace MoonLauncher.Wpf.Services
 
             var viewModel = owner.DataContext as MainViewModel;
             bool reducedMotion = viewModel != null && viewModel.Settings != null && viewModel.Settings.IsMotionReduced;
-            var result = new TaskCompletionSource<bool>();
+            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var layer = new Grid { Background = Resource<Brush>(owner, "Brush.DialogScrim") };
             var dialog = new Border
             {
@@ -184,9 +189,11 @@ namespace MoonLauncher.Wpf.Services
             root.Children.Add(bodyScroll);
             root.Children.Add(footer);
             dialog.Child = root;
-            dialog.KeyDown += (sender, args) =>
+            KeyEventHandler ownerPreviewKeyDown = (sender, args) =>
             {
-                if (args.Key == Key.Escape)
+                if (args.Key == Key.Escape
+                    && host.Children.Count > 0
+                    && ReferenceEquals(host.Children[host.Children.Count - 1], layer))
                 {
                     args.Handled = true;
                     CloseDialog(host, layer, result, false);
@@ -194,24 +201,32 @@ namespace MoonLauncher.Wpf.Services
             };
 
             EventHandler ownerClosed = (sender, args) => CloseDialog(host, layer, result, false);
+            owner.PreviewKeyDown += ownerPreviewKeyDown;
             owner.Closed += ownerClosed;
             layer.Children.Add(dialog);
             host.Children.Add(layer);
             host.IsHitTestVisible = true;
 
-            var ignored = owner.Dispatcher.BeginInvoke(new Action(() =>
+            try
             {
-                if (!reducedMotion)
+                var ignored = owner.Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    PlayOpenAnimation(layer, dialog, translate);
-                }
+                    if (!reducedMotion)
+                    {
+                        PlayOpenAnimation(layer, dialog, translate);
+                    }
 
-                ok.Focus();
-            }), DispatcherPriority.Loaded);
+                    ok.Focus();
+                }), DispatcherPriority.Loaded);
 
-            bool value = await result.Task;
-            owner.Closed -= ownerClosed;
-            return value;
+                return await result.Task;
+            }
+            finally
+            {
+                owner.PreviewKeyDown -= ownerPreviewKeyDown;
+                owner.Closed -= ownerClosed;
+                CloseDialog(host, layer, result, false);
+            }
         }
 
         private static async Task ExportCrashAsync(Button button, CrashReport report)

@@ -86,7 +86,7 @@
                         </Grid>
                     </Border>
 
-                    <Button Grid.Row="8" Style="{StaticResource Mp.Ghost}">
+                    <Button Grid.Row="8" Style="{StaticResource Mp.Ghost}" Command="{Binding ConfigureCoreCommand}">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <Path Style="{StaticResource Mp.GhostIcon}" Margin="0,0,7,0" />
                             <TextBlock Text="{Binding MultiplayerSettingsLabel}" VerticalAlignment="Center" />
