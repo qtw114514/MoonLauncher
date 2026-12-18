@@ -281,11 +281,14 @@ namespace MoonLauncher.Tests.Http
             bad.Errors.Enqueue(new HttpRequestException("boom"));
 
             string goodPath = Path.Combine(_dir, "batch-a.bin");
+            string dupPath = MoonLauncher.Core.Platform.PlatformInfo.IsWindows
+                ? Path.Combine(_dir, "BATCH-A.BIN")
+                : goodPath;
             string badPath = Path.Combine(_dir, "batch-b.bin");
             var items = new List<DownloadItem>
             {
                 Item(goodPath, "ok", content),
-                Item(Path.Combine(_dir, "BATCH-A.BIN"), "ok2", content),
+                Item(dupPath, "ok2", content),
                 Item(badPath, "bad", content),
             };
 

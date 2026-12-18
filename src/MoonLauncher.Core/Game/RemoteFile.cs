@@ -1,9 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using MoonLauncher.Core.Platform;
 
 namespace MoonLauncher.Core.Game
 {
-    // 一个待下载的远程文件：多路 URL 按优先级排列，首个可用的胜出
     public sealed class RemoteFile
     {
         public IList<string> Urls { get; internal set; }
@@ -24,7 +25,35 @@ namespace MoonLauncher.Core.Game
 
         internal static string CombineLibrariesPath(string librariesDir, string mavenRelativePath)
         {
-            return Path.Combine(librariesDir, mavenRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            return CombineWithinRoot(librariesDir, mavenRelativePath, "library");
+        }
+
+        internal static string CombineWithinRoot(string rootDir, string relativePath, string label)
+        {
+            if (string.IsNullOrWhiteSpace(rootDir))
+            {
+                throw new ArgumentNullException("rootDir");
+            }
+
+            if (string.IsNullOrWhiteSpace(relativePath))
+            {
+                throw new InvalidDataException("Empty " + label + " path.");
+            }
+
+            string normalized = relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+            if (Path.IsPathRooted(normalized))
+            {
+                throw new InvalidDataException("Rooted " + label + " path: " + relativePath);
+            }
+
+            string fullRoot = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullTarget = Path.GetFullPath(Path.Combine(fullRoot, normalized));
+            if (!fullTarget.StartsWith(fullRoot + Path.DirectorySeparatorChar, PlatformInfo.PathComparison))
+            {
+                throw new InvalidDataException("Unsafe " + label + " path: " + relativePath);
+            }
+
+            return fullTarget;
         }
     }
 }

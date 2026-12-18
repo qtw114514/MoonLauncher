@@ -33,50 +33,96 @@ namespace MoonLauncher.Core.Game
                 return;
             }
 
-            TryDeleteDir(nativesRoot);
-            Directory.CreateDirectory(nativesDir);
+            string stagingRoot = nativesRoot + ".staging-" + Guid.NewGuid().ToString("N");
+            string stagingDir = librarySubdir.Length == 0 ? stagingRoot : Path.Combine(stagingRoot, librarySubdir);
+            Directory.CreateDirectory(stagingDir);
             string failure = null;
-            for (int i = 0; i < info.Libraries.Count; i++)
+            try
             {
-                Library lib = info.Libraries[i];
-                if (!lib.IsNativeForCurrentPlatform)
+                for (int i = 0; i < info.Libraries.Count; i++)
                 {
-                    continue;
+                    Library lib = info.Libraries[i];
+                    if (!lib.IsNativeForCurrentPlatform)
+                    {
+                        continue;
+                    }
+
+                    RemoteFile artifact = lib.IsLegacyNative ? lib.NativeArtifact(repo.LibrariesDir) : lib.MainArtifact(repo.LibrariesDir);
+                    if (artifact == null || !File.Exists(artifact.LocalPath))
+                    {
+                        Log.Warn("native jar missing: " + (lib.Name ?? "?"));
+                        failure = failure ?? (lib.Name ?? "?");
+                        continue;
+                    }
+
+                    List<string> excludes = ReadExcludes(lib);
+                    try
+                    {
+                        Extract(artifact.LocalPath, stagingDir, excludes);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("extract natives failed " + artifact.LocalPath + ": " + ex.Message);
+                        failure = failure ?? (lib.Name ?? artifact.LocalPath);
+                    }
                 }
 
-                RemoteFile artifact = lib.IsLegacyNative ? lib.NativeArtifact(repo.LibrariesDir) : lib.MainArtifact(repo.LibrariesDir);
-                if (artifact == null || !File.Exists(artifact.LocalPath))
+                if (failure != null)
                 {
-                    Log.Warn("native jar missing: " + (lib.Name ?? "?"));
-                    failure = failure ?? (lib.Name ?? "?");
-                    continue;
+                    throw new IOException(L.Game.NativesFailed + " (" + failure + ")");
                 }
 
-                List<string> excludes = ReadExcludes(lib);
-                try
+                File.WriteAllText(Path.Combine(stagingRoot, MarkerName), marker);
+                ReplaceDirectoryAtomically(stagingRoot, nativesRoot);
+                stagingRoot = null;
+            }
+            finally
+            {
+                if (stagingRoot != null)
                 {
-                    Extract(artifact.LocalPath, nativesDir, excludes);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("extract natives failed " + artifact.LocalPath + ": " + ex.Message);
-                    failure = failure ?? (lib.Name ?? artifact.LocalPath);
+                    TryDeleteDir(stagingRoot);
                 }
             }
+        }
 
-            // 任一库失败就不写标记：写了标记后续启动会跳过解压，缺 natives 的游戏必崩且无法自愈
-            if (failure != null)
+        private static void ReplaceDirectoryAtomically(string stagingRoot, string targetRoot)
+        {
+            string parent = Path.GetDirectoryName(targetRoot);
+            if (!string.IsNullOrEmpty(parent))
             {
-                throw new IOException(L.Game.NativesFailed + " (" + failure + ")");
+                Directory.CreateDirectory(parent);
+            }
+
+            string backupRoot = null;
+            if (Directory.Exists(targetRoot))
+            {
+                backupRoot = targetRoot + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.Move(targetRoot, backupRoot);
             }
 
             try
             {
-                File.WriteAllText(markerPath, marker);
+                Directory.Move(stagingRoot, targetRoot);
             }
-            catch (Exception ex)
+            catch
             {
-                Log.Warn("write natives marker failed: " + ex.Message);
+                if (backupRoot != null && Directory.Exists(backupRoot) && !Directory.Exists(targetRoot))
+                {
+                    try
+                    {
+                        Directory.Move(backupRoot, targetRoot);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                throw;
+            }
+
+            if (backupRoot != null)
+            {
+                TryDeleteDir(backupRoot);
             }
         }
 

@@ -468,8 +468,7 @@ namespace MoonLauncher.Core.Game
 
                 File.WriteAllText(Path.Combine(stagingDir, RuntimeManifestFile), manifest.Serialize());
                 File.WriteAllText(Path.Combine(stagingDir, CompletionMarker), "ok");
-                TryDeleteDirectory(runtimeDir);
-                Directory.Move(stagingDir, runtimeDir);
+                ReplaceDirectoryAtomically(stagingDir, runtimeDir);
                 string result = Path.Combine(runtimeDir, executable.Substring(stagingDir.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
                 Log.Info("java runtime ready: " + result);
                 return result;
@@ -554,6 +553,47 @@ namespace MoonLauncher.Core.Game
             }
 
             return target;
+        }
+
+        private static void ReplaceDirectoryAtomically(string stagingDir, string targetDir)
+        {
+            string parent = Path.GetDirectoryName(targetDir);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                Directory.CreateDirectory(parent);
+            }
+
+            string backupDir = null;
+            if (Directory.Exists(targetDir))
+            {
+                backupDir = targetDir + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.Move(targetDir, backupDir);
+            }
+
+            try
+            {
+                Directory.Move(stagingDir, targetDir);
+            }
+            catch
+            {
+                if (backupDir != null && Directory.Exists(backupDir) && !Directory.Exists(targetDir))
+                {
+                    try
+                    {
+                        Directory.Move(backupDir, targetDir);
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                throw;
+            }
+
+            if (backupDir != null)
+            {
+                TryDeleteDirectory(backupDir);
+            }
         }
 
         private static void TryDeleteDirectory(string path)
