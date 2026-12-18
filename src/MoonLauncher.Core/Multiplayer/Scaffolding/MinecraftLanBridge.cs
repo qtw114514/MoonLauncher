@@ -265,7 +265,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         socket.SetSocketOption(
                             SocketOptionLevel.IP,
                             SocketOptionName.AddMembership,
-                            new MulticastOption(MinecraftLanAnnouncement.MulticastV4, IPAddress.Any));
+                            new MulticastOption(MinecraftLanAnnouncement.MulticastV4, addr));
                         socket.ReceiveTimeout = ReceiveTimeoutMilliseconds;
                         sockets.Add(socket);
                     }
@@ -275,10 +275,13 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         socket.DualMode = false;
                         socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                         socket.Bind(new IPEndPoint(addr, MinecraftLanAnnouncement.MulticastPort));
+                        IPv6MulticastOption v6Option = addr.ScopeId > 0
+                            ? new IPv6MulticastOption(MinecraftLanAnnouncement.MulticastV6, addr.ScopeId)
+                            : new IPv6MulticastOption(MinecraftLanAnnouncement.MulticastV6);
                         socket.SetSocketOption(
                             SocketOptionLevel.IPv6,
                             SocketOptionName.AddMembership,
-                            new IPv6MulticastOption(MinecraftLanAnnouncement.MulticastV6));
+                            v6Option);
                         socket.ReceiveTimeout = ReceiveTimeoutMilliseconds;
                         sockets.Add(socket);
                     }

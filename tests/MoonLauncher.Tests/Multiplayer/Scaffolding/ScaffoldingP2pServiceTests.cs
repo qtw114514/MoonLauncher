@@ -302,6 +302,66 @@ namespace MoonLauncher.Tests.Multiplayer.Scaffolding
             Assert.DoesNotContain("--p2p-only", guestConfig);
         }
 
+        [Fact]
+        public async Task HostRejectsOversizedPlayerPingAndDeletesReplacedManifestFile()
+        {
+            var network = new FakeLoopbackEasyTierRuntime();
+            var hostLan = new FakeLanBridgeFactory(25565);
+            var hostIds = new ScaffoldingIdentityStore(Path.Combine(_dir, "limit-host"));
+            string receivedDir = Path.Combine(_dir, "limit-host", "received");
+
+            using (var host = new ScaffoldingP2pService(network, hostLan, hostIds, receivedDir, "HostVendor", FastOptions(true)))
+            {
+                await host.CreateRoomAsync("Host", CancellationToken.None);
+                await WaitForStateAsync(host, s => s.State == ScaffoldingSessionState.HostOk, 5000);
+
+                using (ScaffoldingClient client = await ScaffoldingClient.ConnectAsync(IPAddress.Loopback, network.HostScaffoldingPort, CancellationToken.None))
+                {
+                    string longName = new string('a', 100);
+                    byte[] badPing = Encoding.UTF8.GetBytes("{\"machine_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"" + longName + "\",\"vendor\":\"Test\"}");
+                    ScaffoldingPacketResponse badResp = await client.SendRawAsync("c", "player_ping", badPing, CancellationToken.None);
+                    Assert.False(badResp.IsOk);
+
+                    string guestMachine = "cccccccccccccccccccccccccccccccc";
+                    string guestUser = "dddddddddddddddddddddddddddddddd";
+                    byte[] okPing = Encoding.UTF8.GetBytes("{\"machine_id\":\"" + guestMachine + "\",\"name\":\"Guest\",\"vendor\":\"Test\"}");
+                    Assert.NotNull(await client.SendAsync("c", "player_ping", okPing, CancellationToken.None));
+
+                    byte[] firstReq = ScaffoldingManifestProtocol.BuildRequest(
+                        new ScaffoldingModListPayload { FileName = "mod-list.json", RawBytes = Encoding.UTF8.GetBytes("[{\"name\":\"A\"}]") },
+                        guestMachine,
+                        guestUser);
+                    Assert.True((await client.SendRawAsync("moonlauncher", "client_manifest", firstReq, CancellationToken.None)).IsOk);
+                    string firstFile = host.CurrentState.Manifests[0].SavedFile;
+
+                    byte[] secondReq = ScaffoldingManifestProtocol.BuildRequest(
+                        new ScaffoldingModListPayload { FileName = "mod-list.json", RawBytes = Encoding.UTF8.GetBytes("[{\"name\":\"B\"}]") },
+                        guestMachine,
+                        guestUser);
+                    Assert.True((await client.SendRawAsync("moonlauncher", "client_manifest", secondReq, CancellationToken.None)).IsOk);
+                    string secondFile = host.CurrentState.Manifests[0].SavedFile;
+
+                    Assert.NotEqual(firstFile, secondFile);
+                    Assert.False(File.Exists(Path.Combine(receivedDir, firstFile)));
+                    Assert.True(File.Exists(Path.Combine(receivedDir, secondFile)));
+                }
+            }
+        }
+
+        [Fact]
+        public void EasyTierRejectsPlainHttpAndMismatchedSha256()
+        {
+            Assert.Throws<MultiplayerException>(() => EasyTierProcessRuntime.ValidateDownloadUrl("http://example.com/easytier.zip"));
+            EasyTierProcessRuntime.ValidateDownloadUrl("https://github.com/EasyTier/EasyTier/releases/download/v2.4.5/easytier-windows-x86_64-v2.4.5.zip");
+
+            string archive = Path.Combine(_dir, "check.zip");
+            byte[] data = Encoding.UTF8.GetBytes("easytier-payload");
+            File.WriteAllBytes(archive, data);
+            string goodHash = ScaffoldingManifestProtocol.ComputeSha256Hex(data);
+            EasyTierProcessRuntime.VerifyArchiveSha256(archive, goodHash);
+            Assert.Throws<MultiplayerException>(() => EasyTierProcessRuntime.VerifyArchiveSha256(archive, new string('0', 64)));
+        }
+
         private static void WriteZipEntry(ZipArchive zip, string entryName, string content)
         {
             ZipArchiveEntry entry = zip.CreateEntry(entryName);

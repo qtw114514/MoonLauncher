@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -494,7 +495,9 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
     {
         public const string PathSettingKey = "multiplayer.easyTierPath";
         public const string DownloadUrlSettingKey = "multiplayer.easyTierDownloadUrl";
+        public const string DownloadSha256SettingKey = "multiplayer.easyTierDownloadSha256";
         public const string PublicNodesSettingKey = "multiplayer.publicNodes";
+        private const long MaxExtractedBinaryBytes = 128L * 1024L * 1024L;
 
         private readonly SettingsStore _settings;
         private readonly Downloader _downloader;
@@ -549,8 +552,10 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     throw new MultiplayerException(MultiplayerError.Unsupported, L.MultiplayerUi.BackendUnavailable);
                 }
 
+                ValidateDownloadUrl(url);
+                string expectedSha256 = ResolveExpectedSha256();
                 Directory.CreateDirectory(_installDirectory);
-                string archivePath = Path.Combine(_installDirectory, "easytier-download.zip");
+                string archivePath = Path.Combine(_installDirectory, "easytier-download-" + Guid.NewGuid().ToString("N") + ".zip");
                 try
                 {
                     var item = new DownloadItem
@@ -560,6 +565,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     };
                     item.Urls.Add(url);
                     await _downloader.DownloadFileAsync(item, new DownloadOptions(), cancellationToken).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(expectedSha256))
+                    {
+                        VerifyArchiveSha256(archivePath, expectedSha256);
+                    }
+
                     ExtractBinariesFromZip(archivePath, _installDirectory);
                 }
                 finally
@@ -663,10 +673,10 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     }
 
                     string destination = Path.Combine(targetDirectory, isCore ? coreFileName : isCli ? cliFileName : entry.Name);
-                    string tempPath = destination + ".tmp";
+                    string tempPath = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {
-                        entry.ExtractToFile(tempPath, true);
+                        ExtractEntryWithLimit(entry, tempPath, MaxExtractedBinaryBytes);
                         PlatformInfo.SetExecutable(tempPath);
                         ScaffoldingIdentityStore.ReplaceAtomically(tempPath, destination);
                     }
@@ -738,6 +748,75 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         {
             return !PlatformInfo.IsWindows
                 || (File.Exists(Path.Combine(directory, "Packet.dll")) && File.Exists(Path.Combine(directory, "wintun.dll")));
+        }
+
+        internal static void ValidateDownloadUrl(string url)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri))
+            {
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+            }
+
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) && uri.IsLoopback)
+            {
+                return;
+            }
+
+            throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+        }
+
+        internal static void VerifyArchiveSha256(string archivePath, string expectedSha256)
+        {
+            string normalized = (expectedSha256 ?? string.Empty).Trim().ToLowerInvariant();
+            if (normalized.Length != 64)
+            {
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+            }
+
+            string actual;
+            using (var sha = SHA256.Create())
+            using (var stream = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                actual = ScaffoldingIdentityStore.ToLowerHex(sha.ComputeHash(stream));
+            }
+
+            if (!string.Equals(actual, normalized, StringComparison.Ordinal))
+            {
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+            }
+        }
+
+        private static void ExtractEntryWithLimit(ZipArchiveEntry entry, string destinationPath, long maxBytes)
+        {
+            using (Stream source = entry.Open())
+            using (var target = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                byte[] buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes)
+                    {
+                        throw new InvalidDataException("EasyTier archive entry exceeds size limit.");
+                    }
+
+                    target.Write(buffer, 0, read);
+                }
+            }
+        }
+
+        private string ResolveExpectedSha256()
+        {
+            string configured = _settings == null ? null : _settings.GetString(DownloadSha256SettingKey, null);
+            return string.IsNullOrWhiteSpace(configured) ? null : configured.Trim();
         }
 
         private string ResolveDownloadUrl()
