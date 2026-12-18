@@ -14,7 +14,8 @@ if ($validTargets -notcontains $Target) {
     exit 1
 }
 
-$sdk = dotnet --version
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Write-Host "找不到 dotnet，需要 .NET SDK 8"; exit 1 }
+$sdk = & dotnet --version
 if ($LASTEXITCODE -ne 0) { Write-Host "找不到 dotnet，需要 .NET SDK 8"; exit 1 }
 if (-not $sdk.StartsWith("8.")) { Write-Host "需要 .NET SDK 8，当前 $sdk"; exit 1 }
 
