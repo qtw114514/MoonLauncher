@@ -24,16 +24,25 @@ namespace MoonLauncher.Tests.Release
             Assert.Equal(FeedSignature.Fingerprint(File.ReadAllText(publicKey)), fingerprint);
             Assert.NotEqual(0, Run("keygen", "--private", privateKey, "--public", publicKey).ExitCode);
 
-            string artifact = Path.Combine(_directory, "app.exe");
+            string winArtifact = Path.Combine(_directory, "app.exe");
+            string macArmArtifact = Path.Combine(_directory, "app-arm64.zip");
+            string macX64Artifact = Path.Combine(_directory, "app-x64.zip");
+            string linuxArtifact = Path.Combine(_directory, "app.tar.gz");
             string notes = Path.Combine(_directory, "notes.md");
             string config = Path.Combine(_directory, "config.json");
             string feed = Path.Combine(_directory, "feed.json");
-            File.WriteAllBytes(artifact, new byte[] { 2, 4, 6, 8 });
+            File.WriteAllBytes(winArtifact, new byte[] { 2, 4, 6, 8 });
+            File.WriteAllBytes(macArmArtifact, new byte[] { 1, 3, 5, 7 });
+            File.WriteAllBytes(macX64Artifact, new byte[] { 1, 2, 3, 4 });
+            File.WriteAllBytes(linuxArtifact, new byte[] { 5, 6, 7, 8 });
             File.WriteAllText(notes, "update notes");
             File.WriteAllText(config, "{\"updateSources\":[\"https://updates.example/feed.json\"]}");
             CommandResult published = Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "7",
                 "--updated", "2026-01-01T00:00:00Z", "--notes", notes, "--config", config,
-                "--artifact", "windows,x64,wpf,1.2.0,exe," + artifact + ",https://one.example/app.exe|https://two.example/app.exe");
+                "--artifact", "windows,x64,avalonia,1.2.0,exe," + winArtifact + ",https://one.example/app.exe|https://two.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.2.0,zip," + macArmArtifact + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.2.0,zip," + macX64Artifact + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.2.0,tar.gz," + linuxArtifact + ",https://one.example/linux.tar.gz");
             Assert.Equal(0, published.ExitCode);
             Assert.True(File.Exists(feed));
 
@@ -41,6 +50,7 @@ namespace MoonLauncher.Tests.Release
             {
                 new UpdatePublicKey(fingerprint, File.ReadAllText(publicKey)),
             });
+            Assert.Equal(4, decoded.Artifacts.Count);
             Assert.Equal(4, decoded.Artifacts[0].Size);
             Assert.Equal("https://updates.example/feed.json", decoded.Config["updateSources"].Get(0).AsString());
             Assert.Equal(0, Run("verify", "--feed", feed, "--public", publicKey).ExitCode);
@@ -51,6 +61,61 @@ namespace MoonLauncher.Tests.Release
             Assert.Equal(0, Run("verify", "--feed", feed, "--store", store).ExitCode);
             Assert.Equal(0, Run("--revoke", fingerprint, "--store", store).ExitCode);
             Assert.NotEqual(0, Run("verify", "--feed", feed, "--store", store).ExitCode);
+        }
+
+        [Fact]
+        public void PublishRejectsMissingPlatformBadPackageRevisionRollbackAndVersionDowngrade()
+        {
+            Directory.CreateDirectory(_directory);
+            string privateKey = Path.Combine(_directory, "private.xml");
+            string publicKey = Path.Combine(_directory, "public.xml");
+            Assert.Equal(0, Run("keygen", "--private", privateKey, "--public", publicKey, "--bits", "2048").ExitCode);
+            string win = Path.Combine(_directory, "app.exe");
+            string macArm = Path.Combine(_directory, "app-arm64.zip");
+            string macX64 = Path.Combine(_directory, "app-x64.zip");
+            string linux = Path.Combine(_directory, "app.tar.gz");
+            string notes = Path.Combine(_directory, "notes.md");
+            string feed = Path.Combine(_directory, "feed.json");
+            File.WriteAllBytes(win, new byte[] { 1, 2 });
+            File.WriteAllBytes(macArm, new byte[] { 3, 4 });
+            File.WriteAllBytes(macX64, new byte[] { 5, 6 });
+            File.WriteAllBytes(linux, new byte[] { 7, 8 });
+            File.WriteAllText(notes, "notes");
+
+            Assert.NotEqual(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "5", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.2.0,exe," + win + ",https://one.example/app.exe").ExitCode);
+            Assert.False(File.Exists(feed));
+
+            Assert.NotEqual(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "5", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.2.0,exe," + win + ",https://one.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.2.0,exe," + macArm + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.2.0,zip," + macX64 + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.2.0,tar.gz," + linux + ",https://one.example/linux.tar.gz").ExitCode);
+            Assert.False(File.Exists(feed));
+
+            Assert.Equal(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "5", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.2.0,exe," + win + ",https://one.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.2.0,zip," + macArm + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.2.0,zip," + macX64 + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.2.0,tar.gz," + linux + ",https://one.example/linux.tar.gz").ExitCode);
+
+            Assert.NotEqual(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "5", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.2.0,exe," + win + ",https://one.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.2.0,zip," + macArm + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.2.0,zip," + macX64 + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.2.0,tar.gz," + linux + ",https://one.example/linux.tar.gz").ExitCode);
+
+            Assert.NotEqual(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "6", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.1.0,exe," + win + ",https://one.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.2.0,zip," + macArm + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.2.0,zip," + macX64 + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.2.0,tar.gz," + linux + ",https://one.example/linux.tar.gz").ExitCode);
+
+            Assert.Equal(0, Run("publish", "--key", privateKey, "--output", feed, "--channel", "stable", "--revision", "6", "--notes", notes,
+                "--artifact", "windows,x64,avalonia,1.3.0,exe," + win + ",https://one.example/app.exe",
+                "--artifact", "macos,arm64,avalonia,1.3.0,zip," + macArm + ",https://one.example/mac-arm64.zip",
+                "--artifact", "macos,x64,avalonia,1.3.0,zip," + macX64 + ",https://one.example/mac-x64.zip",
+                "--artifact", "linux,x64,avalonia,1.3.0,tar.gz," + linux + ",https://one.example/linux.tar.gz").ExitCode);
         }
 
         [Fact]
