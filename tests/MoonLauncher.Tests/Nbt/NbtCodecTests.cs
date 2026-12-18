@@ -130,5 +130,25 @@ namespace MoonLauncher.Tests.Nbt
             Assert.Throws<InvalidDataException>(() => NbtCodec.ReadGzip(new byte[] { 1, 2, 3, 4 }));
             Assert.Throws<NbtFormatException>(() => NbtCodec.Read(new byte[] { 10, 0, 0, 0, 99 }));
         }
+
+        [Fact]
+        public void LargeCompoundWithManyKeysRoundTripsLinearlyAndSupportsRemoval()
+        {
+            var root = NbtValue.CreateCompound();
+            for (int i = 0; i < 4000; i++)
+            {
+                root.Add("k" + i, NbtValue.CreateInt(i));
+            }
+
+            Assert.True(root.Remove("k0"));
+            Assert.Equal(3999, root.Count);
+            Assert.Equal(3999, root["k3999"].IntValue);
+
+            byte[] encoded = NbtCodec.Write(root);
+            NbtValue decoded = NbtCodec.Read(encoded);
+            Assert.Equal(3999, decoded.Count);
+            Assert.Equal(1, decoded["k1"].IntValue);
+            Assert.Equal(3999, decoded["k3999"].IntValue);
+        }
     }
 }
