@@ -804,6 +804,52 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal(MoonLauncher.Core.Localization.L.ContentUi.SelectTarget, harness.Dialogs.LastMessage);
             Assert.Empty(harness.Installer.Requests);
         }
+
+        [Fact]
+        public async Task DetailFileRowSelectionUpdatesSelectedFileAndSyncsRows()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            var harness = new Harness(provider);
+            ContentTarget target = harness.Targets.ListTargets()[0];
+            harness.ViewModel.SelectedTarget = target;
+            string loaderName = target.Loader.ToString().ToLowerInvariant();
+            var first = new ProjectFileEntry
+            {
+                FileName = "sodium-1.jar",
+                DisplayName = "Sodium 1",
+                Url = "https://example.com/sodium-1.jar",
+                Size = 100,
+                GameVersions = { target.McVersion },
+                Loaders = { loaderName },
+                PublishTime = new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero),
+            };
+            var second = new ProjectFileEntry
+            {
+                FileName = "sodium-2.jar",
+                DisplayName = "Sodium 2",
+                Url = "https://example.com/sodium-2.jar",
+                Size = 100,
+                GameVersions = { target.McVersion },
+                Loaders = { loaderName },
+                PublishTime = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            };
+            provider.Files = new List<ProjectFileEntry> { first, second };
+            var hit = new SearchHit { Source = ContentSource.Modrinth, ProjectId = "sodium", Name = "Sodium" };
+
+            await harness.ViewModel.OpenDetailsAsync(hit);
+
+            DetailFileGroup group = Assert.Single(harness.ViewModel.DetailFileGroups);
+            Assert.Equal(2, group.Items.Count);
+            Assert.Same(first, harness.ViewModel.SelectedFile);
+            Assert.True(group.Items[0].IsSelected);
+            Assert.False(group.Items[1].IsSelected);
+
+            group.Items[1].IsSelected = true;
+
+            Assert.Same(second, harness.ViewModel.SelectedFile);
+            Assert.False(group.Items[0].IsSelected);
+            Assert.True(group.Items[1].IsSelected);
+        }
         [Fact]
         public async Task InstallThroughTasksRegistersCompletedTask()
         {

@@ -996,6 +996,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 _selectedFile = value;
+                SyncSelectedFileRows();
                 RaisePropertyChanged("SelectedFile");
                 RaisePropertyChanged("ShowNoCompatibleFiles");
                 InstallCommand.RaiseCanExecuteChanged();
@@ -1037,8 +1038,31 @@ namespace MoonLauncher.ViewModels.Content
             private set
             {
                 _detailFileGroups = value ?? new List<DetailFileGroup>();
+                SyncSelectedFileRows();
                 RaisePropertyChanged("DetailFileGroups");
                 RaisePropertyChanged("HasDetailGroups");
+            }
+        }
+
+        private void SelectDetailFile(ProjectFileEntry entry)
+        {
+            SelectedFile = entry;
+        }
+
+        private void SyncSelectedFileRows()
+        {
+            if (_detailFileGroups == null)
+            {
+                return;
+            }
+
+            for (int g = 0; g < _detailFileGroups.Count; g++)
+            {
+                IList<DetailFileRow> items = _detailFileGroups[g].Items;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    items[i].SetSelected(ReferenceEquals(items[i].Entry, _selectedFile));
+                }
             }
         }
 
@@ -1583,7 +1607,7 @@ namespace MoonLauncher.ViewModels.Content
                 List<ProjectFileEntry> files = filesTask.Result;
                 ContentTarget pinTarget = IsModpackSection ? null : SelectedTarget;
                 IList<VersionGroup> groups = VersionGroup.Build(files, pinTarget);
-                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, pinTarget == null ? null : pinTarget.McVersion);
+                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, pinTarget == null ? null : pinTarget.McVersion, SelectDetailFile);
                 ProjectFileEntry defaultFile = IsModpackSection || SelectedTarget == null
                     ? (files.Count > 0 ? files[0] : null)
                     : ContentCompatibility.SelectBestCompatible(files, ProjectType, SelectedTarget.McVersion, SelectedTarget.Loader);
