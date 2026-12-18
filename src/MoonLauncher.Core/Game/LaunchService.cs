@@ -455,6 +455,9 @@ namespace MoonLauncher.Core.Game
         {
             var entries = new List<string>();
             var seen = new HashSet<string>(PlatformInfo.PathComparer);
+            VersionLoader mainLoader = GameRepo.DetectLoader(info.Json, repo.VersionsDir);
+            bool deferOptiFine = mainLoader != VersionLoader.Vanilla && mainLoader != VersionLoader.OptiFine;
+            var deferred = new List<RemoteFile>();
             for (int i = 0; i < info.Libraries.Count; i++)
             {
                 Library lib = info.Libraries[i];
@@ -464,19 +467,37 @@ namespace MoonLauncher.Core.Game
                 }
 
                 RemoteFile artifact = lib.MainArtifact(repo.LibrariesDir);
-                if (artifact != null && seen.Add(artifact.LocalPath))
+                if (artifact == null)
+                {
+                    continue;
+                }
+
+                if (deferOptiFine && lib.Name != null && lib.Name.StartsWith("optifine:OptiFine:", StringComparison.Ordinal))
+                {
+                    deferred.Add(artifact);
+                    continue;
+                }
+
+                if (seen.Add(artifact.LocalPath))
                 {
                     entries.Add(artifact.LocalPath);
                 }
             }
 
-            // 客户端 jar 取继承链最底层的原版；加载器 json 自己没有 downloads
             string baseId = info.Chain[info.Chain.Count - 1];
             string versionJar = repo.VersionJarPath(baseId);
             if (File.Exists(versionJar))
             {
                 seen.Add(versionJar);
                 entries.Add(versionJar);
+            }
+
+            for (int i = 0; i < deferred.Count; i++)
+            {
+                if (seen.Add(deferred[i].LocalPath))
+                {
+                    entries.Add(deferred[i].LocalPath);
+                }
             }
 
             return string.Join(Path.PathSeparator.ToString(), entries);

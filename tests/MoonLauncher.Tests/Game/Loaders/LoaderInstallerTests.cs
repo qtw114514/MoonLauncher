@@ -1388,6 +1388,7 @@ namespace MoonLauncher.Tests.Game.Loaders
                 "[{\"type\":\"HD_U\",\"patch\":\"I5\",\"filename\":\"OptiFine_1.12.2_HD_U_I5.jar\",\"forge\":\"14.23.5.2860\"}]";
             byte[] optiFineJar = BuildZip(new Dictionary<string, string>
             {
+                { "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nTweakClass: optifine.OptiFineForgeTweaker\r\nTweakOrder: -1000\r\n\r\n" },
                 { "launchwrapper-of.txt", "2.3.4\n" },
                 { "launchwrapper-of-2.3.4.jar", "launchwrapper-of-content" },
             });
@@ -1404,7 +1405,7 @@ namespace MoonLauncher.Tests.Game.Loaders
             VersionInfo merged = VersionInfo.Load(repo.VersionsDir, combinedId);
             Assert.Equal("net.minecraftforge.fml.common.launcher.FMLTweaker", merged.MainClass);
             Assert.Equal(
-                "--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --tweakClass optifine.OptiFineTweaker",
+                "--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --tweakClass optifine.OptiFineForgeTweaker",
                 merged.LegacyArguments);
             Assert.Equal(VersionLoader.Forge, DetectLoader(repo.VersionJsonPath(combinedId)));
         }

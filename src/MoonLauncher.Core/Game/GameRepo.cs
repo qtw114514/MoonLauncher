@@ -113,6 +113,94 @@ namespace MoonLauncher.Core.Game
             return null;
         }
 
+        public bool TryGetInstalledOptiFine(string id, string mcVersion, out string optiFineVersion)
+        {
+            optiFineVersion = null;
+            string current = id;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            bool foundTweaker = false;
+            for (int depth = 0; !string.IsNullOrEmpty(current) && depth < 8 && seen.Add(current); depth++)
+            {
+                string path = VersionJsonPath(current);
+                if (!File.Exists(path))
+                {
+                    break;
+                }
+
+                JNode json;
+                try
+                {
+                    json = JNode.Parse(File.ReadAllText(path));
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("read version json for optifine check failed " + current + ": " + ex.Message);
+                    break;
+                }
+
+                JNode libs = JsonFields.Nav(json, "libraries");
+                if (libs != null && libs.Type == JNodeType.Array)
+                {
+                    for (int i = 0; i < libs.Count; i++)
+                    {
+                        string name = JsonFields.String(libs.Get(i), "name");
+                        const string prefix = "optifine:OptiFine:";
+                        if (name != null && name.StartsWith(prefix, StringComparison.Ordinal))
+                        {
+                            string raw = name.Substring(prefix.Length);
+                            string mcPrefix = mcVersion + "_";
+                            optiFineVersion = raw.StartsWith(mcPrefix, StringComparison.OrdinalIgnoreCase)
+                                ? raw.Substring(mcPrefix.Length)
+                                : raw;
+                            return true;
+                        }
+                    }
+                }
+
+                string args = JsonFields.String(json, "minecraftArguments") ?? string.Empty;
+                if (args.IndexOf("optifine.OptiFineTweaker", StringComparison.Ordinal) >= 0
+                    || args.IndexOf("optifine.OptiFineForgeTweaker", StringComparison.Ordinal) >= 0)
+                {
+                    foundTweaker = true;
+                }
+
+                current = JsonFields.String(json, "inheritsFrom");
+            }
+
+            if (foundTweaker)
+            {
+                return true;
+            }
+
+            try
+            {
+                string modsDir = Path.Combine(VersionDir(id), "mods");
+                if (!Directory.Exists(modsDir))
+                {
+                    modsDir = Path.Combine(GameDir, "mods");
+                }
+
+                if (Directory.Exists(modsDir))
+                {
+                    string prefix = "OptiFine_" + mcVersion + "_";
+                    foreach (string file in Directory.GetFiles(modsDir, prefix + "*.jar"))
+                    {
+                        string name = Path.GetFileNameWithoutExtension(file);
+                        optiFineVersion = name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                            ? name.Substring(prefix.Length)
+                            : name.Substring("OptiFine_".Length);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("scan mods for optifine failed: " + ex.Message);
+            }
+
+            return false;
+        }
+
         public void SetInternalDependency(string id, bool value)
         {
             string path = VersionJsonPath(id);
@@ -302,6 +390,7 @@ namespace MoonLauncher.Core.Game
             }
 
             bool forge = false;
+            VersionLoader addOn = VersionLoader.Vanilla;
             for (int i = 0; i < libs.Count; i++)
             {
                 MavenName maven = MavenName.Parse(JsonFields.String(libs.Get(i), "name"));
@@ -315,8 +404,6 @@ namespace MoonLauncher.Core.Game
                     return VersionLoader.NeoForge;
                 }
 
-                // 新旧 NeoForge 的 version.json 特征库都是 fancymodloader；必须先于 Forge 判定，
-                // NeoForge 1.20.1 的 json 同时含 net.minecraftforge:* 库
                 if (maven.Group == "net.neoforged.fancymodloader" && (maven.Artifact == "loader" || maven.Artifact == "earlydisplay"))
                 {
                     return VersionLoader.NeoForge;
@@ -336,15 +423,18 @@ namespace MoonLauncher.Core.Game
                 }
                 else if (maven.Group == "optifine")
                 {
-                    return VersionLoader.OptiFine;
+                    if (addOn == VersionLoader.Vanilla)
+                    {
+                        addOn = VersionLoader.OptiFine;
+                    }
                 }
                 else if (maven.Group == "com.mumfrey" && maven.Artifact == "liteloader")
                 {
-                    return VersionLoader.LiteLoader;
+                    addOn = VersionLoader.LiteLoader;
                 }
             }
 
-            return forge ? VersionLoader.Forge : VersionLoader.Vanilla;
+            return forge ? VersionLoader.Forge : addOn;
         }
     }
 }

@@ -426,6 +426,35 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal(expected, "\"" + startInfo.FileName + "\" " + startInfo.Arguments);
         }
 
+        [Fact]
+        public void ForgeOptiFineClasspathPlacesVanillaJarBeforeOptiFineLibrary()
+        {
+            WriteChainVersion("1.8.9", "{\"id\":\"1.8.9\",\"mainClass\":\"net.minecraft.client.main.Main\",\"minecraftArguments\":\"--username ${auth_player_name}\"}");
+            WriteChainVersion("1.8.9-forge", "{\"id\":\"1.8.9-forge\",\"inheritsFrom\":\"1.8.9\",\"libraries\":[{\"name\":\"net.minecraftforge:forge:1.8.9-11.15.1.1764\"}]}");
+            WriteChainVersion("1.8.9-forge-optifine", "{\"id\":\"1.8.9-forge-optifine\",\"inheritsFrom\":\"1.8.9-forge\",\"libraries\":[{\"name\":\"optifine:OptiFine:1.8.9_HD_U_H5\"}]}");
+            var repo = new GameRepo(_gameDir);
+            VersionInfo info = VersionInfo.Load(repo.VersionsDir, "1.8.9-forge-optifine");
+
+            List<string> args = new LaunchService(_gameDir).BuildArguments(info, new FakeSession(), new LaunchOptions());
+            int cpIndex = args.IndexOf("-cp");
+            string[] entries = args[cpIndex + 1].Split(Path.PathSeparator);
+
+            int vanillaIndex = Array.IndexOf(entries, repo.VersionJarPath("1.8.9"));
+            int optiFineIndex = Array.FindIndex(entries, e => e.IndexOf("OptiFine-1.8.9_HD_U_H5.jar", StringComparison.Ordinal) >= 0);
+            int forgeIndex = Array.FindIndex(entries, e => e.IndexOf("forge-1.8.9-11.15.1.1764.jar", StringComparison.Ordinal) >= 0);
+            Assert.True(vanillaIndex >= 0 && optiFineIndex >= 0 && forgeIndex >= 0);
+            Assert.True(forgeIndex < vanillaIndex && vanillaIndex < optiFineIndex && optiFineIndex == entries.Length - 1,
+                "OptiFine 需排在原版 jar 与 Forge 依赖（如已签名的 vecmath）之后，避免类路径抢先加载未签名副本");
+        }
+
+        private void WriteChainVersion(string id, string json)
+        {
+            string dir = Path.Combine(_gameDir, "versions", id);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, id + ".json"), json);
+            File.WriteAllText(Path.Combine(dir, id + ".jar"), "jar");
+        }
+
 
         [Fact]
         public void ModernArgumentsSubstituteClientIdPlaceholder()

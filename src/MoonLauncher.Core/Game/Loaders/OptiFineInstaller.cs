@@ -154,7 +154,7 @@ namespace MoonLauncher.Core.Game.Loaders
                     throw new IOException(L.Game.ProcessorOutputInvalid + " (" + entry.FileName + ")");
                 }
 
-                await WritePatchedVersionJson(context, libraryName, localPath, launchwrapperName).ConfigureAwait(false);
+                await WritePatchedVersionJson(context, libraryName, localPath, installerPath, launchwrapperName).ConfigureAwait(false);
             }
             finally
             {
@@ -162,7 +162,7 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        private static async Task WritePatchedVersionJson(LoaderInstallContext context, string libraryName, string localPath, string launchwrapperName)
+        private static async Task WritePatchedVersionJson(LoaderInstallContext context, string libraryName, string localPath, string installerPath, string launchwrapperName)
         {
             bool onLoader = !string.IsNullOrEmpty(context.BaseVersionId)
                 && !string.Equals(context.BaseVersionId, context.McVersion, StringComparison.OrdinalIgnoreCase);
@@ -177,9 +177,38 @@ namespace MoonLauncher.Core.Game.Loaders
             libraries.Add(LoaderProfileBuilder.EmbeddedLibraryNode(libraryName, localPath));
             libraries.Add(LaunchWrapperNode(launchwrapperName, context.Repo.LibrariesDir));
             json["libraries"] = libraries;
-            LoaderProfileBuilder.AppendTweakClass(json, baseJson, "optifine.OptiFineTweaker");
+            string tweakClass = ReadManifestTweakClass(localPath)
+                ?? ReadManifestTweakClass(installerPath)
+                ?? "optifine.OptiFineTweaker";
+            LoaderProfileBuilder.AppendTweakClass(json, baseJson, tweakClass);
 
             await context.WriteVersionJsonAsync(json).ConfigureAwait(false);
+        }
+
+        internal static string ReadManifestTweakClass(string jarPath)
+        {
+            try
+            {
+                using (var stream = new FileStream(jarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                {
+                    ZipArchiveEntry entry = zip.GetEntry("META-INF/MANIFEST.MF");
+                    if (entry == null)
+                    {
+                        return null;
+                    }
+
+                    using (var reader = new StreamReader(entry.Open()))
+                    {
+                        Match match = Regex.Match(reader.ReadToEnd(), @"(?m)^TweakClass:[ \t]*([^\r\n]+)");
+                        return match.Success ? match.Groups[1].Value.Trim() : null;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         private static async Task<List<string>> ResolveDownloadUrlsAsync(LoaderInstallContext context, OptiFineVersion entry)

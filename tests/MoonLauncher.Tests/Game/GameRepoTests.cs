@@ -165,6 +165,28 @@ namespace MoonLauncher.Tests.Game
             Assert.False(child.IsComplete);
         }
 
+        [Fact]
+        public void DetectsLegacyAndModernInstalledOptiFine()
+        {
+            var repo = new GameRepo(_gameDir);
+            WriteVersion("1.8.9", "{\"id\":\"1.8.9\"}", withJar: false);
+            WriteVersion("1.8.9-forge", "{\"id\":\"1.8.9-forge\",\"inheritsFrom\":\"1.8.9\"}", withJar: false);
+            WriteVersion("1.8.9-forge-optifine", "{\"id\":\"1.8.9-forge-optifine\",\"inheritsFrom\":\"1.8.9-forge\",\"libraries\":[{\"name\":\"optifine:OptiFine:1.8.9_HD_U_H5\"}]}", withJar: false);
+            WriteVersion("1.20.1", "{\"id\":\"1.20.1\"}", withJar: false);
+            WriteVersion("1.21.1", "{\"id\":\"1.21.1\"}", withJar: false);
+
+            string modsDir = Path.Combine(_gameDir, "mods");
+            Directory.CreateDirectory(modsDir);
+            File.WriteAllText(Path.Combine(modsDir, "OptiFine_1.20.1_HD_U_I6.jar"), "jar");
+
+            string version;
+            Assert.True(repo.TryGetInstalledOptiFine("1.8.9-forge-optifine", "1.8.9", out version));
+            Assert.Equal("HD_U_H5", version);
+            Assert.True(repo.TryGetInstalledOptiFine("1.20.1", "1.20.1", out version));
+            Assert.Equal("HD_U_I6", version);
+            Assert.False(repo.TryGetInstalledOptiFine("1.21.1", "1.21.1", out version));
+        }
+
         private void WriteVersion(string id, string json, bool withJar)
         {
             string dir = Path.Combine(_gameDir, "versions", id);
