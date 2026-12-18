@@ -12,10 +12,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
     {
         private async Task InitializeAsync()
         {
-            RefreshAccount();
+            RunOnUi(() => RefreshAccount());
             if (!HasBackend)
             {
-                SetStatus(StatusKind.NoAccount);
+                RunOnUi(() => SetStatus(StatusKind.NoAccount));
                 return;
             }
 
@@ -29,21 +29,27 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.LoadingFriends);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.LoadingFriends);
+            });
             try
             {
                 IList<Friend> friends = await Backend.GetFriendsAsync(CancellationToken.None).ConfigureAwait(false);
-                _dispatcher.Post(() => Friends = friends ?? new List<Friend>());
-                SetStatus(StatusKind.Ready);
+                RunOnUi(() =>
+                {
+                    Friends = friends ?? new List<Friend>();
+                    SetStatus(StatusKind.Ready);
+                });
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -51,19 +57,22 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             if (Backend == null)
             {
-                SetError(L.MultiplayerUi.NoAccount);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoAccount));
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(RoomCode) || string.IsNullOrWhiteSpace(VirtualAddress)
                 || Port < 1 || Port > 65535 || string.IsNullOrWhiteSpace(WorldName))
             {
-                SetError(L.MultiplayerUi.OperationFailed);
+                RunOnUi(() => SetError(L.MultiplayerUi.OperationFailed));
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.CreatingRoom);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.CreatingRoom);
+            });
             AppendLog(L.MultiplayerUi.LogCreating);
             try
             {
@@ -79,22 +88,22 @@ namespace MoonLauncher.ViewModels.Multiplayer
                     SubscriptionId = string.IsNullOrWhiteSpace(SubscriptionId) ? null : SubscriptionId.Trim(),
                 };
                 Room room = await Backend.CreateRoomAsync(options, CancellationToken.None).ConfigureAwait(false);
-                _dispatcher.Post(() =>
+                RunOnUi(() =>
                 {
                     CurrentRoom = room;
                     LastInvite = null;
                     InviteUri = string.Empty;
+                    SetStatus(StatusKind.RoomCreated);
                 });
                 AppendLog(L.MultiplayerUi.LogCreated);
-                SetStatus(StatusKind.RoomCreated);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -102,32 +111,35 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             if (Backend == null || CurrentRoom == null || friend == null)
             {
-                SetError(L.MultiplayerUi.FriendCannotInvite);
+                RunOnUi(() => SetError(L.MultiplayerUi.FriendCannotInvite));
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.Inviting);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Inviting);
+            });
             AppendLog(L.MultiplayerUi.LogInviting);
             try
             {
                 MultiplayerInvite invite = await Backend.InviteAsync(CurrentRoom.Reference, friend.Xuid, CancellationToken.None).ConfigureAwait(false);
                 string uri = MoonLauncherUriParser.CreateInviteUri(invite);
-                _dispatcher.Post(() =>
+                RunOnUi(() =>
                 {
                     LastInvite = invite;
                     InviteUri = uri;
+                    SetStatus(StatusKind.InviteSent);
                 });
                 AppendLog(L.MultiplayerUi.LogInvited);
-                SetStatus(StatusKind.InviteSent);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -135,31 +147,34 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             if (Backend == null || invite == null)
             {
-                SetError(L.MultiplayerUi.InvalidInvite);
+                RunOnUi(() => SetError(L.MultiplayerUi.InvalidInvite));
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.Accepting);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Accepting);
+            });
             AppendLog(L.MultiplayerUi.LogAccepting);
             try
             {
                 Room room = await Backend.AcceptInviteAsync(invite, CancellationToken.None).ConfigureAwait(false);
-                _dispatcher.Post(() =>
+                RunOnUi(() =>
                 {
                     CurrentRoom = room;
                     PendingInvite = null;
+                    SetStatus(StatusKind.InviteAccepted);
                 });
                 AppendLog(L.MultiplayerUi.LogAccepted);
-                SetStatus(StatusKind.InviteAccepted);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -186,48 +201,54 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.Closing);
+            SessionReference reference = CurrentRoom.Reference;
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Closing);
+            });
             AppendLog(L.MultiplayerUi.LogClosing);
             try
             {
-                SessionReference reference = CurrentRoom.Reference;
                 await Backend.CloseRoomAsync(reference, CancellationToken.None).ConfigureAwait(false);
-                _dispatcher.Post(() =>
+                RunOnUi(() =>
                 {
                     CurrentRoom = null;
                     LastInvite = null;
                     InviteUri = string.Empty;
+                    SetStatus(StatusKind.RoomClosed);
                 });
                 AppendLog(L.MultiplayerUi.LogClosed);
-                SetStatus(StatusKind.RoomClosed);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
         private async Task RegisterProtocolAsync()
         {
-            IsBusy = true;
-            SetStatus(StatusKind.RegisteringProtocol);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.RegisteringProtocol);
+            });
             try
             {
                 bool registered = await _shell.RegisterProtocolAsync(MoonLauncherUriParser.Scheme).ConfigureAwait(false);
-                SetStatus(registered ? StatusKind.ProtocolRegistered : StatusKind.ProtocolUnavailable);
+                RunOnUi(() => SetStatus(registered ? StatusKind.ProtocolRegistered : StatusKind.ProtocolUnavailable));
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 

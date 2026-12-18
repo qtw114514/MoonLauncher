@@ -287,103 +287,119 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            _isInstallingCore = true;
-            RaiseCoreProperties();
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                _isInstallingCore = true;
+                RaiseCoreProperties();
+            });
             try
             {
-                await _p2p.InstallAsync(CancellationToken.None);
-                IsCoreInstalled = _p2p.IsInstalled;
-                if (IsCoreInstalled)
+                await _p2p.InstallAsync(CancellationToken.None).ConfigureAwait(false);
+                bool installed = _p2p.IsInstalled;
+                RunOnUi(() =>
                 {
-                    SetStatus(StatusKind.Ready);
-                }
+                    IsCoreInstalled = installed;
+                    if (installed)
+                    {
+                        SetStatus(StatusKind.Ready);
+                    }
+                });
             }
             catch (MultiplayerException ex) when (ex.Error == MultiplayerError.Unsupported)
             {
-                await PickCoreBinaryAsync();
+                await PickCoreBinaryAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
                 bool pickFile = await _dialogs.ShowRetryAsync(
                     L.MultiplayerUi.CoreDownloadFailedTitle,
                     string.Format(L.MultiplayerUi.CoreDownloadFailedMessage, ex.Message),
-                    L.MultiplayerUi.CoreSelectFile);
+                    L.MultiplayerUi.CoreSelectFile).ConfigureAwait(false);
                 if (!pickFile)
                 {
                     return;
                 }
 
-                string picked = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter);
-                if (!string.IsNullOrWhiteSpace(picked))
+                string picked = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter).ConfigureAwait(false);
+                RunOnUi(() =>
                 {
-                    _corePathSelected(picked);
-                    IsCoreInstalled = _p2p.IsInstalled;
-                    if (IsCoreInstalled)
+                    if (!string.IsNullOrWhiteSpace(picked))
                     {
-                        SetStatus(StatusKind.Ready);
+                        _corePathSelected(picked);
+                        IsCoreInstalled = _p2p.IsInstalled;
+                        if (IsCoreInstalled)
+                        {
+                            SetStatus(StatusKind.Ready);
+                        }
+                        else
+                        {
+                            SetError(ex.Message);
+                        }
                     }
                     else
                     {
                         SetError(ex.Message);
                     }
-                }
-                else
-                {
-                    SetError(ex.Message);
-                }
+                });
             }
             finally
             {
-                _isInstallingCore = false;
-                RaiseCoreProperties();
-                IsBusy = false;
+                RunOnUi(() =>
+                {
+                    _isInstallingCore = false;
+                    RaiseCoreProperties();
+                    IsBusy = false;
+                });
             }
         }
 
         private async Task PickCoreBinaryAsync()
         {
-            string path = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter);
+            string path = await _filePicker.PickFileAsync(L.MultiplayerUi.CoreFileFilter).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(path))
             {
-                _corePathSelected(path);
-                IsCoreInstalled = _p2p.IsInstalled;
-                SetStatus(StatusKind.Ready);
+                RunOnUi(() =>
+                {
+                    _corePathSelected(path);
+                    IsCoreInstalled = _p2p.IsInstalled;
+                    SetStatus(StatusKind.Ready);
+                });
             }
         }
 
         private async Task LaunchGameAsync()
         {
-            RefreshInstance();
+            RunOnUi(() => RefreshInstance());
             if (!HasSelectedInstance)
             {
-                SetError(L.MultiplayerUi.NoInstanceSelected);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoInstanceSelected));
                 return;
             }
 
             try
             {
-                await _launchGame();
+                await _launchGame().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
         }
 
         private async Task CreateP2pRoomAsync()
         {
-            RefreshInstance();
+            RunOnUi(() => RefreshInstance());
             if (!HasAccount)
             {
-                SetError(L.MultiplayerUi.NoAccount);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoAccount));
                 return;
             }
 
             if (!HasSelectedInstance)
             {
-                SetError(L.MultiplayerUi.NoInstanceSelected);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoInstanceSelected));
                 return;
             }
 
@@ -392,45 +408,56 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.CreatingRoom);
+            string accountName = AccountName;
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.CreatingRoom);
+                _copyRoomCodeWhenReady = true;
+            });
             AppendLog(L.MultiplayerUi.LogCreating);
-            _copyRoomCodeWhenReady = true;
             try
             {
-                await _p2p.CreateRoomAsync(AccountName, CancellationToken.None);
-                ApplyP2pState(_p2p.CurrentState);
-                SetStatus(StatusKind.Ready);
+                await _p2p.CreateRoomAsync(accountName, CancellationToken.None).ConfigureAwait(false);
+                ScaffoldingStateSnapshot state = _p2p.CurrentState;
+                RunOnUi(() =>
+                {
+                    ApplyP2pState(state);
+                    SetStatus(StatusKind.Ready);
+                });
             }
             catch (Exception ex)
             {
-                _copyRoomCodeWhenReady = false;
-                SetError(ex.Message);
+                RunOnUi(() =>
+                {
+                    _copyRoomCodeWhenReady = false;
+                    SetError(ex.Message);
+                });
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
         private async Task JoinP2pRoomAsync()
         {
-            RefreshInstance();
+            RunOnUi(() => RefreshInstance());
             if (!HasSelectedInstance)
             {
-                SetError(L.MultiplayerUi.NoInstanceSelected);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoInstanceSelected));
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(ActivationUri))
             {
-                SetError(L.MultiplayerUi.InvalidInvite);
+                RunOnUi(() => SetError(L.MultiplayerUi.InvalidInvite));
                 return;
             }
 
             if (!HasAccount)
             {
-                SetError(L.MultiplayerUi.NoAccount);
+                RunOnUi(() => SetError(L.MultiplayerUi.NoAccount));
                 return;
             }
 
@@ -439,24 +466,34 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.Accepting);
+            string invite = ActivationUri.Trim();
+            string accountName = AccountName;
+            InstalledVersion instance = _selectedInstance;
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Accepting);
+            });
             try
             {
-                ScaffoldingModListPayload payload = _modListExporter.Export(_gameRepo, _selectedInstance, _isolation(_selectedInstance));
+                ScaffoldingModListPayload payload = _modListExporter.Export(_gameRepo, instance, _isolation(instance));
                 AppendLog(L.MultiplayerUi.LogManifestExported);
-                await _p2p.JoinRoomAsync(ActivationUri.Trim(), AccountName, payload, CancellationToken.None);
-                ApplyP2pState(_p2p.CurrentState);
+                await _p2p.JoinRoomAsync(invite, accountName, payload, CancellationToken.None).ConfigureAwait(false);
+                ScaffoldingStateSnapshot state = _p2p.CurrentState;
+                RunOnUi(() =>
+                {
+                    ApplyP2pState(state);
+                    SetStatus(StatusKind.Ready);
+                });
                 AppendLog(L.MultiplayerUi.LogP2pJoinRequested);
-                SetStatus(StatusKind.Ready);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -467,23 +504,30 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            IsBusy = true;
-            SetStatus(StatusKind.Closing);
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Closing);
+            });
             AppendLog(L.MultiplayerUi.LogClosing);
             try
             {
-                await _p2p.CloseRoomAsync(CancellationToken.None);
-                ApplyP2pState(_p2p.CurrentState);
+                await _p2p.CloseRoomAsync(CancellationToken.None).ConfigureAwait(false);
+                ScaffoldingStateSnapshot state = _p2p.CurrentState;
+                RunOnUi(() =>
+                {
+                    ApplyP2pState(state);
+                    SetStatus(StatusKind.RoomClosed);
+                });
                 AppendLog(L.MultiplayerUi.LogClosed);
-                SetStatus(StatusKind.RoomClosed);
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() => SetError(ex.Message));
             }
             finally
             {
-                IsBusy = false;
+                RunOnUi(() => IsBusy = false);
             }
         }
 
