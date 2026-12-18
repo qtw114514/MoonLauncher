@@ -169,15 +169,30 @@ namespace MoonLauncher.ViewModels.Content
             });
             string title = string.Format(L.Tasks.InstallContentFormat, displayName);
             int targetOwned = 1;
+            int activeAttempt = 1;
+            Action<int> releaseAttempt = attempt =>
+            {
+                if (Volatile.Read(ref activeAttempt) == attempt && Interlocked.Exchange(ref targetOwned, 0) == 1)
+                {
+                    EndInstall(targetKey);
+                }
+            };
             try
             {
                 string taskId = _tasks.Start(title, async context =>
                 {
                     taskContext = context;
-                    if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                    int attempt = context.Attempt;
+                    if (attempt > 1)
                     {
-                        Interlocked.Exchange(ref targetOwned, 0);
-                        throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        Interlocked.Exchange(ref activeAttempt, attempt);
+                        if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                        {
+                            Interlocked.Exchange(ref targetOwned, 0);
+                            throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        }
+
+                        TrackInstallTask(context.TaskId, targetKey, () => releaseAttempt(attempt));
                     }
 
                     try
@@ -236,13 +251,7 @@ namespace MoonLauncher.ViewModels.Content
                     _installTaskIds.Add(taskId);
                 }
 
-                TrackInstallTask(taskId, targetKey, () =>
-                {
-                    if (Interlocked.Exchange(ref targetOwned, 0) == 1)
-                    {
-                        EndInstall(targetKey);
-                    }
-                });
+                TrackInstallTask(taskId, targetKey, () => releaseAttempt(1));
             }
             catch
             {
@@ -403,7 +412,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 release();
-                if (snapshot == null || snapshot.State == TaskState.Completed)
+                if (snapshot == null || !snapshot.IsActive)
                 {
                     _tasks.Changed -= handler;
                 }
