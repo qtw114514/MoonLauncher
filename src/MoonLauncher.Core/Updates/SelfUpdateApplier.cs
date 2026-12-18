@@ -320,16 +320,7 @@ namespace MoonLauncher.Core.Updates
 
         private static void ApplyFileUpdate(SelfUpdateRequest request)
         {
-            RetryIo(() =>
-            {
-                if (PlatformInfo.IsWindows)
-                {
-                    File.Copy(request.SourcePath, request.TargetPath, true);
-                    return;
-                }
-
-                ReplaceUnixFileAtomically(request.SourcePath, request.TargetPath);
-            });
+            RetryIo(() => ReplaceFileAtomically(request.SourcePath, request.TargetPath));
         }
 
         private static void RollbackFileUpdate(SelfUpdateRequest request)
@@ -339,36 +330,47 @@ namespace MoonLauncher.Core.Updates
                 return;
             }
 
-            RetryIo(() =>
-            {
-                if (PlatformInfo.IsWindows)
-                {
-                    File.Copy(request.BackupPath, request.TargetPath, true);
-                    return;
-                }
-
-                ReplaceUnixFileAtomically(request.BackupPath, request.TargetPath);
-            });
+            RetryIo(() => ReplaceFileAtomically(request.BackupPath, request.TargetPath));
         }
 
-        private static void ReplaceUnixFileAtomically(string source, string target)
+        private static void ReplaceFileAtomically(string source, string target)
         {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(target));
+            string fullTarget = Path.GetFullPath(target);
+            string directory = Path.GetDirectoryName(fullTarget);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             string temp = Path.Combine(directory, ".moonlauncher-swap-" + Guid.NewGuid().ToString("N"));
             try
             {
                 File.Copy(source, temp, true);
-                PlatformInfo.SetExecutable(temp);
-                if (File.Exists(target))
+                if (!PlatformInfo.IsWindows)
                 {
-                    File.Replace(temp, target, null);
+                    PlatformInfo.SetExecutable(temp);
+                }
+
+                if (File.Exists(fullTarget))
+                {
+                    try
+                    {
+                        File.Replace(temp, fullTarget, null, true);
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        File.Move(temp, fullTarget);
+                    }
                 }
                 else
                 {
-                    File.Move(temp, target);
+                    File.Move(temp, fullTarget);
                 }
 
-                PlatformInfo.SetExecutable(target);
+                if (!PlatformInfo.IsWindows)
+                {
+                    PlatformInfo.SetExecutable(fullTarget);
+                }
             }
             catch
             {
@@ -460,7 +462,7 @@ namespace MoonLauncher.Core.Updates
                     Directory.Delete(to, true);
                 }
 
-                RetryIo(() => Directory.Move(from, to));
+                RetryIo(() => DirectoryUpdateStager.CopyDirectory(from, to));
                 movedPreserved.Add(name);
             }
         }

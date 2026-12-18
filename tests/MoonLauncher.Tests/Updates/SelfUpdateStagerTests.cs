@@ -296,6 +296,35 @@ namespace MoonLauncher.Tests.Updates
             }
         }
 
+        [Fact]
+        public void SweepSkipsMacStagingDirectoryContainingPreservedUserData()
+        {
+            if (!PlatformInfo.IsMac)
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(_directory);
+            string appDir = Path.Combine(_directory, "MoonLauncher.app");
+            string currentBin = Path.Combine(appDir, "Contents", "MacOS", "MoonLauncher.Avalonia");
+            Directory.CreateDirectory(Path.GetDirectoryName(currentBin));
+            File.WriteAllText(currentBin, "bin");
+
+            string dataStage = Path.Combine(_directory, UpdateCleanup.StagingPrefix + "withdata");
+            string savedData = Path.Combine(dataStage, "retired", "Contents", "MacOS", ".minecraft");
+            Directory.CreateDirectory(savedData);
+            File.WriteAllText(Path.Combine(savedData, "world.dat"), "important");
+
+            string emptyStage = Path.Combine(_directory, UpdateCleanup.StagingPrefix + "empty");
+            Directory.CreateDirectory(emptyStage);
+
+            UpdateCleanup.Sweep(currentBin, Path.Combine(_directory, "data"));
+
+            Assert.True(Directory.Exists(dataStage));
+            Assert.True(File.Exists(Path.Combine(savedData, "world.dat")));
+            Assert.False(Directory.Exists(emptyStage));
+        }
+
         private string CreateMacAppZip(string zipName, string binaryScript, string plistContent)
         {
             string zipPath = Path.Combine(_directory, zipName);
