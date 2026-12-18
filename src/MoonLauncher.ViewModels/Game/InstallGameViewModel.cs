@@ -16,7 +16,11 @@ namespace MoonLauncher.ViewModels.Game
         {
             _download = download ?? throw new ArgumentNullException("download");
             _navigation = navigation ?? throw new ArgumentNullException("navigation");
-            BackCommand = new RelayCommand(() => _navigation.Back(), null);
+            BackCommand = new RelayCommand(() =>
+            {
+                _download.CloseInstallDialog();
+                _navigation.Back();
+            }, null);
             StartCommand = new AsyncRelayCommand(StartAsync, CanStart);
             _download.PropertyChanged += OnDownloadPropertyChanged;
         }
@@ -49,7 +53,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task StartAsync()
         {
-            await _download.StartInstallAsync().ConfigureAwait(false);
+            await _download.StartInstallAsync().ConfigureAwait(true);
             if (_navigation.CurrentPageKey == PageKeys.Install)
             {
                 _navigation.Back();

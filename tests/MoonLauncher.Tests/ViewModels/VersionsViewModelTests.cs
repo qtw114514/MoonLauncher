@@ -727,6 +727,43 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task ClosingInstallDialogDuringLoaderFetchAbortsPendingStart()
+        {
+            var loaderGate = new TaskCompletionSource<List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var installService = new FakeInstallService
+            {
+                DetailsHandler = (loader, mc) => loaderGate.Task,
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService);
+            viewModel.OpenInstallDialog(Row(new VersionEntry { Id = McVersion, Type = "release" }));
+
+            viewModel.StartInstallCommand.Execute(null);
+            viewModel.CloseInstallDialog();
+            loaderGate.TrySetResult(new List<MoonLauncher.Core.Game.Loaders.LoaderVersionInfo>());
+            await Task.Delay(50);
+
+            Assert.Empty(installService.InstallCalls);
+        }
+
+        [Fact]
+        public async Task FailedInstallUnsubscribesTaskChangedHandler()
+        {
+            var inner = new TaskService((MoonLauncher.Core.Settings.Settings)null);
+            var tasks = new CountingTaskService(inner);
+            var installService = new FakeInstallService
+            {
+                InstallHandler = (loader, mc, lv, p, ct) => Task.FromException(new InvalidOperationException("boom")),
+            };
+            VersionsViewModel viewModel = CreateViewModel(new FakeDialogService(), installService, null, tasks);
+            viewModel.SelectedAvailableVersion = Row(new VersionEntry { Id = McVersion, Type = "release" });
+
+            await viewModel.InstallAsync();
+            await WaitUntilAsync(() => inner.GetHistory().Count == 1 && !viewModel.IsInstalling);
+
+            Assert.Equal(0, tasks.SubscriberCount);
+        }
+
+        [Fact]
         public async Task DefaultDialogInstallPassesDisplayedNameAndAllowsExisting()
         {
             var installService = new FakeInstallService();
@@ -1664,6 +1701,49 @@ namespace MoonLauncher.Tests.ViewModels
             {
                 return Task.CompletedTask;
             }
+        }
+
+        private sealed class CountingTaskService : ITaskService
+        {
+            private readonly TaskService _inner;
+            private int _subscribers;
+
+            public CountingTaskService(TaskService inner)
+            {
+                _inner = inner;
+            }
+
+            public int SubscriberCount
+            {
+                get { return Volatile.Read(ref _subscribers); }
+            }
+
+            public event EventHandler Changed
+            {
+                add
+                {
+                    Interlocked.Increment(ref _subscribers);
+                    _inner.Changed += value;
+                }
+                remove
+                {
+                    Interlocked.Decrement(ref _subscribers);
+                    _inner.Changed -= value;
+                }
+            }
+
+            public IReadOnlyList<TaskSnapshot> GetTasks() { return _inner.GetTasks(); }
+            public IReadOnlyList<TaskSnapshot> GetActiveTasks() { return _inner.GetActiveTasks(); }
+            public IReadOnlyList<TaskSnapshot> GetHistory() { return _inner.GetHistory(); }
+            public string Start(string title, Func<TaskWorkContext, Task> work, string initialDetail = "", bool canPause = false)
+            {
+                return _inner.Start(title, work, initialDetail, canPause);
+            }
+            public bool Pause(string taskId) { return _inner.Pause(taskId); }
+            public bool Resume(string taskId) { return _inner.Resume(taskId); }
+            public bool Cancel(string taskId) { return _inner.Cancel(taskId); }
+            public bool Retry(string taskId) { return _inner.Retry(taskId); }
+            public int ClearEnded() { return _inner.ClearEnded(); }
         }
     }
 }

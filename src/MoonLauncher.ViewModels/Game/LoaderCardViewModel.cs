@@ -269,12 +269,25 @@ namespace MoonLauncher.ViewModels.Game
         private bool _isCompatibleWithForge;
         private bool _isIncompatibleWithForge;
         private string _badgeText = string.Empty;
+        private string _label = string.Empty;
 
         public string Value { get; set; }
 
         public string Version { get; set; }
 
-        public string Label { get; set; }
+        public string Label
+        {
+            get { return _label; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (!string.Equals(_label, next, StringComparison.Ordinal))
+                {
+                    _label = next;
+                    RaisePropertyChanged("Label");
+                }
+            }
+        }
 
         public bool IsLatest { get; set; }
 

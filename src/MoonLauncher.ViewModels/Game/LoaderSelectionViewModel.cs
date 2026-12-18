@@ -995,19 +995,80 @@ namespace MoonLauncher.ViewModels.Game
             return source.ToList();
         }
 
+        public void RefreshLocalized()
+        {
+            foreach (LoaderCardViewModel card in _allCards)
+            {
+                card.RefreshLocalized();
+                RefreshVersionItemLocalization(card.Versions);
+            }
+
+            RefreshVersionItemLocalization(_optiFineVersions);
+            RefreshVisibleVersions();
+            RefreshVisibleOptiFineVersions();
+            RefreshRowStatuses();
+            RaisePropertyChanged(string.Empty);
+        }
+
+        private static void RefreshVersionItemLocalization(List<LoaderVersionItemViewModel> items)
+        {
+            if (items == null)
+            {
+                return;
+            }
+
+            foreach (LoaderVersionItemViewModel item in items)
+            {
+                if (item.Value == null)
+                {
+                    item.Label = string.Format(L.Versions.LoaderLatest, item.Version ?? string.Empty);
+                    item.BadgeText = L.Versions.BadgeRecommended;
+                }
+                else if (item.IsCompatibleWithForge)
+                {
+                    item.BadgeText = L.Versions.BadgeCompatibleForge;
+                }
+                else if (item.IsLatest)
+                {
+                    item.BadgeText = L.Versions.BadgeLatest;
+                }
+                else if (item.IsPreview)
+                {
+                    item.BadgeText = L.Versions.BadgePreview;
+                }
+                else if (item.IsStable)
+                {
+                    item.BadgeText = L.Versions.BadgeStable;
+                }
+            }
+        }
+
         private void RefreshVisibleVersions()
         {
             List<LoaderVersionItemViewModel> filtered = FilteredVersions();
-            VisibleVersions = ShowAllVersions || !string.IsNullOrWhiteSpace(_versionSearchText)
-                ? filtered
-                : filtered.Take(CollapsedVersionCount).ToList();
+            LoaderVersionItemViewModel match = (_selectedVersion != null ? filtered.FirstOrDefault(v => v.Value == _selectedVersion.Value) : null)
+                ?? filtered.FirstOrDefault(v => v.IsInstalled && v.Value != null)
+                ?? filtered.FirstOrDefault(v => v.IsInstalled)
+                ?? filtered.FirstOrDefault();
+
+            List<LoaderVersionItemViewModel> visible;
+            if (ShowAllVersions || !string.IsNullOrWhiteSpace(_versionSearchText))
+            {
+                visible = filtered;
+            }
+            else
+            {
+                visible = filtered.Take(CollapsedVersionCount).ToList();
+                if (match != null && !visible.Contains(match))
+                {
+                    visible.Add(match);
+                }
+            }
+
+            VisibleVersions = visible;
             RaisePropertyChanged("VisibleVersions");
             RaisePropertyChanged("ToggleShowAllText");
 
-            LoaderVersionItemViewModel match = filtered.FirstOrDefault(v => v.IsInstalled && v.Value != null)
-                ?? filtered.FirstOrDefault(v => v.IsInstalled)
-                ?? (_selectedVersion != null ? filtered.FirstOrDefault(v => v.Value == _selectedVersion.Value) : null)
-                ?? filtered.FirstOrDefault();
             if (!ReferenceEquals(match, _selectedVersion))
             {
                 _selectedVersion = match;
@@ -1083,9 +1144,25 @@ namespace MoonLauncher.ViewModels.Game
         private void RefreshVisibleOptiFineVersions()
         {
             List<LoaderVersionItemViewModel> filtered = FilterOptiFineVersions();
-            VisibleOptiFineVersions = ShowAllOptiFineVersions || !string.IsNullOrWhiteSpace(_optiFineSearchText)
-                ? filtered
-                : filtered.Take(CollapsedVersionCount).ToList();
+            List<LoaderVersionItemViewModel> visible;
+            if (ShowAllOptiFineVersions || !string.IsNullOrWhiteSpace(_optiFineSearchText))
+            {
+                visible = filtered;
+            }
+            else
+            {
+                visible = filtered.Take(CollapsedVersionCount).ToList();
+                if (_selectedOptiFineVersion != null)
+                {
+                    LoaderVersionItemViewModel match = filtered.FirstOrDefault(v => v.Value == _selectedOptiFineVersion.Value);
+                    if (match != null && !visible.Contains(match))
+                    {
+                        visible.Add(match);
+                    }
+                }
+            }
+
+            VisibleOptiFineVersions = visible;
             RaisePropertyChanged("VisibleOptiFineVersions");
             RaisePropertyChanged("ToggleAllOptiFineText");
             RaisePropertyChanged("HasMultipleOptiFineVersions");

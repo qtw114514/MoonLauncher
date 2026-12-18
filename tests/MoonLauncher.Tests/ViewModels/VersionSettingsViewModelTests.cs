@@ -714,6 +714,69 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(Path.Combine(_gameDir, "mods"), vm.LocalContent.ModsDirectory);
         }
 
+        [Fact]
+        public void ReenteringSameVersionRescansLocalContent()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            var row = host.Home.Versions.Single(v => v.Id == "1.20");
+
+            vm.OpenVersion(row);
+            WaitFor(() => !vm.LocalContent.IsLoadingMods);
+            Assert.Empty(vm.LocalContent.Mods);
+
+            string modsDir = vm.LocalContent.ModsDirectory;
+            Directory.CreateDirectory(modsDir);
+            ContentTestFiles.WriteJar(Path.Combine(modsDir, "added.jar"), "fabric.mod.json", "{\"id\":\"added\"}");
+
+            vm.OpenVersion(row);
+            WaitFor(() => !vm.LocalContent.IsLoadingMods && vm.LocalContent.Mods.Count == 1);
+            Assert.Equal("added.jar", Assert.Single(vm.LocalContent.Mods).FileName);
+        }
+
+        [Fact]
+        public void GlobalSettingsChangeNotifiesInheritedDisplayTexts()
+        {
+            InstallVersion("1.20");
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            var changed = new List<string>();
+            vm.PropertyChanged += (s, e) => changed.Add(e.PropertyName);
+
+            _settings.Set("launch.memoryMb", 4096);
+
+            Assert.Contains("GlobalMemoryText", changed);
+            Assert.Contains("GlobalJavaText", changed);
+        }
+
+        [Fact]
+        public async Task WorldDeleteAbortsIfSelectedVersionChangesDuringConfirm()
+        {
+            InstallVersion("1.20");
+            InstallVersion("1.21");
+            _settings.Set("launch.isolation", "all");
+            string savesDir = Path.Combine(_gameDir, "versions", "1.20", "saves");
+            string worldDir = Path.Combine(savesDir, "MyWorld");
+            Directory.CreateDirectory(worldDir);
+            File.WriteAllBytes(Path.Combine(worldDir, "level.dat"), new byte[] { 1, 2, 3 });
+
+            TestHost host = CreateHost();
+            VersionSettingsViewModel vm = host.VersionSettings;
+            var v20 = host.Home.Versions.Single(v => v.Id == "1.20");
+            var v21 = host.Home.Versions.Single(v => v.Id == "1.21");
+            vm.OpenVersion(v20);
+            await WaitForAsync(() => vm.Worlds.Worlds.Count == 1);
+            WorldItemViewModel world = vm.Worlds.Worlds[0];
+
+            host.Dialogs.ConfirmResult = true;
+            host.Dialogs.OnConfirm = () => vm.OpenVersion(v21);
+
+            await RunCommandAsync(vm.Worlds.DeleteWorldCommand, world);
+
+            Assert.True(Directory.Exists(worldDir));
+        }
+
         private string InstallVersion(string id)
         {
             string dir = Path.Combine(_gameDir, "versions", id);
@@ -934,6 +997,7 @@ namespace MoonLauncher.Tests.ViewModels
             public readonly List<Tuple<string, string>> Messages = new List<Tuple<string, string>>();
             public readonly List<Tuple<string, string>> Confirms = new List<Tuple<string, string>>();
             public bool ConfirmResult;
+            public Action OnConfirm;
 
             public Task ShowMessageAsync(string title, string message)
             {
@@ -946,6 +1010,11 @@ namespace MoonLauncher.Tests.ViewModels
             public Task<bool> ShowConfirmAsync(string title, string message)
             {
                 Confirms.Add(Tuple.Create(title, message));
+                if (OnConfirm != null)
+                {
+                    OnConfirm();
+                }
+
                 return Task.FromResult(ConfirmResult);
             }
 
