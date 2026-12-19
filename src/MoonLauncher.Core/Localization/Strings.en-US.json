@@ -609,7 +609,10 @@
     "pickSkinPng": "Choose skin PNG",
     "clearCustomSkin": "Clear custom skin",
     "skinModelLabel": "Body model",
-    "capeUpdated": "Cape changed"
+    "capeUpdated": "Cape changed",
+    "manageSkin": "Skin management",
+    "openSkinSite": "Change skin on skin site",
+    "refreshSkin": "Refresh skin"
   },
   "content": {
     "search": {

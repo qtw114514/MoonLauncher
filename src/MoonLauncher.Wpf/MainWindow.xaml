@@ -395,21 +395,8 @@
                                                 </Button>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Style="{StaticResource Overlay.Button}" Margin="0,0,6,0"
-                                                            Content="{Binding DataContext.Accounts.PickSkinPngLabel, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            Command="{Binding DataContext.Accounts.OpenOfflineSkinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                            Visibility="{Binding IsOffline, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                    <Button Style="{StaticResource Overlay.Button}" Margin="0,0,6,0"
-                                                            Content="{Binding DataContext.Accounts.ChangeGameSkinLabel, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            Command="{Binding DataContext.Accounts.UploadGameSkinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                            Visibility="{Binding IsMicrosoft, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                    <Button Style="{StaticResource Overlay.Button}" Margin="0,0,6,0"
-                                                            Content="{Binding DataContext.Accounts.ChangeGameSkinLabel, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            Command="{Binding DataContext.Accounts.UploadGameSkinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                            Visibility="{Binding IsYggdrasil, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                    <ComboBox Width="112" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                              ItemsSource="{Binding CapeOptions}" DisplayMemberPath="Label"
-                                                              SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
-                                                              Visibility="{Binding HasCapes, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                            Content="{Binding DataContext.Accounts.ManageSkinLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            Command="{Binding DataContext.Accounts.OpenSkinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                                                     <Button Style="{StaticResource Overlay.AccountDelete}"
                                                             Command="{Binding DataContext.Accounts.DeleteAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                                         <Path Style="{DynamicResource Icon.Trash}" Width="15" Height="15" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -435,37 +422,55 @@
             </Border>
         </Grid>
 
-        <Grid x:Name="OfflineSkinLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Accounts.IsOfflineSkinDialogOpen}">
-            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Accounts.CloseOfflineSkinCommand}" />
-            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Accounts.IsOfflineSkinDialogOpen}" Width="400" MaxHeight="540">
+        <Grid x:Name="SkinLayer" Style="{StaticResource Overlay.Layer}" Tag="{Binding Accounts.IsSkinDialogOpen}">
+            <Button Style="{StaticResource Overlay.Scrim}" Command="{Binding Accounts.CloseSkinCommand}" />
+            <Border KeyboardNavigation.TabNavigation="Cycle" Style="{StaticResource Overlay.Dialog}" Tag="{Binding Accounts.IsSkinDialogOpen}" Width="400" MaxHeight="540">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid Style="{StaticResource Overlay.DialogHeader}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource Overlay.DialogTitle}" Text="{Binding Accounts.OfflineSkinTitleLabel}" />
-                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Accounts.CloseOfflineSkinCommand}">
+                        <Button Grid.Column="1" Style="{StaticResource Overlay.CloseButton}" Command="{Binding Accounts.CloseSkinCommand}">
                             <Path Style="{DynamicResource Icon.Close}" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
                     </Grid>
                     <StackPanel Grid.Row="1" Margin="18,8,18,8">
                         <Border Style="{StaticResource Overlay.TargetBox}" HorizontalAlignment="Center" Width="120" Height="240">
-                            <Image Source="{Binding Accounts.OfflineSkinPreview, Converter={StaticResource BytesToImageConverter}}"
-                                   Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            <Image x:Name="SkinPreviewImage" Source="{Binding Accounts.SkinPreview, Converter={StaticResource BytesToImageConverter}}"
+                                   Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" Cursor="Hand"
+                                   MouseLeftButtonDown="OnSkinPreviewPressed" MouseMove="OnSkinPreviewMoved" MouseLeftButtonUp="OnSkinPreviewReleased" />
                         </Border>
-                        <Grid Margin="0,10,0,0">
+                        <Grid Margin="0,10,0,0" Visibility="{Binding Accounts.IsSkinDialogOffline, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Accounts.SkinModelLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
                             <ComboBox Grid.Column="1" Height="30" Margin="6,0,0,0"
                                       ItemsSource="{Binding Accounts.OfflineSkinModelOptions}" DisplayMemberPath="Label"
                                       SelectedItem="{Binding Accounts.SelectedOfflineSkinModel, Mode=TwoWay}" />
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding Accounts.IsSkinDialogOffline, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <Button Style="{StaticResource Overlay.Button}" Content="{Binding Accounts.PickSkinPngLabel}" Command="{Binding Accounts.PickOfflineSkinCommand}" Margin="0,0,8,0" />
                             <Button Style="{StaticResource Overlay.Button}" Content="{Binding Accounts.ClearCustomSkinLabel}" Command="{Binding Accounts.ClearOfflineSkinCommand}" />
                         </StackPanel>
+                        <StackPanel Visibility="{Binding Accounts.IsSkinDialogMicrosoft, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button Style="{StaticResource Overlay.Button}" Margin="0,10,0,0" Content="{Binding Accounts.ChangeGameSkinLabel}"
+                                    Command="{Binding Accounts.UploadGameSkinCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
+                            <Grid Margin="0,10,0,0" Visibility="{Binding Accounts.EditingSkinRow.HasCapes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Accounts.CapesLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <ComboBox Grid.Column="1" Height="30" Margin="6,0,0,0"
+                                          ItemsSource="{Binding Accounts.EditingSkinRow.CapeOptions}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding Accounts.EditingSkinRow.SelectedCape, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0,10,0,0" Content="{Binding Accounts.OpenSkinSiteLabel}"
+                                Visibility="{Binding Accounts.IsSkinDialogYggdrasil, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Command="{Binding Accounts.OpenSkinSiteCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
+                        <Button Style="{StaticResource Overlay.Button}" Margin="0,10,0,0" Content="{Binding Accounts.RefreshSkinLabel}"
+                                Visibility="{Binding Accounts.IsSkinDialogOnline, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Command="{Binding Accounts.RefreshSkinCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
                     </StackPanel>
                     <StackPanel Grid.Row="2" Style="{StaticResource Overlay.DialogFooter}">
-                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Accounts.DoneLabel}" Command="{Binding Accounts.CloseOfflineSkinCommand}" />
+                        <Button Style="{StaticResource Overlay.PrimaryButton}" Content="{Binding Accounts.DoneLabel}" Command="{Binding Accounts.CloseSkinCommand}" />
                     </StackPanel>
                 </Grid>
             </Border>

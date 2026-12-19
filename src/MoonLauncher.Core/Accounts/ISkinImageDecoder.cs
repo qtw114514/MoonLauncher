@@ -8,7 +8,9 @@ namespace MoonLauncher.Core.Accounts
 
         Task<byte[]> EncodePreviewAsync(SkinPreviewFrame frame);
 
-        Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor);
+        Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor, double yawDegrees, double pitchDegrees);
+
+        Task<bool> DetectSlimAsync(byte[] source);
     }
 
     public sealed class SkinUploadData

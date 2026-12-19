@@ -609,7 +609,10 @@
     "pickSkinPng": "选择皮肤 PNG",
     "clearCustomSkin": "清除自定义皮肤",
     "skinModelLabel": "体型",
-    "capeUpdated": "披风已切换"
+    "capeUpdated": "披风已切换",
+    "manageSkin": "皮肤管理",
+    "openSkinSite": "前往皮肤站换肤",
+    "refreshSkin": "刷新皮肤"
   },
   "content": {
     "search": {

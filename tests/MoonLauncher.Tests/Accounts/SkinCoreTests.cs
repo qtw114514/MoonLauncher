@@ -130,6 +130,32 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Equal(account.CustomCapePath, offline.CustomCapePath);
         }
 
+        [Fact]
+        public void Render3DProducesOpaqueBodyAndRotationChangesPixels()
+        {
+            byte[] skin = new byte[64 * 4 * 64];
+            FillRect(skin, 64 * 4, 0, 0, 64, 64, 20, 120, 220, 255);
+
+            SkinPreviewFrame front = SkinPreview3DRenderer.Render(skin, false, 4, 0, 0);
+            SkinPreviewFrame rotated = SkinPreview3DRenderer.Render(skin, false, 4, 90, 0);
+
+            Assert.NotNull(front);
+            Assert.Equal(64, front.Width);
+            Assert.Equal(128, front.Height);
+            Assert.NotEqual(front.Pixels, rotated.Pixels);
+            int center = ((16 * 4) * front.Width + 8 * 4) * 4;
+            Assert.Equal(255, front.Pixels[center + 3]);
+            Assert.Equal(220, front.Pixels[center + 2]);
+        }
+
+        [Fact]
+        public void YggdrasilWebsiteUrlStripsApiSuffix()
+        {
+            Assert.Equal("https://littleskin.cn", new YggdrasilAccount { BaseUrl = "https://littleskin.cn/api/yggdrasil" }.WebsiteUrl);
+            Assert.Equal("https://littleskin.cn", new YggdrasilAccount { BaseUrl = "https://littleskin.cn/api/yggdrasil/" }.WebsiteUrl);
+            Assert.Equal("https://skin.example.org", new YggdrasilAccount { BaseUrl = "https://skin.example.org" }.WebsiteUrl);
+        }
+
         private sealed class PlainCipher : IAccountCipher
         {
             public bool TryProtect(string plainText, out string protectedText)

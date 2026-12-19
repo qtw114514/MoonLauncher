@@ -203,7 +203,7 @@ namespace MoonLauncher.Avalonia.Services
             });
         }
 
-        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor)
+        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor, double yawDegrees, double pitchDegrees)
         {
             return Task.Run(() =>
             {
@@ -231,8 +231,53 @@ namespace MoonLauncher.Avalonia.Services
 
                         Unpremultiply(pixels);
                         byte[] normalized = SkinNormalizer.Normalize(pixels, width, height, stride);
-                        return normalized == null ? null : SkinPreviewRenderer.RenderFront(normalized, slim, scaleFactor);
+                        return normalized == null ? null : SkinPreview3DRenderer.Render(normalized, slim, scaleFactor, yawDegrees, pitchDegrees);
                     }
+                }
+            });
+        }
+
+        public Task<bool> DetectSlimAsync(byte[] source)
+        {
+            return Task.Run(() =>
+            {
+                if (source == null || source.Length == 0)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    using (Bitmap skin = new Bitmap(new MemoryStream(source)))
+                    {
+                        int width = skin.PixelSize.Width;
+                        int height = skin.PixelSize.Height;
+                        if (!AvatarComposer.IsValidSkinSize(width, height))
+                        {
+                            return false;
+                        }
+
+                        using (var readable = new WriteableBitmap(
+                            new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
+                        {
+                            byte[] pixels;
+                            int stride;
+                            using (ILockedFramebuffer frame = readable.Lock())
+                            {
+                                stride = frame.RowBytes;
+                                pixels = new byte[stride * height];
+                                skin.CopyPixels(new PixelRect(0, 0, width, height), frame.Address, pixels.Length, stride);
+                                Marshal.Copy(frame.Address, pixels, 0, pixels.Length);
+                            }
+
+                            Unpremultiply(pixels);
+                            return AvatarComposer.DetectSlim(pixels, width, height, stride);
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    return false;
                 }
             });
         }

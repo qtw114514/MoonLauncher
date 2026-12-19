@@ -25,6 +25,18 @@ namespace MoonLauncher.Core.Accounts
         // 认证服务器 API 根地址，如 https://littleskin.cn/api/yggdrasil（不带末尾斜杠）
         public string BaseUrl { get; set; }
 
+        public string WebsiteUrl
+        {
+            get
+            {
+                string url = (BaseUrl ?? string.Empty).Trim().TrimEnd('/');
+                const string suffix = "/api/yggdrasil";
+                return url.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                    ? url.Substring(0, url.Length - suffix.Length)
+                    : url;
+            }
+        }
+
         // meta.serverName，取不到时存主机名
         public string ServerName { get; set; }
 

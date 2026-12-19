@@ -240,6 +240,9 @@ namespace MoonLauncher.Core.Localization
             public static string ClearCustomSkin { get { return Localizer.Get(_culture, "accountsUi.clearCustomSkin"); } }
             public static string SkinModelLabel { get { return Localizer.Get(_culture, "accountsUi.skinModelLabel"); } }
             public static string CapeUpdated { get { return Localizer.Get(_culture, "accountsUi.capeUpdated"); } }
+            public static string ManageSkin { get { return Localizer.Get(_culture, "accountsUi.manageSkin"); } }
+            public static string OpenSkinSite { get { return Localizer.Get(_culture, "accountsUi.openSkinSite"); } }
+            public static string RefreshSkin { get { return Localizer.Get(_culture, "accountsUi.refreshSkin"); } }
             public static string AvatarUpdated { get { return Localizer.Get(_culture, "accountsUi.avatarUpdated"); } }
             public static string AvatarReset { get { return Localizer.Get(_culture, "accountsUi.avatarReset"); } }
             public static string AvatarInvalid { get { return Localizer.Get(_culture, "accountsUi.avatarInvalid"); } }

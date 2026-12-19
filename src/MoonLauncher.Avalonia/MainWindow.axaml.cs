@@ -36,6 +36,39 @@ namespace MoonLauncher.Avalonia
             }
         }
 
+        private bool _skinDragging;
+        private Point _skinDragPosition;
+
+        private void OnSkinPreviewPressed(object sender, PointerPressedEventArgs e)
+        {
+            _skinDragging = true;
+            _skinDragPosition = e.GetPosition(SkinPreviewImage);
+            e.Pointer.Capture(SkinPreviewImage);
+        }
+
+        private void OnSkinPreviewMoved(object sender, PointerEventArgs e)
+        {
+            if (!_skinDragging)
+            {
+                return;
+            }
+
+            Point position = e.GetPosition(SkinPreviewImage);
+            var main = DataContext as MainViewModel;
+            if (main != null && main.Accounts != null)
+            {
+                main.Accounts.RotateSkinPreview(position.X - _skinDragPosition.X, position.Y - _skinDragPosition.Y);
+            }
+
+            _skinDragPosition = position;
+        }
+
+        private void OnSkinPreviewReleased(object sender, PointerReleasedEventArgs e)
+        {
+            _skinDragging = false;
+            e.Pointer.Capture(null);
+        }
+
         private void InitializeComponent()
         {
             AvaloniaXamlLoader.Load(this);
@@ -400,8 +433,8 @@ namespace MoonLauncher.Avalonia
                     return "AccountManagerLayer";
                 case "IsAddDialogOpen":
                     return "AddAccountLayer";
-                case "IsOfflineSkinDialogOpen":
-                    return "OfflineSkinLayer";
+                case "IsSkinDialogOpen":
+                    return "SkinLayer";
                 case "IsInstanceDialogOpen":
                     return "InstanceLayer";
                 case "IsLocalDialogOpen":

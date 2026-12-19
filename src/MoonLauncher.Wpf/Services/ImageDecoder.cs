@@ -149,7 +149,7 @@ namespace MoonLauncher.Wpf.Services
             });
         }
 
-        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor)
+        public Task<SkinPreviewFrame> DecodeForPreviewAsync(byte[] source, bool slim, int scaleFactor, double yawDegrees, double pitchDegrees)
         {
             return Task.Run(() =>
             {
@@ -164,7 +164,37 @@ namespace MoonLauncher.Wpf.Services
                 var pixels = new byte[stride * bgra.PixelHeight];
                 bgra.CopyPixels(pixels, stride, 0);
                 byte[] normalized = SkinNormalizer.Normalize(pixels, bgra.PixelWidth, bgra.PixelHeight, stride);
-                return normalized == null ? null : SkinPreviewRenderer.RenderFront(normalized, slim, scaleFactor);
+                return normalized == null ? null : SkinPreview3DRenderer.Render(normalized, slim, scaleFactor, yawDegrees, pitchDegrees);
+            });
+        }
+
+        public Task<bool> DetectSlimAsync(byte[] source)
+        {
+            return Task.Run(() =>
+            {
+                if (source == null || source.Length == 0)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    BitmapSource skin = LoadSkin(source, false);
+                    if (!AvatarComposer.IsValidSkinSize(skin.PixelWidth, skin.PixelHeight))
+                    {
+                        return false;
+                    }
+
+                    BitmapSource bgra = ToBgra32(skin);
+                    int stride = bgra.PixelWidth * 4;
+                    var pixels = new byte[stride * bgra.PixelHeight];
+                    bgra.CopyPixels(pixels, stride, 0);
+                    return AvatarComposer.DetectSlim(pixels, bgra.PixelWidth, bgra.PixelHeight, stride);
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
             });
         }
 

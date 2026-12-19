@@ -30,9 +30,12 @@ namespace MoonLauncher.ViewModels.Accounts
         private readonly SkinChangeService _skinChangeService;
         private readonly OfflineSkinStore _offlineSkinStore;
         private OfflineAccount _editingOfflineAccount;
+        private AccountRow _editingSkinRow;
         private bool _isSkinBusy;
-        private bool _isOfflineSkinDialogOpen;
-        private byte[] _offlineSkinPreview;
+        private bool _isSkinDialogOpen;
+        private byte[] _skinPreview;
+        private double _previewYaw = 30;
+        private double _previewPitch;
         private SettingOption _selectedOfflineSkinModel;
         private IList<SettingOption> _offlineSkinModelOptions;
 
@@ -145,10 +148,12 @@ namespace MoonLauncher.ViewModels.Accounts
             SelectAccountCommand = new RelayCommand(parameter => SelectedAccount = parameter as AccountRow, null);
             UploadGameSkinCommand = new AsyncRelayCommand(parameter => UploadGameSkinAsync((AccountRow)parameter), parameter => CanEditSkin);
             ApplyCapeCommand = new AsyncRelayCommand(parameter => ApplyCapeAsync((AccountRow)parameter, parameter as SettingOption), parameter => CanEditSkin);
-            OpenOfflineSkinCommand = new RelayCommand(parameter => { var ignored = OpenOfflineSkinAsync((AccountRow)parameter); }, null);
+            OpenSkinCommand = new RelayCommand(parameter => { var ignored = OpenSkinAsync((AccountRow)parameter); }, null);
+            CloseSkinCommand = new RelayCommand(CloseSkinDialog, null);
+            RefreshSkinCommand = new AsyncRelayCommand(parameter => RefreshSkinAsync((AccountRow)parameter), parameter => CanRefreshSkin);
+            OpenSkinSiteCommand = new RelayCommand(parameter => OpenSkinSite((AccountRow)parameter), null);
             PickOfflineSkinCommand = new AsyncRelayCommand(PickOfflineSkinAsync, () => CanEditOfflineSkin);
             ClearOfflineSkinCommand = new RelayCommand(ClearOfflineSkin, () => CanEditOfflineSkin);
-            CloseOfflineSkinCommand = new RelayCommand(CloseOfflineSkinDialog, null);
 
             _statusText = L.App.StatusReady;
             _accounts.Store.Changed += OnStoreChanged;
@@ -188,10 +193,20 @@ namespace MoonLauncher.ViewModels.Accounts
         public RelayCommand SelectAccountCommand { get; private set; }
         public AsyncRelayCommand UploadGameSkinCommand { get; private set; }
         public AsyncRelayCommand ApplyCapeCommand { get; private set; }
+        public RelayCommand OpenSkinCommand { get; private set; }
+        public RelayCommand CloseSkinCommand { get; private set; }
+        public AsyncRelayCommand RefreshSkinCommand { get; private set; }
+        public RelayCommand OpenSkinSiteCommand { get; private set; }
+        public AsyncRelayCommand PickOfflineSkinCommand { get; private set; }
+        public RelayCommand ClearOfflineSkinCommand { get; private set; }
 
+        public string ManageSkinLabel { get { return L.AccountsUi.ManageSkin; } }
         public string ChangeGameSkinLabel { get { return L.AccountsUi.ChangeGameSkin; } }
         public string CapesLabel { get { return L.AccountsUi.CapesLabel; } }
+        public string OpenSkinSiteLabel { get { return L.AccountsUi.OpenSkinSite; } }
+        public string RefreshSkinLabel { get { return L.AccountsUi.RefreshSkin; } }
         public bool CanEditSkin { get { return !_isSkinBusy && _filePicker != null && _imageDecoder is ISkinImageDecoder; } }
+        public bool CanRefreshSkin { get { return !_isSkinBusy; } }
 
         private void SetSkinBusy(bool value)
         {
@@ -202,50 +217,54 @@ namespace MoonLauncher.ViewModels.Accounts
 
             _isSkinBusy = value;
             RaisePropertyChanged("CanEditSkin");
+            RaisePropertyChanged("CanRefreshSkin");
             UploadGameSkinCommand.RaiseCanExecuteChanged();
             ApplyCapeCommand.RaiseCanExecuteChanged();
+            RefreshSkinCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged("CanEditOfflineSkin");
             PickOfflineSkinCommand.RaiseCanExecuteChanged();
             ClearOfflineSkinCommand.RaiseCanExecuteChanged();
         }
 
-        public RelayCommand OpenOfflineSkinCommand { get; private set; }
-        public AsyncRelayCommand PickOfflineSkinCommand { get; private set; }
-        public RelayCommand ClearOfflineSkinCommand { get; private set; }
-        public RelayCommand CloseOfflineSkinCommand { get; private set; }
         public IList<SettingOption> OfflineSkinModelOptions { get { return _offlineSkinModelOptions; } }
-        public string OfflineSkinTitleLabel { get { return L.AccountsUi.OfflineSkinTitle; } }
+        public string OfflineSkinTitleLabel { get { return L.AccountsUi.ManageSkin; } }
         public string PickSkinPngLabel { get { return L.AccountsUi.PickSkinPng; } }
         public string ClearCustomSkinLabel { get { return L.AccountsUi.ClearCustomSkin; } }
         public bool CanEditOfflineSkin { get { return _editingOfflineAccount != null && _filePicker != null && _imageDecoder is ISkinImageDecoder && !_isSkinBusy; } }
 
-        public bool IsOfflineSkinDialogOpen
+        public AccountRow EditingSkinRow { get { return _editingSkinRow; } }
+        public bool IsSkinDialogOffline { get { return _editingSkinRow != null && _editingSkinRow.IsOffline; } }
+        public bool IsSkinDialogMicrosoft { get { return _editingSkinRow != null && _editingSkinRow.IsMicrosoft; } }
+        public bool IsSkinDialogYggdrasil { get { return _editingSkinRow != null && _editingSkinRow.IsYggdrasil; } }
+        public bool IsSkinDialogOnline { get { return _editingSkinRow != null && !_editingSkinRow.IsOffline; } }
+
+        public bool IsSkinDialogOpen
         {
-            get { return _isOfflineSkinDialogOpen; }
+            get { return _isSkinDialogOpen; }
             private set
             {
-                if (_isOfflineSkinDialogOpen == value)
+                if (_isSkinDialogOpen == value)
                 {
                     return;
                 }
 
-                _isOfflineSkinDialogOpen = value;
-                RaisePropertyChanged("IsOfflineSkinDialogOpen");
+                _isSkinDialogOpen = value;
+                RaisePropertyChanged("IsSkinDialogOpen");
             }
         }
 
-        public byte[] OfflineSkinPreview
+        public byte[] SkinPreview
         {
-            get { return _offlineSkinPreview; }
+            get { return _skinPreview; }
             private set
             {
-                _offlineSkinPreview = value;
-                RaisePropertyChanged("OfflineSkinPreview");
-                RaisePropertyChanged("HasOfflineSkinPreview");
+                _skinPreview = value;
+                RaisePropertyChanged("SkinPreview");
+                RaisePropertyChanged("HasSkinPreview");
             }
         }
 
-        public bool HasOfflineSkinPreview { get { return _offlineSkinPreview != null && _offlineSkinPreview.Length > 0; } }
+        public bool HasSkinPreview { get { return _skinPreview != null && _skinPreview.Length > 0; } }
 
         public SettingOption SelectedOfflineSkinModel
         {
@@ -259,7 +278,7 @@ namespace MoonLauncher.ViewModels.Accounts
 
                 _selectedOfflineSkinModel = value;
                 RaisePropertyChanged("SelectedOfflineSkinModel");
-                var ignored = RefreshOfflinePreviewAsync();
+                var ignored = RefreshSkinPreviewAsync();
             }
         }
 
@@ -1045,6 +1064,10 @@ namespace MoonLauncher.ViewModels.Accounts
             RaisePropertyChanged("CurrentLabel");
             RaisePropertyChanged("AddConfirmLabel");
             RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("ManageSkinLabel");
+            RaisePropertyChanged("OpenSkinSiteLabel");
+            RaisePropertyChanged("RefreshSkinLabel");
+            RaisePropertyChanged("OfflineSkinTitleLabel");
             RefreshAccounts();
         }
 
@@ -1152,7 +1175,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 return;
             }
 
-            if (row.Account.Kind == AccountKind.Offline)
+            if (row.Account.Kind != AccountKind.Microsoft)
             {
                 return;
             }
@@ -1175,6 +1198,10 @@ namespace MoonLauncher.ViewModels.Accounts
                 }
 
                 Notify(L.AccountsUi.SkinUploadDone);
+                if (_editingSkinRow != null && ReferenceEquals(_editingSkinRow.Account, row.Account))
+                {
+                    await RefreshSkinPreviewAsync().ConfigureAwait(false);
+                }
             }
             catch (Exception ex)
             {
@@ -1253,26 +1280,69 @@ namespace MoonLauncher.ViewModels.Accounts
             }
         }
 
-        private async Task OpenOfflineSkinAsync(AccountRow row)
+        private async Task OpenSkinAsync(AccountRow row)
         {
-            if (row == null || row.Account.Kind != AccountKind.Offline)
+            if (row == null)
             {
                 return;
             }
 
+            _editingSkinRow = row;
             _editingOfflineAccount = row.Account as OfflineAccount;
-            if (_editingOfflineAccount == null)
-            {
-                return;
-            }
-
-            if (_offlineSkinModelOptions != null && _offlineSkinModelOptions.Count > 0)
+            _previewYaw = 30;
+            _previewPitch = 0;
+            if (_editingOfflineAccount != null && _offlineSkinModelOptions != null && _offlineSkinModelOptions.Count > 0)
             {
                 _selectedOfflineSkinModel = _offlineSkinModelOptions[_editingOfflineAccount.CustomSlim ? 1 : 0];
+                RaisePropertyChanged("SelectedOfflineSkinModel");
             }
 
-            IsOfflineSkinDialogOpen = true;
-            await RefreshOfflinePreviewAsync().ConfigureAwait(false);
+            RaisePropertyChanged("EditingSkinRow");
+            RaisePropertyChanged("IsSkinDialogOffline");
+            RaisePropertyChanged("IsSkinDialogMicrosoft");
+            RaisePropertyChanged("IsSkinDialogYggdrasil");
+            RaisePropertyChanged("IsSkinDialogOnline");
+            IsSkinDialogOpen = true;
+            await RefreshSkinPreviewAsync().ConfigureAwait(false);
+        }
+
+        private async Task RefreshSkinAsync(AccountRow row)
+        {
+            if (row == null || _isSkinBusy)
+            {
+                return;
+            }
+
+            try
+            {
+                SetSkinBusy(true);
+                _avatarService.ClearCache(row.Account);
+                byte[] avatar = await AccountAvatarLoader.LoadAsync(_avatarService, _imageDecoder, row.Account, true).ConfigureAwait(false);
+                if (avatar != null && avatar.Length > 0)
+                {
+                    RunOnUi(() => row.SetAvatar(avatar));
+                }
+
+                await RefreshSkinPreviewAsync().ConfigureAwait(false);
+                Notify(L.AccountsUi.SkinUpdated);
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
+            }
+            finally
+            {
+                SetSkinBusy(false);
+            }
+        }
+
+        private void OpenSkinSite(AccountRow row)
+        {
+            var yggdrasil = row == null ? null : row.Account as YggdrasilAccount;
+            if (yggdrasil != null && !string.IsNullOrEmpty(yggdrasil.WebsiteUrl))
+            {
+                _shell.OpenUrl(yggdrasil.WebsiteUrl);
+            }
         }
 
         private async Task PickOfflineSkinAsync()
@@ -1293,7 +1363,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 SetSkinBusy(true);
                 bool slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
                 await _offlineSkinStore.ImportAsync(_editingOfflineAccount, path, slim, CancellationToken.None).ConfigureAwait(false);
-                await RefreshOfflinePreviewAsync().ConfigureAwait(false);
+                await RefreshSkinPreviewAsync().ConfigureAwait(false);
                 Notify(L.AccountsUi.SkinUpdated);
             }
             catch (Exception ex)
@@ -1314,17 +1384,17 @@ namespace MoonLauncher.ViewModels.Accounts
             }
 
             _offlineSkinStore.ClearCustomSkin(_editingOfflineAccount);
-            var ignored = RefreshOfflinePreviewAsync();
+            var ignored = RefreshSkinPreviewAsync();
         }
 
-        private void CloseOfflineSkinDialog()
+        private void CloseSkinDialog()
         {
-            IsOfflineSkinDialogOpen = false;
+            IsSkinDialogOpen = false;
         }
 
-        private async Task RefreshOfflinePreviewAsync()
+        private async Task RefreshSkinPreviewAsync()
         {
-            if (_editingOfflineAccount == null || !(_imageDecoder is ISkinImageDecoder decoder))
+            if (_editingSkinRow == null || !(_imageDecoder is ISkinImageDecoder decoder))
             {
                 return;
             }
@@ -1332,24 +1402,45 @@ namespace MoonLauncher.ViewModels.Accounts
             try
             {
                 byte[] source = null;
-                if (!string.IsNullOrEmpty(_editingOfflineAccount.CustomSkinPath))
+                bool slim = false;
+                if (_editingOfflineAccount != null)
                 {
-                    source = await _offlineSkinStore.ReadCustomSkinAsync(_editingOfflineAccount, CancellationToken.None).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(_editingOfflineAccount.CustomSkinPath))
+                    {
+                        source = await _offlineSkinStore.ReadCustomSkinAsync(_editingOfflineAccount, CancellationToken.None).ConfigureAwait(false);
+                    }
+
+                    slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
+                    if (!slim && _editingOfflineAccount.CustomSlim)
+                    {
+                        slim = true;
+                    }
+                }
+                else
+                {
+                    source = await _avatarService.GetAvatarAsync(_editingSkinRow.Account, CancellationToken.None).ConfigureAwait(false);
+                    slim = await decoder.DetectSlimAsync(source).ConfigureAwait(false);
                 }
 
-                bool slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
-                if (!slim && _editingOfflineAccount.CustomSlim)
-                {
-                    slim = true;
-                }
-
-                SkinPreviewFrame frame = await decoder.DecodeForPreviewAsync(source, slim, 4).ConfigureAwait(false);
+                SkinPreviewFrame frame = await decoder.DecodeForPreviewAsync(source, slim, 4, _previewYaw, _previewPitch).ConfigureAwait(false);
                 byte[] png = await decoder.EncodePreviewAsync(frame).ConfigureAwait(false);
-                RunOnUi(() => OfflineSkinPreview = png);
+                RunOnUi(() => SkinPreview = png);
             }
             catch (Exception)
             {
             }
+        }
+
+        public void RotateSkinPreview(double deltaX, double deltaY)
+        {
+            if (!IsSkinDialogOpen)
+            {
+                return;
+            }
+
+            _previewYaw = (_previewYaw + deltaX * 1.5) % 360;
+            _previewPitch = Math.Max(-30, Math.Min(30, _previewPitch + deltaY));
+            var ignored = RefreshSkinPreviewAsync();
         }
 
         private void CancelMicrosoftLogin()

@@ -30,6 +30,39 @@ namespace MoonLauncher.Wpf
             UpdateShadowColors();
         }
 
+        private bool _skinDragging;
+        private Point _skinDragPosition;
+
+        private void OnSkinPreviewPressed(object sender, MouseButtonEventArgs e)
+        {
+            _skinDragging = true;
+            _skinDragPosition = e.GetPosition(SkinPreviewImage);
+            SkinPreviewImage.CaptureMouse();
+        }
+
+        private void OnSkinPreviewMoved(object sender, MouseEventArgs e)
+        {
+            if (!_skinDragging)
+            {
+                return;
+            }
+
+            Point position = e.GetPosition(SkinPreviewImage);
+            var main = DataContext as MainViewModel;
+            if (main != null && main.Accounts != null)
+            {
+                main.Accounts.RotateSkinPreview(position.X - _skinDragPosition.X, position.Y - _skinDragPosition.Y);
+            }
+
+            _skinDragPosition = position;
+        }
+
+        private void OnSkinPreviewReleased(object sender, MouseButtonEventArgs e)
+        {
+            _skinDragging = false;
+            SkinPreviewImage.ReleaseMouseCapture();
+        }
+
         private void OnWindowLoaded(object sender, RoutedEventArgs args)
         {
             SchedulePagePrewarm();
@@ -219,7 +252,7 @@ namespace MoonLauncher.Wpf
                 case "IsSourcesDialogOpen": return "SourcesLayer";
                 case "IsManagerDialogOpen": return "AccountManagerLayer";
                 case "IsAddDialogOpen": return "AddAccountLayer";
-                case "IsOfflineSkinDialogOpen": return "OfflineSkinLayer";
+                case "IsSkinDialogOpen": return "SkinLayer";
                 case "IsInstanceDialogOpen": return "InstanceLayer";
                 case "IsLocalDialogOpen": return "LocalContentLayer";
                 case "IsMirrorDialogOpen": return "MirrorLayer";

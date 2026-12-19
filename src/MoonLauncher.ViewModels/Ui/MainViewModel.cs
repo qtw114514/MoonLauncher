@@ -673,9 +673,9 @@ namespace MoonLauncher.ViewModels.Ui
                 More.CloseCrashDialog();
             }
 
-            if (Accounts != null && Accounts.IsOfflineSkinDialogOpen)
+            if (Accounts != null && Accounts.IsSkinDialogOpen)
             {
-                Accounts.CloseOfflineSkinCommand.Execute(null);
+                Accounts.CloseSkinCommand.Execute(null);
             }
 
             if (More != null && More.IsLogDialogOpen)

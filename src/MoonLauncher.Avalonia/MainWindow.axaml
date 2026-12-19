@@ -366,28 +366,10 @@
                           </Grid>
                         </Button>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <Button Classes="acct-opt-del"
-                                  Command="{Binding $parent[Window].DataContext.Accounts.OpenOfflineSkinCommand}"
+                          <Button Classes="acct-opt-del" Width="NaN" Padding="10,0"
+                                  Command="{Binding $parent[Window].DataContext.Accounts.OpenSkinCommand}"
                                   CommandParameter="{Binding}"
-                                  IsVisible="{Binding IsOffline}" Content="{Binding $parent[Window].DataContext.Accounts.PickSkinPngLabel}" />
-                          <Button Classes="acct-opt-del"
-                                  Command="{Binding $parent[Window].DataContext.Accounts.UploadGameSkinCommand}"
-                                  CommandParameter="{Binding}"
-                                  IsVisible="{Binding IsMicrosoft}" Content="{Binding $parent[Window].DataContext.Accounts.ChangeGameSkinLabel}" />
-                          <Button Classes="acct-opt-del"
-                                  Command="{Binding $parent[Window].DataContext.Accounts.UploadGameSkinCommand}"
-                                  CommandParameter="{Binding}"
-                                  IsVisible="{Binding IsYggdrasil}" Content="{Binding $parent[Window].DataContext.Accounts.ChangeGameSkinLabel}" />
-                          <ComboBox Width="112" Height="28" MinHeight="28" VerticalAlignment="Center"
-                                    ItemsSource="{Binding CapeOptions}"
-                                    SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
-                                    IsVisible="{Binding HasCapes}">
-                            <ComboBox.ItemTemplate>
-                              <DataTemplate>
-                                <TextBlock Text="{Binding Label}" />
-                              </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                          </ComboBox>
+                                  Content="{Binding $parent[Window].DataContext.Accounts.ManageSkinLabel}" />
                           <Button Classes="acct-opt-del"
                                   Command="{Binding $parent[Window].DataContext.Accounts.DeleteAccountCommand}"
                                   CommandParameter="{Binding}">
@@ -416,22 +398,23 @@
       </Border>
     </Grid>
 
-    <Grid x:Name="OfflineSkinLayer" Classes="dl-layer" Classes.open="{Binding Accounts.IsOfflineSkinDialogOpen}">
+    <Grid x:Name="SkinLayer" Classes="dl-layer" Classes.open="{Binding Accounts.IsSkinDialogOpen}">
       <Border Background="{DynamicResource Brush.DialogScrim}" PointerPressed="OnLayerScrimPressed" />
       <Border KeyboardNavigation.TabNavigation="Cycle" Classes="dl-dialog dl-dialog-sm" Width="400" MaxHeight="540">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid Classes="dl-dialog-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="dl-dialog-title" Text="{Binding Accounts.OfflineSkinTitleLabel}" />
-            <Button Classes="dl-x" Command="{Binding Accounts.CloseOfflineSkinCommand}">
+            <Button Classes="dl-x" Command="{Binding Accounts.CloseSkinCommand}">
               <Path Data="{DynamicResource Icon.Close}" />
             </Button>
           </Grid>
           <StackPanel Grid.Row="1" Spacing="10" Margin="18,8,18,8">
             <Border Classes="dl-targetbox" HorizontalAlignment="Center" Width="120" Height="240">
-              <Image Source="{Binding Accounts.OfflineSkinPreview, Converter={StaticResource BytesToBitmapConverter}}"
-                     Stretch="Fill" RenderOptions.BitmapInterpolationMode="None" />
+              <Image x:Name="SkinPreviewImage" Source="{Binding Accounts.SkinPreview, Converter={StaticResource BytesToBitmapConverter}}"
+                     Stretch="Fill" RenderOptions.BitmapInterpolationMode="None" Cursor="Hand"
+                     PointerPressed="OnSkinPreviewPressed" PointerMoved="OnSkinPreviewMoved" PointerReleased="OnSkinPreviewReleased" />
             </Border>
-            <Grid ColumnDefinitions="Auto,*">
+            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Accounts.IsSkinDialogOffline}">
               <TextBlock Classes="dl-select-label" Text="{Binding Accounts.SkinModelLabel}" VerticalAlignment="Center" />
               <ComboBox Grid.Column="1" Classes="dl-select" HorizontalAlignment="Stretch" Height="30" MinHeight="30"
                         ItemsSource="{Binding Accounts.OfflineSkinModelOptions}"
@@ -443,13 +426,35 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Accounts.IsSkinDialogOffline}">
               <Button Classes="dl-btn" Content="{Binding Accounts.PickSkinPngLabel}" Command="{Binding Accounts.PickOfflineSkinCommand}" />
               <Button Classes="dl-btn" Content="{Binding Accounts.ClearCustomSkinLabel}" Command="{Binding Accounts.ClearOfflineSkinCommand}" />
             </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding Accounts.IsSkinDialogMicrosoft}">
+              <Button Classes="dl-btn" Content="{Binding Accounts.ChangeGameSkinLabel}"
+                      Command="{Binding Accounts.UploadGameSkinCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
+              <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Accounts.EditingSkinRow.HasCapes}">
+                <TextBlock Classes="dl-select-label" Text="{Binding Accounts.CapesLabel}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" Classes="dl-select" HorizontalAlignment="Stretch" Height="30" MinHeight="30"
+                          ItemsSource="{Binding Accounts.EditingSkinRow.CapeOptions}"
+                          SelectedItem="{Binding Accounts.EditingSkinRow.SelectedCape, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </StackPanel>
+            <Button Classes="dl-btn" Content="{Binding Accounts.OpenSkinSiteLabel}"
+                    IsVisible="{Binding Accounts.IsSkinDialogYggdrasil}"
+                    Command="{Binding Accounts.OpenSkinSiteCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
+            <Button Classes="dl-btn" Content="{Binding Accounts.RefreshSkinLabel}"
+                    IsVisible="{Binding Accounts.IsSkinDialogOnline}"
+                    Command="{Binding Accounts.RefreshSkinCommand}" CommandParameter="{Binding Accounts.EditingSkinRow}" />
           </StackPanel>
           <StackPanel Grid.Row="2" Classes="dl-dialog-foot">
-            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Accounts.DoneLabel}" Command="{Binding Accounts.CloseOfflineSkinCommand}" />
+            <Button Classes="dl-btn dl-btn-primary" Content="{Binding Accounts.DoneLabel}" Command="{Binding Accounts.CloseSkinCommand}" />
           </StackPanel>
         </Grid>
       </Border>
