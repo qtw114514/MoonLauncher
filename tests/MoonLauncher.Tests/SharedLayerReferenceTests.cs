@@ -17,6 +17,7 @@ namespace MoonLauncher.Tests
             "PresentationFramework",
             "WindowsBase",
             "Avalonia",
+            "Terminal.Gui",
         };
 
         private static readonly string[] ForbiddenSharedTypeNames =
@@ -51,6 +52,7 @@ namespace MoonLauncher.Tests
 
             Assert.DoesNotContain(referenced, name => name.StartsWith("Presentation", StringComparison.Ordinal));
             Assert.DoesNotContain(referenced, name => name.StartsWith("Avalonia", StringComparison.Ordinal));
+            Assert.DoesNotContain(referenced, name => name.StartsWith("Terminal.Gui", StringComparison.Ordinal));
             Assert.DoesNotContain(referenced, name => name == "WindowsBase");
             Assert.DoesNotContain(referenced, name => name.StartsWith("System.Text.Json", StringComparison.Ordinal));
             Assert.DoesNotContain(referenced, name => name == "System.Memory");
@@ -111,7 +113,8 @@ namespace MoonLauncher.Tests
         [InlineData("MoonLauncher.Plugins", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core" })]
         [InlineData("MoonLauncher.PluginHost", new[] { "MoonLauncher.Abstractions" })]
         [InlineData("MoonLauncher.Wpf", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins" })]
-        [InlineData("MoonLauncher.Avalonia", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins" })]
+        [InlineData("MoonLauncher.Tui", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins" })]
+        [InlineData("MoonLauncher.Avalonia", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins", "MoonLauncher.Tui" })]
         public void ProjectReferencesRespectOneWayDependencyGraph(string projectName, string[] allowedProjectRefs)
         {
             string csprojPath = Path.Combine(FindRepoRoot(), "src", projectName, projectName + ".csproj");
