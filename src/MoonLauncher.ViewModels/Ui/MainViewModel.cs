@@ -586,6 +586,10 @@ namespace MoonLauncher.ViewModels.Ui
                 new GlobalSearchEntry(PageKeys.Home, null, () => L.Ui.HomeLaunch, () => L.Ui.SearchLaunchHint, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Download, "game", () => L.Ui.NavDownload, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Download, "mod", () => L.Ui.NavContent, () => L.Ui.SearchDownloadHint, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "pack", () => L.ContentUi.SectionModpack, () => L.ContentUi.DescriptionModpack, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "resource", () => L.ContentUi.SectionResourcePack, () => L.ContentUi.DescriptionResourcePack, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "shader", () => L.ContentUi.SectionShader, () => L.ContentUi.DescriptionShader, () => L.Ui.SearchGroupPages),
+                new GlobalSearchEntry(PageKeys.Download, "data", () => L.ContentUi.SectionDataPack, () => L.ContentUi.DescriptionDataPack, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Multiplayer, null, () => L.Ui.NavMultiplayer, () => L.MultiplayerUi.TaowareDescription, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.Widgets, null, () => L.Widgets.Title, () => L.Widgets.Subtitle, () => L.Ui.SearchGroupPages),
                 new GlobalSearchEntry(PageKeys.More, "maintenance", () => L.Ui.NavMore, () => L.Ui.SearchMoreHint, () => L.Ui.SearchGroupPages),
@@ -662,7 +666,6 @@ namespace MoonLauncher.ViewModels.Ui
                 Content.CloseImportDialog();
             }
 
-            // 页内详情同样响应返回：先回列表，而不是直接跳走
             if (Content != null && Content.IsDetailsOpen)
             {
                 Content.CloseDetails();
@@ -688,14 +691,14 @@ namespace MoonLauncher.ViewModels.Ui
                 More.CloseSourcesDialog();
             }
 
-            if (Accounts != null && Accounts.IsManagerDialogOpen)
-            {
-                Accounts.CloseManagerDialog();
-            }
-
             if (Accounts != null && Accounts.IsAddDialogOpen)
             {
                 Accounts.CloseAddDialog();
+            }
+
+            if (Accounts != null && Accounts.IsManagerDialogOpen)
+            {
+                Accounts.CloseManagerDialog();
             }
 
             if (Home != null && Home.IsAccountMenuOpen)

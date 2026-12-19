@@ -122,21 +122,28 @@ namespace MoonLauncher.Core.Content
             }
 
             JNode json = await GetJsonWithFallbackAsync(path, cancellationToken).ConfigureAwait(false);
-            var hits = new List<SearchHit>();
-            JNode list = json == null ? null : json["data"];
-            int resultCount = list != null && list.Type == JNodeType.Array ? list.Count : 0;
-            if (list != null && list.Type == JNodeType.Array)
+            if (json == null || json.Type != JNodeType.Object)
             {
-                for (int i = 0; i < list.Count; i++)
-                {
-                    JNode mod = list.Get(i);
-                    if (loader == VersionLoader.OptiFine && !MatchesOptiFineMod(mod))
-                    {
-                        continue;
-                    }
+                throw new FormatException("CurseForge search response is not an object.");
+            }
 
-                    hits.Add(ParseMod(mod));
+            JNode list = json["data"];
+            if (list == null || list.Type != JNodeType.Array)
+            {
+                throw new FormatException("CurseForge search response missing data array.");
+            }
+
+            var hits = new List<SearchHit>();
+            int resultCount = list.Count;
+            for (int i = 0; i < list.Count; i++)
+            {
+                JNode mod = list.Get(i);
+                if (loader == VersionLoader.OptiFine && !MatchesOptiFineMod(mod))
+                {
+                    continue;
                 }
+
+                hits.Add(ParseMod(mod));
             }
 
             var page = new ContentSearchPage { Hits = hits, HasMore = resultCount >= SearchPageSize };
@@ -866,7 +873,22 @@ namespace MoonLauncher.Core.Content
 
         private static bool IsMcVersion(string value)
         {
-            return !string.IsNullOrEmpty(value) && char.IsDigit(value[0]) && value.Contains(".");
+            if (string.IsNullOrEmpty(value) || !char.IsDigit(value[0]))
+            {
+                return false;
+            }
+
+            if (value.Contains("."))
+            {
+                return true;
+            }
+
+            return value.Length >= 6
+                && char.IsDigit(value[0])
+                && char.IsDigit(value[1])
+                && (value[2] == 'w' || value[2] == 'W')
+                && char.IsDigit(value[3])
+                && char.IsDigit(value[4]);
         }
 
         private static long ParseLong(string value)
@@ -890,7 +912,23 @@ namespace MoonLauncher.Core.Content
 
             if (node.Type == JNodeType.Number)
             {
-                long epoch = (long)node.AsNumber();
+                double raw = node.AsNumber();
+                if (double.IsNaN(raw) || double.IsInfinity(raw))
+                {
+                    return DateTime.MinValue;
+                }
+
+                long epoch = (long)raw;
+                if (epoch > 100000000000L || epoch < -100000000000L)
+                {
+                    epoch /= 1000L;
+                }
+
+                if (epoch < -62135596800L || epoch > 253402300799L)
+                {
+                    return DateTime.MinValue;
+                }
+
                 return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(epoch);
             }
 

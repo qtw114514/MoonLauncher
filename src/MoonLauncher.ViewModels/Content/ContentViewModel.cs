@@ -996,6 +996,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 _selectedFile = value;
+                SyncSelectedFileRows();
                 RaisePropertyChanged("SelectedFile");
                 RaisePropertyChanged("ShowNoCompatibleFiles");
                 InstallCommand.RaiseCanExecuteChanged();
@@ -1037,8 +1038,31 @@ namespace MoonLauncher.ViewModels.Content
             private set
             {
                 _detailFileGroups = value ?? new List<DetailFileGroup>();
+                SyncSelectedFileRows();
                 RaisePropertyChanged("DetailFileGroups");
                 RaisePropertyChanged("HasDetailGroups");
+            }
+        }
+
+        private void SelectDetailFile(ProjectFileEntry entry)
+        {
+            SelectedFile = entry;
+        }
+
+        private void SyncSelectedFileRows()
+        {
+            if (_detailFileGroups == null)
+            {
+                return;
+            }
+
+            for (int g = 0; g < _detailFileGroups.Count; g++)
+            {
+                IList<DetailFileRow> items = _detailFileGroups[g].Items;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    items[i].SetSelected(ReferenceEquals(items[i].Entry, _selectedFile));
+                }
             }
         }
 
@@ -1336,6 +1360,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
             }
 
+            var baseRows = reset ? null : new List<SearchResultRow>(_results);
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
             {
@@ -1352,12 +1377,12 @@ namespace MoonLauncher.ViewModels.Content
 
                 var rows = new List<SearchResultRow>();
                 var seen = new HashSet<string>(StringComparer.Ordinal);
-                if (!reset)
+                if (baseRows != null)
                 {
-                    rows.AddRange(_results);
-                    for (int i = 0; i < _results.Count; i++)
+                    rows.AddRange(baseRows);
+                    for (int i = 0; i < baseRows.Count; i++)
                     {
-                        SearchHit existing = _results[i].Hit;
+                        SearchHit existing = baseRows[i].Hit;
                         seen.Add(((int)existing.Source).ToString() + ":" + (existing.ProjectId ?? string.Empty));
                     }
                 }
@@ -1430,6 +1455,11 @@ namespace MoonLauncher.ViewModels.Content
 
                 RunOnUi(delegate
                 {
+                    if (sequence != _searchSequence)
+                    {
+                        return;
+                    }
+
                     Results = sorted;
                     CanLoadMore = anyHasMore;
                     if (anyHasMore)
@@ -1583,13 +1613,18 @@ namespace MoonLauncher.ViewModels.Content
                 List<ProjectFileEntry> files = filesTask.Result;
                 ContentTarget pinTarget = IsModpackSection ? null : SelectedTarget;
                 IList<VersionGroup> groups = VersionGroup.Build(files, pinTarget);
-                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, pinTarget == null ? null : pinTarget.McVersion);
+                IList<DetailFileGroup> fileGroups = DetailFileGroup.Build(files, pinTarget == null ? null : pinTarget.McVersion, SelectDetailFile);
                 ProjectFileEntry defaultFile = IsModpackSection || SelectedTarget == null
                     ? (files.Count > 0 ? files[0] : null)
                     : ContentCompatibility.SelectBestCompatible(files, ProjectType, SelectedTarget.McVersion, SelectedTarget.Loader);
                 string iconUrl = details != null && !string.IsNullOrEmpty(details.IconUrl) ? details.IconUrl : hit.IconUrl;
                 RunOnUi(delegate
                 {
+                    if (sequence != _detailsSequence)
+                    {
+                        return;
+                    }
+
                     Details = details;
                     Files = files;
                     SelectedFile = defaultFile;
@@ -1675,6 +1710,11 @@ namespace MoonLauncher.ViewModels.Content
 
                 RunOnUi(delegate
                 {
+                    if (sequence != _introSequence)
+                    {
+                        return;
+                    }
+
                     McmodIntro = intro;
                     SetStatus(intro == null ? StatusKind.McmodIntroUnavailable : StatusKind.Ready);
                 });

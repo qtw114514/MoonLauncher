@@ -12,9 +12,17 @@ namespace MoonLauncher.ViewModels.Content
         Alpha,
     }
 
-    public sealed class DetailFileRow
+    public sealed class DetailFileRow : ViewModelBase
     {
+        private readonly Action<ProjectFileEntry> _onSelected;
+        private bool _isSelected;
+
         public DetailFileRow(ProjectFileEntry entry)
+            : this(entry, null)
+        {
+        }
+
+        public DetailFileRow(ProjectFileEntry entry, Action<ProjectFileEntry> onSelected)
         {
             if (entry == null)
             {
@@ -22,10 +30,41 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             Entry = entry;
+            _onSelected = onSelected;
             TypeBadgeKind = ParseBadgeKind(entry.ReleaseType);
         }
 
         public ProjectFileEntry Entry { get; private set; }
+
+        public bool IsSelected
+        {
+            get { return _isSelected; }
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                RaisePropertyChanged("IsSelected");
+                if (value && _onSelected != null)
+                {
+                    _onSelected(Entry);
+                }
+            }
+        }
+
+        public void SetSelected(bool selected)
+        {
+            if (_isSelected == selected)
+            {
+                return;
+            }
+
+            _isSelected = selected;
+            RaisePropertyChanged("IsSelected");
+        }
 
         public string Name
         {

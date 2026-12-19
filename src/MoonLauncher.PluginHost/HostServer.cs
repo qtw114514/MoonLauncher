@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -43,8 +44,8 @@ internal sealed class HostServer
             long? id = null;
             try
             {
-                JsonObject request = ParseRequest(frame, out long requestId);
-                id = requestId;
+                JsonObject request = ParseRequest(frame, ref id);
+                long requestId = id!.Value;
                 string method = request["method"]!.GetValue<string>();
                 JsonObject parameters = request["params"]!.AsObject();
                 JsonNode? result = await HandleAsync(method, parameters);
@@ -137,16 +138,31 @@ internal sealed class HostServer
 
     private async Task LoadAsync(JsonObject parameters)
     {
-        Fields(parameters, "params", "assembly", "pluginId");
+        FieldsWithOptional(parameters, "params", new[] { "assembly", "pluginId" }, new[] { "sha256" });
         string assemblyPath = Path.GetFullPath(parameters["assembly"]!.GetValue<string>());
         string pluginId = parameters["pluginId"]!.GetValue<string>();
+        string? expectedSha256 = parameters["sha256"]?.GetValue<string>();
         if (!File.Exists(assemblyPath) || !string.Equals(Path.GetExtension(assemblyPath), ".dll", StringComparison.OrdinalIgnoreCase))
         {
             throw new RpcException(-32602, "plugin assembly does not exist");
         }
 
+        byte[] assemblyBytes = await File.ReadAllBytesAsync(assemblyPath);
+        if (!string.IsNullOrEmpty(expectedSha256))
+        {
+            string actualSha256 = Convert.ToHexString(SHA256.HashData(assemblyBytes)).ToLowerInvariant();
+            if (!string.Equals(actualSha256, expectedSha256.Trim().ToLowerInvariant(), StringComparison.Ordinal))
+            {
+                throw new RpcException(-32000, "plugin assembly sha256 mismatch");
+            }
+        }
+
         var context = new PluginAssemblyLoadContext(assemblyPath);
-        Assembly assembly = context.LoadFromAssemblyPath(assemblyPath);
+        Assembly assembly;
+        using (var stream = new MemoryStream(assemblyBytes, writable: false))
+        {
+            assembly = context.LoadFromStream(stream);
+        }
         foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
         {
             if (reference.Name != null && reference.Name.StartsWith("MoonLauncher.", StringComparison.Ordinal)
@@ -243,7 +259,7 @@ internal sealed class HostServer
         return JsonNode.Parse(result ?? "null");
     }
 
-    private static JsonObject ParseRequest(byte[] frame, out long id)
+    private static JsonObject ParseRequest(byte[] frame, ref long? id)
     {
         JsonObject root;
         try
@@ -256,6 +272,21 @@ internal sealed class HostServer
             throw new RpcException(-32700, "invalid JSON request");
         }
 
+        if (root["id"] != null)
+        {
+            try
+            {
+                long parsedId = root["id"]!.GetValue<long>();
+                if (parsedId > 0)
+                {
+                    id = parsedId;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+            {
+            }
+        }
+
         Fields(root, "request", "jsonrpc", "id", "method", "params");
         if (root["jsonrpc"]!.GetValue<string>() != "2.0"
             || !root["method"]!.GetValue<string>().Any()
@@ -264,16 +295,7 @@ internal sealed class HostServer
             throw new RpcException(-32600, "invalid JSON-RPC request");
         }
 
-        try
-        {
-            id = root["id"]!.GetValue<long>();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
-        {
-            throw new RpcException(-32600, "invalid request id");
-        }
-
-        if (id <= 0)
+        if (id == null || id.Value <= 0)
         {
             throw new RpcException(-32600, "invalid request id");
         }
@@ -283,7 +305,17 @@ internal sealed class HostServer
 
     private static void Fields(JsonObject value, string path, params string[] required)
     {
+        FieldsWithOptional(value, path, required, Array.Empty<string>());
+    }
+
+    private static void FieldsWithOptional(JsonObject value, string path, string[] required, string[] optional)
+    {
         var allowed = new HashSet<string>(required, StringComparer.Ordinal);
+        foreach (string name in optional)
+        {
+            allowed.Add(name);
+        }
+
         foreach (KeyValuePair<string, JsonNode?> pair in value)
         {
             if (!allowed.Contains(pair.Key))

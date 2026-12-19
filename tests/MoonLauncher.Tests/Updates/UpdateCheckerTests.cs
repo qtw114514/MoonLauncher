@@ -69,6 +69,7 @@ namespace MoonLauncher.Tests.Updates
             UpdateFeed feed = UpdateTestData.Feed();
             feed.Artifacts[0].Os = "linux";
             feed.Artifacts[0].Ui = "avalonia";
+            feed.Artifacts[0].Package = "tar.gz";
             var http = new UpdateHttp();
             http.Texts["https://feed.example"] = UpdateTestData.Envelope(feed);
             var checker = new UpdateChecker(http, new Downloader(http, null), Keys(), new MemoryRevisionStore());

@@ -89,6 +89,11 @@ namespace MoonLauncher.Plugins.L1
                     var load = JNode.CreateObject();
                     load["assembly"] = JNode.CreateString(_assemblyPath);
                     load["pluginId"] = JNode.CreateString(_manifest.Id);
+                    if (!string.IsNullOrEmpty(_manifest.Sha256))
+                    {
+                        load["sha256"] = JNode.CreateString(_manifest.Sha256);
+                    }
+
                     await SendRequestAsync("plugin.load", load, _options.LoadTimeout, cancellationToken).ConfigureAwait(false);
                     _loaded = true;
                 }
@@ -142,12 +147,22 @@ namespace MoonLauncher.Plugins.L1
             return result.Serialize();
         }
 
+        private static readonly TimeSpan GracefulShutdownTimeout = TimeSpan.FromSeconds(2);
+        private const int GracefulExitWaitMilliseconds = 2500;
+
         public void Stop()
         {
             Process process;
+            bool shouldSendShutdown;
             lock (_gate)
             {
                 process = _process;
+                shouldSendShutdown = _loaded && _failure == null && process != null;
+            }
+
+            if (shouldSendShutdown)
+            {
+                TryGracefulShutdown(process);
             }
 
             if (process != null)
@@ -167,6 +182,24 @@ namespace MoonLauncher.Plugins.L1
             }
 
             Fail(new PluginProcessCrashedException("plugin process was stopped", ExitCode(process)));
+        }
+
+        private void TryGracefulShutdown(Process process)
+        {
+            try
+            {
+                if (process.HasExited)
+                {
+                    return;
+                }
+
+                Task shutdownTask = SendRequestAsync("plugin.shutdown", JNode.CreateObject(), GracefulShutdownTimeout, CancellationToken.None);
+                shutdownTask.Wait(GracefulExitWaitMilliseconds);
+                process.WaitForExit(GracefulExitWaitMilliseconds);
+            }
+            catch
+            {
+            }
         }
 
         public void Dispose()

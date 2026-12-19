@@ -209,6 +209,55 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("47.2.0", vm.SelectedLoaderVersionValue);
         }
 
+        [Fact]
+        public async Task CollapsingListPreservesSelectedItemOutsideFirstPage()
+        {
+            var versions = new List<LoaderVersionInfo>();
+            for (int i = 1; i <= 12; i++)
+            {
+                versions.Add(new LoaderVersionInfo { Version = "0." + i + ".0", Label = "0." + i + ".0", IsStable = true });
+            }
+
+            var vm = new LoaderSelectionViewModel(new StubInstallService(versions));
+            await vm.LoadAsync("1.20.1", VersionLoader.Fabric, null, false, null);
+
+            vm.ShowAllVersions = true;
+            LoaderVersionItemViewModel chosen = vm.VisibleVersions.Single(v => v.Value == "0.11.0");
+            vm.SelectedVersion = chosen;
+
+            vm.ShowAllVersions = false;
+
+            Assert.Same(chosen, vm.SelectedVersion);
+            Assert.Contains(chosen, vm.VisibleVersions);
+            Assert.Equal("0.11.0", vm.SelectedLoaderVersionValue);
+        }
+
+        [Fact]
+        public async Task RefreshLocalizedUpdatesOptionLabelsAfterCultureSwitch()
+        {
+            string previous = L.Culture;
+            try
+            {
+                L.UseCulture("zh-CN");
+                var vm = new LoaderSelectionViewModel(new StubInstallService(new List<LoaderVersionInfo>
+                {
+                    new LoaderVersionInfo { Version = "0.15.0", Label = "0.15.0", IsStable = true },
+                }));
+                await vm.LoadAsync("1.20.1", VersionLoader.Fabric, null, false, null);
+                string zhAuto = vm.VisibleVersions[0].Label;
+
+                L.UseCulture("en-US");
+                vm.RefreshLocalized();
+
+                Assert.NotEqual(zhAuto, vm.VisibleVersions[0].Label);
+                Assert.Equal(string.Format(L.Versions.LoaderLatest, "0.15.0"), vm.VisibleVersions[0].Label);
+            }
+            finally
+            {
+                L.UseCulture(previous);
+            }
+        }
+
         private sealed class StubInstallService : IInstallService
         {
             private readonly List<LoaderVersionInfo> _versions;

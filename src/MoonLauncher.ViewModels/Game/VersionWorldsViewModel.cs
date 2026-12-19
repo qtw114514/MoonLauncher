@@ -278,13 +278,16 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task BackupWorldAsync(WorldItemViewModel item)
         {
-            if (item == null || string.IsNullOrEmpty(_versionDir)) return;
             string targetVersion = _versionId;
+            string savesDir = _savesDir;
+            string versionDir = _versionDir;
+            if (item == null || string.IsNullOrEmpty(versionDir) || string.IsNullOrEmpty(savesDir)) return;
+            string directoryName = item.DirectoryName;
             IsOperating = true;
             Error = null;
             try
             {
-                string backupPath = await Task.Run(() => _service.Backup(_savesDir, _versionDir, item.DirectoryName)).ConfigureAwait(true);
+                string backupPath = await Task.Run(() => _service.Backup(savesDir, versionDir, directoryName)).ConfigureAwait(true);
                 Notify(string.Format(L.VersionSettings.WorldBackedUpFormat, Path.GetFileName(backupPath)));
             }
             catch (Exception ex)
@@ -304,25 +307,34 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task DeleteWorldAsync(WorldItemViewModel item)
         {
-            if (item == null) return;
+            string targetVersion = _versionId;
+            string savesDir = _savesDir;
+            if (item == null || string.IsNullOrEmpty(savesDir)) return;
+            string directoryName = item.DirectoryName;
+            string displayName = item.DisplayName;
             bool confirmed = await _dialogs.ShowConfirmAsync(
                 L.VersionSettings.DeleteWorldTitle,
-                string.Format(L.VersionSettings.DeleteWorldConfirmFormat, item.DisplayName)).ConfigureAwait(true);
+                string.Format(L.VersionSettings.DeleteWorldConfirmFormat, displayName)).ConfigureAwait(true);
             if (!confirmed) return;
 
-            string targetVersion = _versionId;
+            if (!string.Equals(targetVersion, _versionId, StringComparison.Ordinal)
+                || !string.Equals(savesDir, _savesDir, PlatformInfo.PathComparison))
+            {
+                return;
+            }
+
             IsOperating = true;
             Error = null;
             try
             {
                 Func<string, bool> recycle = _shell == null ? (Func<string, bool>)null : _shell.TryMoveToRecycle;
-                await Task.Run(() => _service.Delete(_savesDir, item.DirectoryName, recycle)).ConfigureAwait(true);
+                await Task.Run(() => _service.Delete(savesDir, directoryName, recycle)).ConfigureAwait(true);
                 if (string.Equals(targetVersion, _versionId, StringComparison.Ordinal))
                 {
                     await RefreshAsync().ConfigureAwait(true);
                 }
 
-                Notify(string.Format(L.VersionSettings.WorldDeletedFormat, item.DisplayName));
+                Notify(string.Format(L.VersionSettings.WorldDeletedFormat, displayName));
             }
             catch (Exception ex)
             {

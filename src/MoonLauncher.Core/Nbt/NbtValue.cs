@@ -3,10 +3,10 @@ using System.Collections.Generic;
 
 namespace MoonLauncher.Core.Nbt
 {
-    // 有序 Compound 与类型化 List 保证 servers.dat / level.dat 未编辑字段原样保留
     public sealed class NbtValue
     {
         private readonly List<KeyValuePair<string, NbtValue>> _members;
+        private readonly Dictionary<string, int> _memberIndex;
         private readonly List<NbtValue> _items;
 
         private NbtValue(NbtTagType type)
@@ -15,6 +15,7 @@ namespace MoonLauncher.Core.Nbt
             if (type == NbtTagType.Compound)
             {
                 _members = new List<KeyValuePair<string, NbtValue>>();
+                _memberIndex = new Dictionary<string, int>(StringComparer.Ordinal);
             }
             else if (type == NbtTagType.List)
             {
@@ -108,6 +109,7 @@ namespace MoonLauncher.Core.Nbt
                 }
                 else
                 {
+                    _memberIndex.Add(name, _members.Count);
                     _members.Add(new KeyValuePair<string, NbtValue>(name, value));
                 }
             }
@@ -118,7 +120,8 @@ namespace MoonLauncher.Core.Nbt
             RequireCompound();
             if (name == null) throw new ArgumentNullException("name");
             if (value == null) throw new ArgumentNullException("value");
-            if (IndexOf(name) >= 0) throw new ArgumentException("Duplicate NBT key: " + name, "name");
+            if (_memberIndex.ContainsKey(name)) throw new ArgumentException("Duplicate NBT key: " + name, "name");
+            _memberIndex.Add(name, _members.Count);
             _members.Add(new KeyValuePair<string, NbtValue>(name, value));
         }
 
@@ -128,6 +131,12 @@ namespace MoonLauncher.Core.Nbt
             int index = IndexOf(name);
             if (index < 0) return false;
             _members.RemoveAt(index);
+            _memberIndex.Remove(name);
+            for (int i = index; i < _members.Count; i++)
+            {
+                _memberIndex[_members[i].Key] = i;
+            }
+
             return true;
         }
 
@@ -155,15 +164,8 @@ namespace MoonLauncher.Core.Nbt
         private int IndexOf(string name)
         {
             if (name == null) throw new ArgumentNullException("name");
-            for (int i = 0; i < _members.Count; i++)
-            {
-                if (string.Equals(_members[i].Key, name, StringComparison.Ordinal))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
+            int index;
+            return _memberIndex.TryGetValue(name, out index) ? index : -1;
         }
 
         private void RequireCompound()

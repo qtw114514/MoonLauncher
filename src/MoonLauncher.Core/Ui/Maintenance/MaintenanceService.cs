@@ -15,6 +15,7 @@ namespace MoonLauncher.Core.Ui.Maintenance
     public sealed class MaintenanceService : IMaintenanceService
     {
         public const int RecentLogLineCount = 500;
+        private static readonly TimeSpan TempFileGracePeriod = TimeSpan.FromMinutes(10);
 
         private const string OfficialManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
         private const string BmclapiManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
@@ -172,6 +173,8 @@ namespace MoonLauncher.Core.Ui.Maintenance
             return result;
         }
 
+        private const int MaxLauncherLogTailBytes = 256 * 1024;
+
         private string ReadLauncherLog()
         {
             string path = Path.Combine(DataDirectory, "logs", "launcher.log");
@@ -182,17 +185,31 @@ namespace MoonLauncher.Core.Ui.Maintenance
 
             var lines = new Queue<string>(RecentLogLineCount);
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(stream, Encoding.UTF8, true))
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
+                bool sought = false;
+                if (stream.Length > MaxLauncherLogTailBytes)
                 {
-                    if (lines.Count == RecentLogLineCount)
+                    stream.Seek(-MaxLauncherLogTailBytes, SeekOrigin.End);
+                    sought = true;
+                }
+
+                using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                {
+                    if (sought)
                     {
-                        lines.Dequeue();
+                        reader.ReadLine();
                     }
 
-                    lines.Enqueue(line);
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (lines.Count == RecentLogLineCount)
+                        {
+                            lines.Dequeue();
+                        }
+
+                        lines.Enqueue(line);
+                    }
                 }
             }
 
@@ -252,12 +269,35 @@ namespace MoonLauncher.Core.Ui.Maintenance
             foreach (string file in files)
             {
                 string extension = Path.GetExtension(file);
-                if (string.Equals(extension, ".tmp", StringComparison.OrdinalIgnoreCase)
+                if ((string.Equals(extension, ".tmp", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(extension, ".mltmp", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(extension, ".download", StringComparison.OrdinalIgnoreCase))
+                    && IsTempFileSafeToDelete(file))
                 {
                     TryDeleteFile(file, result);
                 }
+            }
+        }
+
+        private static bool IsTempFileSafeToDelete(string path)
+        {
+            try
+            {
+                DateTime lastWriteUtc = File.GetLastWriteTimeUtc(path);
+                if (DateTime.UtcNow - lastWriteUtc < TempFileGracePeriod)
+                {
+                    return false;
+                }
+
+                using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
             }
         }
 

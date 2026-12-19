@@ -49,6 +49,14 @@ namespace MoonLauncher.ViewModels.Content
 
         public static IList<DetailFileGroup> Build(IList<ProjectFileEntry> files, string targetMcVersion)
         {
+            return Build(files, targetMcVersion, null);
+        }
+
+        public static IList<DetailFileGroup> Build(
+            IList<ProjectFileEntry> files,
+            string targetMcVersion,
+            Action<ProjectFileEntry> onSelected)
+        {
             var groups = new List<DetailFileGroup>();
             var byVersion = new Dictionary<string, DetailFileGroup>(StringComparer.OrdinalIgnoreCase);
             if (files == null)
@@ -66,7 +74,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 if (file.GameVersions.Count == 0)
                 {
-                    AddToGroup(byVersion, groups, string.Empty, file);
+                    AddToGroup(byVersion, groups, string.Empty, file, onSelected);
                     continue;
                 }
 
@@ -76,7 +84,7 @@ namespace MoonLauncher.ViewModels.Content
                     string version = file.GameVersions[v] ?? string.Empty;
                     if (addedVersions.Add(version))
                     {
-                        AddToGroup(byVersion, groups, version, file);
+                        AddToGroup(byVersion, groups, version, file, onSelected);
                     }
                 }
             }
@@ -119,7 +127,8 @@ namespace MoonLauncher.ViewModels.Content
             Dictionary<string, DetailFileGroup> byVersion,
             List<DetailFileGroup> groups,
             string version,
-            ProjectFileEntry file)
+            ProjectFileEntry file,
+            Action<ProjectFileEntry> onSelected)
         {
             DetailFileGroup group;
             if (!byVersion.TryGetValue(version, out group))
@@ -129,7 +138,7 @@ namespace MoonLauncher.ViewModels.Content
                 groups.Add(group);
             }
 
-            group.Items.Add(new DetailFileRow(file));
+            group.Items.Add(new DetailFileRow(file, onSelected));
         }
 
         private static int CompareRows(DetailFileRow left, DetailFileRow right)

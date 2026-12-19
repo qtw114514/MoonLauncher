@@ -259,6 +259,27 @@ namespace MoonLauncher.Tests.Accounts
             Assert.Null(await service.GetAvatarAsync(account, CancellationToken.None));
         }
 
+        [Fact]
+        public async Task RejectsNonHttpSkinUrlAndOversizedSkinPayload()
+        {
+            var fake = new FakeHttpClient();
+            fake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson("file:///etc/passwd");
+            var service = new AvatarService(fake, _dir);
+
+            byte[] blocked = await service.GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid }, CancellationToken.None);
+            Assert.Null(blocked);
+            Assert.DoesNotContain("file:///etc/passwd", fake.RequestedUrls);
+
+            var oversizedFake = new FakeHttpClient();
+            oversizedFake.Texts["https://sessionserver.mojang.com/session/minecraft/profile/" + FlatUuid] = ProfileJson(SkinUrl);
+            byte[] oversizedPayload = new byte[AvatarService.MaxSkinBytes + 1];
+            byte[] validHeader = FakePng(64, 64, 7);
+            Buffer.BlockCopy(validHeader, 0, oversizedPayload, 0, validHeader.Length);
+            oversizedFake.Blobs[SkinUrl] = oversizedPayload;
+            byte[] oversized = await new AvatarService(oversizedFake, _dir).GetAvatarAsync(new MicrosoftAccount { Uuid = Uuid }, CancellationToken.None);
+            Assert.Null(oversized);
+        }
+
         private static byte[] FakePng(int width, int height, byte seed)
         {
             var bytes = new byte[25];

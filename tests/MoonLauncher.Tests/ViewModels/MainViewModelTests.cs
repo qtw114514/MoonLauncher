@@ -239,6 +239,114 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.False(viewModel.IsTaskDrawerOpen);
         }
 
+        [Fact]
+        public void GlobalSearchIncludesAllContentResourceSections()
+        {
+            var navigation = new FakeNavigation();
+            var viewModel = new MainViewModel(new InlineDispatcher(), navigation);
+            var download = new SectionViewModel();
+            viewModel.RegisterPage(PageKeys.Download, () => download);
+
+            string[] queries = new[]
+            {
+                L.ContentUi.SectionModpack,
+                L.ContentUi.SectionResourcePack,
+                L.ContentUi.SectionShader,
+                L.ContentUi.SectionDataPack,
+            };
+            string[] expectedSections = new[] { "pack", "resource", "shader", "data" };
+
+            for (int i = 0; i < queries.Length; i++)
+            {
+                viewModel.ToggleSearchCommand.Execute(null);
+                viewModel.GlobalSearchText = queries[i];
+                Assert.NotEmpty(viewModel.SearchResults);
+                viewModel.ConfirmSearchCommand.Execute(null);
+
+                Assert.Equal(PageKeys.Download, navigation.CurrentPageKey);
+                Assert.Equal(expectedSections[i], download.SelectedSection);
+            }
+        }
+
+        [Fact]
+        public void CloseOverlaysClosesAddAccountDialogWithoutReopeningManager()
+        {
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ml-main-ov-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(tempDir);
+            try
+            {
+                var settings = new MoonLauncher.Core.Settings.Settings(System.IO.Path.Combine(tempDir, "settings.json"));
+                var store = new MoonLauncher.Core.Accounts.AccountStore(
+                    settings,
+                    new MoonLauncher.Core.Accounts.PlatformAccountCipher(tempDir),
+                    System.IO.Path.Combine(tempDir, "accounts.json"));
+                var http = new MoonLauncher.Core.Http.NetHttpClient();
+                var accounts = new MoonLauncher.ViewModels.Accounts.AccountsViewModel(
+                    new InlineDispatcher(),
+                    new MoonLauncher.Core.Accounts.AccountService(store),
+                    new MoonLauncher.Core.Accounts.MicrosoftAuth(http),
+                    new MoonLauncher.Core.Accounts.YggdrasilAuth(http),
+                    new MoonLauncher.Core.Accounts.AvatarService(http, System.IO.Path.Combine(tempDir, "avatars")),
+                    new StubImageDecoder(),
+                    new StubShellService(),
+                    new StubClipboardService(),
+                    new StubDialogService());
+                var viewModel = new MainViewModel(new InlineDispatcher(), new FakeNavigation());
+                viewModel.AttachAccounts(accounts);
+
+                accounts.OpenManager();
+                accounts.OpenAddDialog();
+                Assert.True(accounts.IsAddDialogOpen);
+                Assert.False(accounts.IsManagerDialogOpen);
+
+                viewModel.CloseOverlaysCommand.Execute(null);
+
+                Assert.False(accounts.IsAddDialogOpen);
+                Assert.False(accounts.IsManagerDialogOpen);
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(tempDir))
+                {
+                    System.IO.Directory.Delete(tempDir, true);
+                }
+            }
+        }
+
+        private sealed class StubImageDecoder : IImageDecoder
+        {
+            public System.Threading.Tasks.Task<byte[]> DecodeAsync(byte[] source, int maxWidth)
+            {
+                return System.Threading.Tasks.Task.FromResult(source);
+            }
+
+            public System.Threading.Tasks.Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex)
+            {
+                return System.Threading.Tasks.Task.FromResult(source);
+            }
+        }
+
+        private sealed class StubShellService : IShellService
+        {
+            public void OpenUrl(string url) { }
+            public void OpenFolder(string path) { }
+            public System.Threading.Tasks.Task<bool> RegisterProtocolAsync(string scheme) { return System.Threading.Tasks.Task.FromResult(false); }
+            public bool TryMoveToRecycle(string path) { return false; }
+        }
+
+        private sealed class StubClipboardService : IClipboardService
+        {
+            public void SetText(string text) { }
+        }
+
+        private sealed class StubDialogService : IDialogService
+        {
+            public System.Threading.Tasks.Task ShowMessageAsync(string title, string message) { return System.Threading.Tasks.Task.CompletedTask; }
+            public System.Threading.Tasks.Task<bool> ShowConfirmAsync(string title, string message) { return System.Threading.Tasks.Task.FromResult(false); }
+            public System.Threading.Tasks.Task<bool> ShowRetryAsync(string title, string message, string retryText) { return System.Threading.Tasks.Task.FromResult(false); }
+            public System.Threading.Tasks.Task ShowCrashAsync(MoonLauncher.Abstractions.Game.CrashReport report) { return System.Threading.Tasks.Task.CompletedTask; }
+        }
+
         private sealed class PropertyChangedTracker
         {
             public readonly System.Collections.Generic.List<string> Changed =

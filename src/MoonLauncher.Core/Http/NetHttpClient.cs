@@ -15,7 +15,7 @@ namespace MoonLauncher.Core.Http
 {
     public sealed class NetHttpClient : IHttpRawClient
     {
-        public const string UserAgent = "MoonLauncher/0.1.1";
+        public const string UserAgent = "MoonLauncher/0.2.0";
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
         private const int MinConnectionLimit = 128;

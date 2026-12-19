@@ -268,15 +268,19 @@ namespace MoonLauncher.Core.Game.Loaders
         private List<string> FilterForMc(List<string> mavenVersions, LoaderInstallContext context)
         {
             var result = new List<string>();
-            for (int i = 0; i < mavenVersions.Count; i++)
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = mavenVersions.Count - 1; i >= 0; i--)
             {
                 if (MatchesMcVersion(context.McVersion, mavenVersions[i]))
                 {
-                    result.Add(BareVersion(context.McVersion, mavenVersions[i]));
+                    string bare = BareVersion(context.McVersion, mavenVersions[i]);
+                    if (seen.Add(bare))
+                    {
+                        result.Add(bare);
+                    }
                 }
             }
 
-            result.Reverse();
             return result;
         }
 

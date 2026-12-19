@@ -269,17 +269,27 @@ namespace MoonLauncher.ViewModels.Game
         private async Task DeleteAsync(object parameter)
         {
             var item = parameter as ServerItemViewModel;
+            var doc = _document;
+            string filePath = _filePath;
             int index = item == null ? -1 : Servers.IndexOf(item);
-            if (index < 0 || _document == null) return;
+            if (index < 0 || doc == null) return;
 
             bool confirmed = await _dialogs.ShowConfirmAsync(
                 L.VersionSettings.DeleteServerTitle,
                 string.Format(L.VersionSettings.DeleteServerConfirmFormat, string.IsNullOrWhiteSpace(item.Name) ? item.Address : item.Name)).ConfigureAwait(true);
             if (!confirmed) return;
 
+            if (!ReferenceEquals(_document, doc) || !string.Equals(_filePath, filePath, PlatformInfo.PathComparison))
+            {
+                return;
+            }
+
+            int currentIndex = Servers.IndexOf(item);
+            if (currentIndex < 0) return;
+
             Error = null;
-            _document.RemoveAt(index);
-            Servers.RemoveAt(index);
+            doc.RemoveAt(currentIndex);
+            Servers.RemoveAt(currentIndex);
             UpdateMoveStates();
             RaiseEmptyStates();
         }
@@ -308,25 +318,30 @@ namespace MoonLauncher.ViewModels.Game
 
         private async Task SaveAsync()
         {
-            if (_document == null) return;
+            var doc = _document;
+            string filePath = _filePath;
+            if (doc == null) return;
             string validationError;
-            if (!_document.TryValidate(out validationError))
+            if (!doc.TryValidate(out validationError))
             {
                 Error = validationError;
                 return;
             }
 
-            string filePath = _filePath;
             IsSaving = true;
             Error = null;
             try
             {
-                await Task.Run(() => _service.Save(filePath, _document)).ConfigureAwait(true);
+                await Task.Run(() => _service.Save(filePath, doc)).ConfigureAwait(true);
                 Notify(L.VersionSettings.ServersSaved);
             }
             catch (Exception ex)
             {
-                Error = ex.Message;
+                if (ReferenceEquals(_document, doc))
+                {
+                    Error = ex.Message;
+                }
+
                 await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, ex.Message).ConfigureAwait(true);
             }
             finally

@@ -13,12 +13,14 @@ namespace MoonLauncher.Core.Logging
         public const string LevelError = "ERROR";
 
         private const int BufferCapacity = 200;
+        private const long MaxLogFileBytes = 5L * 1024L * 1024L;
         private static readonly LinkedList<string> Buffer = new LinkedList<string>();
         private static StreamWriter _fileWriter;
+        private static string _filePath;
+        private static long _writtenBytes;
 
         public static event Action<string> Written;
 
-        // 由具体服务调用；静态构造里开文件会让设计期/测试进程无辜持有句柄
         public static void UseFile(string path)
         {
             lock (Buffer)
@@ -26,21 +28,48 @@ namespace MoonLauncher.Core.Logging
                 CloseFileLocked();
                 try
                 {
-                    string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+                    string fullPath = Path.GetFullPath(path);
+                    string directory = Path.GetDirectoryName(fullPath);
                     if (!string.IsNullOrEmpty(directory))
                     {
                         Directory.CreateDirectory(directory);
                     }
 
-                    _fileWriter = new StreamWriter(path, true);
+                    RotateIfOversizedLocked(fullPath);
+                    _filePath = fullPath;
+                    _writtenBytes = File.Exists(fullPath) ? new FileInfo(fullPath).Length : 0;
+                    _fileWriter = new StreamWriter(fullPath, true);
                     _fileWriter.AutoFlush = true;
                 }
                 catch (Exception ex)
                 {
                     _fileWriter = null;
+                    _filePath = null;
+                    _writtenBytes = 0;
                     System.Diagnostics.Debug.WriteLine("Log.UseFile failed: " + ex.Message);
                 }
             }
+        }
+
+        private static void RotateIfOversizedLocked(string fullPath)
+        {
+            if (!File.Exists(fullPath))
+            {
+                return;
+            }
+
+            if (new FileInfo(fullPath).Length < MaxLogFileBytes)
+            {
+                return;
+            }
+
+            string archivePath = fullPath + ".1";
+            if (File.Exists(archivePath))
+            {
+                File.Delete(archivePath);
+            }
+
+            File.Move(fullPath, archivePath);
         }
 
         public static void CloseFile()
@@ -95,6 +124,17 @@ namespace MoonLauncher.Core.Logging
                     try
                     {
                         _fileWriter.WriteLine(line);
+                        _writtenBytes += System.Text.Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                        if (_writtenBytes >= MaxLogFileBytes && _filePath != null)
+                        {
+                            string currentPath = _filePath;
+                            CloseFileLocked();
+                            RotateIfOversizedLocked(currentPath);
+                            _filePath = currentPath;
+                            _writtenBytes = 0;
+                            _fileWriter = new StreamWriter(currentPath, true);
+                            _fileWriter.AutoFlush = true;
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -129,6 +169,8 @@ namespace MoonLauncher.Core.Logging
             }
 
             _fileWriter = null;
+            _filePath = null;
+            _writtenBytes = 0;
         }
     }
 }

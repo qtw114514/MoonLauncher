@@ -318,6 +318,29 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task SearchRejectsErrorBodyAndHandlesOutOfRangeEpochAndSnapshotVersions()
+        {
+            var errorFake = new FakeHttpClient();
+            errorFake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&sortField=1&sortOrder=desc&index=0&pageSize=50"] =
+                "{\"error\":\"rate limited\"}";
+            var errorProvider = new CurseForgeProvider(errorFake, "key-1");
+            await Assert.ThrowsAsync<FormatException>(() => errorProvider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+
+            var fake = new FakeHttpClient();
+            fake.Texts["https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&sortField=1&sortOrder=desc&index=0&pageSize=50"] =
+                "{\"data\":[{\"id\":1,\"name\":\"WildDate\",\"dateCreated\":99999999999999999}]}";
+            fake.Texts["https://api.curseforge.com/v1/mods/1/files?pageSize=50"] =
+                "{\"data\":[{\"id\":10,\"fileName\":\"snap.jar\",\"gameVersions\":[\"24w14a\",\"Fabric\"]}]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            SearchHit hit = Assert.Single(await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None));
+            Assert.Equal(DateTime.MinValue, hit.CreatedAtUtc.Value);
+
+            ProjectFileEntry file = Assert.Single(await provider.ListFilesAsync("1", string.Empty, CancellationToken.None));
+            Assert.Contains("24w14a", file.GameVersions);
+        }
+
+        [Fact]
         public async Task OptiFineFilteredPageKeepsRawPagination()
         {
             var fake = new FakeHttpClient();

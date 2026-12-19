@@ -14,6 +14,7 @@ namespace MoonLauncher.Core.Settings
         private const int SaveDelayMilliseconds = 500;
 
         private readonly object _gate = new object();
+        private readonly object _saveGate = new object();
         private readonly string _filePath;
         private JNode _root;
         private Timer _saveTimer;
@@ -211,37 +212,66 @@ namespace MoonLauncher.Core.Settings
             return true;
         }
 
-        // 防抖窗口内的写盘；进程退出前也应调一次
         public void SaveNow()
         {
-            string text;
-            lock (_gate)
+            lock (_saveGate)
             {
-                EnsureLoadedLocked();
-                text = _root.Serialize();
-            }
-
-            try
-            {
-                string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
-                if (!string.IsNullOrEmpty(directory))
+                string text;
+                lock (_gate)
                 {
-                    Directory.CreateDirectory(directory);
+                    EnsureLoadedLocked();
+                    text = _root.Serialize();
                 }
 
-                string tempPath = _filePath + ".tmp";
-                File.WriteAllText(tempPath, text);
-                if (File.Exists(_filePath))
+                string tempPath = null;
+                try
                 {
-                    File.Delete(_filePath);
-                }
+                    string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
 
-                File.Move(tempPath, _filePath);
+                    tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    File.WriteAllText(tempPath, text);
+                    ReplaceFileAtomically(tempPath, _filePath);
+                    tempPath = null;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn(L.Settings.SaveFailed + ": " + ex.Message);
+                }
+                finally
+                {
+                    if (tempPath != null && File.Exists(tempPath))
+                    {
+                        try
+                        {
+                            File.Delete(tempPath);
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
             }
-            catch (Exception ex)
+        }
+
+        private static void ReplaceFileAtomically(string tempPath, string targetPath)
+        {
+            if (File.Exists(targetPath))
             {
-                Log.Warn(L.Settings.SaveFailed + ": " + ex.Message);
+                try
+                {
+                    File.Replace(tempPath, targetPath, null, true);
+                    return;
+                }
+                catch (FileNotFoundException)
+                {
+                }
             }
+
+            File.Move(tempPath, targetPath);
         }
 
         public void Dispose()

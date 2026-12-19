@@ -213,7 +213,7 @@
                                 <TextBlock Grid.Column="2" Text="{Binding PublishDateText}" FontSize="11"
                                            Foreground="{DynamicResource Brush.TextTertiary}" VerticalAlignment="Center" />
                                 <RadioButton Grid.Column="3" GroupName="InstallFile" Margin="12,0,0,0" VerticalAlignment="Center"
-                                             IsChecked="{Binding $parent[UserControl].DataContext.SelectedFile, Mode=TwoWay, Converter={StaticResource EqualityConverter}, ConverterParameter={Binding Entry}}" />
+                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
                               </Grid>
                             </Border>
                           </DataTemplate>

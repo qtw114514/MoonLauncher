@@ -179,5 +179,31 @@ namespace MoonLauncher.Tests.Game
                 Directory.Delete(dir, true);
             }
         }
+
+        [Fact]
+        public async Task MalformedManifestFallsBackToStaleDiskCacheWithoutOverwritingIt()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ml-vlist-bad-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string cachePath = Path.Combine(dir, "manifest.json");
+                File.WriteAllText(cachePath, ManifestJson);
+                File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow.AddHours(-2));
+
+                var http = new FakeHttpClient();
+                http.Texts[BmclManifest] = "{\"versions\":[]}";
+                http.Texts[OfficialManifest] = "{\"versions\":[]}";
+                var list = new VersionList(http, null, null, cachePath);
+
+                var entries = await list.FetchAsync(false, CancellationToken.None);
+                Assert.Equal(2, entries.Count);
+                Assert.Equal(ManifestJson, File.ReadAllText(cachePath));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

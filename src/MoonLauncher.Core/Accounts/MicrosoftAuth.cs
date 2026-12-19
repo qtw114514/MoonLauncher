@@ -131,7 +131,12 @@ namespace MoonLauncher.Core.Accounts
             return await FinishLogin(token, code.ClientId, status, cancellationToken).ConfigureAwait(false);
         }
 
-        public async Task RefreshAsync(MicrosoftAccount account, string clientId, CancellationToken cancellationToken)
+        public Task RefreshAsync(MicrosoftAccount account, string clientId, CancellationToken cancellationToken)
+        {
+            return RefreshAsync(account, clientId, cancellationToken, null);
+        }
+
+        public async Task RefreshAsync(MicrosoftAccount account, string clientId, CancellationToken cancellationToken, Action<string> onRefreshTokenRotated)
         {
             if (account == null)
             {
@@ -175,11 +180,21 @@ namespace MoonLauncher.Core.Accounts
                     string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
             }
 
+            string rotatedRefresh = AuthErrors.Str(token["refresh_token"]);
+            if (!string.IsNullOrEmpty(rotatedRefresh) && !string.Equals(rotatedRefresh, account.RefreshToken, StringComparison.Ordinal))
+            {
+                account.RefreshToken = rotatedRefresh;
+                if (onRefreshTokenRotated != null)
+                {
+                    onRefreshTokenRotated(rotatedRefresh);
+                }
+            }
+
             var next = new MicrosoftAccount
             {
                 Id = account.Id,
                 Xuid = account.Xuid,
-                RefreshToken = AuthErrors.Str(token["refresh_token"]) ?? account.RefreshToken,
+                RefreshToken = rotatedRefresh ?? account.RefreshToken,
             };
             await FillAccount(next, AuthErrors.Str(token["access_token"]), null, cancellationToken).ConfigureAwait(false);
 

@@ -69,5 +69,29 @@ namespace MoonLauncher.Tests.Updates
 
             Assert.Equal(1, feed.Revision);
         }
+
+        [Fact]
+        public void RejectsMismatchedPlatformAndPackageFormats()
+        {
+            UpdateFeed badMac = UpdateTestData.Feed();
+            badMac.Artifacts[0].Os = "macos";
+            badMac.Artifacts[0].Ui = "avalonia";
+            badMac.Artifacts[0].Package = "exe";
+            Assert.Throws<InvalidDataException>(() => UpdateTestData.Envelope(badMac));
+
+            UpdateFeed badLinux = UpdateTestData.Feed();
+            badLinux.Artifacts[0].Os = "linux";
+            badLinux.Artifacts[0].Ui = "avalonia";
+            badLinux.Artifacts[0].Package = "zip";
+            Assert.Throws<InvalidDataException>(() => UpdateTestData.Envelope(badLinux));
+
+            UpdateFeed goodMac = UpdateTestData.Feed();
+            goodMac.Artifacts[0].Os = "macos";
+            goodMac.Artifacts[0].Arch = "arm64";
+            goodMac.Artifacts[0].Ui = "avalonia";
+            goodMac.Artifacts[0].Package = "zip";
+            UpdateFeed decodedMac = FeedCodec.DecodeAndVerify(UpdateTestData.Envelope(goodMac), new[] { UpdateTestData.TrustedKey() });
+            Assert.Equal("zip", decodedMac.Artifacts[0].Package);
+        }
     }
 }

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
 using SettingsStore = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.Core.Http
@@ -28,6 +29,7 @@ namespace MoonLauncher.Core.Http
         private const int SegmentStateBytes = 20;
         private static readonly object GlobalConcurrencyGate = new object();
         private static readonly LinkedList<SlotWaiter> GlobalWaiters = new LinkedList<SlotWaiter>();
+        private static readonly SemaphoreSlim GlobalExtraSegmentGate = new SemaphoreSlim(32, 32);
         private static int _globalActiveDownloads;
         internal const int MaxFileConcurrency = 128;
 
@@ -207,7 +209,7 @@ namespace MoonLauncher.Core.Http
             }
 
             var unique = new List<DownloadItem>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(PlatformInfo.PathComparer);
             foreach (DownloadItem item in items)
             {
                 if (item == null)
@@ -765,22 +767,30 @@ namespace MoonLauncher.Core.Http
             }
             else
             {
-                RangeStreamResult result = await OpenRangeStreamWithTimeoutAsync(url, offset, offset + length - 1, ct).ConfigureAwait(false);
+                await GlobalExtraSegmentGate.WaitAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    if (result.StatusCode != 206)
+                    RangeStreamResult result = await OpenRangeStreamWithTimeoutAsync(url, offset, offset + length - 1, ct).ConfigureAwait(false);
+                    try
                     {
-                        throw new IOException("range request for segment was rejected with HTTP " + result.StatusCode + ": " + url);
-                    }
+                        if (result.StatusCode != 206)
+                        {
+                            throw new IOException("range request for segment was rejected with HTTP " + result.StatusCode + ": " + url);
+                        }
 
-                    await CopyToFileAsync(result.Stream, tempPath, false, length, options, itemProgress, limiter, ct, offset).ConfigureAwait(false);
+                        await CopyToFileAsync(result.Stream, tempPath, false, length, options, itemProgress, limiter, ct, offset).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        if (result.Stream != null)
+                        {
+                            result.Stream.Dispose();
+                        }
+                    }
                 }
                 finally
                 {
-                    if (result.Stream != null)
-                    {
-                        result.Stream.Dispose();
-                    }
+                    GlobalExtraSegmentGate.Release();
                 }
             }
 

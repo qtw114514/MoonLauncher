@@ -2,7 +2,27 @@ namespace MoonLauncher.Core.Accounts
 {
     internal static class AccountUuid
     {
-        // IGameSession.Uuid 契约是带横线小写十六进制；微软与外置接口返回 32 位无横线
+        public static bool IsValid(string uuid)
+        {
+            string flat = Flat(uuid);
+            if (flat == null || flat.Length != 32)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < flat.Length; i++)
+            {
+                char c = flat[i];
+                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                if (!hex)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         public static string Flat(string uuid)
         {
             return string.IsNullOrEmpty(uuid) ? uuid : uuid.Replace("-", string.Empty).ToLowerInvariant();

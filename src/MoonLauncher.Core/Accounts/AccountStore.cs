@@ -18,6 +18,7 @@ namespace MoonLauncher.Core.Accounts
         public const string SelectedSettingKey = "accounts.selected";
 
         private readonly object _gate = new object();
+        private readonly object _saveGate = new object();
         private readonly string _filePath;
         private readonly Settings _settings;
         private readonly IAccountCipher _cipher;
@@ -30,7 +31,7 @@ namespace MoonLauncher.Core.Accounts
         public event Action Changed;
 
         public AccountStore()
-            : this(new Settings(), new DpapiAccountCipher(), Path.Combine(AppPaths.ConfigDir, "accounts.json"))
+            : this(new Settings(), new PlatformAccountCipher(AppPaths.ConfigDir), Path.Combine(AppPaths.ConfigDir, "accounts.json"))
         {
         }
 
@@ -231,6 +232,34 @@ namespace MoonLauncher.Core.Accounts
             RaiseChanged();
         }
 
+        public bool UpdateIfExists(IAccount account)
+        {
+            if (account == null)
+            {
+                throw new ArgumentNullException("account");
+            }
+
+            EnsureLoaded();
+            lock (_gate)
+            {
+                int index = IndexOfId(account.Id);
+                if (index < 0)
+                {
+                    return false;
+                }
+
+                _accounts[index] = account;
+                if (!string.IsNullOrEmpty(account.Id))
+                {
+                    _invalidCredentials.Remove(account.Id);
+                }
+            }
+
+            Save();
+            RaiseChanged();
+            return true;
+        }
+
         public bool Remove(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -269,45 +298,72 @@ namespace MoonLauncher.Core.Accounts
 
         private void SaveCore()
         {
-            string tempPath = _filePath + ".tmp";
+            lock (_saveGate)
+            {
+                string tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    JNode previousAccounts = ReadStoredAccounts();
+                    JNode root = JNode.CreateObject();
+                    root["version"] = JNode.CreateNumber(1);
+                    JNode array = JNode.CreateArray();
+                    lock (_gate)
+                    {
+                        foreach (IAccount account in _accounts)
+                        {
+                            JNode written = WriteAccount(account);
+                            PreserveUnreadableSecrets(account, written, previousAccounts);
+                            array.Add(written);
+                        }
+                    }
+
+                    root["accounts"] = array;
+                    string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
+
+                    File.WriteAllText(tempPath, root.Serialize());
+                    RestrictFile(tempPath);
+                    ReplaceFileAtomically(tempPath, _filePath);
+                    RestrictFile(_filePath);
+                }
+                catch (Exception ex)
+                {
+                    TryDelete(tempPath);
+                    Log.Warn(L.Accounts.Store.SaveFailed + ": " + ex.Message);
+                    throw new IOException(L.Accounts.Store.SaveFailed, ex);
+                }
+            }
+        }
+
+        private static void ReplaceFileAtomically(string tempPath, string targetPath)
+        {
+            if (File.Exists(targetPath))
+            {
+                try
+                {
+                    File.Replace(tempPath, targetPath, null, true);
+                    return;
+                }
+                catch (FileNotFoundException)
+                {
+                }
+            }
+
+            File.Move(tempPath, targetPath);
+        }
+
+        private static void RestrictFile(string path)
+        {
             try
             {
-                JNode previousAccounts = ReadStoredAccounts();
-                JNode root = JNode.CreateObject();
-                root["version"] = JNode.CreateNumber(1);
-                JNode array = JNode.CreateArray();
-                lock (_gate)
-                {
-                    foreach (IAccount account in _accounts)
-                    {
-                        JNode written = WriteAccount(account);
-                        PreserveUnreadableSecrets(account, written, previousAccounts);
-                        array.Add(written);
-                    }
-                }
-
-                root["accounts"] = array;
-                string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                File.WriteAllText(tempPath, root.Serialize());
-                if (File.Exists(_filePath))
-                {
-                    File.Replace(tempPath, _filePath, null);
-                }
-                else
-                {
-                    File.Move(tempPath, _filePath);
-                }
+                PlatformInfo.RestrictToCurrentUser(path);
             }
             catch (Exception ex)
             {
-                TryDelete(tempPath);
-                Log.Warn(L.Accounts.Store.SaveFailed + ": " + ex.Message);
-                throw new IOException(L.Accounts.Store.SaveFailed, ex);
+                Log.Warn("failed to restrict account store permissions: " + ex.Message);
             }
         }
 

@@ -77,7 +77,7 @@
         "download": "Download Java",
         "downloadSource": "Source",
         "downloadVersion": "Version",
-        "fileFilter": "Java executable|java",
+        "fileFilter": "Java executable|*.exe;java;javaw|All files|*.*",
         "global": "Global Java",
         "restoreAutomatic": "Restore auto",
         "scan": "Rescan",

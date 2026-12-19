@@ -1095,6 +1095,7 @@ namespace MoonLauncher.ViewModels.Game
                 return;
             }
 
+            _installDialogGeneration++;
             _installDialogVersionNameCustomized = false;
             _isInstallConfiguring = true;
             SelectedAvailableVersion = version;
@@ -1170,14 +1171,18 @@ namespace MoonLauncher.ViewModels.Game
                 : version + " " + _selectedLoader.Label;
         }
 
+        private int _installDialogGeneration;
+
         public void CloseInstallDialog()
         {
+            _installDialogGeneration++;
             _isInstallConfiguring = false;
             IsInstallDialogOpen = false;
         }
 
         private async Task StartInstallFromDialogAsync()
         {
+            int dialogGeneration = _installDialogGeneration;
             if (LoaderSelection != null && LoaderSelection.IsLoading && _loaderSelectionTask != null)
             {
                 try
@@ -1189,21 +1194,29 @@ namespace MoonLauncher.ViewModels.Game
                 }
             }
 
+            if (dialogGeneration != _installDialogGeneration || !_isInstallConfiguring)
+            {
+                return;
+            }
+
             string name = string.IsNullOrEmpty(_installDialogVersionName)
                 ? (_selectedAvailableVersion == null ? string.Empty : _selectedAvailableVersion.Id)
                 : _installDialogVersionName;
             bool allowExisting = !_installDialogVersionNameCustomized;
-            _isInstallConfiguring = false;
-            IsInstallDialogOpen = false;
-            if (ToastRequested != null)
+            RunOnUi(delegate
             {
-                ToastRequested(string.Format(L.Versions.InstallStarted, name));
-            }
+                _isInstallConfiguring = false;
+                IsInstallDialogOpen = false;
+                if (ToastRequested != null)
+                {
+                    ToastRequested(string.Format(L.Versions.InstallStarted, name));
+                }
 
-            if (OpenTaskDrawerRequested != null)
-            {
-                OpenTaskDrawerRequested();
-            }
+                if (OpenTaskDrawerRequested != null)
+                {
+                    OpenTaskDrawerRequested();
+                }
+            });
 
             await InstallAsync(name, allowExisting).ConfigureAwait(false);
         }
@@ -1344,15 +1357,30 @@ namespace MoonLauncher.ViewModels.Game
             string displayName = string.IsNullOrWhiteSpace(customVersionId) ? version.Id : customVersionId;
             string title = string.Format(L.Tasks.InstallGameFormat, displayName);
             int targetOwned = 1;
+            int activeAttempt = 1;
+            Action<int> releaseAttempt = attempt =>
+            {
+                if (Volatile.Read(ref activeAttempt) == attempt && Interlocked.Exchange(ref targetOwned, 0) == 1)
+                {
+                    EndInstall(targetKey);
+                }
+            };
             try
             {
                 string taskId = _tasks.Start(title, async context =>
                 {
                     taskContext = context;
-                    if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                    int attempt = context.Attempt;
+                    if (attempt > 1)
                     {
-                        Interlocked.Exchange(ref targetOwned, 0);
-                        throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        Interlocked.Exchange(ref activeAttempt, attempt);
+                        if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                        {
+                            Interlocked.Exchange(ref targetOwned, 0);
+                            throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        }
+
+                        TrackInstallTask(context.TaskId, targetKey, () => releaseAttempt(attempt));
                     }
 
                     try
@@ -1379,7 +1407,6 @@ namespace MoonLauncher.ViewModels.Game
                             }
                             catch (Exception ex)
                             {
-                                // 游戏本体已装好，Fabric API 失败不拖垮整个安装
                                 RunOnUi(() =>
                                 {
                                     var ignored = ShowError(string.Format(L.Loaders.FabricApiFailed, ex.Message));
@@ -1401,13 +1428,7 @@ namespace MoonLauncher.ViewModels.Game
                         throw;
                     }
                 }, L.Game.StageManifest, true);
-                TrackInstallTask(taskId, targetKey, () =>
-                {
-                    if (Interlocked.Exchange(ref targetOwned, 0) == 1)
-                    {
-                        EndInstall(targetKey);
-                    }
-                });
+                TrackInstallTask(taskId, targetKey, () => releaseAttempt(1));
             }
             catch
             {
@@ -1511,7 +1532,7 @@ namespace MoonLauncher.ViewModels.Game
                 }
 
                 release();
-                if (snapshot == null || snapshot.State == TaskState.Completed)
+                if (snapshot == null || !snapshot.IsActive)
                 {
                     _tasks.Changed -= handler;
                 }
@@ -1600,6 +1621,12 @@ namespace MoonLauncher.ViewModels.Game
             RaisePropertyChanged("CancelLabel");
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("InstallStage");
+            if (LoaderSelection != null)
+            {
+                LoaderSelection.RefreshLocalized();
+            }
+
+            RaisePropertyChanged("LoaderOptions");
         }
 
         internal static string LoaderLabelOf(VersionLoader loader)

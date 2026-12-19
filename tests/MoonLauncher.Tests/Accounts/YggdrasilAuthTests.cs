@@ -141,5 +141,18 @@ namespace MoonLauncher.Tests.Accounts
 
             Assert.Equal("LocalUser", account.UserName);
         }
+
+        [Fact]
+        public async Task LoginRejectsNonHexProfileId()
+        {
+            const string baseUrl = "https://littleskin.cn/api/yggdrasil";
+            var http = new FakeAccountHttp();
+            http.Enqueue(baseUrl, "{\"meta\":{\"serverName\":\"LittleSkin\"}}");
+            http.Enqueue(baseUrl + "/authserver/authenticate",
+                "{\"accessToken\":\"tok\",\"selectedProfile\":{\"id\":\"not-a-valid-hex-uuid-1234567890\",\"name\":\"User\"}}");
+
+            await Assert.ThrowsAsync<AccountAuthException>(
+                () => new YggdrasilAuth(http).LoginAsync(baseUrl, "u", "p", CancellationToken.None));
+        }
     }
 }

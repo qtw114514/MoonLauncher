@@ -23,6 +23,10 @@ namespace MoonLauncher.ViewModels.Settings
             RefreshUpdateLabels();
             RefreshAdvancedLabels();
             RefreshUiLabels();
+            RefreshOptionLabels(_javaDownloadSources);
+            RefreshOptionLabels(_javaDownloadVersions);
+            ReplaceJavaRuntimes(_javaRuntimes);
+            RaisePropertyChanged(string.Empty);
         }
 
         private static void RefreshOptionLabels(IList<SettingOption> options)

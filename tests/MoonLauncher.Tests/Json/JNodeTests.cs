@@ -113,5 +113,41 @@ namespace MoonLauncher.Tests.Json
         {
             Assert.Throws<InvalidOperationException>(() => JNode.CreateObject().Add(JNode.CreateNull()));
         }
+
+        [Fact]
+        public void DeepNestingBeyondMaxDepthThrowsFormatExceptionOnParseAndSerialize()
+        {
+            string atLimit = new string('[', JNode.MaxDepth) + "1" + new string(']', JNode.MaxDepth);
+            JNode valid = JNode.Parse(atLimit);
+            Assert.Equal(atLimit, valid.Serialize());
+
+            string tooDeepArray = new string('[', JNode.MaxDepth + 1) + "1" + new string(']', JNode.MaxDepth + 1);
+            Assert.Throws<FormatException>(() => JNode.Parse(tooDeepArray));
+
+            var builder = new System.Text.StringBuilder();
+            for (int i = 0; i < JNode.MaxDepth + 1; i++)
+            {
+                builder.Append("{\"a\":");
+            }
+
+            builder.Append('1');
+            for (int i = 0; i < JNode.MaxDepth + 1; i++)
+            {
+                builder.Append('}');
+            }
+
+            Assert.Throws<FormatException>(() => JNode.Parse(builder.ToString()));
+
+            JNode root = JNode.CreateArray();
+            JNode cursor = root;
+            for (int i = 0; i < JNode.MaxDepth; i++)
+            {
+                JNode child = JNode.CreateArray();
+                cursor.Add(child);
+                cursor = child;
+            }
+
+            Assert.Throws<FormatException>(() => root.Serialize());
+        }
     }
 }

@@ -49,13 +49,26 @@ namespace MoonLauncher.Core.Game.Loaders
         private static async Task<JNode> FetchListAsync(LoaderInstallContext context)
         {
             string path = "v2/versions/loader/" + Uri.EscapeDataString(context.McVersion);
-            JNode array = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
+            JNode array = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context), IsValidList).ConfigureAwait(false);
             if (array.Type != JNodeType.Array)
             {
                 throw new FormatException(L.Loaders.ListFailed);
             }
 
             return array;
+        }
+
+        private static bool IsValidList(JNode node)
+        {
+            return node != null && node.Type == JNodeType.Array;
+        }
+
+        private static bool IsValidProfile(JNode node)
+        {
+            return node != null
+                && node.Type == JNodeType.Object
+                && !string.IsNullOrWhiteSpace(JsonFields.String(node, "mainClass"))
+                && !string.IsNullOrWhiteSpace(JsonFields.String(node, "id"));
         }
 
         public async Task InstallAsync(LoaderInstallContext context)
@@ -78,8 +91,8 @@ namespace MoonLauncher.Core.Game.Loaders
             string path = "v2/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"
                 + Uri.EscapeDataString(loaderVersion) + "/profile/json";
-            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context)).ConfigureAwait(false);
-            if (profile.Type != JNodeType.Object)
+            JNode profile = await context.GetJsonFirstWorkingAsync(MetaUrls(path, context), IsValidProfile).ConfigureAwait(false);
+            if (!IsValidProfile(profile))
             {
                 throw new FormatException(L.Loaders.ProfileMissing);
             }

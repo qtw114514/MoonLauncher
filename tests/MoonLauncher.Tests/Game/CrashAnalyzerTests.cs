@@ -286,6 +286,19 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void AnalyzeLatestSkipsStaleLatestLogBeforeNotBeforeUtc()
+        {
+            Directory.CreateDirectory(Path.Combine(_dir, "logs"));
+            string latest = Path.Combine(_dir, "logs", "latest.log");
+            File.WriteAllText(latest, "java.lang.OutOfMemoryError: Java heap space\n");
+            File.SetLastWriteTimeUtc(latest, DateTime.UtcNow.AddHours(-2));
+
+            CrashReport report = _analyzer.AnalyzeLatest(_dir, DateTime.UtcNow.AddMinutes(-5));
+
+            Assert.Equal(CrashCauseKind.Unknown, Assert.Single(report.Causes).Kind);
+        }
+
+        [Fact]
         public void AnalyzeLatestWithoutAnyLogReportsUnknown()
         {
             CrashReport report = _analyzer.AnalyzeLatest(_dir);

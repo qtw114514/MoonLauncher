@@ -210,6 +210,8 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
+        private static readonly string[] PreservedUserDataNames = { ".minecraft", "MoonLauncher-data" };
+
         private static void DeleteStagingIn(string directory, string protectedStaging)
         {
             if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
@@ -226,6 +228,11 @@ namespace MoonLauncher.Core.Updates
                     continue;
                 }
 
+                if (ContainsPreservedUserData(staging[i]))
+                {
+                    continue;
+                }
+
                 try
                 {
                     Directory.Delete(staging[i], true);
@@ -234,6 +241,41 @@ namespace MoonLauncher.Core.Updates
                 {
                 }
             }
+        }
+
+        private static bool ContainsPreservedUserData(string stagingDirectory)
+        {
+            if (!PlatformInfo.IsMac || !Directory.Exists(stagingDirectory))
+            {
+                return false;
+            }
+
+            try
+            {
+                string[] subdirs = Directory.GetDirectories(stagingDirectory);
+                for (int i = 0; i < subdirs.Length; i++)
+                {
+                    string macOsDir = Path.Combine(subdirs[i], "Contents", "MacOS");
+                    if (!Directory.Exists(macOsDir))
+                    {
+                        continue;
+                    }
+
+                    for (int j = 0; j < PreservedUserDataNames.Length; j++)
+                    {
+                        if (Directory.Exists(Path.Combine(macOsDir, PreservedUserDataNames[j])))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return true;
+            }
+
+            return false;
         }
     }
 }

@@ -148,18 +148,25 @@ namespace MoonLauncher.Core.Json
             return node;
         }
 
+        public const int MaxDepth = 64;
+
         public string Serialize()
         {
             var builder = new StringBuilder();
-            WriteTo(builder);
+            WriteTo(builder, 0);
             return builder.ToString();
         }
 
-        private void WriteTo(StringBuilder builder)
+        private void WriteTo(StringBuilder builder, int depth)
         {
             switch (Type)
             {
                 case JNodeType.Object:
+                    if (depth + 1 > MaxDepth)
+                    {
+                        throw new FormatException("JSON nesting depth exceeds limit");
+                    }
+
                     builder.Append('{');
                     bool first = true;
                     foreach (var pair in _object)
@@ -172,12 +179,17 @@ namespace MoonLauncher.Core.Json
                         first = false;
                         WriteString(builder, pair.Key);
                         builder.Append(':');
-                        pair.Value.WriteTo(builder);
+                        pair.Value.WriteTo(builder, depth + 1);
                     }
 
                     builder.Append('}');
                     break;
                 case JNodeType.Array:
+                    if (depth + 1 > MaxDepth)
+                    {
+                        throw new FormatException("JSON nesting depth exceeds limit");
+                    }
+
                     builder.Append('[');
                     for (int i = 0; i < _array.Count; i++)
                     {
@@ -186,7 +198,7 @@ namespace MoonLauncher.Core.Json
                             builder.Append(',');
                         }
 
-                        _array[i].WriteTo(builder);
+                        _array[i].WriteTo(builder, depth + 1);
                     }
 
                     builder.Append(']');
@@ -273,6 +285,11 @@ namespace MoonLauncher.Core.Json
 
             public JNode ParseValue()
             {
+                return ParseValue(0);
+            }
+
+            private JNode ParseValue(int depth)
+            {
                 SkipWhitespace();
                 if (AtEnd)
                 {
@@ -282,8 +299,8 @@ namespace MoonLauncher.Core.Json
                 char c = _text[_pos];
                 switch (c)
                 {
-                    case '{': return ParseObject();
-                    case '[': return ParseArray();
+                    case '{': return ParseObject(depth + 1);
+                    case '[': return ParseArray(depth + 1);
                     case '"': return new JNode(ParseString());
                     case 't': return ParseLiteral("true", new JNode(true));
                     case 'f': return ParseLiteral("false", new JNode(false));
@@ -304,8 +321,13 @@ namespace MoonLauncher.Core.Json
                 throw new FormatException("JSON at offset " + _pos + ": " + message);
             }
 
-            private JNode ParseObject()
+            private JNode ParseObject(int depth)
             {
+                if (depth > MaxDepth)
+                {
+                    Fail("nesting depth exceeds limit");
+                }
+
                 _pos++;
                 var node = new JNode(JNodeType.Object);
                 SkipWhitespace();
@@ -329,7 +351,7 @@ namespace MoonLauncher.Core.Json
                         Fail("expected ':'");
                     }
 
-                    node[key] = ParseValue();
+                    node[key] = ParseValue(depth);
                     SkipWhitespace();
                     if (TryConsume('}'))
                     {
@@ -343,8 +365,13 @@ namespace MoonLauncher.Core.Json
                 }
             }
 
-            private JNode ParseArray()
+            private JNode ParseArray(int depth)
             {
+                if (depth > MaxDepth)
+                {
+                    Fail("nesting depth exceeds limit");
+                }
+
                 _pos++;
                 var node = new JNode(JNodeType.Array);
                 SkipWhitespace();
@@ -355,7 +382,7 @@ namespace MoonLauncher.Core.Json
 
                 while (true)
                 {
-                    node._array.Add(ParseValue());
+                    node._array.Add(ParseValue(depth));
                     SkipWhitespace();
                     if (TryConsume(']'))
                     {

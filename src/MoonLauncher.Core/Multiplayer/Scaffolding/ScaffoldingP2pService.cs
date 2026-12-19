@@ -254,12 +254,13 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         {
             ThrowIfDisposed();
             Task previous;
+            ActiveSessionResources detached;
             ScaffoldingStateSnapshot snapshot;
             lock (_gate)
             {
                 previous = _sessionTask;
                 _generation++;
-                StopSessionLocked();
+                detached = DetachSessionLocked();
                 snapshot = TransitionLocked(
                     ScaffoldingSessionState.Waiting,
                     null,
@@ -271,6 +272,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             }
 
             RaiseStateChanged(snapshot);
+            Task disposeTask = Task.Run(() => detached.Dispose());
+            await AwaitSessionQuietlyAsync(disposeTask, cancellationToken).ConfigureAwait(false);
             await AwaitSessionQuietlyAsync(previous, cancellationToken).ConfigureAwait(false);
         }
 
@@ -432,11 +435,14 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         {
                             DateTime cutoff = DateTime.UtcNow.AddMilliseconds(-_options.GuestTimeoutMilliseconds);
                             bool removed = false;
+                            List<string> filesToDelete = null;
                             for (int i = _hostProfiles.Count - 1; i >= 1; i--)
                             {
                                 if (_hostProfiles[i].LastSeenUtc <= cutoff)
                                 {
+                                    string evictedMachineId = _hostProfiles[i].Profile.MachineId;
                                     _hostProfiles.RemoveAt(i);
+                                    RemoveHostManifestLocked(evictedMachineId, ref filesToDelete);
                                     removed = true;
                                 }
                             }
@@ -451,6 +457,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                                     ScaffoldingConnectionDifficulty.Unknown,
                                     CopyHostProfilesLocked(),
                                     CopyHostManifestsLocked());
+                            }
+
+                            if (filesToDelete != null)
+                            {
+                                DeleteManifestFiles(filesToDelete);
                             }
                         }
                     }
@@ -560,7 +571,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         new EasyTierPortForward
                         {
                             Protocol = "tcp",
-                            LocalEndpoint = "0.0.0.0:" + localScaffoldingPort.ToString(CultureInfo.InvariantCulture),
+                            LocalEndpoint = "127.0.0.1:" + localScaffoldingPort.ToString(CultureInfo.InvariantCulture),
                             RemoteEndpoint = hostPeer.Ipv4.ToString() + ":" + remoteScaffoldingPort.ToString(CultureInfo.InvariantCulture),
                         },
                     }, ct).ConfigureAwait(false);
@@ -673,8 +684,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 int remoteMcPort = ScaffoldingFrameCodec.ReadUInt16BigEndian(portData, 0);
                 int localMcPort = AllocateLocalPort(remoteMcPort, true);
                 string remoteMcEndpoint = hostIp.ToString() + ":" + remoteMcPort.ToString(CultureInfo.InvariantCulture);
-                string localV4 = "0.0.0.0:" + localMcPort.ToString(CultureInfo.InvariantCulture);
-                string localV6 = "[::]:" + localMcPort.ToString(CultureInfo.InvariantCulture);
+                string localV4 = "127.0.0.1:" + localMcPort.ToString(CultureInfo.InvariantCulture);
+                string localV6 = "[::1]:" + localMcPort.ToString(CultureInfo.InvariantCulture);
                 bool mcForwarded = await easytier.AddPortForwardsAsync(new List<EasyTierPortForward>
                 {
                     new EasyTierPortForward { Protocol = "tcp", LocalEndpoint = localV4, RemoteEndpoint = remoteMcEndpoint },
@@ -958,6 +969,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 return ScaffoldingPacketResponse.FailText(ScaffoldingFrameCodec.StatusUnknownError, "Missing player_ping fields.");
             }
 
+            if (name.Length > MaxProfileNameChars || machineId.Length > MaxMachineIdChars || vendor.Length > MaxVendorChars)
+            {
+                return ScaffoldingPacketResponse.FailText(ScaffoldingFrameCodec.StatusUnknownError, "player_ping field exceeds length limit.");
+            }
+
             ScaffoldingStateSnapshot snapshot = null;
             lock (_gate)
             {
@@ -999,6 +1015,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 }
                 else
                 {
+                    if (_hostProfiles.Count - 1 >= MaxGuestsPerRoom)
+                    {
+                        return ScaffoldingPacketResponse.FailText(ScaffoldingFrameCodec.StatusUnknownError, "Room player limit reached.");
+                    }
+
                     _hostProfiles.Add(new HostGuestEntry
                     {
                         LastSeenUtc = DateTime.UtcNow,
@@ -1129,23 +1150,84 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             return false;
         }
 
+        private const int MaxGuestsPerRoom = 64;
+        private const int MaxProfileNameChars = 64;
+        private const int MaxMachineIdChars = 128;
+        private const int MaxVendorChars = 128;
+
         private void UpsertHostManifestLocked(ScaffoldingManifestRecord record)
         {
             for (int i = 0; i < _hostManifests.Count; i++)
             {
                 if (string.Equals(_hostManifests[i].MachineId, record.MachineId, StringComparison.Ordinal))
                 {
+                    string replacedFile = _hostManifests[i].SavedFile;
                     _hostManifests[i] = record;
+                    if (!string.Equals(replacedFile, record.SavedFile, StringComparison.Ordinal))
+                    {
+                        TryDeleteManifestFile(replacedFile);
+                    }
+
                     return;
                 }
             }
 
             if (_hostManifests.Count >= ScaffoldingManifestProtocol.MaxStoredManifestsPerRoom)
             {
+                string evictedFile = _hostManifests[0].SavedFile;
                 _hostManifests.RemoveAt(0);
+                TryDeleteManifestFile(evictedFile);
             }
 
             _hostManifests.Add(record);
+        }
+
+        private void RemoveHostManifestLocked(string machineId, ref List<string> filesToDelete)
+        {
+            for (int i = _hostManifests.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(_hostManifests[i].MachineId, machineId, StringComparison.Ordinal))
+                {
+                    if (filesToDelete == null)
+                    {
+                        filesToDelete = new List<string>();
+                    }
+
+                    filesToDelete.Add(_hostManifests[i].SavedFile);
+                    _hostManifests.RemoveAt(i);
+                }
+            }
+        }
+
+        private void DeleteManifestFiles(List<string> savedFiles)
+        {
+            for (int i = 0; i < savedFiles.Count; i++)
+            {
+                TryDeleteManifestFile(savedFiles[i]);
+            }
+        }
+
+        private void TryDeleteManifestFile(string savedFile)
+        {
+            if (string.IsNullOrEmpty(savedFile) || string.IsNullOrEmpty(_receivedManifestsDir))
+            {
+                return;
+            }
+
+            try
+            {
+                string path = Path.Combine(_receivedManifestsDir, savedFile);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         private int AllocateLocalPort(int preferredPort, bool allowShadowPort)
@@ -1302,57 +1384,92 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
         private void StopSessionLocked()
         {
-            CancellationTokenSource cts = _sessionCts;
+            DetachSessionLocked().Dispose();
+        }
+
+        private ActiveSessionResources DetachSessionLocked()
+        {
+            var resources = new ActiveSessionResources
+            {
+                SessionCts = _sessionCts,
+                Scanner = _activeScanner,
+                Broadcaster = _activeBroadcaster,
+                EasyTier = _activeEasyTier,
+                Server = _activeServer,
+            };
             _sessionCts = null;
             _sessionTask = null;
-            if (cts != null)
-            {
-                try
-                {
-                    cts.Cancel();
-                }
-                catch (ObjectDisposedException)
-                {
-                }
-
-                cts.Dispose();
-            }
-
-            DisposeActiveResourcesLocked();
+            _activeScanner = null;
+            _activeBroadcaster = null;
+            _activeEasyTier = null;
+            _activeServer = null;
+            _hostMinecraftPort = 0;
+            _hostProfiles.Clear();
+            _hostManifests.Clear();
+            return resources;
         }
 
         private void DisposeActiveResourcesLocked()
         {
+            var resources = new ActiveSessionResources
+            {
+                Scanner = _activeScanner,
+                Broadcaster = _activeBroadcaster,
+                EasyTier = _activeEasyTier,
+                Server = _activeServer,
+            };
+            _activeScanner = null;
+            _activeBroadcaster = null;
+            _activeEasyTier = null;
+            _activeServer = null;
             _hostMinecraftPort = 0;
             _hostProfiles.Clear();
             _hostManifests.Clear();
+            resources.Dispose();
+        }
 
-            IMinecraftLanScanner scanner = _activeScanner;
-            _activeScanner = null;
-            if (scanner != null)
-            {
-                scanner.Dispose();
-            }
+        private sealed class ActiveSessionResources
+        {
+            public CancellationTokenSource SessionCts { get; set; }
+            public IMinecraftLanScanner Scanner { get; set; }
+            public IMinecraftLanBroadcaster Broadcaster { get; set; }
+            public IEasyTierInstance EasyTier { get; set; }
+            public ScaffoldingServer Server { get; set; }
 
-            IMinecraftLanBroadcaster broadcaster = _activeBroadcaster;
-            _activeBroadcaster = null;
-            if (broadcaster != null)
+            public void Dispose()
             {
-                broadcaster.Dispose();
-            }
+                if (SessionCts != null)
+                {
+                    try
+                    {
+                        SessionCts.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
 
-            IEasyTierInstance easytier = _activeEasyTier;
-            _activeEasyTier = null;
-            if (easytier != null)
-            {
-                easytier.Dispose();
-            }
+                    SessionCts.Dispose();
+                }
 
-            ScaffoldingServer server = _activeServer;
-            _activeServer = null;
-            if (server != null)
-            {
-                server.Dispose();
+                if (Scanner != null)
+                {
+                    Scanner.Dispose();
+                }
+
+                if (Broadcaster != null)
+                {
+                    Broadcaster.Dispose();
+                }
+
+                if (EasyTier != null)
+                {
+                    EasyTier.Dispose();
+                }
+
+                if (Server != null)
+                {
+                    Server.Dispose();
+                }
             }
         }
 

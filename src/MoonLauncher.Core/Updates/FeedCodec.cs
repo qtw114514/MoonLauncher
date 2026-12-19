@@ -216,6 +216,33 @@ namespace MoonLauncher.Core.Updates
             return feed;
         }
 
+        public static UpdateFeed DecodePayloadUnverified(string envelopeJson)
+        {
+            JNode envelope;
+            try
+            {
+                envelope = JNode.Parse(envelopeJson);
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidDataException(L.Updates.InvalidFeed, ex);
+            }
+
+            Require(envelope != null && envelope.Type == JNodeType.Object);
+            Require(Number(envelope["schema"], "schema") == Schema);
+            byte[] payloadBytes;
+            try
+            {
+                payloadBytes = Convert.FromBase64String(String(envelope["payload"], "payload"));
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidDataException(L.Updates.InvalidFeed, ex);
+            }
+
+            return ParsePayload(payloadBytes);
+        }
+
         public static void ValidateFeed(UpdateFeed feed)
         {
             Require(feed != null);
@@ -234,7 +261,7 @@ namespace MoonLauncher.Core.Updates
                 Require(artifact.Ui == "wpf" || artifact.Ui == "avalonia");
                 Require(!(artifact.Ui == "wpf" && artifact.Os != "windows"));
                 SemanticVersion.Parse(artifact.Version);
-                Require(artifact.Package == "exe" || artifact.Package == "zip" || artifact.Package == "tar.gz");
+                Require(IsValidPackageForPlatform(artifact.Os, artifact.Ui, artifact.Package));
                 Require(artifact.Size > 0 && artifact.Size <= 9007199254740991L);
                 Require(IsSha256(artifact.Sha256));
                 Require(artifact.Urls != null && artifact.Urls.Count > 0);
@@ -247,6 +274,26 @@ namespace MoonLauncher.Core.Updates
 
                 Require(identities.Add(artifact.Os + "\0" + artifact.Arch + "\0" + artifact.Ui));
             }
+        }
+
+        public static bool IsValidPackageForPlatform(string os, string ui, string package)
+        {
+            if (os == "windows")
+            {
+                return (ui == "wpf" || ui == "avalonia") && (package == "exe" || package == "zip");
+            }
+
+            if (os == "macos")
+            {
+                return ui == "avalonia" && package == "zip";
+            }
+
+            if (os == "linux")
+            {
+                return ui == "avalonia" && package == "tar.gz";
+            }
+
+            return false;
         }
 
         private static bool IsSha256(string value)

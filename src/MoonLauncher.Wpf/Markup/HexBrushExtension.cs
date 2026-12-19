@@ -19,14 +19,16 @@ namespace MoonLauncher.Wpf.Markup
             {
                 Action update = delegate
                 {
-                    var replacement = new SolidColorBrush(GetColor(Token));
+                    Color color = GetColor(Token);
+                    if (!brush.IsFrozen)
+                    {
+                        brush.Color = color;
+                    }
+
+                    var replacement = new SolidColorBrush(color);
                     if (ReplaceResource(brush, replacement))
                     {
                         brush = replacement;
-                    }
-                    else if (!brush.IsFrozen)
-                    {
-                        brush.Color = GetColor(Token);
                     }
                 };
                 if (brush.CheckAccess())

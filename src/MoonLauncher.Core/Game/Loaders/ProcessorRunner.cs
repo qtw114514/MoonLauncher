@@ -64,6 +64,8 @@ namespace MoonLauncher.Core.Game.Loaders
             await RunProcessAsync(startInfo, request.Name, context.CancellationToken, ProcessTimeout).ConfigureAwait(false);
         }
 
+        private const int MaxCapturedOutputChars = 64 * 1024;
+
         internal static async Task RunProcessAsync(ProcessStartInfo startInfo, string name, CancellationToken cancellationToken, TimeSpan timeout)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -74,7 +76,18 @@ namespace MoonLauncher.Core.Game.Loaders
                 {
                     lock (output)
                     {
-                        output.AppendLine(args.Data);
+                        if (output.Length < MaxCapturedOutputChars)
+                        {
+                            int remaining = MaxCapturedOutputChars - output.Length;
+                            if (args.Data.Length + Environment.NewLine.Length <= remaining)
+                            {
+                                output.AppendLine(args.Data);
+                            }
+                            else if (remaining > 0)
+                            {
+                                output.Append(args.Data, 0, Math.Min(args.Data.Length, remaining));
+                            }
+                        }
                     }
                 }
             };
@@ -142,16 +155,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
         private static void TryKill(Process process)
         {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
-            }
-            catch
-            {
-            }
+            PlatformInfo.TerminateProcessTree(process);
         }
 
         private static string Quote(string argument)

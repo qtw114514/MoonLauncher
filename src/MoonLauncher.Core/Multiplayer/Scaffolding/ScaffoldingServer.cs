@@ -16,9 +16,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
     {
         public const int DefaultPort = 13448;
         private const int ConnectionTimeoutMilliseconds = 64000;
+        private const int MaxConcurrentClients = 64;
 
         private readonly Dictionary<string, ScaffoldingHandler> _handlers = new Dictionary<string, ScaffoldingHandler>(StringComparer.Ordinal);
         private readonly List<string> _protocolNames = new List<string>();
+        private readonly SemaphoreSlim _clientSlots = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
         private readonly TcpListener _listener;
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
         private readonly Task _acceptLoop;
@@ -79,7 +81,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 try
                 {
-                    var preferred = new TcpListener(IPAddress.Any, preferredPort);
+                    var preferred = new TcpListener(IPAddress.Loopback, preferredPort);
                     preferred.Start(128);
                     return preferred;
                 }
@@ -88,7 +90,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 }
             }
 
-            var dynamicListener = new TcpListener(IPAddress.Any, 0);
+            var dynamicListener = new TcpListener(IPAddress.Loopback, 0);
             dynamicListener.Start(128);
             return dynamicListener;
         }
@@ -116,7 +118,25 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     continue;
                 }
 
-                Task ignored = Task.Run(() => HandleClientAsync(client, cancellationToken));
+                if (!_clientSlots.Wait(0))
+                {
+                    client.Dispose();
+                    continue;
+                }
+
+                Task ignored = Task.Run(() => HandleClientWithReleaseAsync(client, cancellationToken));
+            }
+        }
+
+        private async Task HandleClientWithReleaseAsync(TcpClient client, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await HandleClientAsync(client, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _clientSlots.Release();
             }
         }
 

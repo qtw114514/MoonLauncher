@@ -136,6 +136,7 @@ namespace MoonLauncher.Core.Ui.Tasks
         {
             TaskWorkContext control;
             bool dispose = false;
+            List<TaskEntry> scheduled = null;
             lock (_gate)
             {
                 TaskEntry entry = Find(taskId);
@@ -149,12 +150,19 @@ namespace MoonLauncher.Core.Ui.Tasks
                 control = entry.Control;
                 if (!entry.IsExecuting)
                 {
+                    if (entry.HasSlot)
+                    {
+                        entry.HasSlot = false;
+                        _runningCount--;
+                    }
+
                     _queue.Remove(entry);
                     entry.State = TaskState.Cancelled;
                     entry.Detail = L.Tasks.CancelledDetail;
                     entry.Error = null;
                     entry.FinishedAt = DateTime.UtcNow;
                     dispose = true;
+                    scheduled = ScheduleLocked();
                 }
             }
 
@@ -168,10 +176,10 @@ namespace MoonLauncher.Core.Ui.Tasks
             }
             catch (ObjectDisposedException)
             {
-                // 工作完成后的释放与取消请求存在竞态
             }
 
             NotifyChanged();
+            Launch(scheduled);
             return true;
         }
 

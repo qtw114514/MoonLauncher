@@ -14,7 +14,9 @@ namespace MoonLauncher.Core.Accounts
 
         private readonly AccountStore _store;
         private readonly object _reloginGate = new object();
+        private readonly object _refreshLockGate = new object();
         private readonly HashSet<string> _reloginRequired = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SemaphoreSlim> _refreshLocks = new Dictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
 
         public AccountService(AccountStore store)
         {
@@ -85,36 +87,49 @@ namespace MoonLauncher.Core.Accounts
             var microsoftAccount = account as MicrosoftAccount;
             if (microsoftAccount != null)
             {
-                bool missingAccess = string.IsNullOrEmpty(microsoftAccount.AccessToken);
-                if (microsoftAccount.NeedsRefresh || missingAccess || _store.HasInvalidCredentials(microsoftAccount.Id))
+                SemaphoreSlim gate = GetRefreshLock(microsoftAccount.Id);
+                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    if (string.IsNullOrEmpty(microsoftAccount.RefreshToken))
+                    bool missingAccess = string.IsNullOrEmpty(microsoftAccount.AccessToken);
+                    if (microsoftAccount.NeedsRefresh || missingAccess || _store.HasInvalidCredentials(microsoftAccount.Id))
+                    {
+                        if (string.IsNullOrEmpty(microsoftAccount.RefreshToken))
+                        {
+                            SetReloginRequired(microsoftAccount.Id, true);
+                            throw new AccountAuthException(L.Accounts.Microsoft.Relogin, true);
+                        }
+
+                        try
+                        {
+                            await microsoft.RefreshAsync(
+                                microsoftAccount,
+                                MicrosoftClientId,
+                                cancellationToken,
+                                _ => PersistIfPresent(microsoftAccount)).ConfigureAwait(false);
+                            PersistIfPresent(microsoftAccount);
+                            SetReloginRequired(microsoftAccount.Id, false);
+                        }
+                        catch (AccountAuthException ex)
+                        {
+                            if (ex.NeedsRelogin)
+                            {
+                                SetReloginRequired(microsoftAccount.Id, true);
+                            }
+
+                            throw;
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(microsoftAccount.AccessToken))
                     {
                         SetReloginRequired(microsoftAccount.Id, true);
                         throw new AccountAuthException(L.Accounts.Microsoft.Relogin, true);
                     }
-
-                    try
-                    {
-                        await microsoft.RefreshAsync(microsoftAccount, MicrosoftClientId, cancellationToken).ConfigureAwait(false);
-                        _store.Update(microsoftAccount);
-                        SetReloginRequired(microsoftAccount.Id, false);
-                    }
-                    catch (AccountAuthException ex)
-                    {
-                        if (ex.NeedsRelogin)
-                        {
-                            SetReloginRequired(microsoftAccount.Id, true);
-                        }
-
-                        throw;
-                    }
                 }
-
-                if (string.IsNullOrEmpty(microsoftAccount.AccessToken))
+                finally
                 {
-                    SetReloginRequired(microsoftAccount.Id, true);
-                    throw new AccountAuthException(L.Accounts.Microsoft.Relogin, true);
+                    gate.Release();
                 }
             }
 
@@ -134,32 +149,67 @@ namespace MoonLauncher.Core.Accounts
 
         private async Task RefreshYggdrasilAsync(YggdrasilAccount account, CancellationToken cancellationToken)
         {
-            if (NeedsRelogin(account))
+            SemaphoreSlim gate = GetRefreshLock(account.Id);
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                SetReloginRequired(account.Id, true);
-                throw new AccountAuthException(L.Accounts.Yggdrasil.Relogin, true);
-            }
+                if (NeedsRelogin(account))
+                {
+                    SetReloginRequired(account.Id, true);
+                    throw new AccountAuthException(L.Accounts.Yggdrasil.Relogin, true);
+                }
 
-            if (YggdrasilAuth == null)
+                if (YggdrasilAuth == null)
+                {
+                    return;
+                }
+
+                try
+                {
+                    await YggdrasilAuth.RefreshAsync(account, cancellationToken).ConfigureAwait(false);
+                    PersistIfPresent(account);
+                    SetReloginRequired(account.Id, false);
+                }
+                catch (AccountAuthException ex) when (ex.NeedsRelogin)
+                {
+                    SetReloginRequired(account.Id, true);
+                    throw;
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
+                {
+                    Log.Warn("yggdrasil refresh failed, launching with existing token: " + ex.Message);
+                }
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        private SemaphoreSlim GetRefreshLock(string id)
+        {
+            string key = id ?? string.Empty;
+            lock (_refreshLockGate)
+            {
+                SemaphoreSlim gate;
+                if (!_refreshLocks.TryGetValue(key, out gate))
+                {
+                    gate = new SemaphoreSlim(1, 1);
+                    _refreshLocks.Add(key, gate);
+                }
+
+                return gate;
+            }
+        }
+
+        private void PersistIfPresent(IAccount account)
+        {
+            if (account == null || string.IsNullOrEmpty(account.Id))
             {
                 return;
             }
 
-            try
-            {
-                await YggdrasilAuth.RefreshAsync(account, cancellationToken).ConfigureAwait(false);
-                _store.Update(account);
-                SetReloginRequired(account.Id, false);
-            }
-            catch (AccountAuthException ex) when (ex.NeedsRelogin)
-            {
-                SetReloginRequired(account.Id, true);
-                throw;
-            }
-            catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
-            {
-                Log.Warn("yggdrasil refresh failed, launching with existing token: " + ex.Message);
-            }
+            _store.UpdateIfExists(account);
         }
 
         private void SetReloginRequired(string id, bool required)

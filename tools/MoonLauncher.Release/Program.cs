@@ -90,6 +90,10 @@ namespace MoonLauncher.Release
                 artifactFiles.Add(artifact, path);
             }
             VerifyArtifactFiles(artifactFiles);
+            ValidatePlatformCompleteness(feed);
+
+            string output = Path.GetFullPath(Required(options, "output"));
+            ValidateAgainstExistingFeed(output, feed);
 
             string envelope = FeedCodec.CreateSignedEnvelope(feed, privateKeys);
             var publicKeys = privateKeys.Select(key => FeedSignature.PublicKeyFromPrivate(key))
@@ -97,7 +101,6 @@ namespace MoonLauncher.Release
             FeedCodec.DecodeAndVerify(envelope, publicKeys);
             VerifyArtifactFiles(artifactFiles);
 
-            string output = Path.GetFullPath(Required(options, "output"));
             string directory = Path.GetDirectoryName(output);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             string temp = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -116,6 +119,69 @@ namespace MoonLauncher.Release
             Console.WriteLine("Published and verified " + output);
             Console.WriteLine("Revision: " + feed.Revision);
             return 0;
+        }
+
+        private static readonly string[] RequiredAvaloniaPlatforms =
+        {
+            "windows\0x64\0avalonia",
+            "macos\0arm64\0avalonia",
+            "macos\0x64\0avalonia",
+            "linux\0x64\0avalonia",
+        };
+
+        private static void ValidatePlatformCompleteness(UpdateFeed feed)
+        {
+            var present = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UpdateArtifact artifact in feed.Artifacts)
+            {
+                if (!FeedCodec.IsValidPackageForPlatform(artifact.Os, artifact.Ui, artifact.Package))
+                {
+                    throw new InvalidDataException("Invalid package '" + artifact.Package + "' for " + artifact.Os + "/" + artifact.Ui);
+                }
+
+                present.Add(artifact.Os + "\0" + artifact.Arch + "\0" + artifact.Ui);
+            }
+
+            foreach (string required in RequiredAvaloniaPlatforms)
+            {
+                if (!present.Contains(required))
+                {
+                    throw new InvalidDataException("Missing required platform artifact: " + required.Replace('\0', '-'));
+                }
+            }
+        }
+
+        private static void ValidateAgainstExistingFeed(string outputPath, UpdateFeed nextFeed)
+        {
+            if (!File.Exists(outputPath))
+            {
+                return;
+            }
+
+            UpdateFeed existing = FeedCodec.DecodePayloadUnverified(File.ReadAllText(outputPath));
+            if (nextFeed.Revision <= existing.Revision)
+            {
+                throw new InvalidOperationException(
+                    "Revision " + nextFeed.Revision + " must be greater than existing feed revision " + existing.Revision);
+            }
+
+            var previousVersions = new Dictionary<string, SemanticVersion>(StringComparer.Ordinal);
+            foreach (UpdateArtifact oldArtifact in existing.Artifacts)
+            {
+                string key = oldArtifact.Os + "\0" + oldArtifact.Arch + "\0" + oldArtifact.Ui;
+                previousVersions[key] = SemanticVersion.Parse(oldArtifact.Version);
+            }
+
+            foreach (UpdateArtifact newArtifact in nextFeed.Artifacts)
+            {
+                string key = newArtifact.Os + "\0" + newArtifact.Arch + "\0" + newArtifact.Ui;
+                if (previousVersions.TryGetValue(key, out SemanticVersion oldVersion)
+                    && SemanticVersion.Parse(newArtifact.Version).CompareTo(oldVersion) < 0)
+                {
+                    throw new InvalidOperationException(
+                        "Version downgrade rejected for " + key.Replace('\0', '-') + ": " + newArtifact.Version + " < " + oldVersion);
+                }
+            }
         }
 
         private static int Verify(Options options)

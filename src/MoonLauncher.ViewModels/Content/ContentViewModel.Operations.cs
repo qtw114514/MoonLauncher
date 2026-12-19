@@ -169,15 +169,30 @@ namespace MoonLauncher.ViewModels.Content
             });
             string title = string.Format(L.Tasks.InstallContentFormat, displayName);
             int targetOwned = 1;
+            int activeAttempt = 1;
+            Action<int> releaseAttempt = attempt =>
+            {
+                if (Volatile.Read(ref activeAttempt) == attempt && Interlocked.Exchange(ref targetOwned, 0) == 1)
+                {
+                    EndInstall(targetKey);
+                }
+            };
             try
             {
                 string taskId = _tasks.Start(title, async context =>
                 {
                     taskContext = context;
-                    if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                    int attempt = context.Attempt;
+                    if (attempt > 1)
                     {
-                        Interlocked.Exchange(ref targetOwned, 0);
-                        throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        Interlocked.Exchange(ref activeAttempt, attempt);
+                        if (Interlocked.CompareExchange(ref targetOwned, 1, 0) == 0 && !TryBeginInstall(targetKey))
+                        {
+                            Interlocked.Exchange(ref targetOwned, 0);
+                            throw new InvalidOperationException(L.Tasks.DuplicateTarget);
+                        }
+
+                        TrackInstallTask(context.TaskId, targetKey, () => releaseAttempt(attempt));
                     }
 
                     try
@@ -236,13 +251,7 @@ namespace MoonLauncher.ViewModels.Content
                     _installTaskIds.Add(taskId);
                 }
 
-                TrackInstallTask(taskId, targetKey, () =>
-                {
-                    if (Interlocked.Exchange(ref targetOwned, 0) == 1)
-                    {
-                        EndInstall(targetKey);
-                    }
-                });
+                TrackInstallTask(taskId, targetKey, () => releaseAttempt(1));
             }
             catch
             {
@@ -253,17 +262,28 @@ namespace MoonLauncher.ViewModels.Content
 
         private string InstallTargetKey(ContentInstallRequest request, ContentTarget target)
         {
+            string fileName = request == null || request.File == null ? null : request.File.FileName;
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return string.Empty;
+            }
+
             if (target == null)
             {
-                return "modpack\n" + request.File.FileName;
+                return "modpack\n" + fileName;
             }
 
             string directory = _targetService.GetLocalDirectory(request.Type, request.VersionId, request.Loader, request.WorldDirectory);
-            return Path.GetFullPath(Path.Combine(directory, request.File.FileName));
+            return Path.GetFullPath(Path.Combine(directory, fileName));
         }
 
         private string InstallTargetKey(ProjectFileEntry file, ContentTarget target)
         {
+            if (file == null || string.IsNullOrWhiteSpace(file.FileName))
+            {
+                return string.Empty;
+            }
+
             if (target == null)
             {
                 return "modpack\n" + file.FileName;
@@ -282,7 +302,7 @@ namespace MoonLauncher.ViewModels.Content
 
         private bool CanInstallTarget(ProjectFileEntry file)
         {
-            if (file == null)
+            if (file == null || string.IsNullOrWhiteSpace(file.FileName))
             {
                 return false;
             }
@@ -392,7 +412,7 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 release();
-                if (snapshot == null || snapshot.State == TaskState.Completed)
+                if (snapshot == null || !snapshot.IsActive)
                 {
                     _tasks.Changed -= handler;
                 }
@@ -1031,17 +1051,17 @@ namespace MoonLauncher.ViewModels.Content
 
         private void OpenProjectWebsite()
         {
-            if (_shell != null && Details != null && !string.IsNullOrEmpty(Details.WebUrl))
+            if (Details != null)
             {
-                _shell.OpenUrl(Details.WebUrl);
+                OpenSafeLink(Details.WebUrl);
             }
         }
 
         private void OpenMcmodWebsite()
         {
-            if (_shell != null && McmodIntro != null && !string.IsNullOrEmpty(McmodIntro.Url))
+            if (McmodIntro != null)
             {
-                _shell.OpenUrl(McmodIntro.Url);
+                OpenSafeLink(McmodIntro.Url);
             }
         }
 

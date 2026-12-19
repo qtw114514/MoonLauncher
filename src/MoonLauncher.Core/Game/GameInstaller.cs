@@ -433,7 +433,8 @@ namespace MoonLauncher.Core.Game
                 return null;
             }
 
-            string path = Path.Combine(repo.AssetsDir, "indexes", id + ".json");
+            string indexesDir = Path.Combine(repo.AssetsDir, "indexes");
+            string path = RemoteFile.CombineWithinRoot(indexesDir, id + ".json", "asset index");
             var file = RemoteFile.Create(
                 path,
                 JsonFields.String(assetIndex, "sha1"),
@@ -465,8 +466,9 @@ namespace MoonLauncher.Core.Game
                     continue;
                 }
 
+                string objectsDir = Path.Combine(repo.AssetsDir, "objects");
                 files.Add(RemoteFile.Create(
-                    Path.Combine(repo.AssetsDir, "objects", hash.Substring(0, 2), hash),
+                    RemoteFile.CombineWithinRoot(objectsDir, Path.Combine(hash.Substring(0, 2), hash), "asset object"),
                     hash,
                     JsonFields.Long(pair.Value, "size", -1),
                     MirrorUrls.AssetUrls(hash, _settings)));

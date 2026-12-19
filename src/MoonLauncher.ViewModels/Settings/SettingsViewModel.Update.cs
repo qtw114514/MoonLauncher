@@ -238,6 +238,11 @@ namespace MoonLauncher.ViewModels.Settings
                 string taskId = _tasks.Start(string.Format(L.Tasks.UpdateLauncherFormat, version), async context =>
                 {
                     taskContext = context;
+                    RunOnUi(() =>
+                    {
+                        _isApplyingUpdate = true;
+                        ApplyUpdateCommand.RaiseCanExecuteChanged();
+                    });
                     try
                     {
                         bool applying = await _updates.DownloadAndApplyAsync(result, progress, context.CancellationToken).ConfigureAwait(false);
@@ -252,6 +257,14 @@ namespace MoonLauncher.ViewModels.Settings
                     {
                         SetUpdateStatus(UpdateStatusKind.ApplyFailed, UpdateErrorMessage.Describe(ex));
                         throw;
+                    }
+                    finally
+                    {
+                        RunOnUi(() =>
+                        {
+                            _isApplyingUpdate = false;
+                            ApplyUpdateCommand.RaiseCanExecuteChanged();
+                        });
                     }
                 }, L.SettingsUi.UpdateDownloading, false);
                 EventHandler taskEnded = null;
@@ -287,7 +300,7 @@ namespace MoonLauncher.ViewModels.Settings
                         SetUpdateStatus(UpdateStatusKind.Available, null, version);
                     }
 
-                    if (snapshot == null || snapshot.State == MoonLauncher.Core.Ui.Tasks.TaskState.Completed)
+                    if (snapshot == null || !snapshot.IsActive)
                     {
                         _tasks.Changed -= taskEnded;
                     }

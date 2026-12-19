@@ -211,6 +211,10 @@ namespace MoonLauncher.ViewModels.Game
             _worlds.ToastRequested = Notify;
             _servers = new VersionServersViewModel(repo, settings, dialogs);
             _servers.ToastRequested = Notify;
+            if (_settings != null)
+            {
+                _settings.Changed += OnGlobalSettingsChanged;
+            }
 
             SelectVersion(_home.SelectedVersion);
         }
@@ -920,7 +924,31 @@ namespace MoonLauncher.ViewModels.Game
 
         public void Dispose()
         {
+            if (_settings != null)
+            {
+                _settings.Changed -= OnGlobalSettingsChanged;
+            }
+
             CloseStore();
+        }
+
+        private void OnGlobalSettingsChanged(string key)
+        {
+            if (key != null && !key.StartsWith("launch.", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            RunOnUi(delegate
+            {
+                RaisePropertyChanged("GlobalIsolationText");
+                RaisePropertyChanged("GlobalJavaText");
+                RaisePropertyChanged("GlobalMemoryText");
+                RaisePropertyChanged("GlobalWindowText");
+                RaisePropertyChanged("GlobalWindowTitleText");
+                RaisePropertyChanged("GlobalJvmArgsText");
+                RaisePropertyChanged("GlobalGameArgsText");
+            });
         }
 
         public void SelectSection(string section)
@@ -1038,7 +1066,7 @@ namespace MoonLauncher.ViewModels.Game
                 Task load = LoaderManager.LoadAsync(_version.McVersion, _version.Loader, initialOptions, true, _repo.GetLoaderVersion(_version.Id));
             }
 
-            RefreshLocalContentTarget(false);
+            RefreshLocalContentTarget(true);
         }
 
         private void RefreshLocalContentTarget(bool force)
@@ -1679,6 +1707,10 @@ namespace MoonLauncher.ViewModels.Game
             _content.RefreshLocalized();
             _worlds.RefreshLocalized();
             _servers.RefreshLocalized();
+            if (LoaderManager != null)
+            {
+                LoaderManager.RefreshLocalized();
+            }
         }
 
         private static void RefreshOptionLabels(IList<SettingOption> options)
