@@ -111,6 +111,15 @@ namespace MoonLauncher.Core.Localization
             public static string FriendSearchEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchEmpty"); } }
             public static string FriendOnline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOnline"); } }
             public static string FriendOffline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOffline"); } }
+            public static string AddFriend { get { return Localizer.Get(_culture, "multiplayer.ui.addFriend"); } }
+            public static string AddFriendGamertagPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addFriendGamertagPlaceholder"); } }
+            public static string AddFriendXuidPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addFriendXuidPlaceholder"); } }
+            public static string RemoveFriend { get { return Localizer.Get(_culture, "multiplayer.ui.removeFriend"); } }
+            public static string FriendAdded { get { return Localizer.Get(_culture, "multiplayer.ui.friendAdded"); } }
+            public static string FriendRemoved { get { return Localizer.Get(_culture, "multiplayer.ui.friendRemoved"); } }
+            public static string FriendExists { get { return Localizer.Get(_culture, "multiplayer.ui.friendExists"); } }
+            public static string FriendInvalidGamertag { get { return Localizer.Get(_culture, "multiplayer.ui.friendInvalidGamertag"); } }
+            public static string FriendInvalidXuid { get { return Localizer.Get(_culture, "multiplayer.ui.friendInvalidXuid"); } }
             public static string NoInstanceState { get { return Localizer.Get(_culture, "multiplayer.ui.noInstanceState"); } }
             public static string RoomDisclaimer { get { return Localizer.Get(_culture, "multiplayer.ui.roomDisclaimer"); } }
             public static string LaunchInstance { get { return Localizer.Get(_culture, "multiplayer.ui.launchInstance"); } }
