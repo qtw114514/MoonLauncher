@@ -74,7 +74,7 @@ namespace MoonLauncher.Core.Accounts
             JNode selected = response["selectedProfile"];
             string id = AuthErrors.Str(selected == null ? null : selected["id"]);
             string name = AuthErrors.Str(selected == null ? null : selected["name"]);
-            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name))
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name) || !AccountUuid.IsValid(id))
             {
                 throw new AccountAuthException(L.Accounts.Yggdrasil.NoProfile);
             }
@@ -124,6 +124,11 @@ namespace MoonLauncher.Core.Accounts
             string id = AuthErrors.Str(selected == null ? null : selected["id"]);
             if (!string.IsNullOrEmpty(id))
             {
+                if (!AccountUuid.IsValid(id))
+                {
+                    throw new AccountAuthException(L.Accounts.Yggdrasil.Relogin, true);
+                }
+
                 account.Uuid = AccountUuid.Dashed(id);
                 account.UserName = AuthErrors.Str(selected["name"]) ?? account.UserName;
             }

@@ -71,18 +71,25 @@ namespace MoonLauncher.Core.Accounts
             try
             {
                 SkinTextureInfo info = await FetchSkinInfoAsync(account, profileUrl, cancellationToken).ConfigureAwait(false);
-                if (info != null && !string.IsNullOrEmpty(info.SkinUrl))
+                if (info != null && IsAllowedSkinUrl(info.SkinUrl))
                 {
                     byte[] skin = await _http.GetBytesAsync(info.SkinUrl, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (IsValidSkinPng(skin))
+                    if (skin != null && skin.Length <= MaxSkinBytes && IsValidSkinPng(skin))
                     {
                         TryWrite(cachedSkinPath, skin);
                         TryWriteMetadata(CachePath(account, ".skin.json"), info);
                         return skin;
                     }
 
-                    Log.Warn("ignore invalid skin image for " + account.Kind);
+                    if (skin != null && skin.Length > MaxSkinBytes)
+                    {
+                        Log.Warn("avatar skin exceeds size limit: " + skin.Length);
+                    }
+                    else
+                    {
+                        Log.Warn("ignore invalid skin image for " + account.Kind);
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -96,6 +103,25 @@ namespace MoonLauncher.Core.Accounts
 
             cancellationToken.ThrowIfCancellationRequested();
             return TryRead(cachedSkinPath) ?? TryRead(cachedAvatarPath);
+        }
+
+        public const int MaxSkinBytes = 5 * 1024 * 1024;
+
+        internal static bool IsAllowedSkinUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return false;
+            }
+
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri))
+            {
+                return false;
+            }
+
+            return string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
         }
 
         public async Task<SkinTextureInfo> GetSkinInfoAsync(IAccount account, CancellationToken cancellationToken)
