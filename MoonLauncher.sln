@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -26,6 +26,8 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{5AA3F056-F30E-49EC-8213-719E298DABCE}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Release", "tools\MoonLauncher.Release\MoonLauncher.Release.csproj", "{975B1AB2-76AB-4BED-AA13-663F028F427D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoonLauncher.Tui", "src\MoonLauncher.Tui\MoonLauncher.Tui.csproj", "{1E3A105B-432A-4B1A-A24E-0BAE2F471E56}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -72,6 +74,10 @@ Global
 		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{975B1AB2-76AB-4BED-AA13-663F028F427D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1E3A105B-432A-4B1A-A24E-0BAE2F471E56}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1E3A105B-432A-4B1A-A24E-0BAE2F471E56}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1E3A105B-432A-4B1A-A24E-0BAE2F471E56}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1E3A105B-432A-4B1A-A24E-0BAE2F471E56}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{53990F27-9F67-4392-ACEB-F6A0B9AA86F1} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
@@ -83,5 +89,6 @@ Global
 		{8148E29E-361C-46D2-81B8-F86D6541886E} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
 		{C9BE22BA-4D9C-459C-9FEB-04D65501D300} = {A0D40F0C-501A-4E6C-A867-106389620D2E}
 		{975B1AB2-76AB-4BED-AA13-663F028F427D} = {5AA3F056-F30E-49EC-8213-719E298DABCE}
+		{1E3A105B-432A-4B1A-A24E-0BAE2F471E56} = {79743A1C-07F6-43D0-BF09-E10921CB1A61}
 	EndGlobalSection
 EndGlobal

@@ -149,6 +149,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.errorTitle"); }
             }
 
+            public static string UnknownUnhandledException
+            {
+                get { return Localizer.Get(_culture, "ui.unknownUnhandledException"); }
+            }
+
             public static string UnhandledErrorFormat
             {
                 get { return Localizer.Get(_culture, "ui.unhandledErrorFormat"); }

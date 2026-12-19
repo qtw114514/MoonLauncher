@@ -834,6 +834,7 @@
       "title": "下载任务"
     },
     "errorTitle": "出错了",
+    "unknownUnhandledException": "未知未处理异常",
     "unhandledErrorFormat": "启动器遇到未处理的错误，详细信息已写入日志。请把以下信息与日志一起反馈：\n{0}: {1}",
     "home": {
       "title": "主页",
