@@ -13,11 +13,14 @@ namespace MoonLauncher.Core.Settings
     {
         private const int SaveDelayMilliseconds = 500;
 
+        private static readonly object FileWriteGate = new object();
+
         private readonly object _gate = new object();
         private readonly string _filePath;
         private JNode _root;
         private Timer _saveTimer;
         private bool _loaded;
+        private bool _disposed;
 
         // key 为改动涉及的键；null 表示任意
         public event Action<string> Changed;
@@ -217,30 +220,58 @@ namespace MoonLauncher.Core.Settings
             string text;
             lock (_gate)
             {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (_saveTimer != null)
+                {
+                    _saveTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                }
+
                 EnsureLoadedLocked();
                 text = _root.Serialize();
             }
 
+            string tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
-                if (!string.IsNullOrEmpty(directory))
+                lock (FileWriteGate)
                 {
-                    Directory.CreateDirectory(directory);
-                }
+                    string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
 
-                string tempPath = _filePath + ".tmp";
-                File.WriteAllText(tempPath, text);
-                if (File.Exists(_filePath))
-                {
-                    File.Delete(_filePath);
+                    File.WriteAllText(tempPath, text);
+                    if (File.Exists(_filePath))
+                    {
+                        File.Replace(tempPath, _filePath, null);
+                    }
+                    else
+                    {
+                        File.Move(tempPath, _filePath);
+                    }
                 }
-
-                File.Move(tempPath, _filePath);
             }
             catch (Exception ex)
             {
                 Log.Warn(L.Settings.SaveFailed + ": " + ex.Message);
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                }
             }
         }
 
@@ -249,6 +280,7 @@ namespace MoonLauncher.Core.Settings
             Timer timer;
             lock (_gate)
             {
+                _disposed = true;
                 timer = _saveTimer;
                 _saveTimer = null;
             }
@@ -283,43 +315,52 @@ namespace MoonLauncher.Core.Settings
                 return;
             }
 
-            _loaded = true;
-            _root = JNode.CreateObject();
-            if (!File.Exists(_filePath))
+            lock (FileWriteGate)
             {
-                return;
-            }
-
-            try
-            {
-                using (var reader = new StreamReader(_filePath))
+                _loaded = true;
+                _root = JNode.CreateObject();
+                if (!File.Exists(_filePath))
                 {
-                    JNode parsed = JNode.Parse(reader.ReadToEnd());
-                    if (parsed.Type != JNodeType.Object)
-                    {
-                        throw new FormatException("root is not a JSON object");
-                    }
-
-                    _root = parsed;
+                    return;
                 }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn(L.Settings.CorruptReset + " (" + ex.Message + ")");
+
                 try
                 {
-                    File.Copy(_filePath, _filePath + ".bak", true);
-                }
-                catch
-                {
-                }
+                    using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var reader = new StreamReader(stream))
+                    {
+                        JNode parsed = JNode.Parse(reader.ReadToEnd());
+                        if (parsed.Type != JNodeType.Object)
+                        {
+                            throw new FormatException("root is not a JSON object");
+                        }
 
-                _root = JNode.CreateObject();
+                        _root = parsed;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn(L.Settings.CorruptReset + " (" + ex.Message + ")");
+                    try
+                    {
+                        File.Copy(_filePath, _filePath + ".bak", true);
+                    }
+                    catch
+                    {
+                    }
+
+                    _root = JNode.CreateObject();
+                }
             }
         }
 
         private void ScheduleSaveLocked()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             if (_saveTimer == null)
             {
                 _saveTimer = new Timer(SaveCallback, null, Timeout.Infinite, Timeout.Infinite);
