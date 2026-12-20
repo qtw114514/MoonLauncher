@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
@@ -149,7 +150,7 @@ namespace MoonLauncher.Tui.Cli
                     string parent = Path.GetDirectoryName(Path.GetFullPath(output));
                     if (!string.IsNullOrEmpty(parent)) { Directory.CreateDirectory(parent); }
                     if (!string.IsNullOrEmpty(Path.GetDirectoryName(Path.GetFullPath(publicPath)))) { Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(publicPath))); }
-                    File.WriteAllText(output, rsa.ToXmlString(true));
+                    WritePrivateKeyAtomic(output, rsa.ToXmlString(true));
                     File.WriteAllText(publicPath, rsa.ToXmlString(false));
                     Console.WriteLine($"private={Path.GetFullPath(output)} public={Path.GetFullPath(publicPath)}");
                     return 0;
@@ -193,6 +194,53 @@ namespace MoonLauncher.Tui.Cli
                     Console.Error.WriteLine($"unknown widget command: {command}");
                     PrintUsage();
                     return 2;
+            }
+        }
+
+        private static void WritePrivateKeyAtomic(string output, string xml)
+        {
+            string temp = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    File.WriteAllText(temp, xml);
+                }
+                else
+                {
+                    // Create with 0600 up front so the key is never briefly group/world-readable.
+                    using var stream = new FileStream(temp, new FileStreamOptions
+                    {
+                        Mode = FileMode.CreateNew,
+                        Access = FileAccess.Write,
+                        Share = FileShare.None,
+                        BufferSize = 4096,
+                        UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                    });
+                    byte[] bytes = new UTF8Encoding(false).GetBytes(xml);
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+
+                File.Move(temp, output, true);
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
             }
         }
 

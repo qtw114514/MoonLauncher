@@ -129,6 +129,26 @@ namespace MoonLauncher.Tests.Plugins
         }
 
         [Fact]
+        public async Task L1InvokeRoundTripsArgumentsContainingQuotesBackslashesAndNewlines()
+        {
+            string repoRoot = FindRoot();
+            string packageDir = Path.Combine(repoRoot, "plugins", "l1-widget-template", "package");
+            string mlp = Path.Combine(_directory, "echo.mlp");
+            using (RSA rsa = RSA.Create(2048))
+            {
+                _store.AddTrustedKey("template-echo", rsa);
+                MlpPackageBuilder.Pack(packageDir, mlp, rsa, "template-echo");
+                var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_directory, "echo-settings.json"));
+                var manager = new WidgetManager(Path.Combine(_directory, "widgets", "Installed"), settings);
+                await manager.InstallAsync(mlp, CancellationToken.None);
+
+                string tricky = "{\"q\":\"he said \\\"hi\\\"\",\"p\":\"C:\\\\Program Files\\\\x\",\"n\":\"a\\nb\\tc\\rd\",\"c\":\"\\u0001\",\"inj\":\"\\\"},{\\\"widgetId\\\":\\\"evil\\\"\"}";
+                string echoed = await manager.InvokeL1Async("sample-l1-counter", "sample-widget", "echo", tricky, CancellationToken.None);
+                Assert.Equal(tricky, echoed);
+            }
+        }
+
+        [Fact]
         public async Task L1SandboxBlocksChildProcessFileEscapeAndRawNetwork()
         {
             string repoRoot = FindRoot();
