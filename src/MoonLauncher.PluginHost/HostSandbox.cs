@@ -138,7 +138,7 @@ internal static class HostSandbox
 
     private static void AddLandlockPath(int rulesetFd, string path, ulong access)
     {
-        int fd = Open(path, 0x20000);
+        int fd = Open(path, 0x200000);
         if (fd < 0)
         {
             return;
