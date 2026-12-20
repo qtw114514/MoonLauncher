@@ -1,13 +1,14 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MoonLauncher.PluginHost;
 
 internal static class Program
 {
-    private static async Task<int> Main(string[] args)
+    private static int Main(string[] args)
     {
         if (args.Length != 2 || args[0] != "--protocol" || !int.TryParse(args[1], out int protocol))
         {
@@ -18,16 +19,35 @@ internal static class Program
         Stream protocolOutput = Console.OpenStandardOutput();
         Console.SetOut(Console.Error);
         Console.InputEncoding = new UTF8Encoding(false);
-        try
+
+        var synchronizationContext = new SandboxSynchronizationContext();
+        var pump = new Thread(synchronizationContext.Run)
         {
-            var server = new HostServer(Console.OpenStandardInput(), protocolOutput, protocol);
-            await server.RunAsync();
-            return 0;
-        }
-        catch (Exception ex)
+            IsBackground = false,
+            Name = "L1 Sandbox Pump",
+        };
+        pump.Start();
+
+        int exitCode = 1;
+        synchronizationContext.Post(async _ =>
         {
-            Console.Error.WriteLine(ex);
-            return 1;
-        }
+            try
+            {
+                var server = new HostServer(Console.OpenStandardInput(), protocolOutput, protocol);
+                await server.RunAsync();
+                exitCode = 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex);
+            }
+            finally
+            {
+                synchronizationContext.Complete();
+            }
+        }, null);
+
+        pump.Join();
+        return exitCode;
     }
 }
