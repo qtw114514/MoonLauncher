@@ -1008,12 +1008,12 @@
     "uninstall": "卸载",
     "confirmTitle": "卸载插件",
     "confirmMessageFormat": "将卸载插件 {0} 及其全部小组件，是否继续？",
-    "installSuccessFormat": "插件 {0} 安装完成，小组件默认关闭。",
+    "installSuccessFormat": "插件 {0} 安装完成，小组件已启用。",
     "errorTitle": "小组件操作失败",
     "errorInvalid": "插件文件无效，请检查 JSON 内容。",
     "errorDuplicate": "该插件已安装。",
     "errorFailed": "操作失败，详情请查看日志。",
-    "pickerFilter": "MoonLauncher 小组件包|*.mlp",
+    "pickerFilter": "MoonLauncher 小组件包 (*.mlp, *.json)|*.mlp;*.json",
     "entryTitle": "小组件",
     "entryDescription": "安装、启用或卸载小组件插件。",
     "entryButton": "管理",
@@ -1023,6 +1023,7 @@
     "noPermissions": "无额外权限",
     "run": "运行",
     "confirmPermissionsFormat": "插件 {0} 请求访问以下网络域名：{1}。是否授权并安装？",
+    "confirmScopePermissions": "同时请求界面显示权限（如主题、背景或设置区域），是否一并授权？",
     "errorNetwork": "小组件网络请求被安全策略拦截（仅允许已授权域名的 HTTPS/443，禁止私网地址与未授权重定向）。"
   },
   "more": {

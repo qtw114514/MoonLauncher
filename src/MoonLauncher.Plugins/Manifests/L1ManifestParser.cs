@@ -53,22 +53,13 @@ namespace MoonLauncher.Plugins.Manifests
             {
                 string path = "manifest.widgets[" + i + "]";
                 JNode item = node.Get(i);
-                ManifestJson.Fields(item, path, new[] { "type", "id", "title" }, new[] { "description", "icon" });
-                if (ManifestJson.String(item["type"], path + ".type", 16) != "widget")
+                L0WidgetPrimitive widget = L0ManifestParser.ParseWidgetDefinition(item, path, "l1");
+                if (!seen.Add(widget.Id))
                 {
-                    throw new PluginManifestException(path + ".type must be widget");
+                    throw new PluginManifestException(path + " duplicates widget " + widget.Id);
                 }
 
-                string id = ManifestValidation.Id(ManifestJson.String(item["id"], path + ".id", 64), path + ".id");
-                if (!seen.Add(id))
-                {
-                    throw new PluginManifestException(path + " duplicates widget " + id);
-                }
-
-                string title = ManifestJson.String(item["title"], path + ".title", 256);
-                string description = item["description"] == null ? string.Empty : ManifestJson.String(item["description"], path + ".description", 1024);
-                string icon = item["icon"] == null ? string.Empty : ManifestValidation.KeyName(ManifestJson.String(item["icon"], path + ".icon", 128), path + ".icon");
-                result.Add(new L0WidgetPrimitive(id, title, description, icon));
+                result.Add(widget);
             }
 
             return result;

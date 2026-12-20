@@ -14,6 +14,7 @@ using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.ViewModels.Ui;
+using MoonLauncher.ViewModels.Ui.Plugins;
 using MoonLauncher.ViewModels.Ui.Widgets;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
@@ -89,7 +90,8 @@ namespace MoonLauncher.ViewModels.Game
             IAvatarService avatarService = null,
             IImageDecoder imageDecoder = null,
             ITaskService tasks = null,
-            IWidgetManager widgetManager = null)
+            IWidgetManager widgetManager = null,
+            WidgetUiHostViewModel pluginUi = null)
             : base(dispatcher)
         {
             if (repo == null)
@@ -145,7 +147,13 @@ namespace MoonLauncher.ViewModels.Game
             _avatarService = avatarService;
             _imageDecoder = imageDecoder;
             _widgetManager = widgetManager;
+            _pluginUi = pluginUi;
             PluginWidgets = new ObservableCollection<WidgetRowViewModel>();
+            _hasPluginWidgets = _pluginUi != null && _pluginUi.HomeCards.Count > 0;
+            if (_pluginUi != null)
+            {
+                _pluginUi.Changed += OnPluginUiChanged;
+            }
 
             _statusText = string.Empty;
 
@@ -191,17 +199,48 @@ namespace MoonLauncher.ViewModels.Game
         }
 
         private readonly IWidgetManager _widgetManager;
+        private readonly WidgetUiHostViewModel _pluginUi;
+        private bool _hasPluginWidgets;
+
+        public WidgetUiHostViewModel PluginUi
+        {
+            get { return _pluginUi; }
+        }
 
         public ObservableCollection<WidgetRowViewModel> PluginWidgets { get; private set; }
 
         public bool HasPluginWidgets
         {
-            get { return PluginWidgets.Count > 0; }
+            get { return _hasPluginWidgets; }
+            private set
+            {
+                if (_hasPluginWidgets == value)
+                {
+                    return;
+                }
+
+                _hasPluginWidgets = value;
+                RaisePropertyChanged("HasPluginWidgets");
+            }
         }
 
         private void OnWidgetManagerChanged(object sender, EventArgs args)
         {
             RunOnUi(() => { Task ignored = ReloadPluginWidgetsAsync(); });
+        }
+
+        private void OnPluginUiChanged(object sender, EventArgs args)
+        {
+            RunOnUi(() =>
+            {
+                RaisePropertyChanged("PluginUi");
+                UpdateHasPluginWidgets();
+            });
+        }
+
+        private void UpdateHasPluginWidgets()
+        {
+            HasPluginWidgets = PluginWidgets.Count > 0 || (_pluginUi != null && _pluginUi.HomeCards.Count > 0);
         }
 
         private async Task ReloadPluginWidgetsAsync()
@@ -212,13 +251,13 @@ namespace MoonLauncher.ViewModels.Game
                 PluginWidgets.Clear();
                 foreach (InstalledWidget widget in snapshot)
                 {
-                    if (widget.IsEnabled)
+                    if (widget.IsEnabled && widget.Contribution == null)
                     {
                         PluginWidgets.Add(new WidgetRowViewModel(widget));
                     }
                 }
 
-                RaisePropertyChanged("HasPluginWidgets");
+                UpdateHasPluginWidgets();
             });
         }
 

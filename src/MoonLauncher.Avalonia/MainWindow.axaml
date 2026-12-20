@@ -8,6 +8,8 @@
         xmlns:vmwidgets="clr-namespace:MoonLauncher.ViewModels.Ui.Widgets;assembly=MoonLauncher.ViewModels"
         xmlns:vmmultiplayer="clr-namespace:MoonLauncher.ViewModels.Multiplayer;assembly=MoonLauncher.ViewModels"
         xmlns:views="clr-namespace:MoonLauncher.Avalonia.Views"
+        xmlns:pluginsVm="clr-namespace:MoonLauncher.ViewModels.Ui.Plugins;assembly=MoonLauncher.ViewModels"
+        xmlns:pluginsViews="clr-namespace:MoonLauncher.Avalonia.Views.Plugins"
         xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes"
         x:Class="MoonLauncher.Avalonia.MainWindow"
         Title="{Binding Title}"
@@ -31,10 +33,15 @@
     <DataTemplate DataType="vmmore:MoreViewModel"><views:MoreView /></DataTemplate>
     <DataTemplate DataType="vmwidgets:WidgetsViewModel"><views:WidgetsView /></DataTemplate>
     <DataTemplate DataType="vmmultiplayer:MultiplayerViewModel"><views:MultiplayerView /></DataTemplate>
+    <DataTemplate DataType="pluginsVm:WidgetPageViewModel"><pluginsViews:WidgetPageView /></DataTemplate>
   </Window.DataTemplates>
 
   <Grid>
-    <Border Classes="window-bg" />
+    <Panel>
+      <Border Classes="window-bg" />
+      <Image Source="{Binding PluginBackgroundBytes, Converter={StaticResource BytesToBitmapConverter}}"
+             Stretch="UniformToFill" Opacity="0.35" IsVisible="{Binding HasPluginBackground}" />
+    </Panel>
 
     <Grid RowDefinitions="52,*">
       <Border Grid.Row="0" Classes="topbar" PointerPressed="OnTitleBarPressed">

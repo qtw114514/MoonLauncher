@@ -23,8 +23,9 @@ namespace MoonLauncher.Plugins.Manifests
 
             try
             {
-                new DuplicateKeyScanner(text).Scan();
-                return JNode.Parse(text);
+                string normalized = JsoncText.Normalize(text);
+                new DuplicateKeyScanner(normalized).Scan();
+                return JNode.Parse(normalized);
             }
             catch (PluginManifestException)
             {
@@ -162,8 +163,22 @@ namespace MoonLauncher.Plugins.Manifests
                 }
                 else
                 {
-                    _position++;
+                    int start = _position;
+                    while (_position < _text.Length && !IsLiteralDelimiter(_text[_position]))
+                    {
+                        _position++;
+                    }
+
+                    if (_position == start)
+                    {
+                        _position++;
+                    }
                 }
+            }
+
+            private static bool IsLiteralDelimiter(char value)
+            {
+                return value == ',' || value == '}' || value == ']' || char.IsWhiteSpace(value);
             }
 
             private void ScanObject(int depth)
@@ -181,7 +196,17 @@ namespace MoonLauncher.Plugins.Manifests
                     if (_text[_position] != '"')
                     {
                         SkipMalformedValue();
-                        continue;
+                        if (_position < _text.Length && _text[_position] == ',')
+                        {
+                            _position++;
+                            SkipWhitespace();
+                            continue;
+                        }
+
+                        if (_position >= _text.Length || _text[_position] != '}')
+                        {
+                            break;
+                        }
                     }
 
                     string key = ReadString();

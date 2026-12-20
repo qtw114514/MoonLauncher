@@ -1,8 +1,13 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MoonLauncher.Avalonia.App"
-             xmlns:conv="clr-namespace:MoonLauncher.Avalonia.Converters">
+             xmlns:conv="clr-namespace:MoonLauncher.Avalonia.Converters"
+             xmlns:plugins="clr-namespace:MoonLauncher.ViewModels.Ui.Plugins;assembly=MoonLauncher.ViewModels">
   <Application.Resources>
+    <conv:WidgetPaddingConverter x:Key="WidgetPaddingConverter" />
+    <conv:WidgetDirectionConverter x:Key="WidgetDirectionConverter" />
+    <conv:WidgetTextBrushConverter x:Key="WidgetTextBrushConverter" />
+    <conv:WidgetScrimBrushConverter x:Key="WidgetScrimBrushConverter" />
     <conv:BoolNotConverter x:Key="BoolNotConverter" />
     <conv:EqualityConverter x:Key="EqualityConverter" />
     <conv:BytesToBitmapConverter x:Key="BytesToBitmapConverter" />
@@ -104,6 +109,62 @@
     </ControlTheme>
 
   </Application.Resources>
+  <Application.DataTemplates>
+    <DataTemplate DataType="plugins:WidgetBoxNodeViewModel">
+      <Border MinHeight="140" MaxHeight="240"
+              CornerRadius="{DynamicResource CornerRadius.Card}"
+              ClipToBounds="True">
+        <Grid>
+          <Image Source="{Binding BackgroundImageBytes, Converter={StaticResource BytesToBitmapConverter}}"
+                 IsVisible="{Binding HasBackgroundImage}" Stretch="UniformToFill" />
+          <Border IsVisible="{Binding ShowOverlay}" Background="{Binding ShowOverlay, Converter={StaticResource WidgetScrimBrushConverter}}" />
+          <ContentControl Content="{Binding Child}"
+                          Margin="{Binding Padding, Converter={StaticResource WidgetPaddingConverter}}"
+                          VerticalAlignment="Top" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="plugins:WidgetStackNodeViewModel">
+      <Grid>
+        <ItemsControl ItemsSource="{Binding Children}"
+                      IsVisible="{Binding Direction, Converter={StaticResource WidgetDirectionConverter}, ConverterParameter=vertical}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Vertical"
+                          Spacing="{Binding DataContext.SpacingValue, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Children}"
+                      IsVisible="{Binding Direction, Converter={StaticResource WidgetDirectionConverter}, ConverterParameter=horizontal}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal"
+                          Spacing="{Binding DataContext.SpacingValue, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="plugins:WidgetTextNodeViewModel">
+      <TextBlock Text="{Binding Text}" FontSize="{Binding FontSize}" MaxLines="{Binding MaxLines}"
+                 TextWrapping="Wrap" Foreground="{Binding UseLightText, Converter={StaticResource WidgetTextBrushConverter}}"
+                 Classes.bold="{Binding IsBold}">
+        <TextBlock.Styles>
+          <Style Selector="TextBlock.bold">
+            <Setter Property="FontWeight" Value="SemiBold" />
+          </Style>
+        </TextBlock.Styles>
+      </TextBlock>
+    </DataTemplate>
+
+    <DataTemplate DataType="plugins:WidgetButtonNodeViewModel">
+      <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
+              Classes="btn-ghost" HorizontalAlignment="Left" />
+    </DataTemplate>
+  </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://MoonLauncher.Avalonia/Themes/Styles.axaml" />

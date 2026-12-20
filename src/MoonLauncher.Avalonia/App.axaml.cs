@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using MoonLauncher.Abstractions.Ui;
@@ -27,6 +28,7 @@ using MoonLauncher.ViewModels.Multiplayer;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
+using MoonLauncher.ViewModels.Ui.Plugins;
 using MoonLauncher.ViewModels.Ui.Widgets;
 using MoonLauncher.Plugins.L0;
 using Settings = MoonLauncher.Core.Settings.Settings;
@@ -41,6 +43,7 @@ namespace MoonLauncher.Avalonia
         public static Window MainWindow { get; private set; }
         private static bool _themeUpdateQueued;
         private static int _showingUnhandledError;
+        private static Dictionary<string, string> _pluginThemeTokens = new Dictionary<string, string>();
 
         public override void Initialize()
         {
@@ -91,8 +94,36 @@ namespace MoonLauncher.Avalonia
                 {
                     SyncThemeVariant();
                     ThemeResources.Apply(Current.Resources, false);
+                    ApplyPluginThemeOverrides();
                 }
             });
+        }
+
+        private static void ApplyPluginThemeOverrides()
+        {
+            if (Current == null)
+            {
+                return;
+            }
+
+            ThemeResources.Apply(Current.Resources, false);
+            foreach (KeyValuePair<string, string> pair in _pluginThemeTokens)
+            {
+                Color color;
+                if (!Color.TryParse(pair.Value, out color))
+                {
+                    continue;
+                }
+
+                if (pair.Key.StartsWith("Brush.", StringComparison.Ordinal) && Current.Resources.ContainsKey(pair.Key))
+                {
+                    Current.Resources[pair.Key] = new SolidColorBrush(color);
+                }
+                else if (pair.Key.StartsWith("Color.", StringComparison.Ordinal))
+                {
+                    Current.Resources[pair.Key] = color;
+                }
+            }
         }
 
         public override void OnFrameworkInitializationCompleted()
@@ -267,6 +298,10 @@ namespace MoonLauncher.Avalonia
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService, dialogs));
             var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
+            var widgetResources = new MoonLauncher.Core.Plugins.WidgetResourceService(
+                fileDownloader,
+                Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
+            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -284,7 +319,8 @@ namespace MoonLauncher.Avalonia
                 avatarService,
                 imageDecoder,
                 taskService,
-                widgetManager);
+                widgetManager,
+                pluginUi);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
@@ -362,6 +398,39 @@ namespace MoonLauncher.Avalonia
             settingsViewModel.OpenTaskDrawerRequested = () => mainViewModel.ShowTasksCommand.Execute(null);
             mainViewModel.AttachSettings(settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
+
+            pluginUi.Changed += (sender, args) =>
+            {
+                Action applyOnUi = () =>
+                {
+                    try
+                    {
+                        mainViewModel.SyncPluginPages(pluginUi.NavPages, pluginUi.Pages);
+                        mainViewModel.SetPluginBackground(pluginUi.HasBackgroundImage ? pluginUi.BackgroundImageBytes : null);
+                        settingsViewModel.PluginSections.Clear();
+                        foreach (var section in pluginUi.SettingsSections)
+                        {
+                            settingsViewModel.PluginSections.Add(section);
+                        }
+
+                        _pluginThemeTokens = new Dictionary<string, string>(pluginUi.ThemeTokens);
+                        ApplyPluginThemeOverrides();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("plugin UI sync failed: " + ex);
+                    }
+                };
+                if (!dispatcher.IsUiThread)
+                {
+                    dispatcher.Post(applyOnUi);
+                }
+                else
+                {
+                    applyOnUi();
+                }
+            };
+            _ = pluginUi.ReloadAsync();
 
             mainViewModel.RegisterPage(PageKeys.More, () =>
             {

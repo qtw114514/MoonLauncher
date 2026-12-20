@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MoonLauncher.Avalonia.Views.Plugins.WidgetPageView">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Border Padding="24,20,24,24">
+      <ContentControl Content="{Binding Root}" />
+    </Border>
+  </ScrollViewer>
+</UserControl>

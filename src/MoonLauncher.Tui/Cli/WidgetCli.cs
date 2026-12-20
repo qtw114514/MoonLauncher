@@ -68,7 +68,9 @@ namespace MoonLauncher.Tui.Cli
                 ? Path.GetFullPath(customDir)
                 : Path.Combine(AppPaths.ConfigDir, "Widgets");
             Directory.CreateDirectory(configRoot);
-            var settings = new Settings(Path.Combine(configRoot, "settings.json"));
+            var settings = options.ContainsKey("data-dir")
+                ? new Settings(Path.Combine(configRoot, "settings.json"))
+                : new Settings();
             var store = new WidgetPackageStore(configRoot, settings);
             var manager = new WidgetManager(Path.Combine(configRoot, "Installed"), settings);
 
@@ -96,6 +98,13 @@ namespace MoonLauncher.Tui.Cli
                 case "verify":
                 {
                     string path = Required(options, "path");
+                    if (IsPlainTextFile(path))
+                    {
+                        L0PluginManifest declarative = L0ManifestParser.ParseDeclarative(File.ReadAllText(path, Encoding.UTF8));
+                        Console.WriteLine($"{declarative.Id} {declarative.Version} ({declarative.Kind}) declarative schema OK");
+                        return 0;
+                    }
+
                     MlpPackage package = store.Verify(path);
                     bool l1 = package.Kind == "l1";
                     if (l1 && !package.SignatureVerified)
@@ -117,9 +126,22 @@ namespace MoonLauncher.Tui.Cli
 
                     if (options.ContainsKey("grant-all"))
                     {
-                        MlpPackage inspected = MlpPackage.Read(path);
-                        var declared = inspected.Kind == "l0" ? inspected.L0.Permissions : inspected.L1.Permissions;
-                        grants.AddRange(declared.Select(p => p.Domain));
+                        if (IsPlainTextFile(path))
+                        {
+                            L0PluginManifest declarative = L0ManifestParser.ParseDeclarative(File.ReadAllText(path, Encoding.UTF8));
+                            grants.AddRange(declarative.Permissions.Select(p => p.Domain));
+                            if (declarative.Kind == "l1" && declarative.Primitives.OfType<L0WidgetPrimitive>()
+                                .Any(widget => widget.Contribution != null && !widget.Contribution.Slot.StartsWith("home.", StringComparison.Ordinal)))
+                            {
+                                grants.Add("ui-scope:l1");
+                            }
+                        }
+                        else
+                        {
+                            MlpPackage inspected = MlpPackage.Read(path);
+                            var declared = inspected.Kind == "l0" ? inspected.L0.Permissions : inspected.L1.Permissions;
+                            grants.AddRange(declared.Select(p => p.Domain));
+                        }
                     }
 
                     WidgetInstallResult result = manager.InstallAsync(path, grants, CancellationToken.None).GetAwaiter().GetResult();
@@ -315,6 +337,29 @@ namespace MoonLauncher.Tui.Cli
             }
 
             return value;
+        }
+
+        private static bool IsPlainTextFile(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                var buffer = new byte[4096];
+                int read = stream.Read(buffer, 0, buffer.Length);
+                int index = read >= 3 && buffer[0] == 0xEF && buffer[1] == 0xBB && buffer[2] == 0xBF ? 3 : 0;
+                while (index < read)
+                {
+                    byte b = buffer[index];
+                    if (b == ' ' || b == '\t' || b == '\r' || b == '\n')
+                    {
+                        index++;
+                        continue;
+                    }
+
+                    return b == (byte)'{';
+                }
+
+                return false;
+            }
         }
 
         private static void PrintUsage()

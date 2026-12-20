@@ -10,6 +10,7 @@ namespace MoonLauncher.Plugins.Manifests
     {
         private static readonly Regex Identifier = new Regex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant);
         private static readonly Regex Key = new Regex("^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$", RegexOptions.CultureInvariant);
+        private static readonly Regex LocaleKeyPattern = new Regex("^[a-z][a-zA-Z0-9-]*(?:\\.[a-z][a-zA-Z0-9-]*)*$", RegexOptions.CultureInvariant);
         private static readonly Regex SemanticVersion = new Regex(
             "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
             RegexOptions.CultureInvariant);
@@ -30,6 +31,16 @@ namespace MoonLauncher.Plugins.Manifests
             if (!Key.IsMatch(value) || value.Length > 128)
             {
                 throw new PluginManifestException(path + " must be a dotted lowercase key");
+            }
+
+            return value;
+        }
+
+        public static string LocaleKey(string value, string path)
+        {
+            if (!LocaleKeyPattern.IsMatch(value) || value.Length > 128)
+            {
+                throw new PluginManifestException(path + " must be a lowercase-led dotted locale key");
             }
 
             return value;

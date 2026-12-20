@@ -27,6 +27,7 @@ namespace MoonLauncher.Core.Localization
             public static string NoPermissions { get { return Localizer.Get(_culture, "widgets.noPermissions"); } }
             public static string Run { get { return Localizer.Get(_culture, "widgets.run"); } }
             public static string ConfirmPermissionsFormat { get { return Localizer.Get(_culture, "widgets.confirmPermissionsFormat"); } }
+            public static string ConfirmScopePermissions { get { return Localizer.Get(_culture, "widgets.confirmScopePermissions"); } }
             public static string ErrorNetwork { get { return Localizer.Get(_culture, "widgets.errorNetwork"); } }
         }
     }

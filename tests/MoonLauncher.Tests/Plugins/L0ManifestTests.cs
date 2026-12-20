@@ -86,7 +86,6 @@ namespace MoonLauncher.Tests.Plugins
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"data\":{}}]}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"News\",\"title\":\"News\"}]}")]
         [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"news\",\"title\":\"B\"}]}")]
-        [InlineData("{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\"}]}")]
         public void RejectsUnknownDuplicateExecutableAndMistypedData(string json)
         {
             Assert.Throws<PluginManifestException>(() => L0ManifestParser.Parse(json));

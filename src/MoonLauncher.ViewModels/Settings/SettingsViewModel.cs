@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Content;
@@ -118,6 +119,8 @@ namespace MoonLauncher.ViewModels.Settings
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
             DeleteMirrorCommand = new RelayCommand(DeleteMirror, null);
         }
+
+        public ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel> PluginSections { get; private set; } = new ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel>();
 
         public RelayCommand OpenWebsiteCommand { get; private set; }
 

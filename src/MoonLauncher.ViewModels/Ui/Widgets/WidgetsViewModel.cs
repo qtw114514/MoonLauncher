@@ -124,41 +124,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
             try
             {
-                WidgetInstallResult result = await _manager.InstallAsync(path, CancellationToken.None).ConfigureAwait(false);
-                RunOnUi(() => _notifications.Show(L.Widgets.Title, string.Format(L.Widgets.InstallSuccessFormat, result.PluginId)));
-            }
-            catch (WidgetPackageException ex) when (ex.Code == "permission")
-            {
-                if (!(_manager is IWidgetPackageManager packages))
-                {
-                    return;
-                }
-
-                string domain = ex.Message;
-                int colon = domain.LastIndexOf(':');
-                if (colon >= 0)
-                {
-                    domain = domain.Substring(colon + 1).Trim();
-                }
-
-                bool granted = await _dialogs.ShowConfirmAsync(
-                    L.Widgets.ConfirmTitle,
-                    string.Format(L.Widgets.ConfirmPermissionsFormat, Path.GetFileNameWithoutExtension(path), domain)).ConfigureAwait(false);
-                if (!granted)
-                {
-                    await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
-                    return;
-                }
-
-                try
-                {
-                    WidgetInstallResult result = await packages.InstallAsync(path, new[] { domain }, CancellationToken.None).ConfigureAwait(false);
-                    RunOnUi(() => _notifications.Show(L.Widgets.Title, string.Format(L.Widgets.InstallSuccessFormat, result.PluginId)));
-                }
-                catch (Exception)
-                {
-                    RunOnUi(() => _notifications.Show(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission));
-                }
+                await InstallWithPermissionsAsync(path).ConfigureAwait(false);
             }
             catch (WidgetPackageException)
             {
@@ -176,6 +142,122 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             {
                 RunOnUi(() => _notifications.Show(L.Widgets.ErrorTitle, L.Widgets.ErrorFailed));
             }
+        }
+
+        private async Task InstallWithPermissionsAsync(string path)
+        {
+            IWidgetPackageManager packages = _manager as IWidgetPackageManager;
+            var granted = new List<string>();
+            bool initial = true;
+
+            for (int round = 0; round < 5; round++)
+            {
+                try
+                {
+                    WidgetInstallResult result = initial
+                        ? await _manager.InstallAsync(path, CancellationToken.None).ConfigureAwait(false)
+                        : await packages.InstallAsync(path, new List<string>(granted), CancellationToken.None).ConfigureAwait(false);
+                    RunOnUi(() => _notifications.Show(L.Widgets.Title, string.Format(L.Widgets.InstallSuccessFormat, result.PluginId)));
+                    return;
+                }
+                catch (WidgetPackageException ex) when (ex.Code == "permission")
+                {
+                    initial = false;
+                    if (packages == null || round == 4)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
+                        return;
+                    }
+
+                    var missing = new List<string>();
+                    if (ex.MissingPermissions != null)
+                    {
+                        for (int i = 0; i < ex.MissingPermissions.Count; i++)
+                        {
+                            string item = ex.MissingPermissions[i];
+                            if (!string.IsNullOrWhiteSpace(item) && !missing.Contains(item))
+                            {
+                                missing.Add(item);
+                            }
+                        }
+                    }
+
+                    if (missing.Count == 0 && !string.IsNullOrEmpty(ex.Message))
+                    {
+                        string fallback = ex.Message;
+                        int colon = fallback.LastIndexOf(':');
+                        if (colon >= 0)
+                        {
+                            fallback = fallback.Substring(colon + 1).Trim();
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(fallback))
+                        {
+                            missing.Add(fallback);
+                        }
+                    }
+
+                    var pending = new List<string>();
+                    for (int i = 0; i < missing.Count; i++)
+                    {
+                        if (!granted.Contains(missing[i]) && !pending.Contains(missing[i]))
+                        {
+                            pending.Add(missing[i]);
+                        }
+                    }
+
+                    if (pending.Count == 0)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
+                        return;
+                    }
+
+                    var domains = new List<string>();
+                    var scopes = new List<string>();
+                    for (int i = 0; i < pending.Count; i++)
+                    {
+                        if (pending[i].StartsWith("ui-scope:", StringComparison.Ordinal))
+                        {
+                            scopes.Add(pending[i]);
+                        }
+                        else
+                        {
+                            domains.Add(pending[i]);
+                        }
+                    }
+
+                    string message;
+                    if (domains.Count > 0)
+                    {
+                        message = string.Format(L.Widgets.ConfirmPermissionsFormat, Path.GetFileNameWithoutExtension(path), string.Join(", ", domains));
+                        if (scopes.Count > 0)
+                        {
+                            message += "\n" + L.Widgets.ConfirmScopePermissions;
+                        }
+                    }
+                    else
+                    {
+                        message = L.Widgets.ConfirmScopePermissions;
+                    }
+
+                    bool confirmed = await _dialogs.ShowConfirmAsync(L.Widgets.ConfirmTitle, message).ConfigureAwait(false);
+                    if (!confirmed)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
+                        return;
+                    }
+
+                    for (int i = 0; i < missing.Count; i++)
+                    {
+                        if (!granted.Contains(missing[i]))
+                        {
+                            granted.Add(missing[i]);
+                        }
+                    }
+                }
+            }
+
+            await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
         }
 
         private async Task RunAsync(WidgetRowViewModel row)

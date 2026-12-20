@@ -1008,12 +1008,12 @@
     "uninstall": "Uninstall",
     "confirmTitle": "Uninstall plugin",
     "confirmMessageFormat": "Plugin {0} and all of its widgets will be removed. Continue?",
-    "installSuccessFormat": "Plugin {0} installed. Widgets are disabled by default.",
+    "installSuccessFormat": "Plugin {0} installed. Widgets are now enabled.",
     "errorTitle": "Widget operation failed",
     "errorInvalid": "The plugin file is invalid. Check its JSON content.",
     "errorDuplicate": "This plugin is already installed.",
     "errorFailed": "Operation failed. See the log for details.",
-    "pickerFilter": "MoonLauncher widget package|*.mlp",
+    "pickerFilter": "MoonLauncher widget package (*.mlp, *.json)|*.mlp;*.json",
     "entryTitle": "Widgets",
     "entryDescription": "Install, enable or uninstall widget plugins.",
     "entryButton": "Manage",
@@ -1023,6 +1023,7 @@
     "noPermissions": "No extra permissions",
     "run": "Run",
     "confirmPermissionsFormat": "Plugin {0} requests network access to: {1}. Grant and install?",
+    "confirmScopePermissions": "The plugin also requests UI display permissions (such as theme, background, or settings sections). Grant them as well?",
     "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied)."
   },
   "more": {

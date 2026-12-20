@@ -141,6 +141,16 @@
 
     <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="24,20,24,24">
+        <ItemsControl ItemsSource="{Binding PluginUi.HomeCards}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="widget-card" Padding="0" ClipToBounds="True">
+                <ContentControl Content="{Binding Root}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasPluginWidgets}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>

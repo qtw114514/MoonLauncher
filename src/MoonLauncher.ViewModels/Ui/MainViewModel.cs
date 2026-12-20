@@ -11,6 +11,7 @@ using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Settings;
 using MoonLauncher.ViewModels.Ui.More;
+using MoonLauncher.ViewModels.Ui.Plugins;
 using MoonLauncher.ViewModels.Ui.Tasks;
 
 namespace MoonLauncher.ViewModels.Ui
@@ -497,6 +498,106 @@ namespace MoonLauncher.ViewModels.Ui
                 _isToastVisible = value;
                 RaisePropertyChanged("IsToastVisible");
             }
+        }
+
+        private readonly HashSet<string> _pluginPageKeys = new HashSet<string>(StringComparer.Ordinal);
+        private byte[] _pluginBackgroundBytes;
+
+        public byte[] PluginBackgroundBytes
+        {
+            get { return _pluginBackgroundBytes; }
+            private set
+            {
+                _pluginBackgroundBytes = value;
+                RaisePropertyChanged("PluginBackgroundBytes");
+                RaisePropertyChanged("HasPluginBackground");
+            }
+        }
+
+        public bool HasPluginBackground
+        {
+            get { return _pluginBackgroundBytes != null && _pluginBackgroundBytes.Length > 0; }
+        }
+
+        public void SetPluginBackground(byte[] bytes)
+        {
+            PluginBackgroundBytes = bytes;
+        }
+
+        public void SyncPluginPages(IList<WidgetPageViewModel> navPages, IList<WidgetPageViewModel> pages)
+        {
+            var oldKeys = new List<string>(_pluginPageKeys);
+            foreach (string key in oldKeys)
+            {
+                _pageFactories.Remove(key);
+                _pages.Remove(key);
+                _pluginPageKeys.Remove(key);
+            }
+
+            for (int i = NavItems.Count - 1; i >= 0; i--)
+            {
+                if (oldKeys.Contains(NavItems[i].Key))
+                {
+                    NavItems.RemoveAt(i);
+                }
+            }
+
+            if (pages != null)
+            {
+                foreach (WidgetPageViewModel page in pages)
+                {
+                    if (page == null || string.IsNullOrEmpty(page.Key) || _pluginPageKeys.Contains(page.Key))
+                    {
+                        continue;
+                    }
+
+                    WidgetPageViewModel captured = page;
+                    _pageFactories[page.Key] = () => captured;
+                    _pluginPageKeys.Add(page.Key);
+                }
+            }
+
+            if (navPages != null)
+            {
+                foreach (WidgetPageViewModel item in navPages)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.Key))
+                    {
+                        continue;
+                    }
+
+                    WidgetPageViewModel captured = item;
+                    bool exists = false;
+                    for (int i = 0; i < NavItems.Count; i++)
+                    {
+                        if (string.Equals(NavItems[i].Key, captured.Key, StringComparison.Ordinal))
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+
+                    if (!exists)
+                    {
+                        NavItems.Add(new NavigationEntry(captured.Key, () => captured.Title, NavigateFromEntry));
+                    }
+                }
+            }
+
+            string currentKey = _navigation.CurrentPageKey;
+            if (!string.IsNullOrEmpty(currentKey) && !_pageFactories.ContainsKey(currentKey))
+            {
+                foreach (string oldKey in oldKeys)
+                {
+                    if (currentKey.StartsWith(oldKey, StringComparison.Ordinal))
+                    {
+                        _navigation.NavigateTo(PageKeys.Home);
+                        break;
+                    }
+                }
+            }
+
+            RaisePropertyChanged("NavItems");
         }
 
         public void RegisterPage(string pageKey, Func<ViewModelBase> factory)

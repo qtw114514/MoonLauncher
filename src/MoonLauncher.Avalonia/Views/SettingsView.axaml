@@ -638,6 +638,23 @@
             </StackPanel>
           </Border>
         </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding PluginSections}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="st-card" Tag="{Binding Key}" Margin="0,0,0,14">
+                <StackPanel>
+                  <Border Classes="st-card-head">
+                    <TextBlock Classes="card-head-title" Text="{Binding Title}" />
+                  </Border>
+                  <Border Classes="st-card-body">
+                    <ContentControl Content="{Binding Root}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </ScrollViewer>
   </Grid>
