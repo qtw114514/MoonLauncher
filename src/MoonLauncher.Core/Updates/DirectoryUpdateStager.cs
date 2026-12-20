@@ -21,13 +21,25 @@ namespace MoonLauncher.Core.Updates
             int parentProcessId,
             string[] applicationArguments)
         {
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, null, -1);
+        }
+
+        public SelfUpdatePlan Prepare(
+            string downloadedPackage,
+            string currentExecutable,
+            string package,
+            int parentProcessId,
+            string[] applicationArguments,
+            string expectedSha256,
+            long expectedSize)
+        {
             SelfUpdateStager.EnsureNotDevelopmentHost(currentExecutable);
             string current = Path.GetFullPath(currentExecutable);
             string container = ReplacesWholeDirectory ? FindTargetDirectory(currentExecutable) : current;
             string staging = Path.Combine(
                 Path.GetDirectoryName(container),
                 UpdateCleanup.StagingPrefix + Guid.NewGuid().ToString("N"));
-            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, staging);
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, staging, expectedSha256, expectedSize);
         }
 
         public SelfUpdatePlan Prepare(
@@ -37,6 +49,19 @@ namespace MoonLauncher.Core.Updates
             int parentProcessId,
             string[] applicationArguments,
             string stagingDirectory)
+        {
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, stagingDirectory, null, -1);
+        }
+
+        public SelfUpdatePlan Prepare(
+            string downloadedPackage,
+            string currentExecutable,
+            string package,
+            int parentProcessId,
+            string[] applicationArguments,
+            string stagingDirectory,
+            string expectedSha256,
+            long expectedSize)
         {
             if (package != "zip" && package != "tar.gz") throw new NotSupportedException(L.Updates.UnsupportedArchive);
             if (!File.Exists(downloadedPackage)) throw new FileNotFoundException("downloaded package not found", downloadedPackage);
@@ -52,6 +77,7 @@ namespace MoonLauncher.Core.Updates
             RequireSameParent(staging, target);
             if (Directory.Exists(staging) || File.Exists(staging)) throw new IOException(L.Updates.StagingExists);
             Directory.CreateDirectory(staging);
+            PlatformInfo.RestrictToCurrentUser(staging);
 
             try
             {
@@ -59,7 +85,7 @@ namespace MoonLauncher.Core.Updates
                 new ArchiveUpdateExtractor().Extract(fullPackage, extracted, package);
                 if (!wholeDirectory)
                 {
-                    return PrepareFileSwap(fullPackage, current, extracted, staging, parentProcessId, applicationArguments);
+                    return PrepareFileSwap(fullPackage, current, extracted, staging, parentProcessId, applicationArguments, expectedSha256, expectedSize);
                 }
 
                 string payload = FindPayload(extracted, current, target);
@@ -70,6 +96,7 @@ namespace MoonLauncher.Core.Updates
                 string stagedExecutable = Path.Combine(payload, relativeExecutable);
                 string launch = Path.Combine(target, relativeExecutable);
                 PlatformInfo.SetExecutable(stagedExecutable);
+                string token = SelfUpdateStager.WriteUpdateToken(staging);
 
                 var request = new SelfUpdateRequest
                 {
@@ -80,6 +107,9 @@ namespace MoonLauncher.Core.Updates
                     LaunchExecutable = launch,
                     StagingDirectory = staging,
                     PackagePath = fullPackage,
+                    Token = token,
+                    PackageSha256 = expectedSha256,
+                    PackageSize = expectedSize,
                     ParentProcessId = parentProcessId,
                     ConfirmSeconds = StartupConfirmSeconds,
                     LogPath = LogPath,
@@ -115,12 +145,15 @@ namespace MoonLauncher.Core.Updates
             string extracted,
             string staging,
             int parentProcessId,
-            string[] applicationArguments)
+            string[] applicationArguments,
+            string expectedSha256,
+            long expectedSize)
         {
             string payload = FindPayloadExecutable(extracted, current);
             PlatformInfo.SetExecutable(payload);
             string previous = Path.Combine(staging, "previous");
             File.Copy(current, previous);
+            string token = SelfUpdateStager.WriteUpdateToken(staging);
 
             var request = new SelfUpdateRequest
             {
@@ -131,6 +164,9 @@ namespace MoonLauncher.Core.Updates
                 LaunchExecutable = current,
                 StagingDirectory = staging,
                 PackagePath = downloadedPackage,
+                Token = token,
+                PackageSha256 = expectedSha256,
+                PackageSize = expectedSize,
                 ParentProcessId = parentProcessId,
                 ConfirmSeconds = StartupConfirmSeconds,
                 LogPath = LogPath,

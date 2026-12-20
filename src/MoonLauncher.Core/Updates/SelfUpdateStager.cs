@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Platform;
@@ -30,17 +31,29 @@ namespace MoonLauncher.Core.Updates
             int parentProcessId,
             string[] applicationArguments)
         {
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, null, -1);
+        }
+
+        public SelfUpdatePlan Prepare(
+            string downloadedPackage,
+            string currentExecutable,
+            string package,
+            int parentProcessId,
+            string[] applicationArguments,
+            string expectedSha256,
+            long expectedSize)
+        {
             if (package != "exe")
             {
                 var directoryStager = CreateDirectoryStager();
-                return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments);
+                return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, expectedSha256, expectedSize);
             }
 
             EnsureNotDevelopmentHost(currentExecutable);
             string staging = Path.Combine(
                 Path.GetDirectoryName(Path.GetFullPath(currentExecutable)),
                 UpdateCleanup.StagingPrefix + Guid.NewGuid().ToString("N"));
-            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, staging);
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, staging, expectedSha256, expectedSize);
         }
 
         public SelfUpdatePlan Prepare(
@@ -51,10 +64,23 @@ namespace MoonLauncher.Core.Updates
             string[] applicationArguments,
             string stagingDirectory)
         {
+            return Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, stagingDirectory, null, -1);
+        }
+
+        public SelfUpdatePlan Prepare(
+            string downloadedPackage,
+            string currentExecutable,
+            string package,
+            int parentProcessId,
+            string[] applicationArguments,
+            string stagingDirectory,
+            string expectedSha256,
+            long expectedSize)
+        {
             if (package != "exe")
             {
                 var directoryStager = CreateDirectoryStager();
-                return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, stagingDirectory);
+                return directoryStager.Prepare(downloadedPackage, currentExecutable, package, parentProcessId, applicationArguments, stagingDirectory, expectedSha256, expectedSize);
             }
 
             if (!File.Exists(downloadedPackage)) throw new FileNotFoundException("downloaded package not found", downloadedPackage);
@@ -65,6 +91,7 @@ namespace MoonLauncher.Core.Updates
             string staging = Path.GetFullPath(stagingDirectory);
             if (Directory.Exists(staging) || File.Exists(staging)) throw new IOException(L.Updates.StagingExists);
             Directory.CreateDirectory(staging);
+            PlatformInfo.RestrictToCurrentUser(staging);
 
             string updateFileName = PlatformInfo.IsWindows ? "update.exe" : "update";
             string backupFileName = PlatformInfo.IsWindows ? "previous.exe" : "previous";
@@ -78,6 +105,7 @@ namespace MoonLauncher.Core.Updates
                 File.Copy(fullPackage, update);
                 PlatformInfo.SetExecutable(update);
                 File.Copy(target, backup);
+                string token = WriteUpdateToken(staging);
 
                 var request = new SelfUpdateRequest
                 {
@@ -88,6 +116,9 @@ namespace MoonLauncher.Core.Updates
                     LaunchExecutable = target,
                     StagingDirectory = staging,
                     PackagePath = fullPackage,
+                    Token = token,
+                    PackageSha256 = expectedSha256,
+                    PackageSize = expectedSize,
                     ParentProcessId = parentProcessId,
                     ConfirmSeconds = StartupConfirmSeconds,
                     LogPath = LogPath,
@@ -152,6 +183,33 @@ namespace MoonLauncher.Core.Updates
             {
                 throw new InvalidOperationException(L.Updates.DevHostUnsupported);
             }
+        }
+
+        internal static string WriteUpdateToken(string staging)
+        {
+            var bytes = new byte[32];
+            using (var random = RandomNumberGenerator.Create())
+            {
+                random.GetBytes(bytes);
+            }
+
+            var builder = new StringBuilder(bytes.Length * 2);
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                builder.Append(bytes[i].ToString("x2"));
+            }
+
+            string token = builder.ToString();
+            PlatformInfo.RestrictToCurrentUser(staging);
+            string tokenPath = Path.Combine(staging, SelfUpdateApplier.TokenFileName);
+            using (var stream = new FileStream(tokenPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                PlatformInfo.RestrictToCurrentUser(tokenPath);
+                byte[] content = Encoding.ASCII.GetBytes(token);
+                stream.Write(content, 0, content.Length);
+            }
+
+            return token;
         }
 
         internal static string JoinArguments(string[] arguments, bool windows)

@@ -428,6 +428,12 @@ namespace MoonLauncher.Core.Http
                         {
                             lastError = ex;
                             MirrorRules.ReportFailure(url);
+                            if (ex is SizeLimitExceededException)
+                            {
+                                TryDelete(tempPath);
+                                DeleteSegmentArtifacts(tempPath);
+                            }
+
                             if (IsSourceGone(ex))
                             {
                                 Log.Warn("download source returned client error, switching source: " + url + " (" + ex.Message + ")");
@@ -544,6 +550,12 @@ namespace MoonLauncher.Core.Http
                 existing = 0;
                 hasSegmentState = false;
             }
+            else if (item.Size >= 0 && existing > item.Size)
+            {
+                TryDelete(tempPath);
+                itemProgress.Restart();
+                existing = 0;
+            }
 
             if (hasSegmentState || (existing == 0 && item.Size >= MinSegmentBytes))
             {
@@ -566,8 +578,9 @@ namespace MoonLauncher.Core.Http
                         EnsureNotHtml(item, firstProbe);
                         if (firstProbe.StatusCode == 200)
                         {
+                            EnsureWithinKnownSize(item, firstProbe.TotalLength);
                             DeleteSegmentArtifacts(tempPath);
-                            await CopyToFileAsync(firstProbe.Stream, tempPath, false, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            await CopyToFileAsync(firstProbe.Stream, tempPath, false, -1, options, itemProgress, limiter, ct, null, item.Size).ConfigureAwait(false);
                             return;
                         }
 
@@ -607,6 +620,7 @@ namespace MoonLauncher.Core.Http
                 }
 
                 EnsureNotHtml(item, probe);
+                EnsureWithinKnownSize(item, probe.TotalLength);
 
                 if (probe.StatusCode == 200)
                 {
@@ -646,7 +660,7 @@ namespace MoonLauncher.Core.Http
                     DeleteSegmentArtifacts(tempPath);
                 }
 
-                await CopyToFileAsync(probe.Stream, tempPath, append, -1, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                await CopyToFileAsync(probe.Stream, tempPath, append, -1, options, itemProgress, limiter, ct, null, item.Size).ConfigureAwait(false);
             }
             finally
             {
@@ -822,16 +836,23 @@ namespace MoonLauncher.Core.Http
             ItemProgressHandle itemProgress,
             SpeedLimiter limiter,
             CancellationToken ct,
-            long? writeOffset = null)
+            long? writeOffset = null,
+            long hardFileLimit = -1)
         {
             var buffer = new byte[BufferBytes];
             using (var file = writeOffset.HasValue
                 ? new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, BufferBytes, true)
                 : new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferBytes, true))
             {
+                long written = 0;
                 if (writeOffset.HasValue)
                 {
                     file.Seek(writeOffset.Value, SeekOrigin.Begin);
+                    written = writeOffset.Value;
+                }
+                else if (append)
+                {
+                    written = file.Length;
                 }
 
                 long windowStart = Stopwatch.GetTimestamp();
@@ -853,7 +874,14 @@ namespace MoonLauncher.Core.Http
                         break;
                     }
 
+                    if (hardFileLimit >= 0 && written + read > hardFileLimit)
+                    {
+                        throw new SizeLimitExceededException(
+                            "downloaded stream exceeds expected size (" + hardFileLimit + " bytes): " + path);
+                    }
+
                     await file.WriteAsync(buffer, 0, read, ct).ConfigureAwait(false);
+                    written += read;
                     itemProgress.Add(read);
                     if (maxBytes >= 0)
                     {
@@ -929,6 +957,15 @@ namespace MoonLauncher.Core.Http
             throw new IOException(L.Http.NotAFile);
         }
 
+        private static void EnsureWithinKnownSize(DownloadItem item, long reportedTotal)
+        {
+            if (item.Size >= 0 && reportedTotal > item.Size)
+            {
+                throw new SizeLimitExceededException(
+                    "reported size " + reportedTotal + " exceeds expected " + item.Size + " bytes");
+            }
+        }
+
         private static List<string> ResolveCandidates(DownloadItem item, DownloadOptions options)
         {
             bool expand = options != null && options.CandidateExpander != null && item.UseMirror;
@@ -969,6 +1006,14 @@ namespace MoonLauncher.Core.Http
             var status = ex as HttpStatusException;
             return status != null && status.Status >= 400 && status.Status < 500
                 && status.Status != 408 && status.Status != 429;
+        }
+
+        private sealed class SizeLimitExceededException : IOException
+        {
+            internal SizeLimitExceededException(string message)
+                : base(message)
+            {
+            }
         }
 
         private sealed class SourceSpeedException : IOException

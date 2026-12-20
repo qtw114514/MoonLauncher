@@ -470,7 +470,16 @@ namespace MoonLauncher.Core.Game
             // sh 用 LF；bat 用 CRLF，避免记事本类工具折行异常
             string newline = windowsStyle ? "\r\n" : "\n";
             string text = BuildScriptText(startInfo, windowsStyle).Replace("\r\n", "\n").Replace("\n", newline);
-            File.WriteAllText(path, text, new UTF8Encoding(false));
+            byte[] content = new UTF8Encoding(false).GetBytes(text);
+            using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                if (!PlatformInfo.IsWindows)
+                {
+                    PlatformInfo.RestrictToCurrentUser(path);
+                }
+
+                stream.Write(content, 0, content.Length);
+            }
         }
 
         private static void WriteOutputLine(StreamWriter writer, RunningGame running, string line)

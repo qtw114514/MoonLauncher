@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -141,6 +142,158 @@ namespace MoonLauncher.Tests.Http
         public void ConnectionLimitIsRaisedAboveLegacyDefault()
         {
             Assert.True(ServicePointManager.DefaultConnectionLimit >= 128);
+        }
+
+        [Fact]
+        public async Task GetStringRejectsOversizedDeclaredContentLength()
+        {
+            using (var server = new RawResponseServer(() => Encoding.ASCII.GetBytes(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + (NetHttpClient.MaxTextBytes + 1) + "\r\nConnection: close\r\n\r\n")))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => _client.GetStringAsync(server.Url));
+            }
+        }
+
+        [Fact]
+        public async Task GetStringRejectsOversizedChunkedBody()
+        {
+            using (var server = new RawResponseServer(() =>
+            {
+                var ms = new MemoryStream();
+                byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+                ms.Write(head, 0, head.Length);
+                byte[] chunk = new byte[65536];
+                for (int sent = 0; sent < NetHttpClient.MaxTextBytes + chunk.Length; sent += chunk.Length)
+                {
+                    byte[] size = Encoding.ASCII.GetBytes(chunk.Length.ToString("x") + "\r\n");
+                    ms.Write(size, 0, size.Length);
+                    ms.Write(chunk, 0, chunk.Length);
+                    ms.Write(new byte[] { 13, 10 }, 0, 2);
+                }
+
+                byte[] tail = Encoding.ASCII.GetBytes("0\r\n\r\n");
+                ms.Write(tail, 0, tail.Length);
+                return ms.ToArray();
+            }))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => _client.GetStringAsync(server.Url));
+            }
+        }
+
+        [Fact]
+        public async Task GetJsonAndGetBytesRejectGzipBombExceedingDecompressedLimit()
+        {
+            byte[] bomb = GzipCompress(new byte[NetHttpClient.MaxImageBytes + 65536]);
+            Assert.True(bomb.Length < 64 * 1024);
+            string header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: gzip\r\nContent-Length: "
+                + bomb.Length + "\r\nConnection: close\r\n\r\n";
+            using (var server = new RawResponseServer(() => Combine(Encoding.ASCII.GetBytes(header), bomb)))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => _client.GetJsonAsync(server.Url + "json", null));
+                await Assert.ThrowsAsync<InvalidDataException>(() => _client.GetBytesAsync(server.Url + "img"));
+            }
+        }
+
+        [Fact]
+        public async Task GetJsonParsesGzipResponseWithinLimit()
+        {
+            byte[] compressed = GzipCompress(Encoding.UTF8.GetBytes("{\"ok\":true}"));
+            string header = "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Encoding: gzip\r\nContent-Length: "
+                + compressed.Length + "\r\nConnection: close\r\n\r\n";
+            using (var server = new RawResponseServer(() => Combine(Encoding.ASCII.GetBytes(header), compressed)))
+            {
+                JNode node = await _client.GetJsonAsync(server.Url + "json", null);
+                Assert.True(node["ok"].AsBool());
+            }
+        }
+
+        private static byte[] GzipCompress(byte[] raw)
+        {
+            using (var output = new MemoryStream())
+            {
+                using (var gzip = new GZipStream(output, CompressionMode.Compress, true))
+                {
+                    gzip.Write(raw, 0, raw.Length);
+                }
+
+                return output.ToArray();
+            }
+        }
+
+        private static byte[] Combine(byte[] first, byte[] second)
+        {
+            var result = new byte[first.Length + second.Length];
+            Buffer.BlockCopy(first, 0, result, 0, first.Length);
+            Buffer.BlockCopy(second, 0, result, first.Length, second.Length);
+            return result;
+        }
+
+        private sealed class RawResponseServer : IDisposable
+        {
+            private readonly TcpListener _listener;
+            private readonly Func<byte[]> _responseFactory;
+            private readonly Task _loop;
+            private bool _stopped;
+
+            public RawResponseServer(Func<byte[]> responseFactory)
+            {
+                _responseFactory = responseFactory;
+                _listener = new TcpListener(IPAddress.Loopback, 0);
+                _listener.Start();
+                Url = "http://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port + "/";
+                _loop = Task.Run((Action)Serve);
+            }
+
+            public string Url { get; private set; }
+
+            private void Serve()
+            {
+                while (!_stopped)
+                {
+                    TcpClient client;
+                    try
+                    {
+                        client = _listener.AcceptTcpClient();
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        using (client)
+                        {
+                            NetworkStream stream = client.GetStream();
+                            stream.ReadTimeout = 5000;
+                            var buffer = new byte[1024];
+                            while (stream.Read(buffer, 0, buffer.Length) > 0)
+                            {
+                                if (buffer[0] != 0) break;
+                            }
+
+                            byte[] response = _responseFactory();
+                            stream.Write(response, 0, response.Length);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                _stopped = true;
+                _listener.Stop();
+                try
+                {
+                    _loop.Wait(2000);
+                }
+                catch
+                {
+                }
+            }
         }
 
         private sealed class LoopbackServer : IDisposable

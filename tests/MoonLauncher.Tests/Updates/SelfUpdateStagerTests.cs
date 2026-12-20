@@ -121,6 +121,9 @@ namespace MoonLauncher.Tests.Updates
                 LaunchExecutable = "/Applications/Moon Launcher.app/Contents/MacOS/MoonLauncher.Avalonia",
                 StagingDirectory = "/tmp/stage",
                 PackagePath = "/tmp/update.zip",
+                Token = new string('a', 64),
+                PackageSha256 = new string('b', 64),
+                PackageSize = 4096,
                 ParentProcessId = 4242,
                 ConfirmSeconds = 15,
                 LogPath = "/tmp/logs/launcher.log",
@@ -140,6 +143,9 @@ namespace MoonLauncher.Tests.Updates
             Assert.Equal(original.LaunchExecutable, parsed.LaunchExecutable);
             Assert.Equal(original.StagingDirectory, parsed.StagingDirectory);
             Assert.Equal(original.PackagePath, parsed.PackagePath);
+            Assert.Equal(original.Token, parsed.Token);
+            Assert.Equal(original.PackageSha256, parsed.PackageSha256);
+            Assert.Equal(original.PackageSize, parsed.PackageSize);
             Assert.Equal(original.ParentProcessId, parsed.ParentProcessId);
             Assert.Equal(original.ConfirmSeconds, parsed.ConfirmSeconds);
             Assert.Equal(original.LogPath, parsed.LogPath);

@@ -73,6 +73,43 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
+        public async Task KnownSizeRejectsReportedOversizeAndLeavesNoArtifacts()
+        {
+            byte[] content = RandomBytes(8192, 11);
+            var fake = new FakeRangeHttp();
+            fake.Add("u1", content);
+            string dest = Path.Combine(_dir, "oversize-reported.bin");
+            var item = new DownloadItem { LocalPath = dest, Size = 1024 };
+            item.Urls.Add("u1");
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                new Downloader(fake, null).DownloadFileAsync(item, null, CancellationToken.None));
+
+            Assert.False(File.Exists(dest));
+            Assert.False(File.Exists(dest + ".mltmp"));
+        }
+
+        [Fact]
+        public async Task KnownSizeStopsUnknownLengthStreamAtHardLimitAndCleansUp()
+        {
+            byte[] content = RandomBytes(256 * 1024, 12);
+            var fake = new FakeRangeHttp();
+            FakeRangeHttp.Route route = fake.Add("u1", content);
+            route.SupportsRanges = false;
+            route.ReportedTotalOverride = -1;
+            string dest = Path.Combine(_dir, "oversize-stream.bin");
+            var item = new DownloadItem { LocalPath = dest, Size = 4096 };
+            item.Urls.Add("u1");
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                new Downloader(fake, null).DownloadFileAsync(item, null, CancellationToken.None));
+
+            Assert.False(File.Exists(dest));
+            Assert.False(File.Exists(dest + ".mltmp"));
+            Assert.Equal(2, route.Requests);
+        }
+
+        [Fact]
         public async Task CompleteTempFileIsValidatedAfter416()
         {
             byte[] content = RandomBytes(50000, 4);
@@ -1255,6 +1292,7 @@ namespace MoonLauncher.Tests.Http
                 public string ContentType = "application/octet-stream";
                 public Func<byte[], Stream> StreamFactory;
                 public Func<long, long, Exception> ErrorForRange;
+                public long? ReportedTotalOverride;
                 public readonly Queue<Exception> Errors = new Queue<Exception>();
                 public int Requests;
                 public readonly List<long> RangeFroms = new List<long>();
@@ -1299,7 +1337,7 @@ namespace MoonLauncher.Tests.Http
                 }
 
                 byte[] content = route.Content;
-                long total = content.LongLength;
+                long total = route.ReportedTotalOverride ?? content.LongLength;
                 if (!route.SupportsRanges)
                 {
                     return Task.FromResult(new RangeStreamResult(new MemoryStream(content), 200, total, false, route.ContentType));
