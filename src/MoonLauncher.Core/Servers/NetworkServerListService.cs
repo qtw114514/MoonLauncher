@@ -16,7 +16,9 @@ namespace MoonLauncher.Core.Servers
     {
         public List<NetworkServerListItem> Items { get; internal set; }
 
-        public bool UsedFallbackManifest { get; internal set; }
+        public ServerLeaderboardOrigin Origin { get; internal set; }
+
+        public bool SourceUnavailable { get; internal set; }
     }
 
     public sealed class NetworkServerListService
@@ -24,7 +26,7 @@ namespace MoonLauncher.Core.Servers
         public const int MinOnlinePlayers = 100;
         public const int MaxConcurrentPings = 32;
 
-        private readonly INetworkServerManifestProvider _manifestProvider;
+        private readonly IServerLeaderboardSource _leaderboardSource;
         private readonly CustomServerStore _customStore;
         private readonly IMinecraftServerPinger _pinger;
 
@@ -34,19 +36,18 @@ namespace MoonLauncher.Core.Servers
         }
 
         public NetworkServerListService(
-            INetworkServerManifestProvider manifestProvider,
+            IServerLeaderboardSource leaderboardSource,
             CustomServerStore customStore,
             IMinecraftServerPinger pinger)
         {
-            _manifestProvider = manifestProvider ?? new NetworkServerManifestProvider();
+            _leaderboardSource = leaderboardSource ?? new MinecraftMpLeaderboardSource();
             _customStore = customStore ?? new CustomServerStore();
             _pinger = pinger ?? new MinecraftServerPinger();
         }
 
         public async Task<NetworkServerListRefreshResult> RefreshAsync(CancellationToken cancellationToken)
         {
-            List<NetworkServerSeed> networkSeeds = _manifestProvider.LoadSeeds();
-            bool usedFallback = !_manifestProvider.LastFetchSucceeded;
+            List<NetworkServerSeed> networkSeeds = _leaderboardSource.LoadSeeds();
             IList<NetworkServerSeed> customSeeds = _customStore.Load();
 
             var seeds = new List<NetworkServerSeed>();
@@ -115,7 +116,12 @@ namespace MoonLauncher.Core.Servers
             }
 
             filtered.Sort(CompareItems);
-            return new NetworkServerListRefreshResult { Items = filtered, UsedFallbackManifest = usedFallback };
+            return new NetworkServerListRefreshResult
+            {
+                Items = filtered,
+                Origin = _leaderboardSource.LastOrigin,
+                SourceUnavailable = _leaderboardSource.LastSourceUnavailable,
+            };
         }
 
         private async Task PingOneAsync(NetworkServerSeed seed, NetworkServerListItem[] items, int index)

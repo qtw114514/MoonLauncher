@@ -20,6 +20,10 @@ namespace MoonLauncher.Core.Servers
 
         public string Description { get; set; }
 
+        public string Category { get; set; }
+
+        public int SitePlayers { get; set; }
+
         public bool? VerifiedOnlineMode { get; set; }
 
         public NetworkServerSource Source { get; set; }
@@ -40,8 +44,6 @@ namespace MoonLauncher.Core.Servers
 
     public static class NetworkServerManifest
     {
-        public const string ManifestUrl = "https://raw.githubusercontent.com/qtw114514/MoonLauncher/develop/public/server-list.json";
-
         public const string EmbeddedManifestJson = "{\"servers\":[" +
             "{\"name\":\"Hypixel\",\"host\":\"mc.hypixel.net\",\"port\":25565,\"description\":\"Minigames network\",\"onlineMode\":true}," +
             "{\"name\":\"2b2t\",\"host\":\"2b2t.org\",\"port\":25565,\"description\":\"Anarchy\",\"onlineMode\":true}," +

@@ -62,6 +62,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string RemoveServerLabel { get { return L.MultiplayerUi.RemoveServer; } }
         public string JoinServerLabel { get { return L.MultiplayerUi.JoinServer; } }
         public string ServerListLoadingLabel { get { return L.MultiplayerUi.ServerListLoading; } }
+        public string ServerListAttributionLabel { get { return L.MultiplayerUi.ServerListAttribution; } }
         public string ServerListEmptyLabel { get { return L.MultiplayerUi.ServerListEmpty; } }
         public string AddServerNamePlaceholder { get { return L.MultiplayerUi.AddServerNamePlaceholder; } }
         public string AddServerAddressPlaceholder { get { return L.MultiplayerUi.AddServerAddressPlaceholder; } }
@@ -126,6 +127,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("RemoveServerLabel");
             RaisePropertyChanged("JoinServerLabel");
             RaisePropertyChanged("ServerListLoadingLabel");
+            RaisePropertyChanged("ServerListAttributionLabel");
             RaisePropertyChanged("ServerListEmptyLabel");
             RaisePropertyChanged("AddServerNamePlaceholder");
             RaisePropertyChanged("AddServerAddressPlaceholder");

@@ -11,9 +11,11 @@ namespace MoonLauncher.Core.Localization
             public static string LanDescription { get { return Localizer.Get(_culture, "multiplayer.ui.lanDescription"); } }
             public static string LanUnavailable { get { return Localizer.Get(_culture, "multiplayer.ui.lanUnavailable"); } }
             public static string ServerListHeader { get { return Localizer.Get(_culture, "multiplayer.ui.serverListHeader"); } }
+            public static string ServerListAttribution { get { return Localizer.Get(_culture, "multiplayer.ui.serverListAttribution"); } }
             public static string ServerListLoading { get { return Localizer.Get(_culture, "multiplayer.ui.serverListLoading"); } }
             public static string ServerListEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.serverListEmpty"); } }
             public static string ServerListDegraded { get { return Localizer.Get(_culture, "multiplayer.ui.serverListDegraded"); } }
+            public static string ServerListSourceUnavailableCached { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSourceUnavailableCached"); } }
             public static string ServerListSourceNetwork { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSourceNetwork"); } }
             public static string ServerListSourceCustom { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSourceCustom"); } }
             public static string ServerListOnlineModeVerified { get { return Localizer.Get(_culture, "multiplayer.ui.serverListOnlineModeVerified"); } }

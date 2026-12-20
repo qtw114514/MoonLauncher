@@ -184,7 +184,24 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
 
             NetworkServers = rows;
-            ServerListNotice = result != null && result.UsedFallbackManifest ? L.MultiplayerUi.ServerListDegraded : string.Empty;
+            if (result == null)
+            {
+                ServerListNotice = string.Empty;
+                return;
+            }
+
+            if (result.SourceUnavailable && result.Origin == ServerLeaderboardOrigin.Cached)
+            {
+                ServerListNotice = L.MultiplayerUi.ServerListSourceUnavailableCached;
+            }
+            else if (result.Origin == ServerLeaderboardOrigin.Embedded)
+            {
+                ServerListNotice = L.MultiplayerUi.ServerListDegraded;
+            }
+            else
+            {
+                ServerListNotice = string.Empty;
+            }
         }
 
         internal void EnsureServerListAutoRefresh()
@@ -379,21 +396,26 @@ namespace MoonLauncher.ViewModels.Multiplayer
             get { return Status != null && Status.IsOnline; }
         }
 
-        public bool HasMotd
+        public bool HasGameplayText
         {
-            get { return Motd.Length > 0; }
+            get { return GameplayText.Length > 0; }
         }
 
-        public string Motd
+        public string GameplayText
         {
             get
             {
-                if (IsOnline && !string.IsNullOrEmpty(Status.Motd))
+                if (!string.IsNullOrEmpty(Seed.Category))
                 {
-                    return Status.Motd;
+                    return Seed.Category;
                 }
 
-                return Seed.Description ?? string.Empty;
+                if (!string.IsNullOrEmpty(Seed.Description))
+                {
+                    return Seed.Description;
+                }
+
+                return IsOnline ? Status.Motd ?? string.Empty : string.Empty;
             }
         }
 

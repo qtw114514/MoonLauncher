@@ -12,7 +12,7 @@ namespace MoonLauncher.Tests.Servers
     {
         private readonly string _dir = Path.Combine(Path.GetTempPath(), "ml-netservers-" + Guid.NewGuid().ToString("N"));
         private readonly string _storePath;
-        private readonly FakeManifestProvider _provider = new FakeManifestProvider();
+        private readonly FakeLeaderboardSource _source = new FakeLeaderboardSource();
         private readonly FakePinger _pinger = new FakePinger();
 
         public NetworkServerListServiceTests()
@@ -30,11 +30,11 @@ namespace MoonLauncher.Tests.Servers
         [Fact]
         public async Task RefreshFiltersNetworkServersBelowThresholdAndSorts()
         {
-            _provider.Seeds = new List<NetworkServerSeed>
+            _source.Seeds = new List<NetworkServerSeed>
             {
-                Seed("small.example.com", 50),
-                Seed("big.example.com", 200),
-                Seed("mid.example.com", 150),
+                Seed("small.example.com"),
+                Seed("big.example.com"),
+                Seed("mid.example.com"),
             };
             _pinger.Results["small.example.com:25565"] = Online(50);
             _pinger.Results["big.example.com:25565"] = Online(200);
@@ -43,7 +43,8 @@ namespace MoonLauncher.Tests.Servers
 
             NetworkServerListRefreshResult result = await service.RefreshAsync(CancellationToken.None);
 
-            Assert.False(result.UsedFallbackManifest);
+            Assert.Equal(ServerLeaderboardOrigin.Live, result.Origin);
+            Assert.False(result.SourceUnavailable);
             Assert.Equal(2, result.Items.Count);
             Assert.Equal("big.example.com", result.Items[0].Seed.Host);
             Assert.Equal(200, result.Items[0].Status.OnlinePlayers);
@@ -51,17 +52,19 @@ namespace MoonLauncher.Tests.Servers
         }
 
         [Fact]
-        public async Task RefreshKeepsOfflineCustomServersAndReportsFallback()
+        public async Task RefreshKeepsOfflineCustomServersAndReportsUnavailableSource()
         {
-            _provider.Succeeds = false;
-            _provider.Seeds = new List<NetworkServerSeed>();
+            _source.Origin = ServerLeaderboardOrigin.Embedded;
+            _source.Unavailable = true;
+            _source.Seeds = new List<NetworkServerSeed>();
             var store = new CustomServerStore(_storePath);
             store.Add("Mine", "mine.example.com:25570");
             var service = CreateService(store);
 
             NetworkServerListRefreshResult result = await service.RefreshAsync(CancellationToken.None);
 
-            Assert.True(result.UsedFallbackManifest);
+            Assert.Equal(ServerLeaderboardOrigin.Embedded, result.Origin);
+            Assert.True(result.SourceUnavailable);
             Assert.Single(result.Items);
             Assert.Equal(NetworkServerSource.Custom, result.Items[0].Seed.Source);
             Assert.False(result.Items[0].Status.IsOnline);
@@ -70,9 +73,9 @@ namespace MoonLauncher.Tests.Servers
         }
 
         [Fact]
-        public async Task RefreshDeduplicatesCustomEntryAgainstManifest()
+        public async Task RefreshDeduplicatesCustomEntryAgainstLeaderboard()
         {
-            _provider.Seeds = new List<NetworkServerSeed> { Seed("dup.example.com", 300) };
+            _source.Seeds = new List<NetworkServerSeed> { Seed("dup.example.com") };
             _pinger.Results["dup.example.com:25565"] = Online(300);
             var store = new CustomServerStore(_storePath);
             store.Add("Dup Custom", "dup.example.com");
@@ -88,7 +91,7 @@ namespace MoonLauncher.Tests.Servers
         [Fact]
         public async Task RefreshDropsOfflineNetworkServers()
         {
-            _provider.Seeds = new List<NetworkServerSeed> { Seed("down.example.com", 500) };
+            _source.Seeds = new List<NetworkServerSeed> { Seed("down.example.com") };
             var service = CreateService();
 
             NetworkServerListRefreshResult result = await service.RefreshAsync(CancellationToken.None);
@@ -103,10 +106,10 @@ namespace MoonLauncher.Tests.Servers
 
         private NetworkServerListService CreateService(CustomServerStore store)
         {
-            return new NetworkServerListService(_provider, store, _pinger);
+            return new NetworkServerListService(_source, store, _pinger);
         }
 
-        private static NetworkServerSeed Seed(string host, int players)
+        private static NetworkServerSeed Seed(string host)
         {
             return new NetworkServerSeed
             {
@@ -114,7 +117,7 @@ namespace MoonLauncher.Tests.Servers
                 Host = host,
                 Port = 25565,
                 Description = string.Empty,
-                VerifiedOnlineMode = true,
+                VerifiedOnlineMode = null,
                 Source = NetworkServerSource.Network,
             };
         }
@@ -124,17 +127,26 @@ namespace MoonLauncher.Tests.Servers
             return ServerPingResult.Online("motd", "1.20.4", 765, players, players + 100, 10);
         }
 
-        private sealed class FakeManifestProvider : INetworkServerManifestProvider
+        private sealed class FakeLeaderboardSource : IServerLeaderboardSource
         {
-            public bool Succeeds { get; set; } = true;
+            public ServerLeaderboardOrigin Origin { get; set; } = ServerLeaderboardOrigin.Live;
+
+            public bool Unavailable { get; set; }
 
             public List<NetworkServerSeed> Seeds { get; set; } = new List<NetworkServerSeed>();
 
-            public bool LastFetchSucceeded { get; private set; }
+            public ServerLeaderboardOrigin LastOrigin
+            {
+                get { return Origin; }
+            }
+
+            public bool LastSourceUnavailable
+            {
+                get { return Unavailable; }
+            }
 
             public List<NetworkServerSeed> LoadSeeds()
             {
-                LastFetchSucceeded = Succeeds;
                 return Seeds;
             }
         }
