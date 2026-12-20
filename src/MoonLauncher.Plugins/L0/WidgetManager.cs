@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
+using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Plugins.Manifests;
@@ -311,8 +312,11 @@ namespace MoonLauncher.Plugins.L0
             using (var process = new L1.L1PluginProcess(manifest, assemblyPath, options))
             {
                 await process.StartAsync(cancellationToken).ConfigureAwait(false);
-                string result = await process.InvokeAsync("widget.invoke",
-                    "{\"widgetId\":\"" + widgetId + "\",\"method\":\"" + method + "\",\"argumentsJson\":\"" + argumentsJson.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}",
+                var payload = JNode.CreateObject();
+                payload["widgetId"] = JNode.CreateString(widgetId);
+                payload["method"] = JNode.CreateString(method);
+                payload["argumentsJson"] = JNode.CreateString(argumentsJson);
+                string result = await process.InvokeAsync("widget.invoke", payload.Serialize(),
                     cancellationToken).ConfigureAwait(false);
                 process.Stop();
                 return result;

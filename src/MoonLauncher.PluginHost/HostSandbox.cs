@@ -26,7 +26,7 @@ internal static class HostSandbox
 
         if (OperatingSystem.IsMacOS())
         {
-            ApplyMacOs(maximumMemoryMb, networkDomains, privateDirectory);
+            ApplyMacOs(maximumMemoryMb, privateDirectory, assemblyPath);
             return;
         }
 
@@ -160,21 +160,13 @@ internal static class HostSandbox
 
     private static void ApplyLinuxSeccomp()
     {
-        bool arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
-        int[] blocked = arm
-            ? new[] { 221, 281, 117, 26, 198, 203 }
-            : new[] { 59, 322, 57, 58, 101, 41, 42, 102 };
-        int count = 2 + blocked.Length * 2;
-        var filters = new SockFilter[count];
-        filters[0] = new SockFilter { Code = 0x20, Jt = 0, Jf = 0, K = 0 };
-        int index = 1;
-        foreach (int syscallNumber in blocked)
+        Architecture architecture = RuntimeInformation.ProcessArchitecture;
+        if (architecture != Architecture.X64 && architecture != Architecture.Arm64)
         {
-            filters[index++] = new SockFilter { Code = 0x15, Jt = 0, Jf = 1, K = (uint)syscallNumber };
-            filters[index++] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = 0x00050001 };
+            throw new PlatformNotSupportedException("Linux L1 seccomp sandbox supports only x64 and arm64");
         }
 
-        filters[index] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = 0x7FFF0000 };
+        SockFilter[] filters = BuildSeccompFilters(architecture == Architecture.Arm64);
         IntPtr buffer = Marshal.AllocHGlobal(filters.Length * Marshal.SizeOf<SockFilter>());
         try
         {
@@ -195,7 +187,40 @@ internal static class HostSandbox
         }
     }
 
-    private static void ApplyMacOs(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
+    internal static SockFilter[] BuildSeccompFilters(bool arm)
+    {
+        uint expectedArch = arm ? 0xC00000B7u : 0xC000003Eu;
+        int[] blocked = arm
+            ? new[] { 221, 281, 117, 26, 198, 203 }
+            : new[] { 59, 322, 57, 58, 101, 41, 42, 102 };
+        const uint SeccompRetKillProcess = 0x80000000;
+        const uint SeccompRetErrno = 0x00050001;
+        const uint SeccompRetAllow = 0x7FFF0000;
+        int count = (arm ? 5 : 7) + blocked.Length * 2;
+        var filters = new SockFilter[count];
+        int index = 0;
+        filters[index++] = new SockFilter { Code = 0x20, Jt = 0, Jf = 0, K = 4 };
+        filters[index++] = new SockFilter { Code = 0x15, Jt = 1, Jf = 0, K = expectedArch };
+        filters[index++] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = SeccompRetKillProcess };
+        filters[index++] = new SockFilter { Code = 0x20, Jt = 0, Jf = 0, K = 0 };
+        if (!arm)
+        {
+            // Kill every x32 ABI syscall (bit 30 set), not just an exact syscall number match.
+            filters[index++] = new SockFilter { Code = 0x45, Jt = 0, Jf = 1, K = 0x40000000 };
+            filters[index++] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = SeccompRetKillProcess };
+        }
+
+        foreach (int syscallNumber in blocked)
+        {
+            filters[index++] = new SockFilter { Code = 0x15, Jt = 0, Jf = 1, K = (uint)syscallNumber };
+            filters[index++] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = SeccompRetErrno };
+        }
+
+        filters[index] = new SockFilter { Code = 0x06, Jt = 0, Jf = 0, K = SeccompRetAllow };
+        return filters;
+    }
+
+    private static void ApplyMacOs(int maximumMemoryMb, string privateDirectory, string assemblyPath)
     {
         ulong bytes = 2048UL * 1024UL * 1024UL;
         var limit = new RLimit { Current = bytes, Maximum = bytes };
@@ -204,16 +229,36 @@ internal static class HostSandbox
             throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to apply macOS L1 address-space limit");
         }
 
-        string escaped = privateDirectory.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        string networkRule = networkDomains.Count == 0 ? "(deny network-outbound)" : string.Empty;
-        string profile = "(version 1)(allow default)(deny process-fork)(deny process-exec)"
-            + "(deny file-write*)(allow file-write* (subpath \"" + escaped + "\") (subpath \"/tmp\") (subpath \"/var/folders\"))"
-            + networkRule;
+        string profile = BuildMacOsProfile(AppContext.BaseDirectory, assemblyPath, privateDirectory);
         int code = SandboxInit(profile, 0, IntPtr.Zero, IntPtr.Zero);
         if (code != 0)
         {
             throw new Win32Exception(code, "failed to initialize macOS L1 seatbelt sandbox");
         }
+    }
+
+    internal static string BuildMacOsProfile(string baseDirectory, string assemblyPath, string privateDirectory)
+    {
+        string assemblyDirectory = Path.GetDirectoryName(assemblyPath)!;
+        string baseRule = EscapeSeatbeltPath(baseDirectory);
+        string assemblyRule = EscapeSeatbeltPath(assemblyDirectory);
+        string privateRule = EscapeSeatbeltPath(privateDirectory);
+        return "(version 1)(deny default)"
+            + "(deny process-fork)(deny process-exec)(deny network-outbound)"
+            + "(allow file-read* (subpath \"" + baseRule + "\")"
+            + (string.Equals(baseRule, assemblyRule, StringComparison.Ordinal)
+                ? string.Empty
+                : " (subpath \"" + assemblyRule + "\")")
+            + (string.Equals(baseRule, privateRule, StringComparison.Ordinal)
+                ? string.Empty
+                : " (subpath \"" + privateRule + "\")")
+            + ")"
+            + "(allow file-write* (subpath \"" + privateRule + "\"))";
+    }
+
+    private static string EscapeSeatbeltPath(string path)
+    {
+        return path.Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 
     private const uint JobObjectLimitActiveProcess = 0x00000008;
@@ -235,7 +280,7 @@ internal static class HostSandbox
     private struct LandlockPathBeneathAttr { public ulong AllowedAccess; public int ParentFd; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct SockFilter { public ushort Code; public byte Jt; public byte Jf; public uint K; }
+    internal struct SockFilter { public ushort Code; public byte Jt; public byte Jf; public uint K; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SockFprog { public ushort Len; public IntPtr Filter; }

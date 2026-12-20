@@ -45,6 +45,8 @@ internal sealed class HostHttpProxy : IDisposable
                 Credentials = null,
                 DefaultProxyCredentials = null,
                 PreAuthenticate = false,
+                UseProxy = false,
+                Proxy = null,
                 AutomaticDecompression = DecompressionMethods.None,
                 ConnectTimeout = TimeSpan.FromSeconds(5),
                 MaxResponseHeadersLength = 32,
@@ -223,6 +225,11 @@ internal sealed class HostHttpProxy : IDisposable
                 return false;
             }
 
+            if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+            {
+                return false;
+            }
+
             if ((bytes[0] == 198 && (bytes[1] == 18 || bytes[1] == 19 || (bytes[1] == 51 && bytes[2] == 100)))
                 || (bytes[0] == 203 && bytes[1] == 0 && bytes[2] == 113))
             {
@@ -239,8 +246,36 @@ internal sealed class HostHttpProxy : IDisposable
                 return false;
             }
 
-            if ((bytes[0] & 0xFE) == 0xFC || (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80)
+            if ((bytes[0] & 0xFE) == 0xFC || (bytes[0] == 0xFE && (bytes[1] & 0xC0) is 0x80 or 0xC0)
                 || bytes[0] == 0xFF || (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0D && bytes[3] == 0xB8))
+            {
+                return false;
+            }
+
+            if (bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B)
+            {
+                return false;
+            }
+
+            bool firstHalfZero = true;
+            for (int i = 0; i < 8; i++)
+            {
+                if (bytes[i] != 0)
+                {
+                    firstHalfZero = false;
+                    break;
+                }
+            }
+
+            // Deprecated IPv4-compatible ::/96 and IPv4-translated ::ffff:0:0:0/96 embeddings.
+            if (firstHalfZero && ((bytes[8] == 0 && bytes[9] == 0 && bytes[10] == 0 && bytes[11] == 0)
+                || (bytes[8] == 0xFF && bytes[9] == 0xFF && bytes[10] == 0 && bytes[11] == 0)))
+            {
+                return false;
+            }
+
+            if ((bytes[0] == 0x20 && bytes[1] == 0x02)
+                || (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && bytes[3] == 0x00))
             {
                 return false;
             }
@@ -288,7 +323,7 @@ internal sealed class HostHttpProxy : IDisposable
         return addresses;
     }
 
-    private static async ValueTask<Stream> ConnectPublicAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    internal static async ValueTask<Stream> ConnectPublicAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
         IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host).WaitAsync(cancellationToken).ConfigureAwait(false);
         if (addresses.Length == 0 || addresses.Any(ip => !IsPublicUnicast(ip)))
@@ -300,6 +335,11 @@ internal sealed class HostHttpProxy : IDisposable
         try
         {
             await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken).ConfigureAwait(false);
+            if (socket.RemoteEndPoint is not IPEndPoint remote || !IsPublicUnicast(remote.Address))
+            {
+                throw new HttpRequestException("target connected to a non-public address");
+            }
+
             return new NetworkStream(socket, true);
         }
         catch
