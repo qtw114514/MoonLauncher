@@ -167,5 +167,66 @@ namespace MoonLauncher.Tests.Settings
             string[] leftover = Directory.GetFiles(Path.GetDirectoryName(path), "*.tmp");
             Assert.Empty(leftover);
         }
+
+        [Fact]
+        public void SaveNowCancelsPendingDebouncedWrite()
+        {
+            string path = NewFilePath();
+            using (var first = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                first.Set("gc", "zgc");
+                first.SaveNow();
+
+                using (var second = new MoonLauncher.Core.Settings.Settings(path))
+                {
+                    second.Set("gc", "shenandoahgc");
+                    second.SaveNow();
+                }
+
+                Thread.Sleep(1200);
+
+                using (var reloaded = new MoonLauncher.Core.Settings.Settings(path))
+                {
+                    Assert.Equal("shenandoahgc", reloaded.GetString("gc", null));
+                }
+            }
+        }
+
+        [Fact]
+        public void ConcurrentSavesNeverExposeMissingOrPartialFile()
+        {
+            string path = NewFilePath();
+            using (var seed = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                seed.Set("gc", "zgc");
+                seed.SaveNow();
+            }
+
+            System.Threading.Tasks.Parallel.Invoke(
+                () =>
+                {
+                    for (int w = 0; w < 4; w++)
+                    {
+                        using (var writer = new MoonLauncher.Core.Settings.Settings(path))
+                        {
+                            for (int i = 0; i < 40; i++)
+                            {
+                                writer.Set("gc", "shenandoahgc");
+                                writer.SaveNow();
+                            }
+                        }
+                    }
+                },
+                () =>
+                {
+                    for (int i = 0; i < 400; i++)
+                    {
+                        using (var reader = new MoonLauncher.Core.Settings.Settings(path))
+                        {
+                            Assert.NotNull(reader.GetString("gc", null));
+                        }
+                    }
+                });
+        }
     }
 }

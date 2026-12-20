@@ -209,6 +209,28 @@ namespace MoonLauncher.Tests
             return Assembly.LoadFrom(Path.Combine(directory, assemblyName + ".dll"));
         }
 
+        [Theory]
+        [InlineData("MoonLauncher.Tui", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins" })]
+        [InlineData("MoonLauncher.Avalonia", new[] { "MoonLauncher.Abstractions", "MoonLauncher.Core", "MoonLauncher.ViewModels", "MoonLauncher.Plugins", "MoonLauncher.Tui" })]
+        public void UiProjectReferencesRespectWhitelist(string projectName, string[] allowedProjectRefs)
+        {
+            var dir = new DirectoryInfo(Path.GetDirectoryName(typeof(SharedLayerReferenceTests).Assembly.Location));
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "MoonLauncher.sln")))
+            {
+                dir = dir.Parent;
+            }
+
+            Assert.NotNull(dir);
+            var csprojPath = Path.Combine(dir.FullName, "src", projectName, projectName + ".csproj");
+            var doc = System.Xml.Linq.XDocument.Load(csprojPath);
+            foreach (var element in doc.Descendants("ProjectReference"))
+            {
+                var include = (string)element.Attribute("Include");
+                var reference = Path.GetFileNameWithoutExtension(include.Replace('\\', '/'));
+                Assert.Contains(reference, allowedProjectRefs);
+            }
+        }
+
         private static string[] ReferencedAssemblies(string assemblyName)
         {
             return LoadAssembly(assemblyName).GetReferencedAssemblies().Select(name => name.Name).ToArray();
