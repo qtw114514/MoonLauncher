@@ -162,8 +162,8 @@ internal static class HostSandbox
     {
         bool arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
         int[] blocked = arm
-            ? new[] { 221, 281, 117, 26 }
-            : new[] { 59, 322, 57, 58, 101 };
+            ? new[] { 221, 281, 117, 26, 198, 203 }
+            : new[] { 59, 322, 57, 58, 101, 41, 42, 102 };
         int count = 2 + blocked.Length * 2;
         var filters = new SockFilter[count];
         filters[0] = new SockFilter { Code = 0x20, Jt = 0, Jf = 0, K = 0 };
