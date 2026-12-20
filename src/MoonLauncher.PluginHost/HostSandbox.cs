@@ -247,19 +247,19 @@ internal static class HostSandbox
     [StructLayout(LayoutKind.Sequential)]
     private struct SockFprog { public ushort Len; public IntPtr Filter; }
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "syscall", SetLastError = true)]
     private static extern long Syscall(int number, IntPtr arg1, nuint arg2, long arg3);
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "syscall", SetLastError = true)]
     private static extern int Syscall(int number, ref LandlockRulesetAttr attr, nuint size, long flags);
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "syscall", SetLastError = true)]
     private static extern int Syscall(int number, int rulesetFd, int ruleType, ref LandlockPathBeneathAttr attr, long flags);
 
-    [DllImport("libc", CharSet = CharSet.Ansi, SetLastError = true)]
+    [DllImport("libc", EntryPoint = "open", CharSet = CharSet.Ansi, SetLastError = true)]
     private static extern int Open(string pathname, int flags);
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "close", SetLastError = true)]
     private static extern int Close(int fd);
 
     private enum JobObjectInfoClass
@@ -366,10 +366,10 @@ internal static class HostSandbox
     [DllImport("libc", EntryPoint = "setrlimit", SetLastError = true)]
     private static extern int SetRLimit(int resource, ref RLimit limit);
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "prctl", SetLastError = true)]
     private static extern int Prctl(uint option, ulong arg2, ulong arg3, ulong arg4, ulong arg5);
 
-    [DllImport("libc", SetLastError = true)]
+    [DllImport("libc", EntryPoint = "prctl", SetLastError = true)]
     private static extern int PrctlStruct(uint option, ulong arg2, ref SockFprog arg3, ulong arg4, ulong arg5);
 
     [DllImport("libSystem.B.dylib", CharSet = CharSet.Ansi, EntryPoint = "sandbox_init")]
