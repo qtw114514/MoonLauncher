@@ -89,7 +89,7 @@ internal static class HostSandbox
 
     private static void ApplyLinux(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
     {
-        ulong bytes = (ulong)maximumMemoryMb * 1024UL * 1024UL;
+        ulong bytes = 2048UL * 1024UL * 1024UL;
         var limit = new RLimit { Current = bytes, Maximum = bytes };
         if (SetRLimit(RLimitAs, ref limit) != 0)
         {
@@ -204,7 +204,7 @@ internal static class HostSandbox
 
     private static void ApplyMacOs(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
     {
-        ulong bytes = (ulong)maximumMemoryMb * 1024UL * 1024UL;
+        ulong bytes = 2048UL * 1024UL * 1024UL;
         var limit = new RLimit { Current = bytes, Maximum = bytes };
         if (SetRLimit(RLimitAs, ref limit) != 0)
         {
