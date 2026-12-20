@@ -273,6 +273,12 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             _p2p.StateChanged -= OnP2pStateChanged;
             _accounts.Store.Changed -= OnAccountsChanged;
+            if (_settings != null)
+            {
+                _settings.Changed -= OnInviteSettingsChanged;
+            }
+
+            _presence.Dispose();
         }
 
         private void OnP2pStateChanged(ScaffoldingStateSnapshot snapshot)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using MoonLauncher.Abstractions.Multiplayer;
 using MoonLauncher.Tui.Themes;
 using MoonLauncher.ViewModels.Multiplayer;
 using Terminal.Gui;
@@ -21,6 +22,15 @@ namespace MoonLauncher.Tui.Views
         private readonly Label _coreTitleLabel;
         private readonly Label _coreActionLabel;
         private readonly Button _installCoreButton;
+        private readonly FrameView _friendsCard;
+        private readonly ListView _friendsList;
+        private readonly Label _friendsEmptyLabel;
+        private readonly Button _inviteFriendButton;
+        private readonly Button _refreshFriendsButton;
+        private readonly TextField _handleInput;
+        private readonly Button _pullHandleButton;
+        private readonly Label _friendsHintLabel;
+
         private readonly FrameView _manifestsCard;
         private readonly ListView _manifestsList;
         private readonly Label _emptyManifestsLabel;
@@ -110,9 +120,64 @@ namespace MoonLauncher.Tui.Views
             _installCoreButton.Y = 3;
             _coreCard.Add(_coreTitleLabel, _coreActionLabel, _installCoreButton);
 
+            _friendsCard = TuiComponents.CreateCard(string.Empty);
+            _friendsCard.X = 0;
+            _friendsCard.Y = Pos.Bottom(_coreCard);
+            _friendsCard.Width = Dim.Fill();
+            _friendsCard.Height = 14;
+
+            _friendsList = TuiComponents.CreateListView();
+            _friendsList.X = 0;
+            _friendsList.Y = 0;
+            _friendsList.Width = Dim.Fill();
+            _friendsList.Height = 7;
+
+            _friendsEmptyLabel = new Label { X = 0, Y = 3, Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
+            _inviteFriendButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+            {
+                if (_friendsList.SelectedItem >= 0 && _friendsList.SelectedItem < _viewModel.FilteredFriends.Count)
+                {
+                    Friend selected = _viewModel.FilteredFriends[_friendsList.SelectedItem];
+                    if (selected != null && selected.CanInvite)
+                    {
+                        TuiComponents.ExecuteCommand(_viewModel.InviteFriendCommand, selected);
+                    }
+                }
+            });
+            _inviteFriendButton.X = 0;
+            _inviteFriendButton.Y = 7;
+            _inviteFriendButton.Width = 16;
+
+            _refreshFriendsButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+                TuiComponents.ExecuteCommand(_viewModel.LoadFriendsCommand));
+            _refreshFriendsButton.X = 17;
+            _refreshFriendsButton.Y = 7;
+            _refreshFriendsButton.Width = Dim.Fill();
+
+            _handleInput = TuiComponents.CreateInput();
+            _handleInput.X = 0;
+            _handleInput.Y = 8;
+            _handleInput.Width = Dim.Fill(13);
+            _handleInput.TextChanged += (sender, args) =>
+            {
+                if (!IsUpdating)
+                {
+                    _viewModel.InviteHandleInput = _handleInput.Text ?? string.Empty;
+                }
+            };
+
+            _pullHandleButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+                TuiComponents.ExecuteCommand(_viewModel.PullInviteCommand));
+            _pullHandleButton.X = Pos.AnchorEnd(12);
+            _pullHandleButton.Y = 8;
+            _pullHandleButton.Width = 12;
+
+            _friendsHintLabel = new Label { X = 0, Y = 9, Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
+            _friendsCard.Add(_friendsList, _friendsEmptyLabel, _inviteFriendButton, _refreshFriendsButton, _handleInput, _pullHandleButton, _friendsHintLabel);
+
             _manifestsCard = TuiComponents.CreateCard(string.Empty);
             _manifestsCard.X = 0;
-            _manifestsCard.Y = Pos.Bottom(_coreCard);
+            _manifestsCard.Y = Pos.Bottom(_friendsCard);
             _manifestsCard.Width = Dim.Fill();
             _manifestsCard.Height = Dim.Fill();
 
@@ -129,7 +194,7 @@ namespace MoonLauncher.Tui.Views
             };
             _manifestsCard.Add(_manifestsList, _emptyManifestsLabel);
 
-            _leftRail.Add(_coreCard, _manifestsCard);
+            _leftRail.Add(_coreCard, _friendsCard, _manifestsCard);
 
             _rightPane = new View
             {
@@ -287,6 +352,9 @@ namespace MoonLauncher.Tui.Views
             ApplyCardTreeTheme(_coreCard);
             _coreActionLabel.ColorScheme = TuiTheme.Muted;
             _installCoreButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_friendsCard);
+            _friendsEmptyLabel.ColorScheme = TuiTheme.Muted;
+            _friendsHintLabel.ColorScheme = TuiTheme.Muted;
             ApplyCardTreeTheme(_manifestsCard);
             _emptyManifestsLabel.ColorScheme = TuiTheme.Muted;
             _rightPane.ColorScheme = TuiTheme.Canvas;
@@ -339,6 +407,30 @@ namespace MoonLauncher.Tui.Views
                 _coreActionLabel.Text = _viewModel.CoreActionText;
                 _installCoreButton.Text = _viewModel.CoreDownloadLabel;
                 _installCoreButton.Visible = !_viewModel.IsCoreInstalled;
+
+                _friendsCard.Title = _viewModel.FriendsLabel;
+                var friendRows = new List<string>();
+                if (_viewModel.FilteredFriends != null)
+                {
+                    for (int i = 0; i < _viewModel.FilteredFriends.Count; i++)
+                    {
+                        Friend friend = _viewModel.FilteredFriends[i];
+                        string presence = friend.IsOnline ? _viewModel.FriendOnlineLabel : _viewModel.FriendOfflineLabel;
+                        friendRows.Add(TuiComponents.ActiveDot + " " + friend.Gamertag + TuiComponents.SeparatorDot + presence);
+                    }
+                }
+
+                _friendsList.Visible = _viewModel.HasFilteredFriends;
+                _friendsEmptyLabel.Visible = !_viewModel.HasFriends;
+                _friendsEmptyLabel.Text = _viewModel.EmptyFriendsText;
+                TuiComponents.SetListItems(_friendsList, friendRows, _friendsList.SelectedItem);
+                _inviteFriendButton.Text = _viewModel.InviteFriendLabel;
+                _refreshFriendsButton.Text = _viewModel.RefreshFriendsLabel;
+                _pullHandleButton.Text = _viewModel.PullInviteLabel;
+                TuiComponents.SetFieldText(_handleInput, _viewModel.InviteHandleInput);
+                _friendsHintLabel.Text = _viewModel.IsXboxInviteConfigMissing
+                    ? _viewModel.XboxInviteConfigHintText
+                    : _viewModel.InviteHandlePlaceholder;
 
                 _manifestsCard.Title = _viewModel.ReceivedManifestsLabel;
                 var manifestRows = new List<string>();

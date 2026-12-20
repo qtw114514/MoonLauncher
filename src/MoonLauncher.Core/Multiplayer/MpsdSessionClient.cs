@@ -38,7 +38,7 @@ namespace MoonLauncher.Core.Multiplayer
                 throw new ArgumentNullException("credential");
             }
 
-            credential.Validate();
+            credential.ValidateIdentity();
             _http = http;
             _credential = credential;
             _replayGuard = replayGuard ?? new InviteReplayGuard();
@@ -77,6 +77,7 @@ namespace MoonLauncher.Core.Multiplayer
         public Task<Room> CreateRoomAsync(RoomOptions options, CancellationToken cancellationToken)
         {
             ValidateOptions(options);
+            _credential.Validate();
             var reference = new SessionReference
             {
                 Scid = _credential.Scid,
@@ -118,6 +119,10 @@ namespace MoonLauncher.Core.Multiplayer
         {
             MultiplayerProtocol.ValidateReference(reference);
             MultiplayerProtocol.ValidateXuid(invitedXuid);
+            if (_credential.TitleId == 0)
+            {
+                throw new MultiplayerException(MultiplayerError.InvalidRequest, L.Multiplayer.InviteConfigMissing);
+            }
             var body = JNode.CreateObject();
             body["version"] = JNode.CreateNumber(1);
             body["type"] = JNode.CreateString("invite");
@@ -175,6 +180,73 @@ namespace MoonLauncher.Core.Multiplayer
             properties["system"] = system;
             body["properties"] = properties;
             await SendJson("PUT", SessionUrl(reference), body, "107", cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task PutPresenceAsync(SessionReference reference, long timestampSeconds, CancellationToken cancellationToken)
+        {
+            MultiplayerProtocol.ValidateReference(reference);
+            var system = JNode.CreateObject();
+            system["joinRestriction"] = JNode.CreateString("followed");
+            system["readRestriction"] = JNode.CreateString("followed");
+            system["closed"] = JNode.CreateBool(false);
+            var custom = JNode.CreateObject();
+            custom["client"] = JNode.CreateString(XboxLivePresence.ClientName);
+            custom["protocolVersion"] = JNode.CreateNumber(XboxLivePresence.ProtocolVersion);
+            custom["lastSeen"] = JNode.CreateNumber(timestampSeconds);
+            var properties = JNode.CreateObject();
+            properties["system"] = system;
+            properties["custom"] = custom;
+            var body = JNode.CreateObject();
+            body["properties"] = properties;
+            await SendJson("PUT", SessionUrl(reference), body, "107", cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task<bool> IsPresenceOnlineAsync(SessionReference reference, long nowSeconds, long maxAgeSeconds, CancellationToken cancellationToken)
+        {
+            MultiplayerProtocol.ValidateReference(reference);
+            JNode response;
+            try
+            {
+                response = await SendJson("GET", SessionUrl(reference), null, "107", cancellationToken, false).ConfigureAwait(false);
+            }
+            catch (MultiplayerException ex) when (ex.HttpStatus == 404 || ex.HttpStatus == 410)
+            {
+                return false;
+            }
+
+            JNode properties = response == null ? null : response["properties"];
+            JNode system = properties == null ? null : properties["system"];
+            JNode custom = properties == null ? null : properties["custom"];
+            JNode closedNode = system == null ? null : system["closed"];
+            if (closedNode != null && closedNode.Type == JNodeType.Bool && closedNode.AsBool())
+            {
+                return false;
+            }
+
+            string client = custom == null ? null : MultiplayerProtocol.String(custom["client"]);
+            JNode versionNode = custom == null ? null : custom["protocolVersion"];
+            JNode lastSeenNode = custom == null ? null : custom["lastSeen"];
+            if (!string.Equals(client, XboxLivePresence.ClientName, StringComparison.Ordinal) ||
+                versionNode == null || versionNode.Type != JNodeType.Number || versionNode.AsNumber() != XboxLivePresence.ProtocolVersion ||
+                lastSeenNode == null || lastSeenNode.Type != JNodeType.Number)
+            {
+                return false;
+            }
+
+            double lastSeen = lastSeenNode.AsNumber();
+            return lastSeen > 0 && nowSeconds - lastSeen <= maxAgeSeconds;
+        }
+
+        internal async Task DeleteSessionAsync(SessionReference reference, CancellationToken cancellationToken)
+        {
+            MultiplayerProtocol.ValidateReference(reference);
+            try
+            {
+                await SendJson("DELETE", SessionUrl(reference), null, "107", cancellationToken).ConfigureAwait(false);
+            }
+            catch (MultiplayerException ex) when (ex.HttpStatus == 404 || ex.HttpStatus == 410)
+            {
+            }
         }
 
         private Task<Room> PutRoom(SessionReference reference, JNode body, CancellationToken cancellationToken)

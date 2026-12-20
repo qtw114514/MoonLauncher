@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Multiplayer;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Multiplayer;
 using MoonLauncher.Core.Multiplayer.Scaffolding;
 using MoonLauncher.ViewModels.Ui;
+using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Multiplayer
 {
@@ -26,6 +29,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private readonly TailTextBuffer _connectionLogBuffer = new TailTextBuffer(ConnectionLogCharacterLimit);
 
         private readonly FriendStore _friendStore = new FriendStore();
+        private readonly CoreSettings _settings;
+        private readonly IXboxLiveFriendService _xboxFriends;
+        private readonly IXboxLivePresenceRegistrar _presence;
+        private string _inviteHandleId = string.Empty;
+        private string _inviteHandleInput = string.Empty;
         private IAccount _currentAccount;
         private IMultiplayerBackend _backend;
         private IList<Friend> _friends = new List<Friend>();
@@ -70,7 +78,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
             Func<InstalledVersion, string> isolation,
             Func<Task> launchGame,
             Action<string> corePathSelected,
-            GameRepo gameRepo)
+            GameRepo gameRepo,
+            CoreSettings settings = null,
+            IXboxLiveFriendService xboxFriends = null,
+            IXboxLivePresenceRegistrar presence = null)
             : base(dispatcher)
         {
             if (accounts == null)
@@ -158,6 +169,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _launchGame = launchGame;
             _corePathSelected = corePathSelected;
             _gameRepo = gameRepo;
+            _settings = settings;
+            _xboxFriends = xboxFriends ?? new XboxLiveFriendService(new NetHttpClient());
+            _presence = presence ?? NullXboxLivePresenceRegistrar.Instance;
+            if (_settings != null)
+            {
+                _settings.Changed += OnInviteSettingsChanged;
+            }
 
             JoinRestrictions = new List<RoomJoinRestriction>
             {
@@ -171,7 +189,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RemoveFriendCommand = new AsyncRelayCommand(parameter => RemoveFriendAsync(parameter as Friend), parameter => CanManageFriends);
             ToggleAddFriendCommand = new RelayCommand(() => IsAddingFriend = !IsAddingFriend, null);
             CreateRoomCommand = new AsyncRelayCommand(CreateP2pRoomAsync, () => CanCreateRoom);
-            InviteFriendCommand = new AsyncRelayCommand(parameter => InviteFriendAsync(parameter as Friend), parameter => CanInviteFriends);
+            InviteFriendCommand = new AsyncRelayCommand(parameter => InviteFriendAsync(parameter as Friend), parameter => CanInviteFriends && (parameter == null || (parameter is Friend friendParam && friendParam.CanInvite)));
             AcceptInviteCommand = new AsyncRelayCommand(parameter => AcceptInviteAsync(parameter as MultiplayerInvite ?? PendingInvite), parameter => CanAcceptInvite);
             ActivateInviteCommand = new AsyncRelayCommand(ActivateInviteAsync, () => CanActivateInvite);
             CloseRoomCommand = new AsyncRelayCommand(CloseRoomAsync, () => CanCloseRoom);
@@ -180,6 +198,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             ConfigureCoreCommand = new AsyncRelayCommand(PickCoreBinaryAsync, () => !IsBusy);
             LaunchGameCommand = new AsyncRelayCommand(LaunchGameAsync, () => !IsBusy && HasSelectedInstance);
             CopyInviteCommand = new RelayCommand(CopyInvite, () => CanCopyInvite);
+            CopyInviteHandleCommand = new RelayCommand(CopyInviteHandle, () => HasInviteHandleId);
+            PullInviteCommand = new AsyncRelayCommand(PullInviteAsync, () => CanPullInvite);
             ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
 
@@ -206,6 +226,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public AsyncRelayCommand ConfigureCoreCommand { get; private set; }
         public AsyncRelayCommand LaunchGameCommand { get; private set; }
         public RelayCommand CopyInviteCommand { get; private set; }
+        public RelayCommand CopyInviteHandleCommand { get; private set; }
+        public AsyncRelayCommand PullInviteCommand { get; private set; }
         public RelayCommand ToggleConnectionLogCommand { get; private set; }
         public RelayCommand SelectSectionCommand { get; private set; }
 
@@ -223,7 +245,24 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 RaisePropertyChanged("CurrentAccount");
                 RaisePropertyChanged("AccountName");
                 RaisePropertyChanged("HasAccount");
+                RaisePropertyChanged("IsXboxAccount");
+                RaisePropertyChanged("IsXboxInviteConfigMissing");
+                RaisePropertyChanged("EmptyFriendsText");
             }
+        }
+
+        public bool IsXboxAccount
+        {
+            get
+            {
+                var microsoft = CurrentAccount as MicrosoftAccount;
+                return microsoft != null && !string.IsNullOrWhiteSpace(microsoft.RefreshToken);
+            }
+        }
+
+        public string EmptyFriendsText
+        {
+            get { return IsXboxAccount ? L.MultiplayerUi.EmptyFriends : L.MultiplayerUi.XboxFriendsRequireMicrosoft; }
         }
 
         public string AccountName
@@ -355,7 +394,95 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanManageFriends
         {
-            get { return !IsXboxLiveBackend; }
+            get { return false; }
+        }
+
+        public string InviteHandleId
+        {
+            get { return _inviteHandleId; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_inviteHandleId == next)
+                {
+                    return;
+                }
+
+                _inviteHandleId = next;
+                RaisePropertyChanged("InviteHandleId");
+                RaisePropertyChanged("HasInviteHandleId");
+                RaiseCommandStates();
+            }
+        }
+
+        public bool HasInviteHandleId
+        {
+            get { return _inviteHandleId.Length > 0; }
+        }
+
+        public string InviteHandleInput
+        {
+            get { return _inviteHandleInput; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_inviteHandleInput == next)
+                {
+                    return;
+                }
+
+                _inviteHandleInput = next;
+                RaisePropertyChanged("InviteHandleInput");
+                PullInviteCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        public bool CanPullInvite
+        {
+            get { return !IsBusy && IsXboxAccount && !string.IsNullOrWhiteSpace(InviteHandleInput); }
+        }
+
+        public bool IsXboxInviteConfigValid
+        {
+            get { return XboxInviteConfig.Load(_settings).IsValid; }
+        }
+
+        public bool IsXboxInviteConfigMissing
+        {
+            get { return IsXboxAccount && !IsXboxInviteConfigValid; }
+        }
+
+        private void OnInviteSettingsChanged(string key)
+        {
+            _dispatcher.Post(() =>
+            {
+                RaisePropertyChanged("IsXboxInviteConfigValid");
+                RaisePropertyChanged("IsXboxInviteConfigMissing");
+                RaiseCommandStates();
+                if (key == null || key == XboxInviteConfig.ScidSettingKey || key == XboxInviteConfig.TemplateNameSettingKey || key == XboxInviteConfig.TitleIdSettingKey)
+                {
+                    _ = LoadFriendsAsync();
+                }
+            });
+        }
+
+        private sealed class NullXboxLivePresenceRegistrar : IXboxLivePresenceRegistrar
+        {
+            internal static readonly NullXboxLivePresenceRegistrar Instance = new NullXboxLivePresenceRegistrar();
+
+            public Task UpdateAsync(MicrosoftAccount account, XboxInviteConfig config, bool enabled, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public Task StopAsync(CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public void Dispose()
+            {
+            }
         }
 
         public bool IsAddingFriend
@@ -695,7 +822,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanInviteFriends
         {
-            get { return !IsBusy && HasBackend && HasRoom; }
+            get { return !IsBusy && IsXboxAccount && HasP2pRoomCode && IsXboxInviteConfigValid; }
         }
 
         public bool CanAcceptInvite
@@ -744,6 +871,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                         return L.MultiplayerUi.InviteSent;
                     case StatusKind.InviteAccepted:
                         return L.MultiplayerUi.InviteAccepted;
+                    case StatusKind.InviteCodeLoaded:
+                        return L.MultiplayerUi.InviteCodeLoaded;
                     case StatusKind.FriendAdded:
                         return L.MultiplayerUi.FriendAdded;
                     case StatusKind.FriendRemoved:
@@ -771,13 +900,24 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             CurrentAccount = _accounts.SelectedAccount;
             Backend = CurrentAccount == null ? null : _backendSelector.Select(CurrentAccount);
-            Friends = _friendStore.Load();
+            Friends = new List<Friend>();
             SelectedFriend = null;
             CurrentRoom = null;
             LastInvite = null;
+            InviteHandleId = string.Empty;
             PendingInvite = null;
             InviteUri = string.Empty;
+            RaisePropertyChanged("IsXboxInviteConfigValid");
+            RaisePropertyChanged("IsXboxInviteConfigMissing");
             SetStatus(HasAccount ? StatusKind.Ready : StatusKind.NoAccount);
+            if (IsXboxAccount)
+            {
+                _ = LoadFriendsAsync();
+            }
+            else
+            {
+                _ = _presence.UpdateAsync(CurrentAccount as MicrosoftAccount, null, false, CancellationToken.None);
+            }
         }
 
         public void SelectSection(string section)
@@ -798,14 +938,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         private void OnAccountsChanged()
         {
-            _dispatcher.Post(() =>
-            {
-                RefreshAccount();
-                if (HasBackend)
-                {
-                    System.Threading.Tasks.Task load = LoadFriendsAsync();
-                }
-            });
+            _dispatcher.Post(() => RefreshAccount());
         }
 
         private void SetInput(ref string field, string value, string propertyName)
@@ -889,6 +1022,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
             ConfigureCoreCommand.RaiseCanExecuteChanged();
             LaunchGameCommand.RaiseCanExecuteChanged();
             CopyInviteCommand.RaiseCanExecuteChanged();
+            CopyInviteHandleCommand.RaiseCanExecuteChanged();
+            PullInviteCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged("CanInviteFriends");
         }
 
         private enum StatusKind
@@ -905,6 +1041,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RoomCreated,
             InviteSent,
             InviteAccepted,
+            InviteCodeLoaded,
             RoomClosed,
             FriendAdded,
             FriendRemoved,

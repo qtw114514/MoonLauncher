@@ -131,6 +131,12 @@ namespace MoonLauncher.Core.Localization
             public static string LogNotConnected { get { return Localizer.Get(_culture, "multiplayer.ui.logNotConnected"); } }
             public static string MultiplayerSettings { get { return Localizer.Get(_culture, "multiplayer.ui.multiplayerSettings"); } }
             public static string PlaceholderTag { get { return Localizer.Get(_culture, "multiplayer.ui.placeholderTag"); } }
+            public static string XboxFriendsRequireMicrosoft { get { return Localizer.Get(_culture, "multiplayer.ui.xboxFriendsRequireMicrosoft"); } }
+            public static string InviteHandlePlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.inviteHandlePlaceholder"); } }
+            public static string PullInvite { get { return Localizer.Get(_culture, "multiplayer.ui.pullInvite"); } }
+            public static string InviteCodeLoaded { get { return Localizer.Get(_culture, "multiplayer.ui.inviteCodeLoaded"); } }
+            public static string CopyInviteHandle { get { return Localizer.Get(_culture, "multiplayer.ui.copyInviteHandle"); } }
+            public static string InviteHandleCopied { get { return Localizer.Get(_culture, "multiplayer.ui.inviteHandleCopied"); } }
         }
     }
 }

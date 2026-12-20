@@ -54,6 +54,11 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "multiplayer.inviteUnavailable"); }
             }
 
+            public static string InviteConfigMissing
+            {
+                get { return Localizer.Get(_culture, "multiplayer.inviteConfigMissing"); }
+            }
+
             public static string InvalidUri
             {
                 get { return Localizer.Get(_culture, "multiplayer.invalidUri"); }

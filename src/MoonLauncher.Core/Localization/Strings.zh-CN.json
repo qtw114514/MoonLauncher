@@ -1174,6 +1174,7 @@
     "roomNotFound": "找不到这个房间，可能已被关闭",
     "invalidInvite": "邀请码无效",
     "inviteUnavailable": "这个邀请已失效，请让房主重新发送",
+    "inviteConfigMissing": "MoonLauncher 在线身份与邀请尚未配置，请先在设置文件中填写有效的邀请应用参数（Scid、模板名与 TitleId）",
     "invalidUri": "连接地址无效",
     "invalidConnection": "连接信息无效",
     "transportClosed": "连接已断开",
@@ -1276,8 +1277,8 @@
       "logP2pJoinRequested": "Mod 清单已就绪，正在加入房间",
       "friendSearchPlaceholder": "搜索好友……",
       "friendSearchEmpty": "没有找到匹配的好友",
-      "friendOnline": "在线",
-      "friendOffline": "离线",
+      "friendOnline": "MoonLauncher 在线",
+      "friendOffline": "MoonLauncher 离线",
       "addFriend": "添加好友",
       "addFriendGamertagPlaceholder": "玩家代号",
       "addFriendXuidPlaceholder": "XUID（可选，用于发送邀请）",
@@ -1297,7 +1298,13 @@
       "joinInviteHint": "邀请码由房主生成，区分大小写",
       "logNotConnected": "尚未发起连接",
       "multiplayerSettings": "联机设置",
-      "placeholderTag": "PLACEHOLDER"
+      "placeholderTag": "PLACEHOLDER",
+      "xboxFriendsRequireMicrosoft": "Xbox 好友列表仅对正版微软账户开放",
+      "inviteHandlePlaceholder": "输入好友发来的邀请句柄 ID",
+      "pullInvite": "获取房间码",
+      "inviteCodeLoaded": "已获取房间码并填入加入输入框，确认后可加入",
+      "copyInviteHandle": "复制邀请句柄",
+      "inviteHandleCopied": "邀请句柄已复制，可发送给好友"
     }
   }
 }

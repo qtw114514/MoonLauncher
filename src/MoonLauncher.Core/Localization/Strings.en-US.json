@@ -1174,6 +1174,7 @@
     "roomNotFound": "This room was not found; it may have been closed",
     "invalidInvite": "The invite code is invalid",
     "inviteUnavailable": "This invite has expired. Ask the host to send a new one",
+    "inviteConfigMissing": "MoonLauncher presence and Xbox invites are not configured yet. Fill in valid invite app parameters (Scid, template name and Title ID) in the settings file",
     "invalidUri": "The connection address is invalid",
     "invalidConnection": "The connection information is invalid",
     "transportClosed": "The connection was closed",
@@ -1276,8 +1277,8 @@
       "logP2pJoinRequested": "Mod list prepared; joining room",
       "friendSearchPlaceholder": "Search friends…",
       "friendSearchEmpty": "No matching friends",
-      "friendOnline": "Online",
-      "friendOffline": "Offline",
+      "friendOnline": "Online on MoonLauncher",
+      "friendOffline": "Offline on MoonLauncher",
       "addFriend": "Add friend",
       "addFriendGamertagPlaceholder": "Gamertag",
       "addFriendXuidPlaceholder": "XUID (optional, used for invites)",
@@ -1297,7 +1298,13 @@
       "joinInviteHint": "The host generates the invite code; it is case-sensitive",
       "logNotConnected": "No connection started",
       "multiplayerSettings": "Multiplayer settings",
-      "placeholderTag": "PLACEHOLDER"
+      "placeholderTag": "PLACEHOLDER",
+      "xboxFriendsRequireMicrosoft": "The Xbox friends list is only available for Microsoft accounts",
+      "inviteHandlePlaceholder": "Enter the invite handle ID from your friend",
+      "pullInvite": "Get room code",
+      "inviteCodeLoaded": "Room code loaded into the join field. Confirm to join",
+      "copyInviteHandle": "Copy invite handle",
+      "inviteHandleCopied": "Invite handle copied. You can send it to your friend"
     }
   }
 }
