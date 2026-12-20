@@ -26,15 +26,11 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto">
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
           <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
           <Button Grid.Column="1" Classes="mp-core-download" ToolTip.Tip="{Binding RefreshFriendsLabel}"
                   Command="{Binding LoadFriendsCommand}">
             <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Refresh}" />
-          </Button>
-          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0"
-                  ToolTip.Tip="{Binding AddFriendLabel}" Command="{Binding ToggleAddFriendCommand}">
-            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Plus}" />
           </Button>
         </Grid>
 
@@ -46,24 +42,9 @@
           </Grid>
         </Border>
 
-        <StackPanel Grid.Row="8" Spacing="6" IsVisible="{Binding IsAddingFriend}">
-          <Border Classes="mp-search">
-            <Grid ColumnDefinitions="Auto,*">
-              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.User}" />
-              <TextBox Grid.Column="1" Text="{Binding NewFriendGamertag, Mode=TwoWay}"
-                       Watermark="{Binding AddFriendGamertagPlaceholder}" />
-            </Grid>
-          </Border>
-          <Border Classes="mp-search">
-            <Grid ColumnDefinitions="Auto,*">
-              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Check}" />
-              <TextBox Grid.Column="1" Text="{Binding NewFriendXuid, Mode=TwoWay}"
-                       Watermark="{Binding AddFriendXuidPlaceholder}" />
-            </Grid>
-          </Border>
-          <Button Classes="mp-primary" Content="{Binding AddFriendLabel}" HorizontalAlignment="Stretch"
-                  Command="{Binding AddFriendCommand}" />
-        </StackPanel>
+        <TextBlock Grid.Row="8" Classes="mp-join-hint" TextWrapping="Wrap"
+                   Text="{Binding XboxInviteConfigHintText}"
+                   IsVisible="{Binding IsXboxInviteConfigMissing}" />
 
         <Border Grid.Row="10" Classes="mp-friend-list">
           <Grid>
@@ -78,7 +59,7 @@
                   <DataTemplate>
                     <Border Classes="mp-friend-row"
                             Classes.offline="{Binding IsOnline, Converter={StaticResource BoolNotConverter}}">
-                      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
                         <Border Classes="mp-avatar">
                           <Grid>
                             <TextBlock Classes="mp-avatar-letter"
@@ -94,15 +75,9 @@
                                 ToolTip.Tip="{Binding InviteFriendLabel}"
                                 Command="{Binding $parent[ItemsControl].DataContext.InviteFriendCommand}"
                                 CommandParameter="{Binding}"
+                                IsEnabled="{Binding CanInvite}"
                                 IsVisible="{Binding $parent[ItemsControl].DataContext.CanInviteFriends}">
                           <Path Classes="mp-gear-icon" Data="{DynamicResource Icon.User}" />
-                        </Button>
-                        <Button Grid.Column="3" Classes="mp-friend-gear" VerticalAlignment="Center" Margin="4,0,0,0"
-                                ToolTip.Tip="{Binding $parent[ItemsControl].DataContext.RemoveFriendLabel}"
-                                Command="{Binding $parent[ItemsControl].DataContext.RemoveFriendCommand}"
-                                CommandParameter="{Binding}"
-                                IsVisible="{Binding $parent[ItemsControl].DataContext.CanManageFriends}">
-                          <Path Classes="mp-gear-icon" Data="{DynamicResource Icon.Trash}" />
                         </Button>
                       </Grid>
                     </Border>
@@ -110,14 +85,14 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsLabel}"
+            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsText}"
                        IsVisible="{Binding HasFriends, Converter={StaticResource BoolNotConverter}}" />
             <TextBlock Classes="mp-friends-empty" Text="{Binding FriendSearchEmptyLabel}"
                        IsVisible="{Binding ShowsFriendSearchEmpty}" />
           </Grid>
         </Border>
 
-        <Button Grid.Row="8" Classes="mp-ghost" Command="{Binding ConfigureCoreCommand}">
+        <Button Grid.Row="12" Classes="mp-ghost" Command="{Binding ConfigureCoreCommand}">
           <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
             <Path Classes="mp-ghost-icon" Data="{DynamicResource Icon.Gear}" />
             <TextBlock Text="{Binding MultiplayerSettingsLabel}" VerticalAlignment="Center" />
@@ -145,6 +120,11 @@
                               IsVisible="{Binding HasP2pRoomCode}">
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pRoomCode}" />
                     <Button Classes="mp-secondary" Content="{Binding CopyInviteLabel}" Command="{Binding CopyInviteCommand}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
+                              IsVisible="{Binding HasInviteHandleId}">
+                    <TextBlock Classes="mp-room-state" Text="{Binding InviteHandleId}" />
+                    <Button Classes="mp-secondary" Content="{Binding CopyInviteHandleLabel}" Command="{Binding CopyInviteHandleCommand}" />
                   </StackPanel>
                   <TextBlock Classes="mp-room-note" Text="{Binding RoomDisclaimerLabel}" />
                 </StackPanel>
@@ -193,6 +173,12 @@
                     </Border>
                   </StackPanel>
                   <TextBlock Classes="mp-join-hint" Text="{Binding JoinInviteHintLabel}" HorizontalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <TextBox Text="{Binding InviteHandleInput, Mode=TwoWay}" MinWidth="260"
+                             Watermark="{Binding InviteHandlePlaceholder}" />
+                    <Button Classes="mp-secondary" Content="{Binding PullInviteLabel}" Command="{Binding PullInviteCommand}" />
+                  </StackPanel>
+                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" HorizontalAlignment="Center" />
                   <StackPanel IsVisible="{Binding HasDirectConnectAddress}">
                     <TextBlock Classes="mp-join-hint" Text="{Binding DirectConnectAddressLabel}" HorizontalAlignment="Center" />
                     <TextBlock Classes="mp-room-state" Text="{Binding DirectConnectAddress}" HorizontalAlignment="Center" />

@@ -19,7 +19,7 @@ namespace MoonLauncher.Core.Multiplayer
 
         internal void Validate()
         {
-            MultiplayerProtocol.ValidateXuid(Xuid);
+            ValidateIdentity();
             MultiplayerProtocol.ValidateReference(new Abstractions.Multiplayer.SessionReference
             {
                 Scid = Scid,
@@ -27,7 +27,17 @@ namespace MoonLauncher.Core.Multiplayer
                 Name = "validation",
             });
 
-            if (string.IsNullOrWhiteSpace(UserHash) || string.IsNullOrWhiteSpace(XstsToken) || TitleId == 0)
+            if (TitleId == 0)
+            {
+                throw new MultiplayerException(MultiplayerError.AuthenticationRequired, L.Multiplayer.AuthenticationRequired);
+            }
+        }
+
+        internal void ValidateIdentity()
+        {
+            MultiplayerProtocol.ValidateXuid(Xuid);
+
+            if (string.IsNullOrWhiteSpace(UserHash) || string.IsNullOrWhiteSpace(XstsToken))
             {
                 throw new MultiplayerException(MultiplayerError.AuthenticationRequired, L.Multiplayer.AuthenticationRequired);
             }

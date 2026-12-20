@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Multiplayer;
+using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Multiplayer;
 
@@ -36,24 +37,16 @@ namespace MoonLauncher.ViewModels.Multiplayer
             });
             try
             {
-                var merged = new List<Friend>();
-                foreach (Friend local in _friendStore.Load())
-                {
-                    merged.Add(local);
-                }
-
-                if (Backend != null)
-                {
-                    IList<Friend> backendFriends = await Backend.GetFriendsAsync(CancellationToken.None).ConfigureAwait(false);
-                    if (backendFriends != null)
-                    {
-                        MergeBackendFriends(merged, backendFriends);
-                    }
-                }
+                var microsoft = CurrentAccount as MicrosoftAccount;
+                XboxInviteConfig config = XboxInviteConfig.Load(_settings);
+                await _presence.UpdateAsync(microsoft, config, IsXboxAccount && config.IsValid, CancellationToken.None).ConfigureAwait(false);
+                IList<Friend> loaded = IsXboxAccount
+                    ? await _xboxFriends.GetFriendsAsync(microsoft, config, CancellationToken.None).ConfigureAwait(false)
+                    : new List<Friend>();
 
                 RunOnUi(() =>
                 {
-                    Friends = merged;
+                    Friends = loaded ?? new List<Friend>();
                     SetStatus(StatusKind.Ready);
                 });
             }
@@ -64,47 +57,6 @@ namespace MoonLauncher.ViewModels.Multiplayer
             finally
             {
                 RunOnUi(() => IsBusy = false);
-            }
-        }
-
-        private static void MergeBackendFriends(List<Friend> merged, IList<Friend> backendFriends)
-        {
-            foreach (Friend backendFriend in backendFriends)
-            {
-                if (backendFriend == null)
-                {
-                    continue;
-                }
-
-                Friend match = null;
-                if (!string.IsNullOrEmpty(backendFriend.Xuid))
-                {
-                    foreach (Friend local in merged)
-                    {
-                        if (!string.IsNullOrEmpty(local.Xuid) &&
-                            string.Equals(local.Xuid, backendFriend.Xuid, StringComparison.OrdinalIgnoreCase))
-                        {
-                            match = local;
-                            break;
-                        }
-                    }
-                }
-
-                if (match != null)
-                {
-                    match.IsOnline = backendFriend.IsOnline;
-                    match.CanInvite = backendFriend.CanInvite;
-                }
-                else
-                {
-                    merged.Add(new Friend
-                    {
-                        Xuid = backendFriend.Xuid,
-                        Gamertag = backendFriend.Gamertag,
-                        IsOnline = backendFriend.IsOnline,
-                        CanInvite = backendFriend.CanInvite,
-                    });
-                }
             }
         }
 
@@ -227,9 +179,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
         }
 
-        private async Task InviteFriendAsync(Friend friend)
+        internal async Task InviteFriendAsync(Friend friend)
         {
-            if (Backend == null || CurrentRoom == null || friend == null)
+            var account = CurrentAccount as MicrosoftAccount;
+            if (account == null || !IsXboxAccount || friend == null || !friend.CanInvite || !HasP2pRoomCode)
             {
                 RunOnUi(() => SetError(L.MultiplayerUi.FriendCannotInvite));
                 return;
@@ -241,6 +194,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
+            XboxInviteConfig config = XboxInviteConfig.Load(_settings);
+            if (!config.IsValid)
+            {
+                RunOnUi(() => SetError(L.Multiplayer.InviteConfigMissing));
+                return;
+            }
+
             RunOnUi(() =>
             {
                 IsBusy = true;
@@ -249,15 +209,47 @@ namespace MoonLauncher.ViewModels.Multiplayer
             AppendLog(L.MultiplayerUi.LogInviting);
             try
             {
-                MultiplayerInvite invite = await Backend.InviteAsync(CurrentRoom.Reference, friend.Xuid, CancellationToken.None).ConfigureAwait(false);
-                string uri = MoonLauncherUriParser.CreateInviteUri(invite);
+                MultiplayerInvite invite = await _xboxFriends.SendInviteAsync(account, config, P2pRoomCode, friend.Xuid, CancellationToken.None).ConfigureAwait(false);
                 RunOnUi(() =>
                 {
                     LastInvite = invite;
-                    InviteUri = uri;
+                    InviteHandleId = invite.HandleId ?? string.Empty;
                     SetStatus(StatusKind.InviteSent);
                 });
                 AppendLog(L.MultiplayerUi.LogInvited);
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() => SetError(ex.Message));
+            }
+            finally
+            {
+                RunOnUi(() => IsBusy = false);
+            }
+        }
+
+        internal async Task PullInviteAsync()
+        {
+            var account = CurrentAccount as MicrosoftAccount;
+            if (account == null || !IsXboxAccount || string.IsNullOrWhiteSpace(InviteHandleInput))
+            {
+                RunOnUi(() => SetError(L.MultiplayerUi.InvalidInvite));
+                return;
+            }
+
+            RunOnUi(() =>
+            {
+                IsBusy = true;
+                SetStatus(StatusKind.Accepting);
+            });
+            try
+            {
+                string code = await _xboxFriends.ResolveInviteRoomCodeAsync(account, InviteHandleInput.Trim(), CancellationToken.None).ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    ActivationUri = code;
+                    SetStatus(StatusKind.InviteCodeLoaded);
+                });
             }
             catch (Exception ex)
             {
@@ -375,6 +367,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             finally
             {
                 RunOnUi(() => IsBusy = false);
+            }
+        }
+
+        private void CopyInviteHandle()
+        {
+            if (HasInviteHandleId)
+            {
+                CopyText(InviteHandleId, L.MultiplayerUi.CopyInviteHandle, L.MultiplayerUi.InviteHandleCopied);
             }
         }
 

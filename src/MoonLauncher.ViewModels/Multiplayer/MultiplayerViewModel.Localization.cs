@@ -57,6 +57,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string EmptyManifestsLabel { get { return L.MultiplayerUi.EmptyManifests; } }
         public string DirectConnectAddressLabel { get { return L.MultiplayerUi.DirectConnectAddress; } }
         public string PlayersLabel { get { return L.MultiplayerUi.Players; } }
+        public string CopyInviteHandleLabel { get { return L.MultiplayerUi.CopyInviteHandle; } }
+        public string PullInviteLabel { get { return L.MultiplayerUi.PullInvite; } }
+        public string InviteHandlePlaceholder { get { return L.MultiplayerUi.InviteHandlePlaceholder; } }
+        public string XboxInviteConfigHintText { get { return L.Multiplayer.InviteConfigMissing; } }
 
         protected override void RefreshLocalized()
         {
@@ -120,6 +124,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("BackendDisplayName");
             RaisePropertyChanged("BackendStatusText");
             RaisePropertyChanged("StatusText");
+            RaisePropertyChanged("CopyInviteHandleLabel");
+            RaisePropertyChanged("PullInviteLabel");
+            RaisePropertyChanged("InviteHandlePlaceholder");
+            RaisePropertyChanged("XboxInviteConfigHintText");
+            RaisePropertyChanged("EmptyFriendsText");
             RaiseSectionProperties();
         }
     }

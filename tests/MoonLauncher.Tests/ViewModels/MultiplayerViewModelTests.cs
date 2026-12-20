@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Game;
+using MoonLauncher.Abstractions.Multiplayer;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Game;
@@ -288,7 +289,9 @@ namespace MoonLauncher.Tests.ViewModels
             Action<string> corePathSelected,
             FakeClipboard clipboard = null,
             FakeNotifications notifications = null,
-            FakeDialogs dialogs = null)
+            FakeDialogs dialogs = null,
+            MoonLauncher.Core.Settings.Settings settings = null,
+            IXboxLiveFriendService xboxFriends = null)
         {
             var version = new InstalledVersion { Id = "1.21.1-fabric", Loader = VersionLoader.Fabric };
             return new MultiplayerViewModel(
@@ -306,7 +309,114 @@ namespace MoonLauncher.Tests.ViewModels
                 _ => "none",
                 () => Task.CompletedTask,
                 corePathSelected,
-                _gameRepo);
+                _gameRepo,
+                settings,
+                xboxFriends);
+        }
+
+        [Fact]
+        public async Task OfflineAccountGetsEmptyFriendsWithoutCallingServiceOrLocalStore()
+        {
+            var fake = new FakeXboxFriendService();
+            using (MultiplayerViewModel vm = CreateViewModel(
+                new FakeP2pService(), new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                Assert.Empty(vm.Friends);
+                Assert.False(vm.CanManageFriends);
+                Assert.False(vm.CanInviteFriends);
+                Assert.Equal(L.MultiplayerUi.XboxFriendsRequireMicrosoft, vm.EmptyFriendsText);
+                Assert.Equal(0, fake.GetFriendsCalls);
+            }
+
+            await Task.CompletedTask;
+        }
+
+        [Fact]
+        public void MicrosoftAccountLoadsOnlyRealFriendsFromService()
+        {
+            var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
+            _accounts.SaveInteractiveLogin(ms);
+            _accounts.SelectedAccount = ms;
+            var fake = new FakeXboxFriendService();
+            fake.Friends.Add(new Friend { Xuid = "5555", Gamertag = "RealFriend", IsOnline = true, CanInvite = true });
+            var p2p = new FakeP2pService { IsInstalled = true };
+
+            using (MultiplayerViewModel vm = CreateViewModel(
+                p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                Friend loaded = Assert.Single(vm.Friends);
+                Assert.Equal("RealFriend", loaded.Gamertag);
+                Assert.Equal(1, fake.GetFriendsCalls);
+                Assert.False(vm.CanManageFriends);
+                Assert.Equal(L.MultiplayerUi.EmptyFriends, vm.EmptyFriendsText);
+            }
+        }
+
+        [Fact]
+        public async Task InviteSendsP2pRoomCodeAndRequiresExplicitConfig()
+        {
+            var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
+            _accounts.SaveInteractiveLogin(ms);
+            _accounts.SelectedAccount = ms;
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "xbox-invite-settings.json"));
+            settings.Set(XboxInviteConfig.ScidSettingKey, "00112233-4455-6677-8899-aabbccddeeff");
+            settings.Set(XboxInviteConfig.TemplateNameSettingKey, "moonlauncher");
+            settings.Set(XboxInviteConfig.TitleIdSettingKey, 123456);
+            var fake = new FakeXboxFriendService();
+            var p2p = new FakeP2pService { IsInstalled = true };
+            using (settings)
+            using (MultiplayerViewModel vm = CreateViewModel(
+                p2p, new FakeModListExporter(), new FakeFilePicker(), path => { }, settings: settings, xboxFriends: fake))
+            {
+                p2p.Emit(new ScaffoldingStateSnapshot
+                {
+                    State = ScaffoldingSessionState.HostOk,
+                    Index = 2,
+                    RoomCode = "U/YNZE-U61D-2206-HXRG",
+                    Profiles = new List<ScaffoldingProfile>(),
+                    Manifests = new List<ScaffoldingManifestRecord>(),
+                });
+                var friend = new Friend { Xuid = "5555", Gamertag = "RealFriend", CanInvite = true };
+                Assert.True(vm.CanInviteFriends);
+                Assert.False(vm.HasRoom);
+
+                await vm.InviteFriendAsync(friend);
+
+                Assert.Equal(1, fake.InviteCalls);
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", fake.LastRoomCode);
+                Assert.Equal("5555", fake.LastInvitedXuid);
+                Assert.Equal(fake.InviteHandleId, vm.InviteHandleId);
+                Assert.True(vm.HasInviteHandleId);
+                Assert.Equal(L.MultiplayerUi.InviteSent, vm.StatusText);
+
+                settings.Set(XboxInviteConfig.ScidSettingKey, string.Empty);
+                Assert.False(vm.IsXboxInviteConfigValid);
+                Assert.False(vm.CanInviteFriends);
+                await vm.InviteFriendAsync(friend);
+                Assert.Equal(1, fake.InviteCalls);
+                Assert.True(vm.HasError);
+            }
+        }
+
+        [Fact]
+        public async Task PullInviteFillsActivationUriWithoutScidConfig()
+        {
+            var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
+            _accounts.SaveInteractiveLogin(ms);
+            _accounts.SelectedAccount = ms;
+            var fake = new FakeXboxFriendService { ResolveRoomCode = "U/YNZE-U61D-2206-HXRG" };
+            using (MultiplayerViewModel vm = CreateViewModel(
+                new FakeP2pService { IsInstalled = true }, new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                vm.InviteHandleInput = fake.InviteHandleId;
+                Assert.True(vm.CanPullInvite);
+
+                await vm.PullInviteAsync();
+
+                Assert.Equal(1, fake.ResolveCalls);
+                Assert.Equal("U/YNZE-U61D-2206-HXRG", vm.ActivationUri);
+                Assert.Equal(L.MultiplayerUi.InviteCodeLoaded, vm.StatusText);
+            }
         }
 
         public void Dispose()
@@ -315,6 +425,39 @@ namespace MoonLauncher.Tests.ViewModels
             if (Directory.Exists(_dir))
             {
                 Directory.Delete(_dir, true);
+            }
+        }
+
+        private sealed class FakeXboxFriendService : IXboxLiveFriendService
+        {
+            public List<Friend> Friends { get; } = new List<Friend>();
+            public int GetFriendsCalls { get; private set; }
+            public int InviteCalls { get; private set; }
+            public int ResolveCalls { get; private set; }
+            public string LastRoomCode { get; private set; }
+            public string LastInvitedXuid { get; private set; }
+            public string InviteHandleId { get; } = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+            public string ResolveRoomCode { get; set; } = "U/YNZE-U61D-2206-HXRG";
+
+            public Task<IList<Friend>> GetFriendsAsync(MicrosoftAccount account, XboxInviteConfig config, CancellationToken cancellationToken)
+            {
+                GetFriendsCalls++;
+                IList<Friend> result = new List<Friend>(Friends);
+                return Task.FromResult(result);
+            }
+
+            public Task<MultiplayerInvite> SendInviteAsync(MicrosoftAccount account, XboxInviteConfig config, string roomCode, string invitedXuid, CancellationToken cancellationToken)
+            {
+                InviteCalls++;
+                LastRoomCode = roomCode;
+                LastInvitedXuid = invitedXuid;
+                return Task.FromResult(new MultiplayerInvite { HandleId = InviteHandleId, InvitedXuid = invitedXuid });
+            }
+
+            public Task<string> ResolveInviteRoomCodeAsync(MicrosoftAccount account, string handleId, CancellationToken cancellationToken)
+            {
+                ResolveCalls++;
+                return Task.FromResult(ResolveRoomCode);
             }
         }
 

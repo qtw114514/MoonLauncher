@@ -389,6 +389,9 @@ namespace MoonLauncher.Avalonia
                 account => null);
             var easyTierRuntime = new EasyTierProcessRuntime(settings, fileDownloader);
             var scaffoldingP2p = new ScaffoldingP2pService(easyTierRuntime);
+            var xboxTokenProvider = new XboxLiveTokenProvider(http);
+            var xboxFriends = new XboxLiveFriendService(http, tokenProvider: xboxTokenProvider);
+            var xboxPresence = new XboxLivePresenceRegistrar(http, tokenProvider: xboxTokenProvider);
             var multiplayer = new MultiplayerViewModel(
                 dispatcher,
                 accountService,
@@ -404,7 +407,10 @@ namespace MoonLauncher.Avalonia
                 version => ContentDirResolver.ResolveIsolation(gameRepo, settings, version == null ? null : version.Id),
                 home.LaunchAsync,
                 path => settings.Set(EasyTierProcessRuntime.PathSettingKey, path),
-                gameRepo);
+                gameRepo,
+                settings,
+                xboxFriends,
+                xboxPresence);
             multiplayer.SelectSection(MultiplayerSection.Taoware);
             mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
 
