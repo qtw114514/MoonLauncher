@@ -67,6 +67,7 @@ namespace MoonLauncher.Tui.Views
         private readonly View _serverListPane;
         private readonly FrameView _serverListCard;
         private readonly Label _serverListNoticeLabel;
+        private readonly Label _serverListAttributionLabel;
         private readonly ListView _serverListList;
         private readonly Button _refreshServersButton;
         private readonly Button _removeServerButton;
@@ -362,11 +363,12 @@ namespace MoonLauncher.Tui.Views
             _serverListCard.Height = Dim.Fill(8);
 
             _serverListNoticeLabel = new Label { X = 0, Y = 0, Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
+            _serverListAttributionLabel = new Label { X = 0, Y = Pos.AnchorEnd(2), Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
             _serverListList = TuiComponents.CreateListView();
             _serverListList.X = 0;
             _serverListList.Y = 1;
             _serverListList.Width = Dim.Fill();
-            _serverListList.Height = Dim.Fill(2);
+            _serverListList.Height = Dim.Fill(4);
 
             _refreshServersButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
                 TuiComponents.ExecuteCommand(_viewModel.RefreshServersCommand));
@@ -397,6 +399,7 @@ namespace MoonLauncher.Tui.Views
 
             _serverListCard.Add(
                 _serverListNoticeLabel,
+                _serverListAttributionLabel,
                 _serverListList,
                 _refreshServersButton,
                 _removeServerButton,
@@ -494,6 +497,7 @@ namespace MoonLauncher.Tui.Views
             _serverListPane.ColorScheme = TuiTheme.Canvas;
             ApplyCardTreeTheme(_serverListCard);
             _serverListNoticeLabel.ColorScheme = TuiTheme.Muted;
+            _serverListAttributionLabel.ColorScheme = TuiTheme.Muted;
             _removeServerButton.ColorScheme = TuiTheme.DangerButton;
             _joinServerButton.ColorScheme = TuiTheme.PrimaryButton;
             ApplyCardTreeTheme(_addServerCard);
@@ -522,6 +526,7 @@ namespace MoonLauncher.Tui.Views
                     _serverListNoticeLabel.Text = _viewModel.HasServerListNotice
                         ? _viewModel.ServerListNotice
                         : _viewModel.IsRefreshingServers ? _viewModel.ServerListLoadingLabel : string.Empty;
+                    _serverListAttributionLabel.Text = _viewModel.ServerListAttributionLabel;
                     var serverRows = new List<string>();
                     if (_viewModel.NetworkServers != null)
                     {
@@ -534,7 +539,7 @@ namespace MoonLauncher.Tui.Views
                                 + TuiComponents.SeparatorDot + row.VersionText
                                 + TuiComponents.SeparatorDot + row.OnlineModeText
                                 + " [" + row.SourceText + "]"
-                                + (row.HasMotd ? TuiComponents.SeparatorDot + row.Motd : string.Empty));
+                                + (row.HasGameplayText ? TuiComponents.SeparatorDot + row.GameplayText : string.Empty));
                         }
                     }
 
