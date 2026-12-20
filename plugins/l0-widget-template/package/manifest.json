@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "sample-l0-card",
+  "version": "1.0.0",
+  "kind": "l0",
+  "primitives": [
+    {
+      "type": "widget",
+      "id": "welcome-card",
+      "title": "L0 静态卡片",
+      "description": "纯声明式 JSON 小组件，不含任何代码。",
+      "icon": "widgets"
+    }
+  ]
+}

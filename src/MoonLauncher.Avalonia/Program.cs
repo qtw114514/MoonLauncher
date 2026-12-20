@@ -17,6 +17,11 @@ namespace MoonLauncher.Avalonia
                 return exitCode;
             }
 
+            if (MoonLauncher.Tui.Cli.WidgetCli.TryRun(args, out exitCode))
+            {
+                return exitCode;
+            }
+
             if (HasTuiArgument(args))
             {
                 RegisterTuiExceptionHandlers();

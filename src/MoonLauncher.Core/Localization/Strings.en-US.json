@@ -999,7 +999,7 @@
     "title": "Widgets",
     "subtitle": "Install and manage widget plugins",
     "install": "Install widget…",
-    "empty": "No widgets installed yet. Use \"Install widget\" to pick a plugin file, or drop a JSON file onto this page.",
+    "empty": "No widgets installed yet. Use \"Install widget\" to pick an .mlp package, or drop an .mlp file onto this page.",
     "back": "Back",
     "uninstall": "Uninstall",
     "confirmTitle": "Uninstall plugin",
@@ -1009,10 +1009,17 @@
     "errorInvalid": "The plugin file is invalid. Check its JSON content.",
     "errorDuplicate": "This plugin is already installed.",
     "errorFailed": "Operation failed. See the log for details.",
-    "pickerFilter": "Widget plugin|*.json",
+    "pickerFilter": "MoonLauncher widget package|*.mlp",
     "entryTitle": "Widgets",
     "entryDescription": "Install, enable or uninstall widget plugins.",
-    "entryButton": "Manage"
+    "entryButton": "Manage",
+    "errorUnsignedL1": "The L1 widget package is unsigned or not signed by a trusted key.",
+    "errorPermission": "The package requested permissions that were not granted.",
+    "permissionsLabel": "Permissions",
+    "noPermissions": "No extra permissions",
+    "run": "Run",
+    "confirmPermissionsFormat": "Plugin {0} requests network access to: {1}. Grant and install?",
+    "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied)."
   },
   "more": {
     "about": {

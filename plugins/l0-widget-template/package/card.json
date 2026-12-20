@@ -1,0 +1,7 @@
+{
+  "heading": "MoonLauncher L0 Widget",
+  "lines": [
+    "No code or assemblies required.",
+    "Edit manifest.json and card.json, then run pack.sh or pack.ps1."
+  ]
+}

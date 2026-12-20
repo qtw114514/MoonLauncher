@@ -31,7 +31,7 @@ namespace MoonLauncher.Tests.Plugins
                     JsonElement definition = Assert.Single(document.RootElement.EnumerateArray());
                     Assert.Equal("sample-widget", definition.GetProperty("id").GetString());
                     Assert.Equal("示例 L1 小组件", definition.GetProperty("title").GetString());
-                    Assert.Equal("由独立插件进程提供行为。", definition.GetProperty("description").GetString());
+                    Assert.Equal("由独立插件进程提供计数器状态与 RPC 行为。", definition.GetProperty("description").GetString());
                     Assert.Equal("widgets", definition.GetProperty("icon").GetString());
                     Assert.False(definition.TryGetProperty("Id", out _));
                 }

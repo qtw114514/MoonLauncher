@@ -7,13 +7,15 @@ using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Plugins.Manifests;
+using MoonLauncher.Plugins.Packaging;
 
 namespace MoonLauncher.Plugins.L0
 {
-    public sealed class WidgetManager : IWidgetManager
+    public sealed class WidgetManager : IWidgetManager, IWidgetPackageManager
     {
         private readonly string _installDirectory;
         private readonly Settings _settings;
+        private readonly WidgetPackageStore _packages;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private readonly Dictionary<string, L0PluginManifest> _plugins = new Dictionary<string, L0PluginManifest>(StringComparer.Ordinal);
         private bool _loaded;
@@ -27,6 +29,13 @@ namespace MoonLauncher.Plugins.L0
 
             _installDirectory = installDirectory;
             _settings = settings ?? throw new ArgumentNullException("settings");
+            string parent = Path.GetDirectoryName(_installDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            _packages = new WidgetPackageStore(parent ?? _installDirectory, settings);
+        }
+
+        public WidgetPackageStore Packages
+        {
+            get { return _packages; }
         }
 
         public event EventHandler Changed;
@@ -37,7 +46,54 @@ namespace MoonLauncher.Plugins.L0
             try
             {
                 EnsureLoaded();
-                return Snapshot();
+                List<InstalledWidget> all = Snapshot();
+                if (Directory.Exists(_packages.PackagesDirectory))
+                {
+                    foreach (string directory in Directory.GetDirectories(_packages.PackagesDirectory))
+                    {
+                        string pluginId = Path.GetFileName(directory);
+                        MlpPackage package = null;
+                        try
+                        {
+                            package = _packages.GetActive(pluginId);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("widget package skipped: " + pluginId + " (" + ex.Message + ")");
+                        }
+
+                        if (package == null)
+                        {
+                            continue;
+                        }
+
+                        var domains = new List<string>();
+                        foreach (WidgetPermission permission in package.Kind == "l0" ? package.L0.Permissions : package.L1.Permissions)
+                        {
+                            domains.Add(permission.Domain);
+                        }
+
+                        if (package.Kind == "l0")
+                        {
+                            foreach (L0WidgetPrimitive widget in WidgetsOf(package.L0))
+                            {
+                                all.Add(new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
+                                    widget.Description, widget.Icon, IsPackageEnabled(package.Id, widget.Id), "l0", domains));
+                            }
+                        }
+                        else
+                        {
+                            foreach (L0WidgetPrimitive widget in package.L1.Widgets)
+                            {
+                                all.Add(new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
+                                    widget.Description, widget.Icon, IsPackageEnabled(package.Id, widget.Id), "l1", domains));
+                            }
+                        }
+                    }
+                }
+
+                all.Sort(CompareInstalled);
+                return all;
             }
             finally
             {
@@ -45,7 +101,12 @@ namespace MoonLauncher.Plugins.L0
             }
         }
 
-        public async Task<WidgetInstallResult> InstallAsync(string sourcePath, CancellationToken cancellationToken)
+        public Task<WidgetInstallResult> InstallAsync(string sourcePath, CancellationToken cancellationToken)
+        {
+            return InstallAsync(sourcePath, null, cancellationToken);
+        }
+
+        public async Task<WidgetInstallResult> InstallAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
         {
             if (sourcePath == null)
             {
@@ -55,6 +116,11 @@ namespace MoonLauncher.Plugins.L0
             if (!File.Exists(sourcePath))
             {
                 throw new FileNotFoundException("widget plugin file was not found", sourcePath);
+            }
+
+            if (sourcePath.EndsWith(".mlp", StringComparison.OrdinalIgnoreCase))
+            {
+                return await InstallPackageAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
             }
 
             WidgetInstallResult result;
@@ -138,17 +204,31 @@ namespace MoonLauncher.Plugins.L0
             try
             {
                 EnsureLoaded();
-                L0PluginManifest manifest = FindPlugin(pluginId);
-                L0WidgetPrimitive widget = FindWidget(manifest, widgetId);
-                string key = EnabledKey(pluginId, widgetId);
-                if (_settings.GetBool(key, false) != enabled)
+                L0PluginManifest manifest;
+                if (_plugins.TryGetValue(pluginId, out manifest))
                 {
-                    _settings.Set(key, enabled);
-                    _settings.SaveNow();
+                    L0WidgetPrimitive widget = FindWidget(manifest, widgetId);
+                    string key = EnabledKey(pluginId, widgetId);
+                    if (_settings.GetBool(key, false) != enabled)
+                    {
+                        _settings.Set(key, enabled);
+                        _settings.SaveNow();
+                        changed = true;
+                    }
+
+                    snapshot = SnapshotOf(manifest, widget);
+                }
+                else
+                {
+                    MlpPackage package = _packages.GetActive(pluginId);
+                    if (package == null)
+                    {
+                        throw new KeyNotFoundException("widget plugin is not installed: " + pluginId);
+                    }
+
+                    snapshot = SetPackageEnabled(package, widgetId, enabled);
                     changed = true;
                 }
-
-                snapshot = SnapshotOf(manifest, widget);
             }
             finally
             {
@@ -174,20 +254,41 @@ namespace MoonLauncher.Plugins.L0
             try
             {
                 EnsureLoaded();
-                L0PluginManifest manifest = FindPlugin(pluginId);
-                string target = Path.Combine(_installDirectory, manifest.Id + ".json");
-                if (File.Exists(target))
+                L0PluginManifest manifest;
+                if (_plugins.TryGetValue(pluginId, out manifest))
                 {
-                    File.Delete(target);
-                }
+                    string target = Path.Combine(_installDirectory, manifest.Id + ".json");
+                    if (File.Exists(target))
+                    {
+                        File.Delete(target);
+                    }
 
-                foreach (L0WidgetPrimitive widget in WidgetsOf(manifest))
+                    foreach (L0WidgetPrimitive widget in WidgetsOf(manifest))
+                    {
+                        _settings.Remove(EnabledKey(manifest.Id, widget.Id));
+                    }
+
+                    _plugins.Remove(pluginId);
+                }
+                else if (_packages.GetActive(pluginId) != null)
                 {
-                    _settings.Remove(EnabledKey(manifest.Id, widget.Id));
+                    MlpPackage package = _packages.GetActive(pluginId);
+                    IEnumerable<L0WidgetPrimitive> widgets = package.Kind == "l0"
+                        ? WidgetsOf(package.L0)
+                        : package.L1.Widgets;
+                    foreach (L0WidgetPrimitive widget in widgets)
+                    {
+                        _settings.Remove(EnabledKey(pluginId, widget.Id));
+                    }
+
+                    _packages.Uninstall(pluginId);
+                }
+                else
+                {
+                    throw new KeyNotFoundException("widget plugin is not installed: " + pluginId);
                 }
 
                 _settings.SaveNow();
-                _plugins.Remove(manifest.Id);
             }
             finally
             {
@@ -195,6 +296,91 @@ namespace MoonLauncher.Plugins.L0
             }
 
             RaiseChanged();
+        }
+
+        public async Task<string> InvokeL1Async(string pluginId, string widgetId, string method, string argumentsJson, CancellationToken cancellationToken)
+        {
+            MlpPackage package = _packages.GetActive(pluginId);
+            if (package == null || package.Kind != "l1")
+            {
+                throw new KeyNotFoundException("installed L1 package was not found: " + pluginId);
+            }
+
+            var manifest = _packages.PrepareL1Load(pluginId, out string assemblyPath);
+            var options = new L1.PluginHostOptions(L1.PluginHostOptions.ResolveDefaultHostPath());
+            using (var process = new L1.L1PluginProcess(manifest, assemblyPath, options))
+            {
+                await process.StartAsync(cancellationToken).ConfigureAwait(false);
+                string result = await process.InvokeAsync("widget.invoke",
+                    "{\"widgetId\":\"" + widgetId + "\",\"method\":\"" + method + "\",\"argumentsJson\":\"" + argumentsJson.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}",
+                    cancellationToken).ConfigureAwait(false);
+                process.Stop();
+                return result;
+            }
+        }
+
+        private async Task<WidgetInstallResult> InstallPackageAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        {
+            WidgetInstallResult result;
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                MlpPackage package = _packages.Install(sourcePath, grantedDomains);
+                IEnumerable<L0WidgetPrimitive> widgets = package.Kind == "l0"
+                    ? WidgetsOf(package.L0)
+                    : package.L1.Widgets;
+                var snapshots = new List<InstalledWidget>();
+                foreach (L0WidgetPrimitive widget in widgets)
+                {
+                    _settings.Set(EnabledKey(package.Id, widget.Id), false);
+                    snapshots.Add(new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
+                        widget.Description, widget.Icon, false, package.Kind));
+                }
+
+                _settings.SaveNow();
+                result = new WidgetInstallResult(package.Id, package.Version, snapshots);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            RaiseChanged();
+            return result;
+        }
+
+        private InstalledWidget SetPackageEnabled(MlpPackage package, string widgetId, bool enabled)
+        {
+            var domains = new List<string>();
+            foreach (WidgetPermission permission in package.Kind == "l0" ? package.L0.Permissions : package.L1.Permissions)
+            {
+                domains.Add(permission.Domain);
+            }
+
+            foreach (L0WidgetPrimitive widget in package.Kind == "l0" ? WidgetsOf(package.L0) : package.L1.Widgets)
+            {
+                if (widget.Id == widgetId)
+                {
+                    _settings.Set(EnabledKey(package.Id, widgetId), enabled);
+                    _settings.SaveNow();
+                    return new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
+                        widget.Description, widget.Icon, enabled, package.Kind, domains);
+                }
+            }
+
+            throw new KeyNotFoundException("widget was not found: " + widgetId);
+        }
+
+        private bool IsPackageEnabled(string pluginId, string widgetId)
+        {
+            return _settings.GetBool(EnabledKey(pluginId, widgetId), false);
+        }
+
+        private static int CompareInstalled(InstalledWidget left, InstalledWidget right)
+        {
+            int byPlugin = string.CompareOrdinal(left.PluginId, right.PluginId);
+            return byPlugin != 0 ? byPlugin : string.CompareOrdinal(left.WidgetId, right.WidgetId);
         }
 
         private void EnsureLoaded()

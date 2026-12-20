@@ -14,6 +14,11 @@ namespace MoonLauncher.Tui
                 return exitCode;
             }
 
+            if (Cli.WidgetCli.TryRun(args, out exitCode))
+            {
+                return exitCode;
+            }
+
             RegisterGlobalExceptionHandlers();
             return TuiApp.Run();
         }

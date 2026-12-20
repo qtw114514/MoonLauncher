@@ -19,6 +19,7 @@ namespace MoonLauncher.Tui.Views
         private readonly ListView _widgetsList;
         private readonly Label _emptyLabel;
         private readonly Button _toggleButton;
+        private readonly Button _runButton;
         private readonly Button _uninstallButton;
 
         public WidgetsView(WidgetsViewModel viewModel)
@@ -77,6 +78,17 @@ namespace MoonLauncher.Tui.Views
             _toggleButton.X = 0;
             _toggleButton.Y = Pos.AnchorEnd(1);
 
+            _runButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+            {
+                int idx = _widgetsList.SelectedItem;
+                if (idx >= 0 && idx < _viewModel.Widgets.Count)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.RunCommand, _viewModel.Widgets[idx]);
+                }
+            });
+            _runButton.X = Pos.Right(_toggleButton) + 1;
+            _runButton.Y = Pos.AnchorEnd(1);
+
             _uninstallButton = TuiComponents.CreateDangerButton(string.Empty, () =>
             {
                 int idx = _widgetsList.SelectedItem;
@@ -85,10 +97,10 @@ namespace MoonLauncher.Tui.Views
                     TuiComponents.ExecuteCommand(_viewModel.UninstallCommand, _viewModel.Widgets[idx]);
                 }
             });
-            _uninstallButton.X = Pos.Right(_toggleButton) + 1;
+            _uninstallButton.X = Pos.Right(_runButton) + 1;
             _uninstallButton.Y = Pos.AnchorEnd(1);
 
-            Add(_backButton, _titleLabel, _installButton, _subtitleLabel, _listCard, _toggleButton, _uninstallButton);
+            Add(_backButton, _titleLabel, _installButton, _subtitleLabel, _listCard, _toggleButton, _runButton, _uninstallButton);
 
             Subscribe(_viewModel, OnViewModelChanged);
             _viewModel.Widgets.CollectionChanged += OnWidgetsChanged;
@@ -125,6 +137,7 @@ namespace MoonLauncher.Tui.Views
             _widgetsList.ColorScheme = TuiTheme.List;
             _emptyLabel.ColorScheme = TuiTheme.Muted;
             _toggleButton.ColorScheme = TuiTheme.SecondaryButton;
+            _runButton.ColorScheme = TuiTheme.SecondaryButton;
             _uninstallButton.ColorScheme = TuiTheme.DangerButton;
             SetNeedsDraw();
         }
@@ -141,19 +154,23 @@ namespace MoonLauncher.Tui.Views
                 _emptyLabel.Text = _viewModel.EmptyText;
                 _uninstallButton.Text = _viewModel.UninstallButtonText;
                 _toggleButton.Text = MoonLauncher.Core.Localization.L.ContentUi.Enable + "/" + MoonLauncher.Core.Localization.L.ContentUi.Disable;
+                _runButton.Text = _viewModel.RunButtonText;
 
                 var rows = new List<string>();
                 for (int i = 0; i < _viewModel.Widgets.Count; i++)
                 {
                     WidgetRowViewModel row = _viewModel.Widgets[i];
                     string mark = row.IsEnabled ? TuiComponents.CheckGlyph : TuiComponents.CrossGlyph;
-                    rows.Add("[" + mark + "] " + row.Title + " (" + row.Version + ")" + TuiComponents.SeparatorDot + row.Description);
+                    string state = string.IsNullOrEmpty(row.StateText) ? string.Empty : " | " + row.StateText;
+                    rows.Add("[" + mark + "] [" + row.Kind.ToUpperInvariant() + "] " + row.Title + " (" + row.Version + ")"
+                        + TuiComponents.SeparatorDot + row.Description + " | " + row.PermissionText + state);
                 }
 
                 bool hasRows = rows.Count > 0;
                 _widgetsList.Visible = hasRows;
                 _emptyLabel.Visible = !hasRows;
                 _toggleButton.Enabled = hasRows;
+                _runButton.Enabled = hasRows;
                 _uninstallButton.Enabled = hasRows;
                 TuiComponents.SetListItems(_widgetsList, rows, _widgetsList.SelectedItem);
             });

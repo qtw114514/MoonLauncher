@@ -5,11 +5,12 @@ namespace MoonLauncher.Plugins.Manifests
 {
     public sealed class L0PluginManifest
     {
-        internal L0PluginManifest(string id, string version, IList<L0Primitive> primitives)
+        internal L0PluginManifest(string id, string version, IList<L0Primitive> primitives, IList<WidgetPermission> permissions = null)
         {
             Id = id;
             Version = version;
             Primitives = new List<L0Primitive>(primitives).AsReadOnly();
+            Permissions = new List<WidgetPermission>(permissions ?? new WidgetPermission[0]).AsReadOnly();
         }
 
         public string Id { get; private set; }
@@ -17,6 +18,21 @@ namespace MoonLauncher.Plugins.Manifests
         public string Version { get; private set; }
 
         public IList<L0Primitive> Primitives { get; private set; }
+
+        public IList<WidgetPermission> Permissions { get; private set; }
+    }
+
+    public sealed class WidgetPermission
+    {
+        internal WidgetPermission(string type, string domain)
+        {
+            Type = type;
+            Domain = domain;
+        }
+
+        public string Type { get; private set; }
+
+        public string Domain { get; private set; }
     }
 
     public abstract class L0Primitive

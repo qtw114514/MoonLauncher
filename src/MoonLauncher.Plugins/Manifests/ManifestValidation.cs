@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using MoonLauncher.Core.Json;
 
 namespace MoonLauncher.Plugins.Manifests
 {
@@ -81,6 +82,72 @@ namespace MoonLauncher.Plugins.Manifests
             catch (CultureNotFoundException ex)
             {
                 throw new PluginManifestException("locale culture is invalid", ex);
+            }
+
+            return value;
+        }
+
+        public static System.Collections.Generic.List<WidgetPermission> Permissions(JNode node, string path)
+        {
+            var result = new System.Collections.Generic.List<WidgetPermission>();
+            if (node == null)
+            {
+                return result;
+            }
+
+            ManifestJson.Array(node, path);
+            if (node.Count > 32)
+            {
+                throw new PluginManifestException(path + " contains too many permissions");
+            }
+
+            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < node.Count; i++)
+            {
+                JNode item = node.Get(i);
+                string itemPath = path + "[" + i + "]";
+                ManifestJson.Fields(item, itemPath, new[] { "type", "domain" }, new string[0]);
+                if (ManifestJson.String(item["type"], itemPath + ".type", 16) != "network")
+                {
+                    throw new PluginManifestException(itemPath + ".type is not supported");
+                }
+
+                string domain = Domain(ManifestJson.String(item["domain"], itemPath + ".domain", 253), itemPath + ".domain");
+                if (!seen.Add(domain))
+                {
+                    throw new PluginManifestException(itemPath + " duplicates network domain " + domain);
+                }
+
+                result.Add(new WidgetPermission("network", domain));
+            }
+
+            return result;
+        }
+
+        public static string Domain(string value, string path)
+        {
+            string candidate = value.StartsWith("*.", StringComparison.Ordinal) ? value.Substring(2) : value;
+            string[] labels = candidate.Split('.');
+            if (labels.Length < 2)
+            {
+                throw new PluginManifestException(path + " must be a DNS domain name");
+            }
+
+            foreach (string label in labels)
+            {
+                if (label.Length == 0 || label.Length > 63 || label[0] == '-' || label[label.Length - 1] == '-')
+                {
+                    throw new PluginManifestException(path + " contains an invalid DNS label");
+                }
+
+                for (int i = 0; i < label.Length; i++)
+                {
+                    char c = label[i];
+                    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'))
+                    {
+                        throw new PluginManifestException(path + " must be a lowercase DNS domain name");
+                    }
+                }
             }
 
             return value;

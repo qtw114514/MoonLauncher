@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace MoonLauncher.Abstractions.Plugins
 {
     public interface IPluginContext
@@ -5,5 +7,7 @@ namespace MoonLauncher.Abstractions.Plugins
         string PluginId { get; }
 
         string PluginDirectory { get; }
+
+        Task<string> InvokeHostAsync(string method, string argumentsJson);
     }
 }

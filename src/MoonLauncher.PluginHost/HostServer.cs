@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
 
@@ -23,6 +24,7 @@ internal sealed class HostServer
     private readonly int _announcedProtocol;
     private IPlugin? _plugin;
     private string? _pluginId;
+    private HostHttpProxy? _httpProxy;
 
     public HostServer(Stream input, Stream output, int announcedProtocol)
     {
@@ -138,10 +140,30 @@ internal sealed class HostServer
 
     private async Task LoadAsync(JsonObject parameters)
     {
-        FieldsWithOptional(parameters, "params", new[] { "assembly", "pluginId" }, new[] { "sha256" });
+        FieldsWithOptional(parameters, "params", new[] { "assembly", "pluginId" }, new[] { "sha256", "protocol", "domains" });
         string assemblyPath = Path.GetFullPath(parameters["assembly"]!.GetValue<string>());
         string pluginId = parameters["pluginId"]!.GetValue<string>();
         string? expectedSha256 = parameters["sha256"]?.GetValue<string>();
+        int protocol = parameters["protocol"]?.GetValue<int>() ?? ProtocolVersion;
+        if (protocol != ProtocolVersion)
+        {
+            throw new RpcException(-32001, "plugin manifest protocol version is incompatible with PluginHost");
+        }
+
+        var domains = new List<string>();
+        if (parameters["domains"] is JsonArray domainNodes)
+        {
+            if (domainNodes.Count > 32)
+            {
+                throw new RpcException(-32602, "too many network permissions");
+            }
+
+            foreach (JsonNode? node in domainNodes)
+            {
+                domains.Add(node!.GetValue<string>());
+            }
+        }
+
         if (!File.Exists(assemblyPath) || !string.Equals(Path.GetExtension(assemblyPath), ".dll", StringComparison.OrdinalIgnoreCase))
         {
             throw new RpcException(-32602, "plugin assembly does not exist");
@@ -157,21 +179,25 @@ internal sealed class HostServer
             }
         }
 
+        string privateDirectory = Path.Combine(Path.GetDirectoryName(assemblyPath)!, "data");
+        Directory.CreateDirectory(privateDirectory);
+        try
+        {
+            HostSandbox.Apply(domains, privateDirectory, 512);
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(-32002, "L1 sandbox initialization failed: " + ex.Message);
+        }
+
         var context = new PluginAssemblyLoadContext(assemblyPath);
         Assembly assembly;
         using (var stream = new MemoryStream(assemblyBytes, writable: false))
         {
             assembly = context.LoadFromStream(stream);
         }
-        foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
-        {
-            if (reference.Name != null && reference.Name.StartsWith("MoonLauncher.", StringComparison.Ordinal)
-                && reference.Name != typeof(IPlugin).Assembly.GetName().Name)
-            {
-                throw new RpcException(-32000, "plugin references a forbidden host assembly: " + reference.Name);
-            }
-        }
 
+        ValidateReferences(assembly);
         Type[] types;
         try
         {
@@ -192,9 +218,45 @@ internal sealed class HostServer
         object instance = Activator.CreateInstance(implementations[0])
             ?? throw new RpcException(-32000, "plugin constructor returned no instance");
         var plugin = (IPlugin)instance;
-        await plugin.InitializeAsync(new HostPluginContext(pluginId, Path.GetDirectoryName(assemblyPath)!));
+        _httpProxy = new HostHttpProxy(domains);
+        await plugin.InitializeAsync(new HostPluginContext(pluginId, privateDirectory, _httpProxy, CancellationToken.None));
         _plugin = plugin;
         _pluginId = pluginId;
+    }
+
+    private static void ValidateReferences(Assembly assembly)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<Assembly>();
+        queue.Enqueue(assembly);
+        while (queue.Count > 0)
+        {
+            Assembly current = queue.Dequeue();
+            foreach (AssemblyName reference in current.GetReferencedAssemblies())
+            {
+                if (reference.Name == null)
+                {
+                    continue;
+                }
+
+                if (reference.Name.StartsWith("MoonLauncher.", StringComparison.Ordinal)
+                    && reference.Name != typeof(IPlugin).Assembly.GetName().Name)
+                {
+                    throw new RpcException(-32000, "plugin references a forbidden host assembly: " + reference.Name);
+                }
+
+                if (visited.Add(reference.Name))
+                {
+                    try
+                    {
+                        queue.Enqueue(Assembly.Load(reference));
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
     }
 
     private async Task<JsonNode?> InvokeAsync(JsonObject parameters)
@@ -202,7 +264,7 @@ internal sealed class HostServer
         Fields(parameters, "params", "method", "argumentsJson");
         string method = parameters["method"]!.GetValue<string>();
         string argumentsJson = parameters["argumentsJson"]!.GetValue<string>();
-        using (JsonDocument ignored = JsonDocument.Parse(argumentsJson))
+        using (JsonDocument ignored = JsonDocument.Parse(argumentsJson, new JsonDocumentOptions { MaxDepth = 32 }))
         {
         }
 
@@ -217,7 +279,7 @@ internal sealed class HostServer
         }
 
         string result = await _plugin!.InvokeAsync(method, argumentsJson);
-        return JsonNode.Parse(result ?? "null");
+        return JsonNode.Parse(result ?? "null", new JsonNodeOptions { });
     }
 
     private static async Task<JsonNode?> InvokeWidgetAsync(
@@ -231,6 +293,23 @@ internal sealed class HostServer
             }
 
             IList<L1WidgetDefinition> widgets = await plugin.GetWidgetsAsync();
+            if (widgets == null || widgets.Count == 0 || widgets.Count > 32)
+            {
+                throw new RpcException(-32000, "widget.list must return between 1 and 32 widgets");
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (L1WidgetDefinition widget in widgets)
+            {
+                if (widget == null || string.IsNullOrEmpty(widget.Id) || widget.Id.Length > 64
+                    || string.IsNullOrEmpty(widget.Title) || widget.Title.Length > 256
+                    || (widget.Description?.Length ?? 0) > 1024 || (widget.Icon?.Length ?? 0) > 128
+                    || !seen.Add(widget.Id))
+                {
+                    throw new RpcException(-32000, "widget.list contains an invalid or duplicate widget definition");
+                }
+            }
+
             return JsonSerializer.SerializeToNode(widgets, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

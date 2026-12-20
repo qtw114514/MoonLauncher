@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using MoonLauncher.Abstractions.Plugins;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Settings;
+using MoonLauncher.Core.Updates;
+using MoonLauncher.Plugins.L0;
+using MoonLauncher.Plugins.L1;
+using MoonLauncher.Plugins.Manifests;
+using MoonLauncher.Plugins.Packaging;
+
+namespace MoonLauncher.Tui.Cli
+{
+    public static class WidgetCli
+    {
+        public static bool TryRun(string[] args, out int exitCode)
+        {
+            exitCode = 0;
+            if (args == null || args.Length == 0
+                || (!string.Equals(args[0], "--widget", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(args[0], "widget", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            ConsoleAttachment.EnsureAttached();
+            try
+            {
+                exitCode = Execute(args.Skip(1).ToArray());
+            }
+            catch (ArgumentException ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                exitCode = 2;
+            }
+            catch (Exception ex) when (ex is WidgetPackageException || ex is PluginManifestException
+                || ex is PluginTrustException || ex is PluginException || ex is IOException
+                || ex is UnauthorizedAccessException || ex is KeyNotFoundException || ex is InvalidOperationException)
+            {
+                Log.Warn("widget CLI failed: " + ex);
+                Console.Error.WriteLine(ex.Message);
+                exitCode = 1;
+            }
+
+            return true;
+        }
+
+        private static int Execute(string[] args)
+        {
+            if (args.Length == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h")
+            {
+                PrintUsage();
+                return args.Length == 0 ? 2 : 0;
+            }
+
+            string command = args[0].ToLowerInvariant();
+            var options = ParseOptions(command, args.Skip(1).ToArray());
+            string configRoot = options.TryGetValue("data-dir", out string customDir)
+                ? Path.GetFullPath(customDir)
+                : Path.Combine(AppPaths.ConfigDir, "Widgets");
+            Directory.CreateDirectory(configRoot);
+            var settings = new Settings(Path.Combine(configRoot, "settings.json"));
+            var store = new WidgetPackageStore(configRoot, settings);
+            var manager = new WidgetManager(Path.Combine(configRoot, "Installed"), settings);
+
+            switch (command)
+            {
+                case "pack":
+                {
+                    string source = Required(options, "source");
+                    string output = Required(options, "output");
+                    RSA key = null;
+                    string keyId = options.GetValueOrDefault("key-id");
+                    if (options.TryGetValue("key", out string keyPath))
+                    {
+                        key = LoadRsa(keyPath);
+                        if (string.IsNullOrEmpty(keyId))
+                        {
+                            throw new ArgumentException("--key-id is required when --key is used");
+                        }
+                    }
+
+                    MlpPackage packed = MlpPackageBuilder.Pack(source, output, key, keyId);
+                    Console.WriteLine($"{packed.Id} {packed.Version} ({packed.Kind}) -> {Path.GetFullPath(output)}");
+                    return 0;
+                }
+                case "verify":
+                {
+                    string path = Required(options, "path");
+                    MlpPackage package = store.Verify(path);
+                    bool l1 = package.Kind == "l1";
+                    if (l1 && !package.SignatureVerified)
+                    {
+                        throw new WidgetPackageException("signature", L.Widgets.ErrorUnsignedL1);
+                    }
+
+                    Console.WriteLine($"{package.Id} {package.Version} ({package.Kind}) sha256/signature OK");
+                    return 0;
+                }
+                case "install":
+                {
+                    string path = Required(options, "path");
+                    var grants = new List<string>();
+                    if (options.TryGetValue("grant-domain", out string domain))
+                    {
+                        grants.AddRange(domain.Split(',', StringSplitOptions.RemoveEmptyEntries));
+                    }
+
+                    if (options.ContainsKey("grant-all"))
+                    {
+                        MlpPackage inspected = MlpPackage.Read(path);
+                        var declared = inspected.Kind == "l0" ? inspected.L0.Permissions : inspected.L1.Permissions;
+                        grants.AddRange(declared.Select(p => p.Domain));
+                    }
+
+                    WidgetInstallResult result = manager.InstallAsync(path, grants, CancellationToken.None).GetAwaiter().GetResult();
+                    Console.WriteLine(string.Format(L.Widgets.InstallSuccessFormat, result.PluginId));
+                    return 0;
+                }
+                case "list":
+                {
+                    IList<Abstractions.Plugins.InstalledWidget> widgets = manager.GetWidgetsAsync(CancellationToken.None).GetAwaiter().GetResult();
+                    foreach (var widget in widgets)
+                    {
+                        string perms = widget.Permissions.Count == 0 ? "none" : string.Join(",", widget.Permissions);
+                        Console.WriteLine($"{widget.PluginId}/{widget.WidgetId} [{widget.Kind}] {widget.Version} enabled={widget.IsEnabled} permissions={perms} {widget.Title}");
+                    }
+
+                    return 0;
+                }
+                case "run":
+                {
+                    string pluginId = Required(options, "plugin-id");
+                    return RunPlugin(pluginId, options, manager);
+                }
+                case "keygen":
+                {
+                    string output = Required(options, "output");
+                    using RSA rsa = RSA.Create(3072);
+                    string publicPath = options.TryGetValue("public-output", out string pub) ? pub : Path.ChangeExtension(output, ".public.xml");
+                    string parent = Path.GetDirectoryName(Path.GetFullPath(output));
+                    if (!string.IsNullOrEmpty(parent)) { Directory.CreateDirectory(parent); }
+                    if (!string.IsNullOrEmpty(Path.GetDirectoryName(Path.GetFullPath(publicPath)))) { Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(publicPath))); }
+                    File.WriteAllText(output, rsa.ToXmlString(true));
+                    File.WriteAllText(publicPath, rsa.ToXmlString(false));
+                    Console.WriteLine($"private={Path.GetFullPath(output)} public={Path.GetFullPath(publicPath)}");
+                    return 0;
+                }
+                case "export-contract":
+                {
+                    string destination = Required(options, "output");
+                    Directory.CreateDirectory(destination);
+                    string assembly = typeof(IPlugin).Assembly.Location;
+                    if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly))
+                    {
+                        assembly = Path.Combine(AppContext.BaseDirectory, "MoonLauncher.Abstractions.dll");
+                    }
+
+                    if (!File.Exists(assembly))
+                    {
+                        throw new FileNotFoundException("MoonLauncher.Abstractions.dll was not found next to the launcher");
+                    }
+
+                    string target = Path.Combine(destination, "MoonLauncher.Abstractions.dll");
+                    File.Copy(assembly, target, true);
+                    Console.WriteLine(target);
+                    return 0;
+                }
+                case "trust":
+                {
+                    string keyPath = Required(options, "key");
+                    string keyId = options.TryGetValue("key-id", out string id) ? id : Path.GetFileNameWithoutExtension(keyPath);
+                    using RSA rsa = LoadRsa(keyPath);
+                    store.AddTrustedKey(keyId, rsa);
+                    Console.WriteLine($"trusted key '{keyId}' ({FeedSignature.Fingerprint(rsa.ToXmlString(false))})");
+                    return 0;
+                }
+                case "uninstall":
+                {
+                    manager.UninstallAsync(Required(options, "plugin-id"), CancellationToken.None).GetAwaiter().GetResult();
+                    Console.WriteLine(L.Widgets.Uninstall);
+                    return 0;
+                }
+                default:
+                    Console.Error.WriteLine($"unknown widget command: {command}");
+                    PrintUsage();
+                    return 2;
+            }
+        }
+
+        private static int RunPlugin(string pluginId, Dictionary<string, string> options, WidgetManager manager)
+        {
+            if (options.TryGetValue("host", out string customHost))
+            {
+                Environment.SetEnvironmentVariable("MOONLAUNCHER_PLUGIN_HOST", Path.GetFullPath(customHost));
+            }
+
+            MlpPackage active = manager.Packages.GetActive(pluginId);
+            if (active == null || active.Kind != "l1")
+            {
+                throw new KeyNotFoundException("installed L1 package was not found: " + pluginId);
+            }
+
+            string widgetId = options.TryGetValue("widget", out string id)
+                ? id
+                : active.L1.Widgets[0].Id;
+            string rpc = options.TryGetValue("rpc", out string method) ? method : "get";
+            string arguments = options.TryGetValue("args", out string json) ? json : "null";
+            string result = manager.InvokeL1Async(pluginId, widgetId, rpc, arguments, CancellationToken.None).GetAwaiter().GetResult();
+            Console.WriteLine(result);
+            return 0;
+        }
+
+        private static RSA LoadRsa(string path)
+        {
+            string text = File.ReadAllText(path).Trim();
+            var rsa = RSA.Create();
+            if (text.Contains("BEGIN", StringComparison.Ordinal))
+            {
+                rsa.ImportFromPem(text);
+            }
+            else
+            {
+                rsa.FromXmlString(text);
+            }
+
+            return rsa;
+        }
+
+        private static Dictionary<string, string> ParseOptions(string command, string[] args)
+        {
+            string positionalKey = command == "pack" ? "source"
+                : command == "verify" || command == "install" ? "path"
+                : command == "run" || command == "uninstall" ? "plugin-id" : null;
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i].StartsWith("--", StringComparison.Ordinal))
+                {
+                    string key = args[i].Substring(2);
+                    map[key] = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                        ? args[++i]
+                        : "true";
+                }
+                else if (positionalKey != null && !map.ContainsKey(positionalKey))
+                {
+                    map[positionalKey] = args[i];
+                }
+            }
+
+            return map;
+        }
+
+        private static string Required(Dictionary<string, string> options, string key)
+        {
+            if (!options.TryGetValue(key, out string value) || string.IsNullOrWhiteSpace(value) || value == "true")
+            {
+                throw new ArgumentException($"missing required option --{key}");
+            }
+
+            return value;
+        }
+
+        private static void PrintUsage()
+        {
+            Console.WriteLine("MoonLauncher widget toolchain:");
+            Console.WriteLine("  --widget pack <dir> --output <file.mlp> [--key <xml|pem> --key-id <id>]");
+            Console.WriteLine("  --widget verify <file.mlp>");
+            Console.WriteLine("  --widget install <file.mlp> [--grant-domain <domain>] [--grant-all]");
+            Console.WriteLine("  --widget list");
+            Console.WriteLine("  --widget run <plugin-id> [--widget <widget-id> --rpc <method> --args <json>] [--host <dll>]");
+            Console.WriteLine("  --widget keygen --output <private.xml> [--public-output <public.xml>]");
+            Console.WriteLine("  --widget export-contract --output <dir>");
+            Console.WriteLine("  --widget trust --key <public.xml|pem> [--key-id <id>]");
+            Console.WriteLine("  --widget uninstall <plugin-id>");
+        }
+    }
+}

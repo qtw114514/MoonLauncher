@@ -21,6 +21,13 @@ namespace MoonLauncher.Core.Localization
             public static string EntryTitle { get { return Localizer.Get(_culture, "widgets.entryTitle"); } }
             public static string EntryDescription { get { return Localizer.Get(_culture, "widgets.entryDescription"); } }
             public static string EntryButton { get { return Localizer.Get(_culture, "widgets.entryButton"); } }
+            public static string ErrorUnsignedL1 { get { return Localizer.Get(_culture, "widgets.errorUnsignedL1"); } }
+            public static string ErrorPermission { get { return Localizer.Get(_culture, "widgets.errorPermission"); } }
+            public static string PermissionsLabel { get { return Localizer.Get(_culture, "widgets.permissionsLabel"); } }
+            public static string NoPermissions { get { return Localizer.Get(_culture, "widgets.noPermissions"); } }
+            public static string Run { get { return Localizer.Get(_culture, "widgets.run"); } }
+            public static string ConfirmPermissionsFormat { get { return Localizer.Get(_culture, "widgets.confirmPermissionsFormat"); } }
+            public static string ErrorNetwork { get { return Localizer.Get(_culture, "widgets.errorNetwork"); } }
         }
     }
 }
