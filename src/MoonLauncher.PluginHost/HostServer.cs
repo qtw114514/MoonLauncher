@@ -183,7 +183,7 @@ internal sealed class HostServer
         Directory.CreateDirectory(privateDirectory);
         try
         {
-            HostSandbox.Apply(domains, privateDirectory, 512);
+            HostSandbox.Apply(domains, privateDirectory, assemblyPath, 512);
         }
         catch (Exception ex)
         {

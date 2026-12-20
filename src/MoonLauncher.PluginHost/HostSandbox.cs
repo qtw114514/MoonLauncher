@@ -10,7 +10,7 @@ namespace MoonLauncher.PluginHost;
 
 internal static class HostSandbox
 {
-    public static void Apply(IReadOnlyList<string> networkDomains, string privateDirectory, int maximumMemoryMb)
+    public static void Apply(IReadOnlyList<string> networkDomains, string privateDirectory, string assemblyPath, int maximumMemoryMb)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -20,7 +20,7 @@ internal static class HostSandbox
 
         if (OperatingSystem.IsLinux())
         {
-            ApplyLinux(maximumMemoryMb, networkDomains, privateDirectory);
+            ApplyLinux(maximumMemoryMb, networkDomains, privateDirectory, assemblyPath);
             return;
         }
 
@@ -87,18 +87,18 @@ internal static class HostSandbox
         }
     }
 
-    private static void ApplyLinux(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
+    private static void ApplyLinux(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory, string assemblyPath)
     {
         if (Prctl(PrSetNoNewPrivs, 1, 0, 0, 0) != 0)
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to set no_new_privs for Linux L1 host");
         }
 
-        ApplyLinuxLandlock(privateDirectory);
+        ApplyLinuxLandlock(privateDirectory, assemblyPath);
         ApplyLinuxSeccomp();
     }
 
-    private static void ApplyLinuxLandlock(string privateDirectory)
+    private static void ApplyLinuxLandlock(string privateDirectory, string assemblyPath)
     {
         long abi = Syscall(SysLandlockCreateRuleset, IntPtr.Zero, 0, 1);
         if (abi < 1)
@@ -116,7 +116,7 @@ internal static class HostSandbox
 
         try
         {
-            foreach (string path in new[] { "/usr", "/lib", "/lib64", "/etc", AppContext.BaseDirectory })
+            foreach (string path in new[] { "/usr", "/lib", "/lib64", "/etc", AppContext.BaseDirectory, Path.GetDirectoryName(assemblyPath)! })
             {
                 if (Directory.Exists(path))
                 {
