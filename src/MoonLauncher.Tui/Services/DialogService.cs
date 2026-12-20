@@ -83,7 +83,7 @@ namespace MoonLauncher.Tui.Services
         private static bool RunDialog(string title, string message, bool confirm, string retryText)
         {
             bool accepted = false;
-            var dialog = new Dialog
+            using var dialog = new Dialog
             {
                 Title = title ?? string.Empty,
                 Width = Dim.Percent(72),
@@ -149,7 +149,6 @@ namespace MoonLauncher.Tui.Services
             }
 
             Application.Run(dialog);
-            dialog.Dispose();
             return accepted;
         }
     }

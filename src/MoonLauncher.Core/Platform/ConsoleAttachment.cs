@@ -1,27 +1,24 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace MoonLauncher.Tui.Services
+namespace MoonLauncher.Core.Platform
 {
-    internal static class ConsoleAttachment
+    public static class ConsoleAttachment
     {
         private const uint AttachParentProcess = 0xFFFFFFFF;
 
         public static void EnsureAttached()
         {
-            if (!OperatingSystem.IsWindows())
+            if (!PlatformInfo.IsWindows)
             {
                 return;
             }
 
             try
             {
-                if (GetConsoleWindow() == IntPtr.Zero)
+                if (GetConsoleWindow() == IntPtr.Zero && !AttachConsole(AttachParentProcess))
                 {
-                    if (!AttachConsole(AttachParentProcess))
-                    {
-                        AllocConsole();
-                    }
+                    AllocConsole();
                 }
             }
             catch

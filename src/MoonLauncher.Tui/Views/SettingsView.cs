@@ -980,6 +980,8 @@ namespace MoonLauncher.Tui.Views
             }
 
             TuiComponents.SetListItems(_customMirrorsList, rows, _customMirrorsList.SelectedItem);
+            _toggleMirrorButton.Text = L.ContentUi.Enable;
+            _deleteMirrorButton.Text = L.ContentUi.Delete;
             _toggleMirrorButton.Enabled = _displayedMirrors.Count > 0;
             _deleteMirrorButton.Enabled = _displayedMirrors.Count > 0;
         }

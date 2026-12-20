@@ -55,10 +55,10 @@ namespace MoonLauncher.Tui
 
             TuiTheme.ConfigureDriverColorMode();
             Application.Init();
-            TuiTheme.SyncAfterDriverInit();
 
             try
             {
+                TuiTheme.SyncAfterDriverInit();
                 IUiDispatcher dispatcher = new UiDispatcher();
                 var http = new NetHttpClient(NetHttpClient.DefaultTimeout, settings);
                 var downloader = new RacingDownloader(
@@ -116,7 +116,8 @@ namespace MoonLauncher.Tui
                     dialogs);
                 mainViewModel.AttachAccounts(accounts);
                 accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
-                mainViewModel.AttachTasks(new TasksViewModel(dispatcher, taskService));
+                var tasks = new TasksViewModel(dispatcher, taskService);
+                mainViewModel.AttachTasks(tasks);
 
                 var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
                 var home = new HomeViewModel(
@@ -311,7 +312,9 @@ namespace MoonLauncher.Tui
                 {
                     multiplayer.Dispose();
                     versionSettings.Dispose();
+                    tasks.Dispose();
                     settings.SaveNow();
+                    settings.Dispose();
                     try
                     {
                         scaffoldingP2p.ShutdownAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -338,7 +341,7 @@ namespace MoonLauncher.Tui
         {
             if (exception == null)
             {
-                exception = new Exception("Unknown unhandled exception");
+                exception = new Exception(L.Ui.UnknownUnhandledException);
             }
 
             Log.Error("unhandled " + source + " exception: " + exception);

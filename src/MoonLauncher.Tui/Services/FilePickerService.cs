@@ -21,7 +21,7 @@ namespace MoonLauncher.Tui.Services
         {
             return RunOnUiAsync(() =>
             {
-                var dialog = new OpenDialog
+                using var dialog = new OpenDialog
                 {
                     OpenMode = OpenMode.File,
                     AllowsMultipleSelection = false,
@@ -30,11 +30,9 @@ namespace MoonLauncher.Tui.Services
                 };
                 ApplyFilters(dialog, filters);
                 Application.Run(dialog);
-                string result = !dialog.Canceled && dialog.FilePaths != null && dialog.FilePaths.Count > 0
+                return !dialog.Canceled && dialog.FilePaths != null && dialog.FilePaths.Count > 0
                     ? dialog.FilePaths[0]
                     : null;
-                dialog.Dispose();
-                return result;
             });
         }
 
@@ -42,7 +40,7 @@ namespace MoonLauncher.Tui.Services
         {
             return RunOnUiAsync(() =>
             {
-                var dialog = new OpenDialog
+                using var dialog = new OpenDialog
                 {
                     OpenMode = OpenMode.Directory,
                     AllowsMultipleSelection = false,
@@ -50,11 +48,9 @@ namespace MoonLauncher.Tui.Services
                     ColorScheme = TuiTheme.Dialog,
                 };
                 Application.Run(dialog);
-                string result = !dialog.Canceled && !string.IsNullOrEmpty(dialog.Path)
+                return !dialog.Canceled && !string.IsNullOrEmpty(dialog.Path)
                     ? dialog.Path
                     : null;
-                dialog.Dispose();
-                return result;
             });
         }
 
@@ -62,7 +58,7 @@ namespace MoonLauncher.Tui.Services
         {
             return RunOnUiAsync(() =>
             {
-                var dialog = new SaveDialog
+                using var dialog = new SaveDialog
                 {
                     BorderStyle = LineStyle.Rounded,
                     ColorScheme = TuiTheme.Dialog,
@@ -73,11 +69,9 @@ namespace MoonLauncher.Tui.Services
                 }
 
                 Application.Run(dialog);
-                string result = !dialog.Canceled && !string.IsNullOrEmpty(dialog.Path)
+                return !dialog.Canceled && !string.IsNullOrEmpty(dialog.Path)
                     ? dialog.Path
                     : null;
-                dialog.Dispose();
-                return result;
             });
         }
 

@@ -803,27 +803,29 @@ namespace MoonLauncher.Tui.Views
 
         private void SyncSelectedServerEditor()
         {
-            RunUpdating(() =>
+            RunUpdating(UpdateSelectedServerEditor);
+        }
+
+        private void UpdateSelectedServerEditor()
+        {
+            int idx = _serversList.SelectedItem;
+            if (idx >= 0 && idx < _viewModel.Servers.Servers.Count)
             {
-                int idx = _serversList.SelectedItem;
-                if (idx >= 0 && idx < _viewModel.Servers.Servers.Count)
-                {
-                    ServerItemViewModel item = _viewModel.Servers.Servers[idx];
-                    TuiComponents.SetFieldText(_serverNameInput, item.Name);
-                    TuiComponents.SetFieldText(_serverAddrInput, item.Address);
-                    _serverUpButton.Enabled = item.CanMoveUp;
-                    _serverDownButton.Enabled = item.CanMoveDown;
-                    _serverDeleteButton.Enabled = true;
-                }
-                else
-                {
-                    TuiComponents.SetFieldText(_serverNameInput, string.Empty);
-                    TuiComponents.SetFieldText(_serverAddrInput, string.Empty);
-                    _serverUpButton.Enabled = false;
-                    _serverDownButton.Enabled = false;
-                    _serverDeleteButton.Enabled = false;
-                }
-            });
+                ServerItemViewModel item = _viewModel.Servers.Servers[idx];
+                TuiComponents.SetFieldText(_serverNameInput, item.Name);
+                TuiComponents.SetFieldText(_serverAddrInput, item.Address);
+                _serverUpButton.Enabled = item.CanMoveUp;
+                _serverDownButton.Enabled = item.CanMoveDown;
+                _serverDeleteButton.Enabled = true;
+            }
+            else
+            {
+                TuiComponents.SetFieldText(_serverNameInput, string.Empty);
+                TuiComponents.SetFieldText(_serverAddrInput, string.Empty);
+                _serverUpButton.Enabled = false;
+                _serverDownButton.Enabled = false;
+                _serverDeleteButton.Enabled = false;
+            }
         }
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs args)
@@ -1102,7 +1104,7 @@ namespace MoonLauncher.Tui.Views
 
             TuiComponents.SetListItems(_serversList, rows, _serversList.SelectedItem);
             _serversStatusLabel.Text = servers.HasError ? servers.Error : (servers.IsEmpty ? servers.EmptyText : string.Empty);
-            SyncSelectedServerEditor();
+            UpdateSelectedServerEditor();
         }
 
         private void RefreshAdvanced()

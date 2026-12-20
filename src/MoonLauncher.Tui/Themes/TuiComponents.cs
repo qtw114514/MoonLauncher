@@ -221,16 +221,21 @@ namespace MoonLauncher.Tui.Themes
             }
 
             listView.SetSource(source);
-            if (source.Count == 0)
+            int selected = NormalizeListSelection(selectedIndex, source.Count);
+            if (listView.SelectedItem != selected)
             {
-                return;
+                listView.SelectedItem = selected;
+            }
+        }
+
+        internal static int NormalizeListSelection(int selectedIndex, int itemCount)
+        {
+            if (selectedIndex < 0 || itemCount == 0)
+            {
+                return -1;
             }
 
-            int clamped = selectedIndex < 0 ? 0 : (selectedIndex >= source.Count ? source.Count - 1 : selectedIndex);
-            if (listView.SelectedItem != clamped)
-            {
-                listView.SelectedItem = clamped;
-            }
+            return selectedIndex >= itemCount ? itemCount - 1 : selectedIndex;
         }
 
         public static void SetComboItems(ComboBox comboBox, IList<string> items, int selectedIndex)

@@ -34,9 +34,23 @@ namespace MoonLauncher.Tui
 
         private readonly Dictionary<ViewModelBase, PageView> _pageCache = new Dictionary<ViewModelBase, PageView>();
         private readonly List<INotifyPropertyChanged> _dialogSources = new List<INotifyPropertyChanged>();
+        private readonly DeferredRequestQueue<ModalRequest> _pendingModals = new DeferredRequestQueue<ModalRequest>();
         private PageView _activePage;
         private bool _modalActive;
         private bool _themeUpdateQueued;
+
+        private sealed class ModalRequest
+        {
+            public ModalRequest(Dialog dialog, ICommand closeCommand)
+            {
+                Dialog = dialog;
+                CloseCommand = closeCommand;
+            }
+
+            public Dialog Dialog { get; private set; }
+
+            public ICommand CloseCommand { get; private set; }
+        }
 
         public MainWindow(MainViewModel viewModel)
         {
@@ -334,9 +348,15 @@ namespace MoonLauncher.Tui
 
         private void OpenModal(Dialog dialog, ICommand closeCommand)
         {
-            if (_modalActive || !Application.Initialized)
+            if (!Application.Initialized)
             {
                 dialog.Dispose();
+                return;
+            }
+
+            if (_modalActive)
+            {
+                _pendingModals.Enqueue(new ModalRequest(dialog, closeCommand));
                 return;
             }
 
@@ -344,23 +364,38 @@ namespace MoonLauncher.Tui
             {
                 if (_modalActive)
                 {
-                    dialog.Dispose();
+                    _pendingModals.Enqueue(new ModalRequest(dialog, closeCommand));
                     return;
                 }
 
-                _modalActive = true;
-                try
-                {
-                    Application.Run(dialog);
-                }
-                finally
-                {
-                    _modalActive = false;
-                    dialog.Dispose();
-                    TuiComponents.ExecuteCommand(closeCommand);
-                    RefreshTopBar();
-                }
+                RunModal(new ModalRequest(dialog, closeCommand));
             });
+        }
+
+        private void RunModal(ModalRequest request)
+        {
+            _modalActive = true;
+            try
+            {
+                Application.Run(request.Dialog);
+            }
+            finally
+            {
+                _modalActive = false;
+                request.Dialog.Dispose();
+                TuiComponents.ExecuteCommand(request.CloseCommand);
+                RefreshTopBar();
+                OpenNextModal();
+            }
+        }
+
+        private void OpenNextModal()
+        {
+            ModalRequest request;
+            if (Application.Initialized && _pendingModals.TryDequeue(out request))
+            {
+                RunModal(request);
+            }
         }
 
         private void OnThemeTokensChanged(object sender, EventArgs args)
@@ -556,6 +591,12 @@ namespace MoonLauncher.Tui
                 }
 
                 _dialogSources.Clear();
+                ModalRequest pending;
+                while (_pendingModals.TryDequeue(out pending))
+                {
+                    pending.Dialog.Dispose();
+                }
+
                 foreach (PageView page in _pageCache.Values)
                 {
                     page.Dispose();

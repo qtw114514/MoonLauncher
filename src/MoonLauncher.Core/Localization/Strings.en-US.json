@@ -852,6 +852,7 @@
       "title": "Download tasks"
     },
     "errorTitle": "Something went wrong",
+    "unknownUnhandledException": "Unknown unhandled exception",
     "unhandledErrorFormat": "The launcher encountered an unhandled error. Details were written to the log. Please report the following information together with the log:\n{0}: {1}",
     "home": {
       "title": "Home",
