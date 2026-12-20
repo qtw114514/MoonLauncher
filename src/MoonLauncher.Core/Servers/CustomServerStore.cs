@@ -160,6 +160,7 @@ namespace MoonLauncher.Core.Servers
             }
         }
 
+        // 原子替换；任何一步失败都保留原有文件（必要时留 .bak），异常向上传播由调用方处理
         private void SaveLocked()
         {
             var root = JNode.CreateArray();
@@ -172,26 +173,59 @@ namespace MoonLauncher.Core.Servers
                 root.Add(node);
             }
 
+            string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                string tempPath = _filePath + ".tmp";
                 File.WriteAllText(tempPath, root.Serialize());
-                if (File.Exists(_filePath))
+                ReplaceFileAtomically(tempPath, _filePath);
+                tempPath = null;
+            }
+            finally
+            {
+                if (tempPath != null)
                 {
-                    File.Delete(_filePath);
+                    TryDelete(tempPath);
+                }
+            }
+        }
+
+        private static void ReplaceFileAtomically(string tempPath, string targetPath)
+        {
+            if (File.Exists(targetPath))
+            {
+                try
+                {
+                    File.Replace(tempPath, targetPath, null);
+                    return;
+                }
+                catch (Exception ex) when (ex is PlatformNotSupportedException || ex is UnauthorizedAccessException || ex is IOException)
+                {
+                    // 下一步会先备份再删除目标；替换失败异常继续向上传播
                 }
 
-                File.Move(tempPath, _filePath);
+                File.Copy(targetPath, targetPath + ".bak", true);
             }
-            catch (Exception ex)
+
+            File.Move(tempPath, targetPath);
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
             {
-                Log.Warn("network-servers.json save failed: " + ex.Message);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception)
+            {
             }
         }
     }

@@ -83,5 +83,23 @@ namespace MoonLauncher.Tests.Servers
             var store = new CustomServerStore(_path);
             Assert.Empty(store.Load());
         }
+
+        [Fact]
+        public void SaveFailurePropagatesAndKeepsLastValidFile()
+        {
+            var store = new CustomServerStore(_path);
+            store.Add("A", "a.example.com");
+            string original = File.ReadAllText(_path);
+
+            // 独占锁让替换与备份均失败，模拟保存故障窗口
+            using (var locked = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Exception error = Assert.ThrowsAny<Exception>(() => store.Add("B", "b.example.com"));
+                Assert.True(error is IOException || error is UnauthorizedAccessException, error.GetType().ToString());
+            }
+
+            Assert.Equal(original, File.ReadAllText(_path));
+            Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+        }
     }
 }

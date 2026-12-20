@@ -64,6 +64,43 @@ namespace MoonLauncher.Tests.Servers
             Assert.False((await _pinger.QueryAsync("example.com", 70000, CancellationToken.None)).IsOnline);
         }
 
+        [Fact]
+        public async Task QueryReturnsOfflineWhenPongExceedsNineBytes()
+        {
+            _server.StatusJson = "{\"version\":{\"name\":\"1.20.4\",\"protocol\":765},"
+                + "\"players\":{\"online\":1,\"max\":20},\"description\":{\"text\":\"Hi\"}}";
+            _server.PongExtraBytes = (1 << 20) + 16;
+
+            ServerPingResult result = await _pinger.QueryAsync("127.0.0.1", _server.Port, CancellationToken.None);
+
+            Assert.False(result.IsOnline);
+        }
+
+        [Fact]
+        public async Task QueryHonoursExternalCancellationInsteadOfHanging()
+        {
+            _server.HangAfterHandshake = true;
+            using (var cts = new CancellationTokenSource(300))
+            {
+                Task<ServerPingResult> query = _pinger.QueryAsync("127.0.0.1", _server.Port, cts.Token);
+                Task completed = await Task.WhenAny(query, Task.Delay(5000));
+                Assert.Same(query, completed);
+            }
+        }
+
+        [Fact]
+        public async Task QueryTimesOutInsteadOfHangingOnSilentServer()
+        {
+            _server.HangAfterHandshake = true;
+            var pinger = new MinecraftServerPinger(300);
+
+            Task<ServerPingResult> query = pinger.QueryAsync("127.0.0.1", _server.Port, CancellationToken.None);
+            Task completed = await Task.WhenAny(query, Task.Delay(5000));
+
+            Assert.Same(query, completed);
+            Assert.False((await query).IsOnline);
+        }
+
         public void Dispose()
         {
             _server.Dispose();
@@ -92,6 +129,10 @@ namespace MoonLauncher.Tests.Servers
         public string LastHost { get; private set; }
 
         public int LastPort { get; private set; }
+
+        public int PongExtraBytes { get; set; }
+
+        public bool HangAfterHandshake { get; set; }
 
         private void AcceptLoop()
         {
@@ -132,7 +173,7 @@ namespace MoonLauncher.Tests.Servers
                     offset += 2;
                     int nextState = ReadVarInt(handshake, ref offset);
                     HandshakeSeen = nextState == 1;
-                    if (StatusJson == null)
+                    if (StatusJson == null || HangAfterHandshake)
                     {
                         return;
                     }
@@ -161,9 +202,16 @@ namespace MoonLauncher.Tests.Servers
             WritePacket(stream, body.ToArray());
         }
 
-        private static void WritePong(NetworkStream stream, byte[] pingPacket)
+        private void WritePong(NetworkStream stream, byte[] pingPacket)
         {
-            WritePacket(stream, pingPacket);
+            var body = new MemoryStream();
+            body.Write(pingPacket, 0, pingPacket.Length);
+            for (int i = 0; i < PongExtraBytes; i++)
+            {
+                body.WriteByte(0);
+            }
+
+            WritePacket(stream, body.ToArray());
         }
 
         private static void WritePacket(NetworkStream stream, byte[] body)

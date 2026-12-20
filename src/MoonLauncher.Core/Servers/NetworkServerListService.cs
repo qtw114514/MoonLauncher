@@ -88,11 +88,12 @@ namespace MoonLauncher.Core.Servers
                 {
                     NetworkServerSeed seed = seeds[i];
                     await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    tasks[i] = PingOneAsync(seed, items, i).ContinueWith(
+                    tasks[i] = PingOneAsync(seed, items, i, cancellationToken).ContinueWith(
                         task => semaphore.Release(), TaskContinuationOptions.ExecuteSynchronously);
                 }
 
                 await Task.WhenAll(tasks).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             var filtered = new List<NetworkServerListItem>(items.Length);
@@ -124,12 +125,16 @@ namespace MoonLauncher.Core.Servers
             };
         }
 
-        private async Task PingOneAsync(NetworkServerSeed seed, NetworkServerListItem[] items, int index)
+        private async Task PingOneAsync(NetworkServerSeed seed, NetworkServerListItem[] items, int index, CancellationToken cancellationToken)
         {
             ServerPingResult status;
             try
             {
-                status = await _pinger.QueryAsync(seed.Host, seed.Port, CancellationToken.None).ConfigureAwait(false);
+                status = await _pinger.QueryAsync(seed.Host, seed.Port, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception)
             {
