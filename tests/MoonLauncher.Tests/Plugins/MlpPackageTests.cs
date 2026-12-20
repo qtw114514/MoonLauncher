@@ -132,7 +132,12 @@ namespace MoonLauncher.Tests.Plugins
         public async Task L1SandboxBlocksChildProcessFileEscapeAndRawNetwork()
         {
             string repoRoot = FindRoot();
-            string hostPath = Path.Combine(repoRoot, "src", "MoonLauncher.PluginHost", "bin", "Debug", "net8.0", "MoonLauncher.PluginHost.dll");
+#if RELEASE
+            const string configuration = "Release";
+#else
+            const string configuration = "Debug";
+#endif
+            string hostPath = Path.Combine(repoRoot, "src", "MoonLauncher.PluginHost", "bin", configuration, "net8.0", "MoonLauncher.PluginHost.dll");
             string dir = Path.Combine(_directory, "spawn-test");
             Directory.CreateDirectory(dir);
             string canary = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "ml-sandbox-canary-" + Guid.NewGuid().ToString("N") + ".txt");
