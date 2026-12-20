@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -8,6 +9,8 @@ namespace MoonLauncher.Core.Content
 {
     internal static class ModJarMeta
     {
+        private const int MaxMetadataBytes = 1024 * 1024;
+        private const int MaxIconBytes = 2 * 1024 * 1024;
         internal static void Read(ZipArchive zip, LocalModItem item)
         {
             if (TryFabric(zip, item))
@@ -76,16 +79,10 @@ namespace MoonLauncher.Core.Content
 
         private static string ReadTomlModId(ZipArchive zip, string entryName)
         {
-            ZipArchiveEntry entry = zip.GetEntry(entryName);
-            if (entry == null)
+            string text = ReadEntryText(zip.GetEntry(entryName), MaxMetadataBytes);
+            if (text == null)
             {
                 return null;
-            }
-
-            string text;
-            using (var reader = new StreamReader(entry.Open()))
-            {
-                text = reader.ReadToEnd();
             }
 
             Dictionary<string, string> values = ModsTomlReader.ReadModTable(text);
@@ -141,10 +138,10 @@ namespace MoonLauncher.Core.Content
                 return false;
             }
 
-            string text;
-            using (var reader = new StreamReader(entry.Open()))
+            string text = ReadEntryText(entry, MaxMetadataBytes);
+            if (text == null)
             {
-                text = reader.ReadToEnd();
+                return false;
             }
 
             System.Collections.Generic.Dictionary<string, string> values = ModsTomlReader.ReadModTable(text);
@@ -273,16 +270,14 @@ namespace MoonLauncher.Core.Content
             {
                 string normalized = entryName.Trim().TrimStart('/').Replace('\\', '/');
                 ZipArchiveEntry entry = zip.GetEntry(normalized);
-                if (entry == null || entry.Length <= 0 || entry.Length > 2 * 1024 * 1024)
+                if (entry == null || entry.Length <= 0 || entry.Length > MaxIconBytes)
                 {
                     return null;
                 }
 
                 using (var stream = entry.Open())
-                using (var memory = new System.IO.MemoryStream())
                 {
-                    stream.CopyTo(memory);
-                    return memory.ToArray();
+                    return ReadBytesBounded(stream, MaxIconBytes);
                 }
             }
             catch
@@ -293,21 +288,10 @@ namespace MoonLauncher.Core.Content
 
         private static JNode ParseEntry(ZipArchive zip, string entryName)
         {
-            ZipArchiveEntry entry = zip.GetEntry(entryName);
-            if (entry == null)
-            {
-                return null;
-            }
-
             try
             {
-                string text;
-                using (var reader = new StreamReader(entry.Open()))
-                {
-                    text = reader.ReadToEnd();
-                }
-
-                return JNode.Parse(text);
+                string text = ReadEntryText(zip.GetEntry(entryName), MaxMetadataBytes);
+                return text == null ? null : JNode.Parse(text);
             }
             catch
             {
@@ -315,18 +299,66 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private static string ReadManifestVersion(ZipArchive zip)
+        private static string ReadEntryText(ZipArchiveEntry entry, int maxBytes)
         {
-            ZipArchiveEntry entry = zip.GetEntry("META-INF/MANIFEST.MF");
-            if (entry == null)
+            if (entry == null || entry.Length < 0 || entry.Length > maxBytes)
             {
                 return null;
             }
 
-            string text;
-            using (var reader = new StreamReader(entry.Open()))
+            try
             {
-                text = reader.ReadToEnd();
+                byte[] bytes;
+                using (Stream stream = entry.Open())
+                {
+                    bytes = ReadBytesBounded(stream, maxBytes);
+                }
+
+                if (bytes == null)
+                {
+                    return null;
+                }
+
+                using (var memory = new MemoryStream(bytes))
+                using (var reader = new StreamReader(memory))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static byte[] ReadBytesBounded(Stream stream, int maxBytes)
+        {
+            using (var memory = new MemoryStream())
+            {
+                var buffer = new byte[8192];
+                int total = 0;
+                int read;
+                while ((read = stream.Read(buffer, 0, Math.Min(buffer.Length, maxBytes + 1 - total))) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes)
+                    {
+                        return null;
+                    }
+
+                    memory.Write(buffer, 0, read);
+                }
+
+                return memory.ToArray();
+            }
+        }
+
+        private static string ReadManifestVersion(ZipArchive zip)
+        {
+            string text = ReadEntryText(zip.GetEntry("META-INF/MANIFEST.MF"), MaxMetadataBytes);
+            if (text == null)
+            {
+                return null;
             }
 
             foreach (string line in text.Replace("\r\n", "\n").Split('\n'))

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using MoonLauncher.Core.Http;
@@ -210,6 +211,8 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
+        private const string Sha256MetadataUrlSetting = "optifine.sha256MetadataUrl";
+
         private static async Task DownloadInstallerAsync(LoaderInstallContext context, OptiFineVersion entry, string installerPath)
         {
             string mode = context.Settings == null
@@ -219,12 +222,13 @@ namespace MoonLauncher.Core.Game.Loaders
             bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
             string mirror = BuildMirrorUrl(context.McVersion, entry);
             bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+            List<string> urls = null;
             if (!officialFirst && mirrorEnabled)
             {
                 try
                 {
-                    await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, new List<string> { mirror })).ConfigureAwait(false);
-                    return;
+                    urls = new List<string> { mirror };
+                    await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
                 {
@@ -232,11 +236,161 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
                 catch (Exception)
                 {
+                    urls = null;
                 }
             }
 
-            List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
-            await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+            if (urls == null)
+            {
+                urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
+                await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+            }
+
+            string expectedSha256 = await ResolveTrustedSha256Async(context, entry, urls).ConfigureAwait(false);
+            VerifyInstallerSha256(installerPath, expectedSha256);
+        }
+
+        private static async Task<string> ResolveTrustedSha256Async(LoaderInstallContext context, OptiFineVersion entry, IList<string> downloadUrls)
+        {
+            string template = context.Settings == null ? null : context.Settings.GetString(Sha256MetadataUrlSetting, null);
+            if (string.IsNullOrWhiteSpace(template))
+            {
+                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+            }
+
+            string metadataUrl = template
+                .Replace("{fileName}", Uri.EscapeDataString(entry.FileName))
+                .Replace("{mcVersion}", Uri.EscapeDataString(context.McVersion))
+                .Replace("{version}", Uri.EscapeDataString(entry.Name));
+            Uri metadataUri;
+            if (!Uri.TryCreate(metadataUrl, UriKind.Absolute, out metadataUri)
+                || !string.Equals(metadataUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+            }
+
+            for (int i = 0; i < downloadUrls.Count; i++)
+            {
+                Uri downloadUri;
+                if (Uri.TryCreate(downloadUrls[i], UriKind.Absolute, out downloadUri)
+                    && string.Equals(downloadUri.Host, metadataUri.Host, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+                }
+            }
+
+            try
+            {
+                string text = await context.Http.GetStringAsync(metadataUri.AbsoluteUri, context.CancellationToken).ConfigureAwait(false);
+                return ExtractSha256(text, entry.FileName);
+            }
+            catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("optifine sha256 metadata unavailable: " + ex.Message);
+                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+            }
+        }
+
+        internal static string ExtractSha256(string metadataText, string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(metadataText))
+            {
+                return null;
+            }
+
+            string trimmed = metadataText.Trim();
+            if (IsSha256Hex(trimmed))
+            {
+                return trimmed.ToLowerInvariant();
+            }
+
+            try
+            {
+                JNode root = JNode.Parse(trimmed);
+                if (root == null || root.Type != JNodeType.Object)
+                {
+                    return null;
+                }
+
+                string value = JsonFields.String(root, fileName);
+                if (value == null)
+                {
+                    value = JsonFields.String(root, "sha256");
+                }
+
+                if (value == null && root["files"] != null)
+                {
+                    JNode fileNode = root["files"][fileName];
+                    value = fileNode != null && fileNode.Type == JNodeType.Object
+                        ? JsonFields.String(fileNode, "sha256")
+                        : fileNode == null || fileNode.Type != JNodeType.String ? null : fileNode.AsString();
+                }
+
+                return IsSha256Hex(value) ? value.ToLowerInvariant() : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        internal static void VerifyInstallerSha256(string installerPath, string expectedSha256)
+        {
+            if (!IsSha256Hex(expectedSha256))
+            {
+                TryDeleteInstaller(installerPath);
+                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+            }
+
+            string actual;
+            using (var stream = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var sha = SHA256.Create())
+            {
+                actual = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
+            }
+
+            if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                TryDeleteInstaller(installerPath);
+                throw new InvalidDataException(L.Loaders.InstallerChecksumMismatch);
+            }
+        }
+
+        private static bool IsSha256Hex(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length != 64)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void TryDeleteInstaller(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static string BuildMirrorUrl(string mcVersion, OptiFineVersion entry)

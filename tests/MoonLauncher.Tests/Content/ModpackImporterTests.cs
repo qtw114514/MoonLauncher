@@ -36,6 +36,32 @@ namespace MoonLauncher.Tests.Content
             return gameDir;
         }
 
+        [Theory]
+        [InlineData("overrides/versions/other-version/evil.json")]
+        [InlineData("overrides/libraries/evil/payload.jar")]
+        [InlineData("overrides/assets/objects/ab/cdef")]
+        [InlineData("overrides/.minecraft/versions/other-version/evil.json")]
+        public async Task NonIsolatedPackRejectsOverridesIntoSharedInternalDirectories(string entryName)
+        {
+            string gameDir = NewGameDir();
+            var repo = new GameRepo(gameDir);
+            ContentTestFiles.WriteVersion(repo, "1.20.1", string.Empty);
+            string index =
+                "{\"formatVersion\":1,\"game\":\"minecraft\",\"name\":\"UnsafePack\",\"versionId\":\"1.0.0\","
+                + "\"dependencies\":{\"minecraft\":\"1.20.1\"},\"files\":[]}";
+            string packPath = Path.Combine(_dir, "unsafe-overrides.mrpack");
+            WritePack(packPath, "modrinth.index.json", index, new KeyValuePair<string, string>(entryName, "evil"));
+
+            var importer = new ModpackImporter(repo, new Downloader(new FakeHttpClient(), null), null, null);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => importer.ImportAsync(packPath, "1.20.1", null, CancellationToken.None));
+
+            Assert.False(File.Exists(Path.Combine(repo.GameDir, "libraries", "evil", "payload.jar")));
+            Assert.False(File.Exists(Path.Combine(repo.GameDir, "assets", "objects", "ab", "cdef")));
+            Assert.False(Directory.Exists(Path.Combine(repo.GameDir, "versions", "other-version")));
+        }
+
         private static void WritePack(string path, string firstEntryName, string firstContent, params KeyValuePair<string, string>[] entries)
         {
             var all = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(firstEntryName, firstContent) };

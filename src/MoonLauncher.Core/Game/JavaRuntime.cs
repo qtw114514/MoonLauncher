@@ -7,6 +7,10 @@ namespace MoonLauncher.Core.Game
 {
     public static class JavaRuntime
     {
+        private const int MaxEntries = 50000;
+        private const long MaxEntryBytes = 512L * 1024 * 1024;
+        private const long MaxTotalBytes = 4L * 1024 * 1024 * 1024;
+        private const double MaxCompressionRatio = 200;
         // all.json 里的平台键；Mojang 不提供 linux-x86 之外的 32 位 Linux 运行时
         public static string PlatformKey()
         {
@@ -96,6 +100,8 @@ namespace MoonLauncher.Core.Game
             string root = Path.GetFullPath(targetDir);
             using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Read, true))
             {
+                ZipSafety.ValidateArchive(zip, MaxEntries, MaxEntryBytes, MaxTotalBytes, MaxCompressionRatio);
+                long totalBytes = 0;
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {
                     if (string.IsNullOrEmpty(entry.Name))
@@ -110,17 +116,7 @@ namespace MoonLauncher.Core.Game
                         continue;
                     }
 
-                    string parent = Path.GetDirectoryName(target);
-                    if (!string.IsNullOrEmpty(parent))
-                    {
-                        Directory.CreateDirectory(parent);
-                    }
-
-                    using (var input = entry.Open())
-                    using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
-                    {
-                        input.CopyTo(output);
-                    }
+                    ZipSafety.ExtractToFileBounded(entry, target, MaxEntryBytes, ref totalBytes, MaxTotalBytes);
                 }
             }
 

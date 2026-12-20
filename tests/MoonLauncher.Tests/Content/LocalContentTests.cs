@@ -187,6 +187,25 @@ namespace MoonLauncher.Tests.Content
             }
         }
 
+        [Fact]
+        public void ModJarMetaStopsReadingMetadataLargerThanOneMiB()
+        {
+            string path = Path.Combine(_dir, "oversized-fabric.jar");
+            string oversized = "{\"id\":\"huge_mod\",\"name\":\""
+                + new string('a', 1024 * 1024)
+                + "\"}";
+            ContentTestFiles.WriteJar(path, "fabric.mod.json", oversized);
+
+            LocalModItem item = LocalContent.ReadFile(path);
+
+            Assert.NotEqual("fabric", item.Loader);
+            Assert.NotEqual("huge_mod", item.DisplayName);
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+            {
+                Assert.Null(ModJarMeta.ReadModId(zip));
+            }
+        }
+
         private static void WriteEntry(System.IO.Compression.ZipArchive zip, string name, string content)
         {
             System.IO.Compression.ZipArchiveEntry entry = zip.CreateEntry(name);
