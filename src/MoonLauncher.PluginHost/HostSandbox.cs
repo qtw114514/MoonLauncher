@@ -89,13 +89,6 @@ internal static class HostSandbox
 
     private static void ApplyLinux(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
     {
-        ulong bytes = 2048UL * 1024UL * 1024UL;
-        var limit = new RLimit { Current = bytes, Maximum = bytes };
-        if (SetRLimit(RLimitAs, ref limit) != 0)
-        {
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to apply Linux L1 address-space limit");
-        }
-
         if (Prctl(PrSetNoNewPrivs, 1, 0, 0, 0) != 0)
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to set no_new_privs for Linux L1 host");
