@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../MoonLauncher.Abstractions/MoonLauncher.Abstractions.csproj" />
+    <InternalsVisibleTo Include="MoonLauncher.Tests" />
   </ItemGroup>
 
 </Project>

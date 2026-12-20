@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +23,9 @@ namespace MoonLauncher.Plugins.L1
         private readonly Dictionary<long, TaskCompletionSource<JNode>> _pending = new Dictionary<long, TaskCompletionSource<JNode>>();
         private readonly StringBuilder _standardError = new StringBuilder();
         private Process _process;
+        private Stream _inputStream;
+        private Stream _outputStream;
+        private AppContainerProcess _container;
         private Exception _failure;
         private long _nextId;
         private bool _started;
@@ -89,6 +93,17 @@ namespace MoonLauncher.Plugins.L1
                     var load = JNode.CreateObject();
                     load["assembly"] = JNode.CreateString(_assemblyPath);
                     load["pluginId"] = JNode.CreateString(_manifest.Id);
+                    load["protocol"] = JNode.CreateNumber(_manifest.Protocol);
+                    var domains = JNode.CreateArray();
+                    foreach (WidgetPermission permission in _manifest.Permissions)
+                    {
+                        if (permission.Type == "network")
+                        {
+                            domains.Add(JNode.CreateString(permission.Domain));
+                        }
+                    }
+
+                    load["domains"] = domains;
                     if (!string.IsNullOrEmpty(_manifest.Sha256))
                     {
                         load["sha256"] = JNode.CreateString(_manifest.Sha256);
@@ -165,7 +180,16 @@ namespace MoonLauncher.Plugins.L1
                 TryGracefulShutdown(process);
             }
 
-            if (process != null)
+            if (_container != null)
+            {
+                if (ReadExitCodeSafe() == null)
+                {
+                    WindowsAppContainerLauncher.Terminate(_container);
+                }
+
+                WindowsAppContainerLauncher.ReadExitCode(_container);
+            }
+            else if (process != null)
             {
                 try
                 {
@@ -217,7 +241,11 @@ namespace MoonLauncher.Plugins.L1
                 process = _process;
             }
 
-            if (process != null)
+            if (_container != null)
+            {
+                _container.Dispose();
+            }
+            else if (process != null)
             {
                 process.Dispose();
             }
@@ -228,6 +256,17 @@ namespace MoonLauncher.Plugins.L1
 
         private void StartProcess()
         {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                string privateDirectory = Path.Combine(Path.GetDirectoryName(_assemblyPath), "data");
+                _container = WindowsAppContainerLauncher.Start(_manifest.Id, _manifest.Version, _options.HostPath, _assemblyPath, privateDirectory, false);
+                _process = _container.Process;
+                _inputStream = _container.StandardInput;
+                _outputStream = _container.StandardOutput;
+                Task ignored = PumpStandardErrorAsync(_container.StandardError);
+                return;
+            }
+
             bool isDll = string.Equals(Path.GetExtension(_options.HostPath), ".dll", StringComparison.OrdinalIgnoreCase);
             string arguments = isDll
                 ? Quote(_options.HostPath) + " --protocol " + _options.ProtocolVersion
@@ -290,7 +329,7 @@ namespace MoonLauncher.Plugins.L1
                         process = _process;
                     }
 
-                    await LengthPrefixedFrame.WriteAsync(process.StandardInput.BaseStream,
+                    await LengthPrefixedFrame.WriteAsync(_inputStream ?? process.StandardInput.BaseStream,
                         PluginProtocol.Request(id, method, parameters), _options.MaximumFrameBytes, cancellationToken).ConfigureAwait(false);
                 }
                 finally
@@ -334,7 +373,7 @@ namespace MoonLauncher.Plugins.L1
             {
                 while (true)
                 {
-                    byte[] frame = await LengthPrefixedFrame.ReadAsync(_process.StandardOutput.BaseStream,
+                    byte[] frame = await LengthPrefixedFrame.ReadAsync(_outputStream ?? _process.StandardOutput.BaseStream,
                         _options.MaximumFrameBytes, CancellationToken.None).ConfigureAwait(false);
                     if (frame == null)
                     {
@@ -406,7 +445,14 @@ namespace MoonLauncher.Plugins.L1
                 completion.TrySetException(error);
             }
 
-            if (process != null)
+            if (_container != null)
+            {
+                if (ReadExitCodeSafe() == null)
+                {
+                    WindowsAppContainerLauncher.Terminate(_container);
+                }
+            }
+            else if (process != null)
             {
                 try
                 {
@@ -418,6 +464,18 @@ namespace MoonLauncher.Plugins.L1
                 catch
                 {
                 }
+            }
+        }
+
+        private int? ReadExitCodeSafe()
+        {
+            try
+            {
+                return WindowsAppContainerLauncher.ReadExitCode(_container);
+            }
+            catch
+            {
+                return null;
             }
         }
 
@@ -436,9 +494,32 @@ namespace MoonLauncher.Plugins.L1
             }
         }
 
+        private async Task PumpStandardErrorAsync(Stream stream)
+        {
+            try
+            {
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
+                    {
+                        AppendStandardError(line);
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
         private void OnErrorData(object sender, DataReceivedEventArgs args)
         {
-            if (args.Data == null)
+            AppendStandardError(args.Data);
+        }
+
+        private void AppendStandardError(string line)
+        {
+            if (line == null)
             {
                 return;
             }
@@ -450,7 +531,7 @@ namespace MoonLauncher.Plugins.L1
                     _standardError.Remove(0, _standardError.Length - 8192);
                 }
 
-                _standardError.AppendLine(args.Data);
+                _standardError.AppendLine(line);
             }
         }
 
@@ -471,8 +552,13 @@ namespace MoonLauncher.Plugins.L1
                 + (error.Length == 0 ? string.Empty : ": " + error);
         }
 
-        private static int? ExitCode(Process process)
+        private int? ExitCode(Process process)
         {
+            if (_container != null)
+            {
+                return WindowsAppContainerLauncher.ReadExitCode(_container);
+            }
+
             try
             {
                 if (process == null)

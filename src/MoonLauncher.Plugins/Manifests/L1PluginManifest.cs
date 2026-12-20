@@ -1,16 +1,20 @@
+using System.Collections.Generic;
 using System.Text;
 
 namespace MoonLauncher.Plugins.Manifests
 {
     public sealed class L1PluginManifest
     {
-        internal L1PluginManifest(string id, string version, string entry, string sha256, L1PluginSignature signature)
+        internal L1PluginManifest(string id, string version, string entry, string sha256, L1PluginSignature signature, int protocol = 1, IList<WidgetPermission> permissions = null, IList<L0WidgetPrimitive> widgets = null)
         {
             Id = id;
             Version = version;
             Entry = entry;
             Sha256 = sha256;
             Signature = signature;
+            Protocol = protocol;
+            Permissions = new List<WidgetPermission>(permissions ?? new WidgetPermission[0]).AsReadOnly();
+            Widgets = new List<L0WidgetPrimitive>(widgets ?? new L0WidgetPrimitive[0]).AsReadOnly();
         }
 
         public string Id { get; private set; }
@@ -22,6 +26,12 @@ namespace MoonLauncher.Plugins.Manifests
         public string Sha256 { get; private set; }
 
         public L1PluginSignature Signature { get; private set; }
+
+        public int Protocol { get; private set; }
+
+        public IList<WidgetPermission> Permissions { get; private set; }
+
+        public IList<L0WidgetPrimitive> Widgets { get; private set; }
 
         public byte[] SignaturePayload()
         {

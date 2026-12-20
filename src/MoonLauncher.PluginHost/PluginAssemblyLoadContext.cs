@@ -23,6 +23,11 @@ internal sealed class PluginAssemblyLoadContext : AssemblyLoadContext
             return null;
         }
 
+        if (assemblyName.Name != null && assemblyName.Name.StartsWith("MoonLauncher.", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("forbidden host assembly reference: " + assemblyName.Name);
+        }
+
         string? path = _resolver.ResolveAssemblyToPath(assemblyName);
         return path == null ? null : LoadFromAssemblyPath(path);
     }

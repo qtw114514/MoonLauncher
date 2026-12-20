@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MoonLauncher.Core.Json;
 
 namespace MoonLauncher.Plugins.Manifests
@@ -10,7 +11,7 @@ namespace MoonLauncher.Plugins.Manifests
             JNode root = ManifestJson.Object(ManifestJson.Parse(json), "manifest");
             ManifestJson.Fields(root, "manifest",
                 new[] { "schema", "id", "version", "kind", "entry", "sha256" },
-                new[] { "signature" });
+                new[] { "signature", "protocol", "permissions", "widgets" });
             if (ManifestJson.Integer(root["schema"], "manifest.schema") != 1
                 || ManifestJson.String(root["kind"], "manifest.kind", 8) != "l1")
             {
@@ -21,8 +22,56 @@ namespace MoonLauncher.Plugins.Manifests
             string version = ManifestValidation.Version(ManifestJson.String(root["version"], "manifest.version", 64), "manifest.version");
             string entry = ManifestValidation.Entry(ManifestJson.String(root["entry"], "manifest.entry", 255));
             string hash = ManifestValidation.Hash(ManifestJson.String(root["sha256"], "manifest.sha256", 64), "manifest.sha256");
+            int protocol = root["protocol"] == null ? 1 : ManifestJson.Integer(root["protocol"], "manifest.protocol");
+            if (protocol != 1)
+            {
+                throw new PluginManifestException("unsupported L1 protocol version: " + protocol);
+            }
+
             L1PluginSignature signature = ParseSignature(root["signature"]);
-            return new L1PluginManifest(id, version, entry, hash, signature);
+            return new L1PluginManifest(id, version, entry, hash, signature, protocol,
+                ManifestValidation.Permissions(root["permissions"], "manifest.permissions"),
+                ParseWidgets(root["widgets"]));
+        }
+
+        private static List<L0WidgetPrimitive> ParseWidgets(JNode node)
+        {
+            var result = new List<L0WidgetPrimitive>();
+            if (node == null)
+            {
+                return result;
+            }
+
+            ManifestJson.Array(node, "manifest.widgets");
+            if (node.Count == 0 || node.Count > 32)
+            {
+                throw new PluginManifestException("manifest.widgets must contain between 1 and 32 items");
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < node.Count; i++)
+            {
+                string path = "manifest.widgets[" + i + "]";
+                JNode item = node.Get(i);
+                ManifestJson.Fields(item, path, new[] { "type", "id", "title" }, new[] { "description", "icon" });
+                if (ManifestJson.String(item["type"], path + ".type", 16) != "widget")
+                {
+                    throw new PluginManifestException(path + ".type must be widget");
+                }
+
+                string id = ManifestValidation.Id(ManifestJson.String(item["id"], path + ".id", 64), path + ".id");
+                if (!seen.Add(id))
+                {
+                    throw new PluginManifestException(path + " duplicates widget " + id);
+                }
+
+                string title = ManifestJson.String(item["title"], path + ".title", 256);
+                string description = item["description"] == null ? string.Empty : ManifestJson.String(item["description"], path + ".description", 1024);
+                string icon = item["icon"] == null ? string.Empty : ManifestValidation.KeyName(ManifestJson.String(item["icon"], path + ".icon", 128), path + ".icon");
+                result.Add(new L0WidgetPrimitive(id, title, description, icon));
+            }
+
+            return result;
         }
 
         private static L1PluginSignature ParseSignature(JNode node)

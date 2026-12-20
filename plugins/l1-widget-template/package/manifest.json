@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "sample-l1-counter",
+  "version": "1.0.0",
+  "kind": "l1",
+  "protocol": 1,
+  "entry": "SampleWidgetPlugin.dll",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "permissions": [],
+  "widgets": [
+    {
+      "type": "widget",
+      "id": "sample-widget",
+      "title": "示例 L1 小组件",
+      "description": "由独立插件进程提供计数器状态与 RPC 行为。",
+      "icon": "widgets"
+    }
+  ]
+}

@@ -42,7 +42,7 @@ namespace MoonLauncher.Tests.Plugins
                 await crashed.StartAsync(CancellationToken.None);
                 PluginProcessCrashedException error = await Assert.ThrowsAsync<PluginProcessCrashedException>(() =>
                     crashed.InvokeAsync("crash", "null", CancellationToken.None));
-                Assert.Equal(23, error.ExitCode);
+                Assert.True(error.ExitCode == 23, error.Message);
                 await Assert.ThrowsAsync<PluginProcessCrashedException>(() =>
                     crashed.InvokeAsync("answer", "null", CancellationToken.None));
             }

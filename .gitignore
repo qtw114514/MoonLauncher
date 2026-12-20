@@ -42,6 +42,11 @@ release/private/
 *.snk
 *.key
 
+# 模板本机开发产物
+plugins/*-widget-template/.dev/
+plugins/*-widget-template/*.mlp
+plugins/l1-widget-template/src/lib/
+
 # 系统
 .DS_Store
 ._*

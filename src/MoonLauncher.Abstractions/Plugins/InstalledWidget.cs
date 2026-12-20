@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+
 namespace MoonLauncher.Abstractions.Plugins
 {
     public sealed class InstalledWidget
     {
-        public InstalledWidget(string pluginId, string widgetId, string version, string title, string description, string icon, bool isEnabled)
+        public InstalledWidget(string pluginId, string widgetId, string version, string title, string description, string icon, bool isEnabled, string kind = "l0", IList<string> permissions = null)
         {
             PluginId = pluginId;
             WidgetId = widgetId;
@@ -11,6 +13,8 @@ namespace MoonLauncher.Abstractions.Plugins
             Description = description;
             Icon = icon;
             IsEnabled = isEnabled;
+            Kind = kind;
+            Permissions = new List<string>(permissions ?? new string[0]).AsReadOnly();
         }
 
         public string PluginId { get; private set; }
@@ -26,5 +30,9 @@ namespace MoonLauncher.Abstractions.Plugins
         public string Icon { get; private set; }
 
         public bool IsEnabled { get; private set; }
+
+        public string Kind { get; private set; }
+
+        public IList<string> Permissions { get; private set; }
     }
 }

@@ -1,9 +1,13 @@
+using System.Collections.Generic;
 using MoonLauncher.Abstractions.Plugins;
+using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.ViewModels.Ui.Widgets
 {
     public sealed class WidgetRowViewModel : ViewModelBase
     {
+        private string _stateText;
+
         public WidgetRowViewModel(InstalledWidget widget)
         {
             PluginId = widget.PluginId;
@@ -12,6 +16,8 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             Description = widget.Description;
             Version = widget.Version;
             IsEnabled = widget.IsEnabled;
+            Kind = widget.Kind;
+            Permissions = widget.Permissions;
         }
 
         public string PluginId { get; private set; }
@@ -25,5 +31,25 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
         public string Version { get; private set; }
 
         public bool IsEnabled { get; private set; }
+
+        public string Kind { get; private set; }
+
+        public IList<string> Permissions { get; private set; }
+
+        public bool CanRun
+        {
+            get { return Kind == "l1"; }
+        }
+
+        public string PermissionText
+        {
+            get { return Permissions.Count == 0 ? L.Widgets.NoPermissions : string.Join(", ", Permissions); }
+        }
+
+        public string StateText
+        {
+            get { return _stateText; }
+            set { _stateText = value; RaisePropertyChanged("StateText"); }
+        }
     }
 }

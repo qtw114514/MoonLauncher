@@ -10,7 +10,7 @@ namespace MoonLauncher.Plugins.Manifests
         {
             JNode root = ManifestJson.Object(ManifestJson.Parse(json), "manifest");
             ManifestJson.Fields(root, "manifest",
-                new[] { "schema", "id", "version", "kind", "primitives" }, new string[0]);
+                new[] { "schema", "id", "version", "kind", "primitives" }, new[] { "permissions" });
             if (ManifestJson.Integer(root["schema"], "manifest.schema") != 1
                 || ManifestJson.String(root["kind"], "manifest.kind", 8) != "l0")
             {
@@ -39,7 +39,7 @@ namespace MoonLauncher.Plugins.Manifests
                 primitives.Add(primitive);
             }
 
-            return new L0PluginManifest(id, version, primitives);
+            return new L0PluginManifest(id, version, primitives, ManifestValidation.Permissions(root["permissions"], "manifest.permissions"));
         }
 
         private static L0Primitive ParsePrimitive(JNode node, string path)
