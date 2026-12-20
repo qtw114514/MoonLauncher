@@ -90,7 +90,8 @@ internal static class HostSandbox
     private static void ApplyLinux(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
     {
         ulong bytes = (ulong)maximumMemoryMb * 1024UL * 1024UL;
-        if (SetRLimit(RLimitAs, ref bytes) != 0)
+        var limit = new RLimit { Current = bytes, Maximum = bytes };
+        if (SetRLimit(RLimitAs, ref limit) != 0)
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to apply Linux L1 address-space limit");
         }
@@ -204,7 +205,8 @@ internal static class HostSandbox
     private static void ApplyMacOs(int maximumMemoryMb, IReadOnlyList<string> networkDomains, string privateDirectory)
     {
         ulong bytes = (ulong)maximumMemoryMb * 1024UL * 1024UL;
-        if (SetRLimit(RLimitAs, ref bytes) != 0)
+        var limit = new RLimit { Current = bytes, Maximum = bytes };
+        if (SetRLimit(RLimitAs, ref limit) != 0)
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "failed to apply macOS L1 address-space limit");
         }
@@ -358,8 +360,11 @@ internal static class HostSandbox
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(nint hObject);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern int SetRLimit(int resource, ref ulong rlimCur);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RLimit { public ulong Current; public ulong Maximum; }
+
+    [DllImport("libc", EntryPoint = "setrlimit", SetLastError = true)]
+    private static extern int SetRLimit(int resource, ref RLimit limit);
 
     [DllImport("libc", SetLastError = true)]
     private static extern int Prctl(uint option, ulong arg2, ulong arg3, ulong arg4, ulong arg5);
