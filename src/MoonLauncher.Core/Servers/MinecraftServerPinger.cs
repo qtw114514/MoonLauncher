@@ -48,10 +48,11 @@ namespace MoonLauncher.Core.Servers
                 try
                 {
                     using (var client = new TcpClient())
+                    using (timeoutCts.Token.Register(() => CloseQuietly(client)))
                     {
+                        // netstandard2.0 无 ConnectAsync(token) 重载；取消经注册回调关闭 client 中断连接
                         await client.ConnectAsync(host, port).ConfigureAwait(false);
                         using (NetworkStream stream = client.GetStream())
-                        using (timeoutCts.Token.Register(() => CloseQuietly(client)))
                         {
                             await WriteHandshakeAsync(stream, host, port, timeoutCts.Token).ConfigureAwait(false);
                             await WritePacketAsync(stream, 0x00, new byte[0], timeoutCts.Token).ConfigureAwait(false);
@@ -154,7 +155,7 @@ namespace MoonLauncher.Core.Servers
         private static async Task ReadPongAsync(NetworkStream stream, CancellationToken cancellationToken)
         {
             int length = await ReadVarIntAsync(stream, cancellationToken).ConfigureAwait(false);
-            if (length < 9)
+            if (length < 9 || length > MaxPacketBytes)
             {
                 throw new InvalidDataException("bad pong length");
             }

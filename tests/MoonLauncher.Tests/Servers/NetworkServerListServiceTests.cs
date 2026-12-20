@@ -99,6 +99,35 @@ namespace MoonLauncher.Tests.Servers
             Assert.Empty(result.Items);
         }
 
+        [Fact]
+        public async Task RefreshPassesCancellationTokenThroughToPinger()
+        {
+            _source.Seeds = new List<NetworkServerSeed> { Seed("tok.example.com") };
+            var pinger = new RecordingPinger();
+            var service = new NetworkServerListService(_source, new CustomServerStore(_storePath), pinger);
+
+            using (var cts = new CancellationTokenSource())
+            {
+                await service.RefreshAsync(cts.Token);
+                Assert.Equal(cts.Token, pinger.LastToken);
+            }
+        }
+
+        [Fact]
+        public async Task RefreshPropagatesExternalCancellation()
+        {
+            _source.Seeds = new List<NetworkServerSeed> { Seed("hang.example.com") };
+            var service = new NetworkServerListService(
+                _source, new CustomServerStore(_storePath), new HangingPinger());
+
+            using (var cts = new CancellationTokenSource())
+            {
+                Task<NetworkServerListRefreshResult> refresh = service.RefreshAsync(cts.Token);
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+            }
+        }
+
         private NetworkServerListService CreateService()
         {
             return CreateService(new CustomServerStore(_storePath));
@@ -164,6 +193,26 @@ namespace MoonLauncher.Tests.Servers
                 }
 
                 return Task.FromResult(ServerPingResult.Offline());
+            }
+        }
+
+        private sealed class RecordingPinger : IMinecraftServerPinger
+        {
+            public CancellationToken LastToken { get; private set; }
+
+            public Task<ServerPingResult> QueryAsync(string host, int port, CancellationToken cancellationToken)
+            {
+                LastToken = cancellationToken;
+                return Task.FromResult(ServerPingResult.Offline());
+            }
+        }
+
+        private sealed class HangingPinger : IMinecraftServerPinger
+        {
+            public async Task<ServerPingResult> QueryAsync(string host, int port, CancellationToken cancellationToken)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+                return ServerPingResult.Offline();
             }
         }
     }

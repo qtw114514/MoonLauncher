@@ -228,5 +228,73 @@ namespace MoonLauncher.Tests.Settings
                     }
                 });
         }
+
+        [Fact]
+        public void InterleavedInstancesOnSamePathDoNotLoseUpdates()
+        {
+            string path = NewFilePath();
+            using (var seed = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                seed.Set("gc", "zgc");
+                seed.SaveNow();
+            }
+
+            using (var a = new MoonLauncher.Core.Settings.Settings(path))
+            using (var b = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                a.Set("gc", "shenandoahgc");
+                a.SaveNow();
+                b.Set("ui.theme", "dark");
+                b.SaveNow();
+            }
+
+            using (var reloaded = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                Assert.Equal("shenandoahgc", reloaded.GetString("gc", null));
+                Assert.Equal("dark", reloaded.GetString("ui.theme", null));
+            }
+        }
+
+        [Fact]
+        public void InterleavedRemoveAndSetOnSamePathKeepBothChanges()
+        {
+            string path = NewFilePath();
+            using (var seed = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                seed.Set("remove.me", 1);
+                seed.Set("keep.me", 2);
+                seed.SaveNow();
+            }
+
+            using (var a = new MoonLauncher.Core.Settings.Settings(path))
+            using (var b = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                a.Remove("remove.me");
+                a.SaveNow();
+                b.Set("other.key", "b");
+                b.SaveNow();
+            }
+
+            using (var reloaded = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                Assert.Equal(0, reloaded.GetInt("remove.me", 0));
+                Assert.Equal(2, reloaded.GetInt("keep.me", 0));
+                Assert.Equal("b", reloaded.GetString("other.key", null));
+            }
+        }
+
+        [Fact]
+        public void DisposeFlushesPendingDebouncedWrites()
+        {
+            string path = NewFilePath();
+            var settings = new MoonLauncher.Core.Settings.Settings(path);
+            settings.Set("ui.theme", "dark");
+            settings.Dispose();
+
+            using (var reloaded = new MoonLauncher.Core.Settings.Settings(path))
+            {
+                Assert.Equal("dark", reloaded.GetString("ui.theme", null));
+            }
+        }
     }
 }

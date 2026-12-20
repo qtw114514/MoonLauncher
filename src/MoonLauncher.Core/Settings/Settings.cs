@@ -18,6 +18,7 @@ namespace MoonLauncher.Core.Settings
         private readonly object _gate = new object();
         private readonly object _saveGate = new object();
         private readonly string _filePath;
+        private readonly Dictionary<string, JNode> _pendingWrites = new Dictionary<string, JNode>();
         private JNode _root;
         private Timer _saveTimer;
         private bool _loaded;
@@ -160,6 +161,7 @@ namespace MoonLauncher.Core.Settings
                 }
 
                 parent[parts[parts.Length - 1]] = value;
+                _pendingWrites[key] = value;
                 ScheduleSaveLocked();
             }
 
@@ -198,6 +200,8 @@ namespace MoonLauncher.Core.Settings
                     return false;
                 }
 
+                _pendingWrites[key] = null;
+
                 for (int i = parts.Length - 1; i >= 1; i--)
                 {
                     if (chain[i].Count != 0)
@@ -222,18 +226,14 @@ namespace MoonLauncher.Core.Settings
                 string text;
                 lock (_gate)
                 {
-                    if (_disposed)
-                    {
-                        return;
-                    }
-
+                    // 不因 _disposed 直接返回：Dispose 需要冲刷仍在等待的修改
                     if (_saveTimer != null)
                     {
                         _saveTimer.Change(Timeout.Infinite, Timeout.Infinite);
                     }
 
                     EnsureLoadedLocked();
-                    text = _root.Serialize();
+                    text = BuildMergedTextLocked();
                 }
 
                 string tempPath = null;
@@ -273,6 +273,126 @@ namespace MoonLauncher.Core.Settings
             }
         }
 
+        // 同一路径可能同时存在多个 Settings 实例（各自持有加载时的旧快照）。
+        // 保存时以磁盘当前内容为基础、只套用本实例的变更集，避免整树覆盖造成丢失更新。
+        private string BuildMergedTextLocked()
+        {
+            JNode merged;
+            lock (FileWriteGate)
+            {
+                JNode onDisk = TryReadFileRootLocked();
+                if (onDisk == null)
+                {
+                    merged = _root;
+                }
+                else
+                {
+                    ApplyPendingWritesLocked(onDisk);
+                    merged = onDisk;
+                }
+            }
+
+            string text = merged.Serialize();
+            _pendingWrites.Clear();
+            return text;
+        }
+
+        // 读取磁盘当前 root；不存在或损坏返回 null（损坏时沿用现有备份 + 重置语义）
+        private JNode TryReadFileRootLocked()
+        {
+            if (!File.Exists(_filePath))
+            {
+                return null;
+            }
+
+            try
+            {
+                using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(stream))
+                {
+                    JNode parsed = JNode.Parse(reader.ReadToEnd());
+                    if (parsed.Type != JNodeType.Object)
+                    {
+                        throw new FormatException("root is not a JSON object");
+                    }
+
+                    return parsed;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(L.Settings.CorruptReset + " (" + ex.Message + ")");
+                try
+                {
+                    File.Copy(_filePath, _filePath + ".bak", true);
+                }
+                catch
+                {
+                }
+
+                return null;
+            }
+        }
+
+        private void ApplyPendingWritesLocked(JNode target)
+        {
+            foreach (var pair in _pendingWrites)
+            {
+                string[] parts = pair.Key.Split('.');
+                var chain = new JNode[parts.Length];
+                chain[0] = target;
+                JNode parent = target;
+                bool pathMissing = false;
+                for (int i = 0; i < parts.Length - 1; i++)
+                {
+                    JNode next = parent[parts[i]];
+                    if (next == null || next.Type != JNodeType.Object)
+                    {
+                        if (pair.Value == null)
+                        {
+                            pathMissing = true;
+                            break;
+                        }
+
+                        next = JNode.CreateObject();
+                        parent[parts[i]] = next;
+                    }
+
+                    chain[i + 1] = next;
+                    parent = next;
+                }
+
+                if (pathMissing)
+                {
+                    continue;
+                }
+
+                string leaf = parts[parts.Length - 1];
+                if (pair.Value == null)
+                {
+                    if (!parent.Remove(leaf))
+                    {
+                        continue;
+                    }
+
+                    // 与 Remove 语义一致：自底向上清理因此变空的父对象
+                    for (int i = parts.Length - 1; i >= 1; i--)
+                    {
+                        if (chain[i].Count != 0)
+                        {
+                            break;
+                        }
+
+                        chain[i - 1].Remove(parts[i - 1]);
+                    }
+                }
+                else
+                {
+                    parent[leaf] = pair.Value;
+                }
+            }
+        }
+
         private static void ReplaceFileAtomically(string tempPath, string targetPath)
         {
             if (File.Exists(targetPath))
@@ -292,10 +412,12 @@ namespace MoonLauncher.Core.Settings
 
         public void Dispose()
         {
+            bool flushPending;
             Timer timer;
             lock (_gate)
             {
                 _disposed = true;
+                flushPending = _pendingWrites.Count > 0;
                 timer = _saveTimer;
                 _saveTimer = null;
             }
@@ -303,6 +425,12 @@ namespace MoonLauncher.Core.Settings
             if (timer != null)
             {
                 timer.Dispose();
+            }
+
+            // 落盘仍在等待 debounce 的修改，避免 Dispose 后丢失
+            if (flushPending)
+            {
+                SaveNow();
             }
         }
 

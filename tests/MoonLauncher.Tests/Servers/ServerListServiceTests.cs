@@ -110,5 +110,27 @@ namespace MoonLauncher.Tests.Servers
             Assert.Throws<InvalidDataException>(() => _service.Load(_path));
             Assert.Equal(corrupt, File.ReadAllBytes(_path));
         }
+
+        [Fact]
+        public void SaveFailurePropagatesAndPreservesOriginalFile()
+        {
+            var doc = ServerListDocument.CreateEmpty();
+            doc.Add(ServerEntry.Create("Alpha", "alpha.example.com"));
+            _service.Save(_path, doc);
+            byte[] original = File.ReadAllBytes(_path);
+
+            var updated = ServerListDocument.CreateEmpty();
+            updated.Add(ServerEntry.Create("Beta", "beta.example.com"));
+
+            // 独占锁让替换与备份均失败，模拟保存故障窗口
+            using (var locked = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Exception error = Assert.ThrowsAny<Exception>(() => _service.Save(_path, updated));
+                Assert.True(error is IOException || error is UnauthorizedAccessException, error.GetType().ToString());
+            }
+
+            Assert.Equal(original, File.ReadAllBytes(_path));
+            Assert.Empty(Directory.GetFiles(_dir, "servers.dat.tmp-*"));
+        }
     }
 }

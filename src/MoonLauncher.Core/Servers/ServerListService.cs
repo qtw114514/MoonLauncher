@@ -177,6 +177,8 @@ namespace MoonLauncher.Core.Servers
                     }
                     catch (Exception ex) when (ex is PlatformNotSupportedException || ex is UnauthorizedAccessException || ex is IOException)
                     {
+                        // 删除目标前先备份，避免替换窗口内丢失唯一有效文件
+                        File.Copy(fullPath, fullPath + ".bak", true);
                         File.Delete(fullPath);
                         File.Move(tempPath, fullPath);
                     }
