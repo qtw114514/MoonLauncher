@@ -4,6 +4,16 @@ namespace MoonLauncher.Core.Localization
     {
         public static class Ui
         {
+            public static string TuiConsoleRedirected
+            {
+                get { return Localizer.Get(_culture, "ui.tui.consoleRedirected"); }
+            }
+
+            public static string TuiConsoleUnsupported
+            {
+                get { return Localizer.Get(_culture, "ui.tui.consoleUnsupported"); }
+            }
+
             public static string NavHome
             {
                 get { return Localizer.Get(_culture, "ui.nav.home"); }

@@ -11,8 +11,8 @@ namespace MoonLauncher.Tui.Themes
     internal static class TuiComponents
     {
         public const string BrandGlyph = "☽";
-        public const string ActiveDot = "●";
-        public const string InactiveDot = "○";
+        public const string ActiveDot = "•";
+        public const string InactiveDot = "·";
         public const string BulletArrow = "▸";
         public const string ExpandedArrow = "▾";
         public const string CheckGlyph = "✓";

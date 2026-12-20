@@ -826,6 +826,10 @@
       "more": "更多",
       "tasks": "任务"
     },
+    "tui": {
+      "consoleRedirected": "输出已被重定向，界面模式无法启动。请在终端窗口中直接运行。",
+      "consoleUnsupported": "当前终端不支持界面模式所需的控制台特性，无法启动。请改用 Windows Terminal 或新版 PowerShell。"
+    },
     "search": {
       "hint": "全局搜索功能……",
       "trigger": "搜索",

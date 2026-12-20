@@ -46,6 +46,17 @@ namespace MoonLauncher.Tui
 
             var settings = new Settings();
             L.UseCulture(settings.GetString("ui.language", L.FallbackCulture));
+            if (PlatformInfo.IsWindows)
+            {
+                if (!ConsoleModes.TryEnableVt(out bool consoleRedirected))
+                {
+                    Console.Error.WriteLine(consoleRedirected ? L.Ui.TuiConsoleRedirected : L.Ui.TuiConsoleUnsupported);
+                    return 1;
+                }
+
+                Application.ForceDriver = "NetDriver";
+            }
+
             ThemeTokens.SetTheme(settings.GetString("ui.theme", ThemeTokens.ThemeDarkValue));
             string savedAccent = settings.GetString("ui.accent", string.Empty);
             if (!string.IsNullOrEmpty(savedAccent))

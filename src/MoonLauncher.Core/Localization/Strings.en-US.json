@@ -826,6 +826,10 @@
       "more": "More",
       "tasks": "Tasks"
     },
+    "tui": {
+      "consoleRedirected": "Output is redirected, so the interactive UI cannot start. Run it directly in a terminal window.",
+      "consoleUnsupported": "This terminal lacks the console features the interactive UI needs. Use Windows Terminal or a newer PowerShell instead."
+    },
     "search": {
       "hint": "Search features…",
       "trigger": "Search",
