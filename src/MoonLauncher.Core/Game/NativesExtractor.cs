@@ -13,6 +13,10 @@ namespace MoonLauncher.Core.Game
     internal static class NativesExtractor
     {
         private const string MarkerName = ".moonlauncher-natives";
+        private const int MaxEntries = 10000;
+        private const long MaxEntryBytes = 256L * 1024 * 1024;
+        private const long MaxTotalBytes = 1024L * 1024 * 1024;
+        private const double MaxCompressionRatio = 200;
 
         private static readonly string[] NativeExtensions = { ".dll", ".so", ".dylib", ".jnilib" };
 
@@ -291,6 +295,8 @@ namespace MoonLauncher.Core.Game
             using (var stream = new FileStream(jarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
             {
+                ZipSafety.ValidateArchive(zip, MaxEntries, MaxEntryBytes, MaxTotalBytes, MaxCompressionRatio);
+                long totalBytes = 0;
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {
                     string fileName = NativeFileName(entry, excludes);
@@ -300,11 +306,7 @@ namespace MoonLauncher.Core.Game
                     }
 
                     string target = Path.Combine(nativesDir, fileName);
-                    using (var input = entry.Open())
-                    using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true))
-                    {
-                        input.CopyTo(output);
-                    }
+                    ZipSafety.ExtractToFileBounded(entry, target, MaxEntryBytes, ref totalBytes, MaxTotalBytes);
                 }
             }
         }

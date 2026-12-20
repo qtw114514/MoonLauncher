@@ -1,8 +1,15 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Threading.Tasks;
 using MoonLauncher.Core.Game;
+using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Platform;
 using Xunit;
 
 namespace MoonLauncher.Tests.Game
@@ -85,6 +92,104 @@ namespace MoonLauncher.Tests.Game
             Assert.Contains("'$(touch nope)'", script);
             Assert.Contains("mkdir -p 'logs'", script);
             Assert.Contains("ml-script-", script);
+        }
+
+        [Theory]
+        [InlineData("\r\n")]
+        [InlineData("\n")]
+        [InlineData("\r")]
+        public void WindowsScriptRejectsCrlfCommandInjection(string breakSequence)
+        {
+            var launcher = new LaunchService(_dir);
+            ProcessStartInfo argsInfo = SampleStartInfo();
+            argsInfo.Arguments += " --extra safe" + breakSequence + "whoami > pwn.txt";
+            Assert.Throws<ArgumentException>(() => launcher.BuildScriptText(argsInfo, true));
+
+            ProcessStartInfo fileInfo = SampleStartInfo();
+            fileInfo.FileName += breakSequence + "whoami";
+            Assert.Throws<ArgumentException>(() => launcher.BuildScriptText(fileInfo, true));
+
+            ProcessStartInfo workDirInfo = SampleStartInfo();
+            workDirInfo.WorkingDirectory += breakSequence + "whoami";
+            Assert.Throws<ArgumentException>(() => launcher.BuildScriptText(workDirInfo, true));
+
+            string batPath = Path.Combine(_dir, "injected.bat");
+            Assert.Throws<ArgumentException>(() => launcher.ExportScript(argsInfo, batPath, true));
+            Assert.False(File.Exists(batPath));
+        }
+
+        [Fact]
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        public async Task WindowsArgFileRestrictsAclAndDeletesOnExitOrStartFailure()
+        {
+            if (!PlatformInfo.IsWindows)
+            {
+                return;
+            }
+
+            const string id = "argfile-test";
+            string json = "{\"id\":\"" + id + "\",\"type\":\"release\",\"mainClass\":\"MainClass\","
+                + "\"javaVersion\":{\"majorVersion\":17},"
+                + "\"minecraftArguments\":\"--accessToken ${auth_access_token}\",\"libraries\":[]}";
+            VersionInfo info = VersionInfo.FromJson(id, JNode.Parse(json));
+            string versionDir = Path.Combine(_dir, "versions", id);
+            Directory.CreateDirectory(versionDir);
+            File.WriteAllText(Path.Combine(versionDir, id + ".jar"), "jar");
+            var launcher = new LaunchService(_dir);
+            var session = new TokenSession();
+            var options = new LaunchOptions { ExtraJvmArgs = "-Dpadding=" + new string('x', 35000) };
+
+            ProcessStartInfo built = launcher.BuildStartInfo(info, session, "java.exe", options);
+            Assert.StartsWith("@", built.Arguments);
+            string argPath = built.Arguments.Substring(1).Trim('"');
+            try
+            {
+                Assert.True(File.Exists(argPath));
+                FileSecurity acl = new FileInfo(argPath).GetAccessControl();
+                Assert.True(acl.AreAccessRulesProtected);
+                SecurityIdentifier currentSid = WindowsIdentity.GetCurrent().User;
+                var rules = acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
+                Assert.NotEmpty(rules);
+                Assert.All(rules, rule => Assert.Equal(currentSid, rule.IdentityReference));
+            }
+            finally
+            {
+                if (File.Exists(argPath))
+                {
+                    File.Delete(argPath);
+                }
+            }
+
+            var before = new System.Collections.Generic.HashSet<string>(
+                Directory.GetFiles(Path.GetTempPath(), "ml-args-*.txt"), StringComparer.OrdinalIgnoreCase);
+            string systemDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            string hostExecutable = Path.Combine(systemDir, "hostname.exe");
+            Assert.True(File.Exists(hostExecutable));
+
+            RunningGame running = launcher.Launch(info, session, hostExecutable, options);
+            Task completed = await Task.WhenAny(running.ExitCode, Task.Delay(TimeSpan.FromSeconds(20)));
+            Assert.Same(running.ExitCode, completed);
+            AssertNoNewArgFiles(before);
+
+            Assert.Throws<Win32Exception>(() => launcher.Launch(info, session, Path.Combine(_dir, "missing-java.exe"), options));
+            AssertNoNewArgFiles(before);
+        }
+
+        private static void AssertNoNewArgFiles(System.Collections.Generic.HashSet<string> before)
+        {
+            foreach (string path in Directory.GetFiles(Path.GetTempPath(), "ml-args-*.txt"))
+            {
+                Assert.Contains(path, before);
+            }
+        }
+
+        private sealed class TokenSession : IGameSession
+        {
+            public string PlayerName { get { return "Player"; } }
+            public string Uuid { get { return "12345678-1234-1234-1234-1234567890ab"; } }
+            public string AccessToken { get { return "argfile-secret-token"; } }
+            public string UserType { get { return "msa"; } }
+            public string Xuid { get { return "0"; } }
         }
 
         private static ProcessStartInfo SampleStartInfo()

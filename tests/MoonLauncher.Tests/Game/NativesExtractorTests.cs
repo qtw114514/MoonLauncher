@@ -108,6 +108,49 @@ namespace MoonLauncher.Tests.Game
             Assert.True(File.Exists(marker));
         }
 
+        [Fact]
+        public void CompressionBombNativeJarFailsWithoutWritingMarkerOrNative()
+        {
+            string osToken = PlatformInfo.IsWindows ? "windows" : PlatformInfo.IsMac ? "macos" : "linux";
+            string classifier = "natives-" + osToken + (PlatformInfo.Arch == "arm64" ? "-arm64" : string.Empty);
+            string relativePath = "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-" + classifier + ".jar";
+            string jarPath = Path.Combine(_repo.LibrariesDir, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(jarPath));
+
+            string nativeName = "bomb" + NativeExtension();
+            using (var stream = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+                {
+                    ZipArchiveEntry entry = zip.CreateEntry(nativeName, CompressionLevel.Optimal);
+                    using (var output = entry.Open())
+                    {
+                        var zeros = new byte[65536];
+                        for (int i = 0; i < 128; i++)
+                        {
+                            output.Write(zeros, 0, zeros.Length);
+                        }
+                    }
+                }
+
+                File.WriteAllBytes(jarPath, stream.ToArray());
+            }
+
+            string json = "{\"id\":\"1.20.1\",\"minecraftArguments\":\"--username ${auth_player_name}\","
+                + "\"libraries\":[{\"name\":\"org.lwjgl:lwjgl:3.3.1:" + classifier + "\","
+                + "\"downloads\":{\"artifact\":{\"path\":\"" + relativePath + "\",\"url\":\"\",\"sha1\":\"\",\"size\":1}}}]}";
+            string versionDir = Path.Combine(_repo.VersionsDir, "1.20.1");
+            Directory.CreateDirectory(versionDir);
+            File.WriteAllText(Path.Combine(versionDir, "1.20.1.json"), json, Encoding.UTF8);
+
+            VersionInfo info = VersionInfo.Load(_repo.VersionsDir, "1.20.1");
+            string marker = Path.Combine(_repo.NativesDir("1.20.1"), ".moonlauncher-natives");
+
+            Assert.Throws<IOException>(() => NativesExtractor.EnsureCurrentPlatform(_repo, info, true));
+            Assert.False(File.Exists(marker));
+            Assert.False(File.Exists(Path.Combine(_repo.NativesDir("1.20.1"), nativeName)));
+        }
+
         private static string NativeExtension()
         {
             return PlatformInfo.IsMac ? ".dylib" : PlatformInfo.IsWindows ? ".dll" : ".so";

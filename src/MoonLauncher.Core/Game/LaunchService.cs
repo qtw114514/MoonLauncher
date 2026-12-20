@@ -258,11 +258,18 @@ namespace MoonLauncher.Core.Game
 
         public ProcessStartInfo BuildStartInfo(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
+            string ignoredArgFile;
+            return BuildStartInfo(info, session, javaPath, options, out ignoredArgFile);
+        }
+
+        private ProcessStartInfo BuildStartInfo(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options, out string argFilePath)
+        {
             if (string.IsNullOrEmpty(javaPath))
             {
                 throw new ArgumentNullException("javaPath");
             }
 
+            argFilePath = null;
             List<string> arguments = BuildArguments(info, session, options);
             var quoted = new List<string>(arguments.Count);
             for (int i = 0; i < arguments.Count; i++)
@@ -274,7 +281,7 @@ namespace MoonLauncher.Core.Game
             string argumentString = string.Join(" ", quoted);
             if (PlatformInfo.IsWindows && argumentString.Length > WindowsCommandLineArgFileThreshold && info.JavaMajor >= 9)
             {
-                argumentString = WriteArgFile(workingDirectory, quoted);
+                argumentString = WriteArgFile(quoted, out argFilePath);
             }
 
             var startInfo = new ProcessStartInfo
@@ -293,19 +300,47 @@ namespace MoonLauncher.Core.Game
             return startInfo;
         }
 
-        private static string WriteArgFile(string workingDirectory, List<string> quotedArguments)
+        private static string WriteArgFile(List<string> quotedArguments, out string argFilePath)
         {
-            string logsDir = Path.Combine(workingDirectory, "logs");
-            Directory.CreateDirectory(logsDir);
-            string argFilePath = Path.Combine(logsDir, "ml-args-" + Guid.NewGuid().ToString("N") + ".txt");
+            argFilePath = Path.Combine(Path.GetTempPath(), "ml-args-" + Guid.NewGuid().ToString("N") + ".txt");
             var content = new StringBuilder();
             for (int i = 0; i < quotedArguments.Count; i++)
             {
                 content.AppendLine(quotedArguments[i].Replace("\\", "\\\\"));
             }
 
-            File.WriteAllText(argFilePath, content.ToString(), new UTF8Encoding(false));
-            return "@" + QuoteArg(argFilePath);
+            try
+            {
+                File.WriteAllText(argFilePath, content.ToString(), new UTF8Encoding(false));
+                PrivateFileAcl.RestrictToCurrentUser(argFilePath);
+                return "@" + QuoteArg(argFilePath);
+            }
+            catch
+            {
+                TryDeleteArgFile(argFilePath);
+                argFilePath = null;
+                throw;
+            }
+        }
+
+        private static void TryDeleteArgFile(string argFilePath)
+        {
+            if (string.IsNullOrEmpty(argFilePath))
+            {
+                return;
+            }
+
+            try
+            {
+                if (File.Exists(argFilePath))
+                {
+                    File.Delete(argFilePath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("delete argfile failed: " + ex.Message);
+            }
         }
 
         public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
@@ -313,7 +348,21 @@ namespace MoonLauncher.Core.Game
             Log.Info("launch: extracting natives");
             NativesExtractor.EnsureCurrentPlatform(new GameRepo(GameDir), info, false);
             Log.Info("launch: natives ready");
-            ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options);
+            string argFilePath;
+            ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options, out argFilePath);
+            try
+            {
+                return LaunchWithStartInfo(info, session, startInfo, argFilePath, options);
+            }
+            catch
+            {
+                TryDeleteArgFile(argFilePath);
+                throw;
+            }
+        }
+
+        private RunningGame LaunchWithStartInfo(VersionInfo info, IGameSession session, ProcessStartInfo startInfo, string argFilePath, LaunchOptions options)
+        {
             List<string> arguments = BuildArguments(info, session, options);
             string logPath = Path.Combine(startInfo.WorkingDirectory, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
             Directory.CreateDirectory(Path.GetDirectoryName(logPath));
@@ -347,6 +396,8 @@ namespace MoonLauncher.Core.Game
                 {
                 }
 
+                TryDeleteArgFile(argFilePath);
+
                 try
                 {
                     process.Dispose();
@@ -377,6 +428,7 @@ namespace MoonLauncher.Core.Game
             }
             catch
             {
+                TryDeleteArgFile(argFilePath);
                 writer.Dispose();
                 process.Dispose();
                 throw;
@@ -411,6 +463,13 @@ namespace MoonLauncher.Core.Game
             if (startInfo == null)
             {
                 throw new ArgumentNullException("startInfo");
+            }
+
+            if (windowsStyle)
+            {
+                EnsureNoCmdLineBreaks(startInfo.FileName);
+                EnsureNoCmdLineBreaks(startInfo.WorkingDirectory);
+                EnsureNoCmdLineBreaks(startInfo.Arguments);
             }
 
             var builder = new StringBuilder();
@@ -450,8 +509,17 @@ namespace MoonLauncher.Core.Game
             return builder.ToString();
         }
 
+        private static void EnsureNoCmdLineBreaks(string value)
+        {
+            if (value != null && (value.IndexOf('\r') >= 0 || value.IndexOf('\n') >= 0))
+            {
+                throw new ArgumentException("value", "value");
+            }
+        }
+
         private static string QuoteCmd(string value)
         {
+            EnsureNoCmdLineBreaks(value);
             return QuoteWindows(value == null ? string.Empty : value, true).Replace("%", "%%");
         }
 

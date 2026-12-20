@@ -822,8 +822,28 @@ namespace MoonLauncher.Core.Content
 
         private string ResolvePackPath(string packPath, InstalledVersion target)
         {
+            string isolation = ContentDirResolver.ResolveIsolation(_repo, _settings, target.Id);
+            if (!ContentDirs.IsIsolated(target.Loader, isolation) && IsSharedInternalPackPath(packPath))
+            {
+                throw new InvalidOperationException(
+                    string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, packPath));
+            }
+
             string instanceGameDir = GetInstanceGameDir(target);
             return Path.Combine(instanceGameDir, packPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        private static bool IsSharedInternalPackPath(string packPath)
+        {
+            string normalized = NormalizePath(packPath).TrimStart('/');
+            int slash = normalized.IndexOf('/');
+            string first = slash < 0 ? normalized : normalized.Substring(0, slash);
+            return string.Equals(first, "versions", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(first, "libraries", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(first, "assets", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(first, "natives", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(first, "logs", StringComparison.OrdinalIgnoreCase)
+                || first.StartsWith(".ml-", StringComparison.OrdinalIgnoreCase);
         }
 
         private string ToStagingPath(string finalPath, string stagingDir)

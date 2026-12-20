@@ -668,11 +668,19 @@ namespace MoonLauncher.Core.Game.Loaders
             return true;
         }
 
+        private const int MaxEntries = 20000;
+        private const long MaxEntryBytes = 256L * 1024 * 1024;
+        private const long MaxTotalBytes = 2L * 1024 * 1024 * 1024;
+        private const double MaxCompressionRatio = 200;
+        private const long MaxTextEntryBytes = 16L * 1024 * 1024;
+
         private static async Task<JNode> ExtractVersionJsonAsync(string jarPath, LoaderInstallContext context, string tempDir)
         {
             using (var stream = new FileStream(jarPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
             {
+                ZipSafety.ValidateArchive(zip, MaxEntries, MaxEntryBytes, MaxTotalBytes, MaxCompressionRatio);
+                long totalExtractedBytes = 0;
                 ZipArchiveEntry profileEntry = zip.GetEntry("install_profile.json");
                 if (profileEntry == null)
                 {
@@ -683,7 +691,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 JNode legacyVersionInfo = JsonFields.Nav(profile, "versionInfo");
                 if (legacyVersionInfo != null && legacyVersionInfo.Type == JNodeType.Object)
                 {
-                    ExtractLegacyUniversal(zip, profile, context.Repo);
+                    ExtractLegacyUniversal(zip, profile, context.Repo, ref totalExtractedBytes);
                     return legacyVersionInfo;
                 }
 
@@ -694,8 +702,8 @@ namespace MoonLauncher.Core.Game.Loaders
                     throw new InvalidDataException(L.Loaders.ProfileMissing);
                 }
 
-                ExtractMavenPrefix(zip, context.Repo.LibrariesDir);
-                ExtractInstallerData(zip, tempDir);
+                ExtractMavenPrefix(zip, context.Repo.LibrariesDir, ref totalExtractedBytes);
+                ExtractInstallerData(zip, tempDir, ref totalExtractedBytes);
                 JNode versionJson = JNode.Parse(ReadEntryText(jsonEntry));
                 await DownloadProcessorLibraries(profile, versionJson, context).ConfigureAwait(false);
                 await RunProcessors(profile, jarPath, tempDir, context).ConfigureAwait(false);
@@ -930,15 +938,12 @@ namespace MoonLauncher.Core.Game.Loaders
                     return null;
                 }
 
-                using (var reader = new StreamReader(entry.Open()))
+                string manifest = ZipSafety.ReadEntryTextBounded(entry, MaxTextEntryBytes);
+                foreach (string line in manifest.Replace("\r\n", "\n").Split('\n'))
                 {
-                    string line;
-                    while ((line = reader.ReadLine()) != null)
+                    if (line.StartsWith("Main-Class:", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (line.StartsWith("Main-Class:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            return line.Substring("Main-Class:".Length).Trim();
-                        }
+                        return line.Substring("Main-Class:".Length).Trim();
                     }
                 }
             }
@@ -969,7 +974,7 @@ namespace MoonLauncher.Core.Game.Loaders
             }
         }
 
-        private static void ExtractInstallerData(ZipArchive zip, string tempDir)
+        private static void ExtractInstallerData(ZipArchive zip, string tempDir, ref long totalExtractedBytes)
         {
             const string prefix = "data/";
             foreach (ZipArchiveEntry entry in zip.Entries)
@@ -980,8 +985,7 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
 
                 string target = SafeExtractPath(tempDir, entry.FullName);
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                entry.ExtractToFile(target, true);
+                ZipSafety.ExtractToFileBounded(entry, target, MaxEntryBytes, ref totalExtractedBytes, MaxTotalBytes);
             }
         }
 
@@ -997,7 +1001,7 @@ namespace MoonLauncher.Core.Game.Loaders
             return target;
         }
 
-        private static void ExtractLegacyUniversal(ZipArchive zip, JNode profile, GameRepo repo)
+        private static void ExtractLegacyUniversal(ZipArchive zip, JNode profile, GameRepo repo, ref long totalExtractedBytes)
         {
             JNode install = JsonFields.Nav(profile, "install");
             string filePath = JsonFields.String(install, "filePath");
@@ -1026,11 +1030,10 @@ namespace MoonLauncher.Core.Game.Loaders
             }
 
             string target = SafeExtractPath(repo.LibrariesDir, relativePath);
-            Directory.CreateDirectory(Path.GetDirectoryName(target));
-            entry.ExtractToFile(target, true);
+            ZipSafety.ExtractToFileBounded(entry, target, MaxEntryBytes, ref totalExtractedBytes, MaxTotalBytes);
         }
 
-        private static void ExtractMavenPrefix(ZipArchive zip, string librariesDir)
+        private static void ExtractMavenPrefix(ZipArchive zip, string librariesDir, ref long totalExtractedBytes)
         {
             const string prefix = "maven/";
             foreach (ZipArchiveEntry entry in zip.Entries)
@@ -1044,17 +1047,13 @@ namespace MoonLauncher.Core.Game.Loaders
 
                 string relative = entry.FullName.Substring(prefix.Length);
                 string target = SafeExtractPath(librariesDir, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                entry.ExtractToFile(target, true);
+                ZipSafety.ExtractToFileBounded(entry, target, MaxEntryBytes, ref totalExtractedBytes, MaxTotalBytes);
             }
         }
 
         private static string ReadEntryText(ZipArchiveEntry entry)
         {
-            using (var reader = new StreamReader(entry.Open()))
-            {
-                return reader.ReadToEnd();
-            }
+            return ZipSafety.ReadEntryTextBounded(entry, MaxTextEntryBytes);
         }
 
         private static void TryDeleteDirectory(string path)

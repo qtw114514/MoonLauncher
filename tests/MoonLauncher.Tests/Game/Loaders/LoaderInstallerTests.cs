@@ -1159,6 +1159,8 @@ namespace MoonLauncher.Tests.Game.Loaders
             var patcher = new FakeProcessorRunner();
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-official-only.json"));
             settings.Set("download.gameSource", "officialOnly");
+            settings.Set("optifine.sha256MetadataUrl", "https://independent-meta.example.org/optifine-sha256.json");
+            _http.Texts["https://independent-meta.example.org/optifine-sha256.json"] = Sha256Hex(optiFineJar);
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
             Assert.Equal(new List<string> { "HD_U_I5" }, await installer.ListVersionsAsync(VersionLoader.OptiFine, legacyMc, CancellationToken.None));
 
@@ -1187,6 +1189,116 @@ namespace MoonLauncher.Tests.Game.Loaders
             Assert.Equal(VersionLoader.OptiFine, DetectLoader(Path.Combine(_gameDir, "versions", newId, newId + ".json")));
             Assert.Equal("optifine.Patcher", patcher.LastRequest.MainClass);
             Assert.Equal("patched-content", File.ReadAllText(Path.Combine(_gameDir, "libraries", "optifine", "OptiFine", "1.12.2_HD_U_I5", "OptiFine-1.12.2_HD_U_I5.jar")));
+        }
+
+        [Fact]
+        public async Task OptiFineWithoutTrustedSha256NeverRunsPatcher()
+        {
+            const string legacyMc = "1.12.2";
+            SeedLegacyOptiFinePatcherInputs(legacyMc, out byte[] jar);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-no-hash.json"));
+            settings.Set("download.gameSource", "officialOnly");
+            var patcher = new FakeProcessorRunner();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => installer.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None));
+
+            Assert.Null(patcher.LastRequest);
+            Assert.False(Directory.Exists(new GameRepo(_gameDir).VersionDir(legacyMc + "-optifine-HD_U_I5")));
+            Assert.True(jar.Length > 0);
+        }
+
+        [Fact]
+        public async Task OptiFineRejectsMismatchedOrSameOriginSha256Metadata()
+        {
+            const string legacyMc = "1.12.2";
+            SeedLegacyOptiFinePatcherInputs(legacyMc, out byte[] jar);
+            string wrongMetadataUrl = "https://independent-meta.example.org/wrong.sha256";
+            _http.Texts[wrongMetadataUrl] = new string('0', 64);
+            var wrongSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-wrong.json"));
+            wrongSettings.Set("download.gameSource", "officialOnly");
+            wrongSettings.Set("optifine.sha256MetadataUrl", wrongMetadataUrl);
+            var patcher = new FakeProcessorRunner();
+            var wrongInstaller = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, wrongSettings, patcher);
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => wrongInstaller.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None));
+            Assert.Null(patcher.LastRequest);
+
+            string sameOriginUrl = "https://optifine.net/sha256.txt";
+            _http.Texts[sameOriginUrl] = Sha256Hex(jar);
+            var sameOriginSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-same-origin.json"));
+            sameOriginSettings.Set("download.gameSource", "officialOnly");
+            sameOriginSettings.Set("optifine.sha256MetadataUrl", sameOriginUrl);
+            var sameOriginInstaller = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, sameOriginSettings, patcher);
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => sameOriginInstaller.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None));
+            Assert.Null(patcher.LastRequest);
+            Assert.False(Directory.Exists(new GameRepo(_gameDir).VersionDir(legacyMc + "-optifine-HD_U_I5")));
+        }
+
+        [Fact]
+        public void OptiFineVerifyInstallerSha256RejectsMissingHashAndDeletesArtifact()
+        {
+            string path = Path.Combine(_gameDir, "optifine-untrusted.jar");
+            File.WriteAllText(path, "payload");
+
+            Assert.Throws<InvalidDataException>(() => OptiFineInstaller.VerifyInstallerSha256(path, null));
+            Assert.False(File.Exists(path));
+        }
+
+        private void SeedLegacyOptiFinePatcherInputs(string legacyMc, out byte[] jar)
+        {
+            var repo = new GameRepo(_gameDir);
+            Directory.CreateDirectory(repo.VersionDir(legacyMc));
+            File.WriteAllText(
+                repo.VersionJsonPath(legacyMc),
+                "{\"id\":\"" + legacyMc + "\",\"mainClass\":\"net.minecraft.client.main.Main\",\"minecraftArguments\":\"--username ${auth_player_name}\",\"libraries\":[]}");
+            string html = "<html><h2>Minecraft " + legacyMc + "</h2><table><tr class='downloadLine'>"
+                + "<td class='colFile'><a href='adloadx?f=OptiFine_1.12.2_HD_U_I5.jar'>(Mirror)</a></td>"
+                + "<td class='colForge'>Forge N/A</td></tr></table></html>";
+            _http.Texts["https://optifine.net/downloads"] = html;
+            _http.Texts["https://optifine.net/adloadx?f=OptiFine_1.12.2_HD_U_I5.jar"] =
+                "<html><a href='downloadx?f=OptiFine_1.12.2_HD_U_I5.jar&amp;tkn=abc'>Download</a></html>";
+            jar = BuildZip(new Dictionary<string, string> { { "optifine/OptiFineTweaker.class", "tweaker" } });
+            _http.Blobs["https://optifine.net/downloadx?f=OptiFine_1.12.2_HD_U_I5.jar&tkn=abc"] = jar;
+            _http.Blobs["https://optifine.net/download?f=OptiFine_1.12.2_HD_U_I5.jar"] = jar;
+        }
+
+        private static string Sha256Hex(byte[] bytes)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", string.Empty).ToLowerInvariant();
+            }
+        }
+
+        [Fact]
+        public async Task ForgeInstallerRejectsCompressionRatioBombBeforeExtracting()
+        {
+            const string full = "1.20.1-47.2.0";
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.json"] = "{\"1.20.1\":[\"" + full + "\"]}";
+            string installerUrlPath = "net/minecraftforge/forge/" + full + "/forge-" + full + "-installer.jar";
+            byte[] installerJar = BuildZipWithBinary(
+                new Dictionary<string, string>
+                {
+                    { "install_profile.json", "{\"json\":\"/version.json\"}" },
+                    { "version.json", "{\"id\":\"forge\",\"mainClass\":\"cpw.mods.modlauncher.Launcher\",\"libraries\":[]}" },
+                },
+                "data/bomb.bin",
+                new byte[8 * 1024 * 1024]);
+            _http.Texts["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath + ".sha1"] = FileHash.Sha1Hex(installerJar);
+            _http.Blobs["https://bmclapi2.bangbang93.com/maven/" + installerUrlPath] = installerJar;
+            var runner = new FakeProcessorRunner();
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, null, runner);
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => installer.InstallAsync(VersionLoader.Forge, McVersion, "47.2.0", null, CancellationToken.None));
+
+            Assert.Null(runner.LastRequest);
+            Assert.False(Directory.Exists(new GameRepo(_gameDir).VersionDir(McVersion + "-forge-47.2.0")));
         }
 
         [Fact]
@@ -1396,6 +1508,8 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             var patcher = new FakeProcessorRunner();
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-legacy-forge.json"));
+            settings.Set("optifine.sha256MetadataUrl", "https://independent-meta.example.org/forge-optifine-sha256.json");
+            _http.Texts["https://independent-meta.example.org/forge-optifine-sha256.json"] = Sha256Hex(optiFineJar);
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
 
             string combinedId = await installer.InstallAsync(VersionLoader.Forge, legacyMc, "14.23.5.2860", null, null, CancellationToken.None, withOptiFine: true);

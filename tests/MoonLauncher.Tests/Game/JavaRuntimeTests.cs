@@ -101,5 +101,29 @@ namespace MoonLauncher.Tests.Game
             Assert.Equal(Path.Combine(bin, exeName), JavaRuntime.FindExecutable(home));
             Assert.Null(JavaRuntime.FindExecutable(Path.Combine(_dir, "missing")));
         }
+
+        [Fact]
+        public void ExtractZipRejectsCompressionRatioBomb()
+        {
+            using (var stream = new System.IO.MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, true))
+                {
+                    var entry = zip.CreateEntry("jdk/bin/java.exe", System.IO.Compression.CompressionLevel.Optimal);
+                    using (var output = entry.Open())
+                    {
+                        var zeros = new byte[65536];
+                        for (int i = 0; i < 64; i++)
+                        {
+                            output.Write(zeros, 0, zeros.Length);
+                        }
+                    }
+                }
+
+                string target = Path.Combine(_dir, "bomb-runtime");
+                Assert.Throws<System.IO.InvalidDataException>(() => JavaRuntime.ExtractZip(stream.ToArray(), target));
+                Assert.False(File.Exists(Path.Combine(target, "jdk", "bin", "java.exe")));
+            }
+        }
     }
 }
