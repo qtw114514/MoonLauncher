@@ -158,19 +158,19 @@ namespace MoonLauncher.Tui.Cli
                 {
                     string destination = Required(options, "output");
                     Directory.CreateDirectory(destination);
-                    string assembly = typeof(IPlugin).Assembly.Location;
-                    if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly))
-                    {
-                        assembly = Path.Combine(AppContext.BaseDirectory, "MoonLauncher.Abstractions.dll");
-                    }
-
-                    if (!File.Exists(assembly))
-                    {
-                        throw new FileNotFoundException("MoonLauncher.Abstractions.dll was not found next to the launcher");
-                    }
-
                     string target = Path.Combine(destination, "MoonLauncher.Abstractions.dll");
-                    File.Copy(assembly, target, true);
+                    using (Stream source = typeof(WidgetCli).Assembly.GetManifestResourceStream("MoonLauncher.Abstractions.dll"))
+                    {
+                        if (source == null)
+                        {
+                            throw new FileNotFoundException("MoonLauncher.Abstractions.dll is not embedded in the launcher");
+                        }
+
+                        using (var output = File.Create(target))
+                        {
+                            source.CopyTo(output);
+                        }
+                    }
                     Console.WriteLine(target);
                     return 0;
                 }

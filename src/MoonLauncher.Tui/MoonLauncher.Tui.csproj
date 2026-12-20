@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../MoonLauncher.ViewModels/MoonLauncher.ViewModels.csproj" />
     <ProjectReference Include="../MoonLauncher.Plugins/MoonLauncher.Plugins.csproj" />
+    <EmbeddedResource Include="../MoonLauncher.Abstractions/bin/$(Configuration)/netstandard2.0/MoonLauncher.Abstractions.dll" LogicalName="MoonLauncher.Abstractions.dll" />
   </ItemGroup>
 
 </Project>
