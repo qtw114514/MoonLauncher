@@ -8,8 +8,7 @@ usage() {
   cat >&2 <<'EOF'
 用法: tools/build.sh [target] [output]
 
-  target                留空                构建当前宿主可产出的全部产物
-                        wpf                 仅 Windows x64 WPF
+  target                留空                构建 Avalonia 全平台产物
                         avalonia            仅 Avalonia 全平台
                         windows-x64-avalonia
                         macos-arm64-avalonia
@@ -23,7 +22,7 @@ target="${1:-}"
 output="${2:-dist}"
 
 case "$target" in
-  "" | wpf | avalonia | windows-x64-avalonia | macos-arm64-avalonia | macos-x64-avalonia | linux-x64-avalonia) ;;
+  "" | avalonia | windows-x64-avalonia | macos-arm64-avalonia | macos-x64-avalonia | linux-x64-avalonia) ;;
   *)
     echo "不支持的目标 '$target'" >&2
     usage
@@ -96,25 +95,6 @@ write_plist() {
 PLIST
 }
 
-build_wpf() {
-  local dir="$output/windows-x64-wpf"
-  local exe="$dir/MoonLauncher.Wpf.exe"
-  local package="$output/MoonLauncher-windows-x64-wpf.exe"
-
-  echo "== MoonLauncher-windows-x64-wpf"
-  rm -rf "$dir"
-  # NU1900 漏洞审计要联网取数据，离线环境会被 TreatWarningsAsErrors 提升成错误
-  dotnet publish src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj -c Release -p:NuGetAudit=false -o "$dir"
-
-  if [ ! -f "$exe" ]; then
-    echo "未能生成 $exe" >&2
-    exit 1
-  fi
-
-  cp "$exe" "$package"
-  packages+=("$package")
-}
-
 build_avalonia() {
   local rid="$1" os="$2" arch="$3" format="$4"
   local dir="$output/$os-$arch-avalonia"
@@ -168,16 +148,12 @@ build_all_avalonia() {
 }
 
 case "$target" in
-  wpf) build_wpf ;;
   avalonia) build_all_avalonia ;;
   windows-x64-avalonia) build_avalonia win-x64 windows x64 exe ;;
   macos-arm64-avalonia) build_avalonia osx-arm64 macos arm64 zip ;;
   macos-x64-avalonia) build_avalonia osx-x64 macos x64 zip ;;
   linux-x64-avalonia) build_avalonia linux-x64 linux x64 targz ;;
   *)
-    if [ "$host" = windows ]; then
-      build_wpf
-    fi
     build_all_avalonia
     ;;
 esac

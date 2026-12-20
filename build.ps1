@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Target = "",
     [string]$Output = "dist"
 )
@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
-$validTargets = @("", "wpf", "avalonia", "windows-x64-avalonia", "macos-arm64-avalonia", "macos-x64-avalonia", "linux-x64-avalonia")
+$validTargets = @("", "avalonia", "windows-x64-avalonia", "macos-arm64-avalonia", "macos-x64-avalonia", "linux-x64-avalonia")
 if ($validTargets -notcontains $Target) {
     Write-Host "不支持的目标 '$Target'"
     Write-Host "用法: build.ps1 [-Target <target>] [-Output dist]"
@@ -103,21 +103,6 @@ function New-Zip([string]$SourceDir, [string]$Destination, [string]$ArchiveRoot)
     finally { $stream.Dispose() }
 }
 
-function Build-Wpf {
-    $dir = Join-Path $Output "windows-x64-wpf"
-    $exe = Join-Path $dir "MoonLauncher.Wpf.exe"
-    $package = Join-Path $Output "MoonLauncher-windows-x64-wpf.exe"
-
-    Write-Host "== MoonLauncher-windows-x64-wpf"
-    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-    Invoke-Publish "src/MoonLauncher.Wpf/MoonLauncher.Wpf.csproj" $dir $null
-
-    if (-not (Test-Path $exe)) { throw "未能生成 $exe" }
-
-    Copy-Item $exe $package -Force
-    $script:packages += $package
-}
-
 function Build-Avalonia([string]$Rid, [string]$Os, [string]$Arch, [string]$Format) {
     $dir = Join-Path $Output "$Os-$Arch-avalonia"
     $name = "MoonLauncher-$Os-$Arch-avalonia"
@@ -180,14 +165,12 @@ function Build-AllAvalonia {
 }
 
 switch ($Target) {
-    "wpf" { Build-Wpf }
     "avalonia" { Build-AllAvalonia }
     "windows-x64-avalonia" { Build-Avalonia "win-x64" "windows" "x64" "exe" }
     "macos-arm64-avalonia" { Build-Avalonia "osx-arm64" "macos" "arm64" "zip" }
     "macos-x64-avalonia" { Build-Avalonia "osx-x64" "macos" "x64" "zip" }
     "linux-x64-avalonia" { Build-Avalonia "linux-x64" "linux" "x64" "targz" }
     default {
-        Build-Wpf
         Build-AllAvalonia
     }
 }
