@@ -5,7 +5,7 @@
     <Grid Classes="mp-page" Classes.leaving="{Binding IsTaowareSection, Converter={StaticResource BoolNotConverter}}"
           IsVisible="{Binding IsTaowareSection}" ColumnDefinitions="320,*">
       <Border Grid.Column="0" Classes="home-rail">
-        <Grid RowDefinitions="Auto,12,Auto,12,28,10,*,12,34">
+        <Grid RowDefinitions="Auto,12,Auto,12,28,10,Auto,6,Auto,8,*,12,34">
         <TextBlock Grid.Row="0" Classes="mp-title" Text="{Binding TaowareSectionLabel}" />
 
         <Border Grid.Row="2" Classes="mp-core-card">
@@ -26,14 +26,49 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="4" ColumnDefinitions="Auto,*">
-          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding ReceivedManifestsLabel}" />
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
+          <Button Grid.Column="1" Classes="mp-core-download" ToolTip.Tip="{Binding RefreshFriendsLabel}"
+                  Command="{Binding LoadFriendsCommand}">
+            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Refresh}" />
+          </Button>
+          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0"
+                  ToolTip.Tip="{Binding AddFriendLabel}" Command="{Binding ToggleAddFriendCommand}">
+            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Plus}" />
+          </Button>
         </Grid>
 
-        <Border Grid.Row="6" Classes="mp-friend-list">
+        <Border Grid.Row="6" Classes="mp-search">
+          <Grid ColumnDefinitions="Auto,*">
+            <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Search}" />
+            <TextBox Grid.Column="1" Text="{Binding FriendSearchText, Mode=TwoWay}"
+                     Watermark="{Binding FriendSearchPlaceholder}" />
+          </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="8" Spacing="6" IsVisible="{Binding IsAddingFriend}">
+          <Border Classes="mp-search">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.User}" />
+              <TextBox Grid.Column="1" Text="{Binding NewFriendGamertag, Mode=TwoWay}"
+                       Watermark="{Binding AddFriendGamertagPlaceholder}" />
+            </Grid>
+          </Border>
+          <Border Classes="mp-search">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Check}" />
+              <TextBox Grid.Column="1" Text="{Binding NewFriendXuid, Mode=TwoWay}"
+                       Watermark="{Binding AddFriendXuidPlaceholder}" />
+            </Grid>
+          </Border>
+          <Button Classes="mp-primary" Content="{Binding AddFriendLabel}" HorizontalAlignment="Stretch"
+                  Command="{Binding AddFriendCommand}" />
+        </StackPanel>
+
+        <Border Grid.Row="10" Classes="mp-friend-list">
           <Grid>
             <ScrollViewer Classes="mp-friends">
-              <ItemsControl ItemsSource="{Binding ReceivedManifests}">
+              <ItemsControl ItemsSource="{Binding FilteredFriends}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Spacing="3" />
@@ -41,25 +76,44 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Classes="mp-friend-row" ToolTip.Tip="{Binding Sha256}">
-                      <Grid ColumnDefinitions="Auto,*">
+                    <Border Classes="mp-friend-row"
+                            Classes.offline="{Binding IsOnline, Converter={StaticResource BoolNotConverter}}">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                         <Border Classes="mp-avatar">
-                          <TextBlock Classes="mp-avatar-letter"
-                                     Text="{Binding PlayerName, Converter={StaticResource FriendInitialConverter}}" />
+                          <Grid>
+                            <TextBlock Classes="mp-avatar-letter"
+                                       Text="{Binding Gamertag, Converter={StaticResource FriendInitialConverter}}" />
+                            <Border Classes="mp-presence" IsVisible="{Binding IsOnline}" />
+                          </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
-                          <TextBlock Classes="mp-friend-name" Text="{Binding PlayerName}" />
-                          <TextBlock Classes="mp-friend-sub" Text="{Binding FileName}" />
-                          <TextBlock Classes="mp-friend-sub" Text="{Binding ReceivedAtText}" />
+                          <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding IsOnline, Converter={StaticResource FriendPresenceConverter}}" />
                         </StackPanel>
+                        <Button Grid.Column="2" Classes="mp-friend-gear" VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding InviteFriendLabel}"
+                                Command="{Binding $parent[ItemsControl].DataContext.InviteFriendCommand}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding $parent[ItemsControl].DataContext.CanInviteFriends}">
+                          <Path Classes="mp-gear-icon" Data="{DynamicResource Icon.User}" />
+                        </Button>
+                        <Button Grid.Column="3" Classes="mp-friend-gear" VerticalAlignment="Center" Margin="4,0,0,0"
+                                ToolTip.Tip="{Binding $parent[ItemsControl].DataContext.RemoveFriendLabel}"
+                                Command="{Binding $parent[ItemsControl].DataContext.RemoveFriendCommand}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding $parent[ItemsControl].DataContext.CanManageFriends}">
+                          <Path Classes="mp-gear-icon" Data="{DynamicResource Icon.Trash}" />
+                        </Button>
                       </Grid>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyManifestsLabel}"
-                       IsVisible="{Binding HasReceivedManifests, Converter={StaticResource BoolNotConverter}}" />
+            <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsLabel}"
+                       IsVisible="{Binding HasFriends, Converter={StaticResource BoolNotConverter}}" />
+            <TextBlock Classes="mp-friends-empty" Text="{Binding FriendSearchEmptyLabel}"
+                       IsVisible="{Binding ShowsFriendSearchEmpty}" />
           </Grid>
         </Border>
 

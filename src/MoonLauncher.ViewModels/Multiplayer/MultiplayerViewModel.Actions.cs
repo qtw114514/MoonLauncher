@@ -24,7 +24,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         private async Task LoadFriendsAsync()
         {
-            if (Backend == null || IsBusy)
+            if (IsBusy)
             {
                 return;
             }
@@ -36,10 +36,24 @@ namespace MoonLauncher.ViewModels.Multiplayer
             });
             try
             {
-                IList<Friend> friends = await Backend.GetFriendsAsync(CancellationToken.None).ConfigureAwait(false);
+                var merged = new List<Friend>();
+                foreach (Friend local in _friendStore.Load())
+                {
+                    merged.Add(local);
+                }
+
+                if (Backend != null)
+                {
+                    IList<Friend> backendFriends = await Backend.GetFriendsAsync(CancellationToken.None).ConfigureAwait(false);
+                    if (backendFriends != null)
+                    {
+                        MergeBackendFriends(merged, backendFriends);
+                    }
+                }
+
                 RunOnUi(() =>
                 {
-                    Friends = friends ?? new List<Friend>();
+                    Friends = merged;
                     SetStatus(StatusKind.Ready);
                 });
             }
@@ -50,6 +64,112 @@ namespace MoonLauncher.ViewModels.Multiplayer
             finally
             {
                 RunOnUi(() => IsBusy = false);
+            }
+        }
+
+        private static void MergeBackendFriends(List<Friend> merged, IList<Friend> backendFriends)
+        {
+            foreach (Friend backendFriend in backendFriends)
+            {
+                if (backendFriend == null)
+                {
+                    continue;
+                }
+
+                Friend match = null;
+                if (!string.IsNullOrEmpty(backendFriend.Xuid))
+                {
+                    foreach (Friend local in merged)
+                    {
+                        if (!string.IsNullOrEmpty(local.Xuid) &&
+                            string.Equals(local.Xuid, backendFriend.Xuid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            match = local;
+                            break;
+                        }
+                    }
+                }
+
+                if (match != null)
+                {
+                    match.IsOnline = backendFriend.IsOnline;
+                    match.CanInvite = backendFriend.CanInvite;
+                }
+                else
+                {
+                    merged.Add(new Friend
+                    {
+                        Xuid = backendFriend.Xuid,
+                        Gamertag = backendFriend.Gamertag,
+                        IsOnline = backendFriend.IsOnline,
+                        CanInvite = backendFriend.CanInvite,
+                    });
+                }
+            }
+        }
+
+        private async Task AddFriendAsync()
+        {
+            if (IsBusy || !CanManageFriends)
+            {
+                return;
+            }
+
+            string gamertag = (NewFriendGamertag ?? string.Empty).Trim();
+            string xuid = (NewFriendXuid ?? string.Empty).Trim();
+            if (gamertag.Length == 0)
+            {
+                SetError(L.MultiplayerUi.FriendInvalidGamertag);
+                return;
+            }
+
+            if (xuid.Length > 0 && !FriendStore.IsValidXuid(xuid))
+            {
+                SetError(L.MultiplayerUi.FriendInvalidXuid);
+                return;
+            }
+
+            try
+            {
+                _friendStore.Add(gamertag, xuid);
+                NewFriendGamertag = string.Empty;
+                NewFriendXuid = string.Empty;
+                await LoadFriendsAsync().ConfigureAwait(false);
+                SetStatus(StatusKind.FriendAdded);
+            }
+            catch (InvalidOperationException)
+            {
+                SetError(L.MultiplayerUi.FriendExists);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+        }
+
+        private async Task RemoveFriendAsync(Friend friend)
+        {
+            if (IsBusy || friend == null || !CanManageFriends)
+            {
+                return;
+            }
+
+            try
+            {
+                _friendStore.Remove(friend.Xuid, friend.Gamertag);
+                if (SelectedFriend != null &&
+                    (( !string.IsNullOrEmpty(friend.Xuid) && string.Equals(SelectedFriend.Xuid, friend.Xuid, StringComparison.OrdinalIgnoreCase)) ||
+                     string.Equals(SelectedFriend.Gamertag, friend.Gamertag, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _dispatcher.Post(() => SelectedFriend = null);
+                }
+
+                await LoadFriendsAsync().ConfigureAwait(false);
+                SetStatus(StatusKind.FriendRemoved);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
             }
         }
 
@@ -112,6 +232,12 @@ namespace MoonLauncher.ViewModels.Multiplayer
             if (Backend == null || CurrentRoom == null || friend == null)
             {
                 RunOnUi(() => SetError(L.MultiplayerUi.FriendCannotInvite));
+                return;
+            }
+
+            if (!FriendStore.IsValidXuid(friend.Xuid))
+            {
+                RunOnUi(() => SetError(L.MultiplayerUi.FriendInvalidXuid));
                 return;
             }
 

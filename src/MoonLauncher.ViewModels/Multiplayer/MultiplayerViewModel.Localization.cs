@@ -37,6 +37,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string FriendSearchEmptyLabel { get { return L.MultiplayerUi.FriendSearchEmpty; } }
         public string FriendOnlineLabel { get { return L.MultiplayerUi.FriendOnline; } }
         public string FriendOfflineLabel { get { return L.MultiplayerUi.FriendOffline; } }
+        public string AddFriendLabel { get { return L.MultiplayerUi.AddFriend; } }
+        public string AddFriendGamertagPlaceholder { get { return L.MultiplayerUi.AddFriendGamertagPlaceholder; } }
+        public string AddFriendXuidPlaceholder { get { return L.MultiplayerUi.AddFriendXuidPlaceholder; } }
+        public string RemoveFriendLabel { get { return L.MultiplayerUi.RemoveFriend; } }
         public string NoInstanceStateLabel { get { return L.MultiplayerUi.NoInstanceState; } }
         public string RoomCreatedLabel { get { return L.MultiplayerUi.RoomCreated; } }
         public string RoomDisclaimerLabel { get { return L.MultiplayerUi.RoomDisclaimer; } }
@@ -89,6 +93,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("FriendSearchEmptyLabel");
             RaisePropertyChanged("FriendOnlineLabel");
             RaisePropertyChanged("FriendOfflineLabel");
+            RaisePropertyChanged("AddFriendLabel");
+            RaisePropertyChanged("AddFriendGamertagPlaceholder");
+            RaisePropertyChanged("AddFriendXuidPlaceholder");
+            RaisePropertyChanged("RemoveFriendLabel");
             RaisePropertyChanged("NoInstanceStateLabel");
             RaisePropertyChanged("RoomCreatedLabel");
             RaisePropertyChanged("RoomDisclaimerLabel");
