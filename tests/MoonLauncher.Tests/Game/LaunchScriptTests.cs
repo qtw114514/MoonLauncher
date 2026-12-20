@@ -70,6 +70,21 @@ namespace MoonLauncher.Tests.Game
         }
 
         [Fact]
+        public void ExportScriptRestrictsPermissionsToOwnerOnUnix()
+        {
+            if (OperatingSystem.IsWindows()) return;
+            var launcher = new LaunchService(_dir);
+            string path = Path.Combine(_dir, "launch.sh");
+            File.WriteAllText(path, "old");
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+
+            launcher.ExportScript(SampleStartInfo(), path, false);
+
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            Assert.Contains("--accessToken", File.ReadAllText(path));
+        }
+
+        [Fact]
         public void PosixScriptSingleQuotesShellMetacharacters()
         {
             var launcher = new LaunchService(_dir);

@@ -20,6 +20,9 @@ namespace MoonLauncher.Core.Updates
         public string LaunchExecutable { get; set; }
         public string StagingDirectory { get; set; }
         public string PackagePath { get; set; }
+        public string Token { get; set; }
+        public string PackageSha256 { get; set; }
+        public long PackageSize { get; set; } = -1;
         public int ParentProcessId { get; set; }
         public int ConfirmSeconds { get; set; } = UpdateCleanup.DefaultStartupConfirmSeconds;
         public string LogPath { get; set; }
@@ -34,6 +37,7 @@ namespace MoonLauncher.Core.Updates
         public const string ApplyFlag = "--apply-update";
         public const string ModeFile = "file";
         public const string ModeDirectory = "directory";
+        public const string TokenFileName = ".moonlauncher-update-token";
 
         private const string ModeOption = "--mode";
         private const string SourceOption = "--source";
@@ -42,6 +46,9 @@ namespace MoonLauncher.Core.Updates
         private const string LaunchOption = "--launch";
         private const string StagingOption = "--staging";
         private const string PackageOption = "--package";
+        private const string TokenOption = "--token";
+        private const string PackageSha256Option = "--package-sha256";
+        private const string PackageSizeOption = "--package-size";
         private const string ParentPidOption = "--parent-pid";
         private const string ConfirmSecondsOption = "--confirm-seconds";
         private const string LogOption = "--log";
@@ -97,6 +104,13 @@ namespace MoonLauncher.Core.Updates
             if (!string.IsNullOrEmpty(request.PackagePath))
             {
                 AppendOption(builder, PackageOption, request.PackagePath);
+            }
+
+            AppendOption(builder, TokenOption, request.Token);
+            if (!string.IsNullOrEmpty(request.PackageSha256))
+            {
+                AppendOption(builder, PackageSha256Option, request.PackageSha256);
+                AppendOption(builder, PackageSizeOption, request.PackageSize.ToString(CultureInfo.InvariantCulture));
             }
 
             AppendOption(builder, ParentPidOption, request.ParentProcessId.ToString(CultureInfo.InvariantCulture));
@@ -158,6 +172,8 @@ namespace MoonLauncher.Core.Updates
                 else if (string.Equals(token, LaunchOption, StringComparison.Ordinal)) parsed.LaunchExecutable = value;
                 else if (string.Equals(token, StagingOption, StringComparison.Ordinal)) parsed.StagingDirectory = value;
                 else if (string.Equals(token, PackageOption, StringComparison.Ordinal)) parsed.PackagePath = value;
+                else if (string.Equals(token, TokenOption, StringComparison.Ordinal)) parsed.Token = value;
+                else if (string.Equals(token, PackageSha256Option, StringComparison.Ordinal)) parsed.PackageSha256 = value;
                 else if (string.Equals(token, LogOption, StringComparison.Ordinal)) parsed.LogPath = value;
                 else if (string.Equals(token, RevisionsOption, StringComparison.Ordinal)) parsed.RevisionsPath = value;
                 else if (string.Equals(token, ChannelOption, StringComparison.Ordinal)) parsed.Channel = value;
@@ -181,6 +197,16 @@ namespace MoonLauncher.Core.Updates
 
                     parsed.ConfirmSeconds = Math.Max(1, seconds);
                 }
+                else if (string.Equals(token, PackageSizeOption, StringComparison.Ordinal))
+                {
+                    long size;
+                    if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out size))
+                    {
+                        return false;
+                    }
+
+                    parsed.PackageSize = size;
+                }
                 else if (string.Equals(token, RevisionOption, StringComparison.Ordinal))
                 {
                     long revision;
@@ -199,9 +225,20 @@ namespace MoonLauncher.Core.Updates
                 || string.IsNullOrEmpty(parsed.BackupPath)
                 || string.IsNullOrEmpty(parsed.LaunchExecutable)
                 || string.IsNullOrEmpty(parsed.StagingDirectory)
+                || !IsHexToken(parsed.Token)
                 || parsed.ParentProcessId <= 0)
             {
                 return false;
+            }
+
+            if (parsed.PackageSha256 != null || parsed.PackageSize >= 0)
+            {
+                if (!IsHexToken(parsed.PackageSha256)
+                    || parsed.PackageSize < 0
+                    || string.IsNullOrEmpty(parsed.PackagePath))
+                {
+                    return false;
+                }
             }
 
             parsed.ApplicationArguments = appArgs.ToArray();
@@ -224,7 +261,16 @@ namespace MoonLauncher.Core.Updates
                 return false;
             }
 
-            exitCode = Execute(request);
+            try
+            {
+                exitCode = Execute(request);
+            }
+            catch (InvalidDataException ex)
+            {
+                Console.Error.WriteLine("self-update request rejected: " + ex.Message);
+                exitCode = 2;
+            }
+
             return true;
         }
 
@@ -235,6 +281,7 @@ namespace MoonLauncher.Core.Updates
                 throw new ArgumentNullException("request");
             }
 
+            ValidateAndConsumeRequest(request);
             WaitForParentExit(request.ParentProcessId, ParentExitTimeoutMs);
             OpenLog(request.LogPath);
             Log.Info("self-update apply started: mode=" + request.Mode + ", target=" + request.TargetPath);
@@ -705,6 +752,125 @@ namespace MoonLauncher.Core.Updates
             }
 
             throw new IOException(L.Updates.ReplaceFailed, lastError);
+        }
+
+        private static void ValidateAndConsumeRequest(SelfUpdateRequest request)
+        {
+            string staging = Path.GetFullPath(request.StagingDirectory);
+            string target = Path.GetFullPath(request.TargetPath);
+            string launch = Path.GetFullPath(request.LaunchExecutable);
+            bool isDirectory = string.Equals(request.Mode, ModeDirectory, StringComparison.Ordinal);
+            if (!isDirectory && !string.Equals(request.Mode, ModeFile, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("unsupported self-update mode: " + request.Mode);
+            }
+
+            string trimmedStaging = staging.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string stagingName = Path.GetFileName(trimmedStaging);
+            if (!stagingName.StartsWith(UpdateCleanup.StagingPrefix, StringComparison.Ordinal)
+                || stagingName.Length == UpdateCleanup.StagingPrefix.Length)
+            {
+                throw new InvalidDataException("invalid self-update staging directory: " + staging);
+            }
+
+            string targetParent = Path.GetDirectoryName(target);
+            string stagingParent = Path.GetDirectoryName(trimmedStaging);
+            if (string.IsNullOrEmpty(targetParent)
+                || !string.Equals(targetParent, stagingParent, PlatformInfo.PathComparison))
+            {
+                throw new InvalidDataException("self-update staging directory must be a sibling of the installation target");
+            }
+
+            if (isDirectory)
+            {
+                if (!IsWithinDirectory(target, launch))
+                {
+                    throw new InvalidDataException("self-update launch executable is outside the installation target");
+                }
+            }
+            else if (!string.Equals(target, launch, PlatformInfo.PathComparison))
+            {
+                throw new InvalidDataException("self-update launch executable does not match the installation target");
+            }
+
+            RequireInsideStaging(staging, request.SourcePath);
+            RequireInsideStaging(staging, request.BackupPath);
+
+            string tokenPath = Path.Combine(staging, TokenFileName);
+            if (!File.Exists(tokenPath)
+                || (File.GetAttributes(tokenPath) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException("self-update token file is missing");
+            }
+
+            string expectedToken = File.ReadAllText(tokenPath).Trim();
+            if (!FixedTimeEquals(expectedToken, request.Token))
+            {
+                throw new InvalidDataException("self-update token mismatch");
+            }
+
+            File.Delete(tokenPath);
+
+            if (request.PackageSha256 != null)
+            {
+                if (string.IsNullOrEmpty(request.PackagePath) || !File.Exists(request.PackagePath))
+                {
+                    throw new InvalidDataException("self-update package is missing");
+                }
+
+                UpdateDownloader.VerifyFile(Path.GetFullPath(request.PackagePath), request.PackageSize, request.PackageSha256);
+            }
+        }
+
+        private static void RequireInsideStaging(string staging, string path)
+        {
+            if (string.IsNullOrEmpty(path) || !IsWithinDirectory(staging, Path.GetFullPath(path)))
+            {
+                throw new InvalidDataException("self-update path is outside the staging directory: " + path);
+            }
+        }
+
+        private static bool IsWithinDirectory(string root, string path)
+        {
+            string prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            return path.StartsWith(prefix, PlatformInfo.PathComparison);
+        }
+
+        private static bool IsHexToken(string value)
+        {
+            if (value == null || value.Length != 64)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+                if (!hex)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool FixedTimeEquals(string left, string right)
+        {
+            if (left == null || right == null || left.Length != right.Length)
+            {
+                return false;
+            }
+
+            int diff = 0;
+            for (int i = 0; i < left.Length; i++)
+            {
+                diff |= left[i] ^ right[i];
+            }
+
+            return diff == 0;
         }
 
         private static void OpenLog(string logPath)

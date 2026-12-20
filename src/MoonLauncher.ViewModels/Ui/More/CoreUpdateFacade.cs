@@ -173,7 +173,9 @@ namespace MoonLauncher.ViewModels.Ui.More
                     currentExecutable,
                     result.Artifact.Package,
                     Process.GetCurrentProcess().Id,
-                    ApplicationArguments());
+                    ApplicationArguments(),
+                    result.Artifact.Sha256,
+                    result.Artifact.Size);
 
                 _settings.SaveNow();
                 stager.Launch(plan);

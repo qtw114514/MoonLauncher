@@ -16,6 +16,9 @@ namespace MoonLauncher.Core.Http
     public sealed class NetHttpClient : IHttpRawClient
     {
         public const string UserAgent = "MoonLauncher/0.2.0";
+        public const int MaxJsonBytes = 8 * 1024 * 1024;
+        public const int MaxTextBytes = 4 * 1024 * 1024;
+        public const int MaxImageBytes = 8 * 1024 * 1024;
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
         private const int MinConnectionLimit = 128;
@@ -182,7 +185,10 @@ namespace MoonLauncher.Core.Http
 
         public async Task<JNode> GetJsonAsync(string url, CancellationToken cancellationToken)
         {
-            return JNode.Parse(await GetStringAsync(url, cancellationToken).ConfigureAwait(false));
+            string text = await WithRetryAsync(
+                () => GetStringOnceAsync(url, MaxJsonBytes, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+            return JNode.Parse(text);
         }
 
         public Task<JNode> GetJsonAsync(string url, Dictionary<string, string> headers)
@@ -205,7 +211,7 @@ namespace MoonLauncher.Core.Http
                 request.Headers.Accept.ParseAdd("application/json");
                 AddHeaders(request, headers);
                 return request;
-            }, true, cancellationToken, false).ConfigureAwait(false);
+            }, true, MaxJsonBytes, cancellationToken, false).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -223,8 +229,13 @@ namespace MoonLauncher.Core.Http
 
         internal Task<string> GetStringOnceAsync(string url, CancellationToken cancellationToken)
         {
+            return GetStringOnceAsync(url, MaxTextBytes, cancellationToken);
+        }
+
+        private Task<string> GetStringOnceAsync(string url, int maxBytes, CancellationToken cancellationToken)
+        {
             return SendForTextWithFallbackAsync(
-                () => new HttpRequestMessage(HttpMethod.Get, url), false, cancellationToken, false);
+                () => new HttpRequestMessage(HttpMethod.Get, url), false, maxBytes, cancellationToken, false);
         }
 
         public Task<byte[]> GetBytesAsync(string url)
@@ -246,10 +257,13 @@ namespace MoonLauncher.Core.Http
 
         private static async Task<byte[]> GetBytesCoreAsync(string url, HttpClient client, CancellationToken cancellationToken)
         {
-            using (var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken).ConfigureAwait(false))
+            using (var response = await client.SendAsync(
+                new HttpRequestMessage(HttpMethod.Get, url),
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false))
             {
                 EnsureSuccess(response, url, null);
-                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                return await ReadLimitedBytesAsync(response, MaxImageBytes, cancellationToken, false).ConfigureAwait(false);
             }
         }
 
@@ -269,7 +283,7 @@ namespace MoonLauncher.Core.Http
                 request.Headers.Accept.ParseAdd("application/json");
                 AddHeaders(request, headers);
                 return request;
-            }, true, cancellationToken, true).ConfigureAwait(false);
+            }, true, MaxJsonBytes, cancellationToken, true).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -289,7 +303,7 @@ namespace MoonLauncher.Core.Http
                 request.Headers.Accept.ParseAdd("application/json");
                 AddHeaders(request, headers);
                 return request;
-            }, true, cancellationToken, true).ConfigureAwait(false);
+            }, true, MaxJsonBytes, cancellationToken, true).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -307,7 +321,7 @@ namespace MoonLauncher.Core.Http
 
                 AddHeaders(request, headers);
                 return request;
-            }, true, cancellationToken, true).ConfigureAwait(false);
+            }, true, MaxJsonBytes, cancellationToken, true).ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(text) ? null : JNode.Parse(text);
         }
 
@@ -427,7 +441,7 @@ namespace MoonLauncher.Core.Http
                 string body = null;
                 try
                 {
-                    body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    body = DecodeText(response, await ReadLimitedBytesAsync(response, MaxTextBytes, cancellationToken, true).ConfigureAwait(false));
                 }
                 catch
                 {
@@ -482,10 +496,11 @@ namespace MoonLauncher.Core.Http
         private Task<string> SendForTextWithFallbackAsync(
             Func<HttpRequestMessage> requestFactory,
             bool detailedErrors,
+            int maxBytes,
             CancellationToken cancellationToken,
             bool post)
         {
-            return WithDirectFallbackAsync(client => SendForTextAsync(requestFactory(), detailedErrors, cancellationToken, client), post);
+            return WithDirectFallbackAsync(client => SendForTextAsync(requestFactory(), detailedErrors, maxBytes, cancellationToken, client), post);
         }
 
         private async Task<T> WithDirectFallbackAsync<T>(Func<HttpClient, Task<T>> action, bool post = false)
@@ -560,23 +575,111 @@ namespace MoonLauncher.Core.Http
             return false;
         }
 
-        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, CancellationToken cancellationToken, HttpClient client = null)
+        private async Task<string> SendForTextAsync(HttpRequestMessage request, bool detailedErrors, int maxBytes, CancellationToken cancellationToken, HttpClient client = null)
         {
             string url = request.RequestUri.ToString();
             using (request)
-            using (var response = await (client ?? GetClient(false)).SendAsync(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await (client ?? GetClient(false)).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
             {
-                string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                if (detailedErrors)
+                if (!response.IsSuccessStatusCode)
                 {
-                    EnsureSuccess(response, url, text);
-                }
-                else
-                {
-                    EnsureSuccessPlain(response, url);
+                    string errorBody = detailedErrors
+                        ? DecodeText(response, await ReadLimitedBytesAsync(response, MaxTextBytes, cancellationToken, true).ConfigureAwait(false))
+                        : null;
+                    EnsureSuccess(response, url, errorBody);
                 }
 
-                return text;
+                byte[] bytes = await ReadLimitedBytesAsync(response, maxBytes, cancellationToken, false).ConfigureAwait(false);
+                return DecodeText(response, bytes);
+            }
+        }
+
+        private static async Task<byte[]> ReadLimitedBytesAsync(
+            HttpResponseMessage response,
+            int maxBytes,
+            CancellationToken cancellationToken,
+            bool truncate)
+        {
+            long? declared = response.Content.Headers.ContentLength;
+            if (!truncate && declared.HasValue && declared.Value > maxBytes)
+            {
+                throw new InvalidDataException("response exceeds size limit of " + maxBytes + " bytes");
+            }
+
+            int initialCapacity = declared.HasValue && declared.Value > 0 && declared.Value <= maxBytes
+                ? (int)declared.Value
+                : 4096;
+            using (Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+            using (var buffer = new MemoryStream(initialCapacity))
+            {
+                var chunk = new byte[16384];
+                long total = 0;
+                while (total <= maxBytes)
+                {
+                    int read;
+                    try
+                    {
+                        read = await stream.ReadAsync(chunk, 0, chunk.Length, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (IOException ex)
+                    {
+                        throw new HttpRequestException("failed to read response body", ex);
+                    }
+
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    total += read;
+                    if (total > maxBytes)
+                    {
+                        if (!truncate)
+                        {
+                            throw new InvalidDataException("response exceeds size limit of " + maxBytes + " bytes");
+                        }
+
+                        int keep = (int)(maxBytes - (total - read));
+                        if (keep > 0)
+                        {
+                            buffer.Write(chunk, 0, keep);
+                        }
+
+                        break;
+                    }
+
+                    buffer.Write(chunk, 0, read);
+                }
+
+                return buffer.ToArray();
+            }
+        }
+
+        private static string DecodeText(HttpResponseMessage response, byte[] bytes)
+        {
+            Encoding encoding = Encoding.UTF8;
+            string charset = response.Content.Headers.ContentType == null
+                ? null
+                : response.Content.Headers.ContentType.CharSet;
+            if (!string.IsNullOrWhiteSpace(charset))
+            {
+                try
+                {
+                    encoding = Encoding.GetEncoding(charset.Trim('"', '\''));
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            using (var stream = new MemoryStream(bytes))
+            using (var reader = new StreamReader(stream, encoding, true))
+            {
+                return reader.ReadToEnd();
             }
         }
 

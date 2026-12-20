@@ -135,6 +135,23 @@ namespace MoonLauncher.Tests.Release
             Assert.False(File.Exists(feed));
         }
 
+        [Fact]
+        public void KeygenRestrictsPrivateKeyAndCreatedDirectoryOnUnix()
+        {
+            if (OperatingSystem.IsWindows()) return;
+            string privateKey = Path.Combine(_directory, "keys", "private.xml");
+            string publicKey = Path.Combine(_directory, "keys", "public.xml");
+
+            Assert.Equal(0, Run("keygen", "--private", privateKey, "--public", publicKey, "--bits", "2048").ExitCode);
+
+            Assert.Equal(
+                UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                File.GetUnixFileMode(privateKey));
+            Assert.Equal(
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+                File.GetUnixFileMode(Path.GetDirectoryName(privateKey)));
+        }
+
         private static CommandResult Run(params string[] arguments)
         {
 #if RELEASE

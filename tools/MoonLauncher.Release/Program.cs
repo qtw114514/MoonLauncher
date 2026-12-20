@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Updates;
 
 namespace MoonLauncher.Release
@@ -52,7 +53,7 @@ namespace MoonLauncher.Release
             EnsureAbsent(publicPath);
             string publicKey;
             string privateKey = FeedSignature.CreateKeyPair(bits, out publicKey);
-            WriteNew(privatePath, privateKey);
+            WriteNew(privatePath, privateKey, true);
             WriteNew(publicPath, publicKey);
             Console.WriteLine("Public key fingerprint: " + FeedSignature.Fingerprint(publicKey));
             return 0;
@@ -296,12 +297,27 @@ namespace MoonLauncher.Release
             if (File.Exists(path) || Directory.Exists(path)) throw new IOException("Refusing to overwrite " + path);
         }
 
-        private static void WriteNew(string path, string contents)
+        private static void WriteNew(string path, string contents, bool restrictToOwner = false)
         {
             string directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+                if (!PlatformInfo.IsWindows)
+                {
+                    PlatformInfo.RestrictToCurrentUser(directory);
+                }
+            }
+
             using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(stream)) writer.Write(contents);
+            {
+                if (restrictToOwner && !PlatformInfo.IsWindows)
+                {
+                    PlatformInfo.RestrictToCurrentUser(path);
+                }
+
+                using (var writer = new StreamWriter(stream)) writer.Write(contents);
+            }
         }
 
         private static void PrintUsage()
