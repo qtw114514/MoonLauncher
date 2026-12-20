@@ -61,6 +61,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string PullInviteLabel { get { return L.MultiplayerUi.PullInvite; } }
         public string InviteHandlePlaceholder { get { return L.MultiplayerUi.InviteHandlePlaceholder; } }
         public string XboxInviteConfigHintText { get { return L.Multiplayer.InviteConfigMissing; } }
+        public string RefreshServersLabel { get { return L.MultiplayerUi.RefreshServers; } }
+        public string AddServerLabel { get { return L.MultiplayerUi.AddServer; } }
+        public string RemoveServerLabel { get { return L.MultiplayerUi.RemoveServer; } }
+        public string JoinServerLabel { get { return L.MultiplayerUi.JoinServer; } }
+        public string ServerListLoadingLabel { get { return L.MultiplayerUi.ServerListLoading; } }
+        public string ServerListEmptyLabel { get { return L.MultiplayerUi.ServerListEmpty; } }
+        public string AddServerNamePlaceholder { get { return L.MultiplayerUi.AddServerNamePlaceholder; } }
+        public string AddServerAddressPlaceholder { get { return L.MultiplayerUi.AddServerAddressPlaceholder; } }
 
         protected override void RefreshLocalized()
         {
@@ -117,6 +125,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("EmptyManifestsLabel");
             RaisePropertyChanged("DirectConnectAddressLabel");
             RaisePropertyChanged("PlayersLabel");
+            RaisePropertyChanged("RefreshServersLabel");
+            RaisePropertyChanged("AddServerLabel");
+            RaisePropertyChanged("RemoveServerLabel");
+            RaisePropertyChanged("JoinServerLabel");
+            RaisePropertyChanged("ServerListLoadingLabel");
+            RaisePropertyChanged("ServerListEmptyLabel");
+            RaisePropertyChanged("AddServerNamePlaceholder");
+            RaisePropertyChanged("AddServerAddressPlaceholder");
             RaisePropertyChanged("CoreTitleText");
             RaisePropertyChanged("CoreActionText");
             RaisePropertyChanged("P2pStatusText");

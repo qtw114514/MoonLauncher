@@ -279,6 +279,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
 
             _presence.Dispose();
+            StopServerListTimer();
         }
 
         private void OnP2pStateChanged(ScaffoldingStateSnapshot snapshot)

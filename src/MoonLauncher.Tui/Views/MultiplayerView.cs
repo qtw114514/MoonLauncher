@@ -64,6 +64,18 @@ namespace MoonLauncher.Tui.Views
         private readonly Label _placeholderDescLabel;
         private readonly Label _placeholderTagLabel;
 
+        private readonly View _serverListPane;
+        private readonly FrameView _serverListCard;
+        private readonly Label _serverListNoticeLabel;
+        private readonly ListView _serverListList;
+        private readonly Button _refreshServersButton;
+        private readonly Button _removeServerButton;
+        private readonly Button _joinServerButton;
+        private readonly FrameView _addServerCard;
+        private readonly TextField _newServerNameInput;
+        private readonly TextField _newServerAddressInput;
+        private readonly Button _addServerButton;
+
         public MultiplayerView(MultiplayerViewModel viewModel)
         {
             _viewModel = viewModel;
@@ -333,9 +345,115 @@ namespace MoonLauncher.Tui.Views
             _placeholderTagLabel = new Label { X = Pos.Center(), Y = 5, ColorScheme = TuiTheme.Muted };
             _placeholderCard.Add(_placeholderTitleLabel, _placeholderDescLabel, _placeholderTagLabel);
 
-            Add(_sectionBar, _taowarePane, _placeholderCard);
+            _serverListPane = new View
+            {
+                X = 0,
+                Y = 3,
+                Width = Dim.Fill(),
+                Height = Dim.Fill(),
+                ColorScheme = TuiTheme.Canvas,
+                CanFocus = true,
+            };
+
+            _serverListCard = TuiComponents.CreateCard(string.Empty);
+            _serverListCard.X = 0;
+            _serverListCard.Y = 0;
+            _serverListCard.Width = Dim.Fill();
+            _serverListCard.Height = Dim.Fill(8);
+
+            _serverListNoticeLabel = new Label { X = 0, Y = 0, Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
+            _serverListList = TuiComponents.CreateListView();
+            _serverListList.X = 0;
+            _serverListList.Y = 1;
+            _serverListList.Width = Dim.Fill();
+            _serverListList.Height = Dim.Fill(2);
+
+            _refreshServersButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+                TuiComponents.ExecuteCommand(_viewModel.RefreshServersCommand));
+            _refreshServersButton.X = 0;
+            _refreshServersButton.Y = Pos.AnchorEnd(1);
+
+            _removeServerButton = TuiComponents.CreateDangerButton(string.Empty, () =>
+            {
+                NetworkServerRow row = SelectedServerRow();
+                if (row != null)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.RemoveCustomServerCommand, row);
+                }
+            });
+            _removeServerButton.X = Pos.AnchorEnd(30);
+            _removeServerButton.Y = Pos.AnchorEnd(1);
+
+            _joinServerButton = TuiComponents.CreatePrimaryButton(string.Empty, () =>
+            {
+                NetworkServerRow row = SelectedServerRow();
+                if (row != null)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.JoinServerCommand, row);
+                }
+            });
+            _joinServerButton.X = Pos.AnchorEnd(13);
+            _joinServerButton.Y = Pos.AnchorEnd(1);
+
+            _serverListCard.Add(
+                _serverListNoticeLabel,
+                _serverListList,
+                _refreshServersButton,
+                _removeServerButton,
+                _joinServerButton);
+
+            _addServerCard = TuiComponents.CreateCard(string.Empty);
+            _addServerCard.X = 0;
+            _addServerCard.Y = Pos.AnchorEnd(7);
+            _addServerCard.Width = Dim.Fill();
+            _addServerCard.Height = 7;
+
+            _newServerNameInput = TuiComponents.CreateInput();
+            _newServerNameInput.X = 0;
+            _newServerNameInput.Y = 0;
+            _newServerNameInput.Width = Dim.Fill();
+            _newServerNameInput.TextChanged += (sender, args) =>
+            {
+                if (!IsUpdating)
+                {
+                    _viewModel.NewServerName = _newServerNameInput.Text ?? string.Empty;
+                }
+            };
+
+            _newServerAddressInput = TuiComponents.CreateInput();
+            _newServerAddressInput.X = 0;
+            _newServerAddressInput.Y = 1;
+            _newServerAddressInput.Width = Dim.Fill();
+            _newServerAddressInput.TextChanged += (sender, args) =>
+            {
+                if (!IsUpdating)
+                {
+                    _viewModel.NewServerAddress = _newServerAddressInput.Text ?? string.Empty;
+                }
+            };
+
+            _addServerButton = TuiComponents.CreatePrimaryButton(string.Empty, () =>
+                TuiComponents.ExecuteCommand(_viewModel.AddCustomServerCommand));
+            _addServerButton.X = 0;
+            _addServerButton.Y = Pos.AnchorEnd(1);
+
+            _addServerCard.Add(_newServerNameInput, _newServerAddressInput, _addServerButton);
+            _serverListPane.Add(_serverListCard, _addServerCard);
+
+            Add(_sectionBar, _taowarePane, _placeholderCard, _serverListPane);
             Subscribe(_viewModel, OnViewModelChanged);
             RefreshAll();
+        }
+
+        private NetworkServerRow SelectedServerRow()
+        {
+            IList<NetworkServerRow> servers = _viewModel.NetworkServers;
+            if (servers == null || _serverListList.SelectedItem < 0 || _serverListList.SelectedItem >= servers.Count)
+            {
+                return null;
+            }
+
+            return servers[_serverListList.SelectedItem];
         }
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs args)
@@ -373,6 +491,12 @@ namespace MoonLauncher.Tui.Views
             ApplyCardTreeTheme(_placeholderCard);
             _placeholderTitleLabel.ColorScheme = TuiTheme.AccentLabel;
             _placeholderTagLabel.ColorScheme = TuiTheme.Muted;
+            _serverListPane.ColorScheme = TuiTheme.Canvas;
+            ApplyCardTreeTheme(_serverListCard);
+            _serverListNoticeLabel.ColorScheme = TuiTheme.Muted;
+            _removeServerButton.ColorScheme = TuiTheme.DangerButton;
+            _joinServerButton.ColorScheme = TuiTheme.PrimaryButton;
+            ApplyCardTreeTheme(_addServerCard);
             RefreshAll();
             SetNeedsDraw();
         }
@@ -389,9 +513,52 @@ namespace MoonLauncher.Tui.Views
                 _serverButton.ColorScheme = _viewModel.IsServerSection ? TuiTheme.PrimaryButton : TuiTheme.SecondaryButton;
 
                 _taowarePane.Visible = _viewModel.IsTaowareSection;
-                _placeholderCard.Visible = !_viewModel.IsTaowareSection;
+                _placeholderCard.Visible = _viewModel.IsServerSection;
+                _serverListPane.Visible = _viewModel.IsLanSection;
 
-                if (!_viewModel.IsTaowareSection)
+                if (_viewModel.IsLanSection)
+                {
+                    _serverListCard.Title = _viewModel.ServerListHeaderLabel;
+                    _serverListNoticeLabel.Text = _viewModel.HasServerListNotice
+                        ? _viewModel.ServerListNotice
+                        : _viewModel.IsRefreshingServers ? _viewModel.ServerListLoadingLabel : string.Empty;
+                    var serverRows = new List<string>();
+                    if (_viewModel.NetworkServers != null)
+                    {
+                        for (int i = 0; i < _viewModel.NetworkServers.Count; i++)
+                        {
+                            NetworkServerRow row = _viewModel.NetworkServers[i];
+                            string marker = row.IsOnline ? TuiComponents.ActiveDot : TuiComponents.InactiveDot;
+                            serverRows.Add(marker + " " + row.Name
+                                + TuiComponents.SeparatorDot + row.PlayersText
+                                + TuiComponents.SeparatorDot + row.VersionText
+                                + TuiComponents.SeparatorDot + row.OnlineModeText
+                                + " [" + row.SourceText + "]"
+                                + (row.HasMotd ? TuiComponents.SeparatorDot + row.Motd : string.Empty));
+                        }
+                    }
+
+                    if (!_viewModel.HasNetworkServers && !_viewModel.IsRefreshingServers)
+                    {
+                        serverRows.Add(TuiComponents.InactiveDot + " " + _viewModel.ServerListEmptyLabel);
+                    }
+
+                    TuiComponents.SetListItems(_serverListList, serverRows, _serverListList.SelectedItem);
+                    _refreshServersButton.Text = _viewModel.RefreshServersLabel;
+                    _joinServerButton.Text = _viewModel.JoinServerLabel;
+                    NetworkServerRow selected = SelectedServerRow();
+                    _removeServerButton.Text = _viewModel.RemoveServerLabel;
+                    _removeServerButton.Visible = selected != null && selected.IsCustom;
+                    _addServerCard.Title = _viewModel.AddServerLabel;
+                    _newServerNameInput.Caption = _viewModel.AddServerNamePlaceholder;
+                    TuiComponents.SetFieldText(_newServerNameInput, _viewModel.NewServerName);
+                    _newServerAddressInput.Caption = _viewModel.AddServerAddressPlaceholder;
+                    TuiComponents.SetFieldText(_newServerAddressInput, _viewModel.NewServerAddress);
+                    _addServerButton.Text = _viewModel.AddServerLabel;
+                    return;
+                }
+
+                if (_viewModel.IsServerSection)
                 {
                     _placeholderCard.Title = _viewModel.SectionTitle;
                     _placeholderTitleLabel.Text = TuiComponents.ActiveDot + " " + _viewModel.SectionTitle;

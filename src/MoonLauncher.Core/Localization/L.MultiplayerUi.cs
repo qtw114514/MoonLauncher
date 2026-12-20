@@ -10,6 +10,25 @@ namespace MoonLauncher.Core.Localization
             public static string LanTitle { get { return Localizer.Get(_culture, "multiplayer.ui.lanTitle"); } }
             public static string LanDescription { get { return Localizer.Get(_culture, "multiplayer.ui.lanDescription"); } }
             public static string LanUnavailable { get { return Localizer.Get(_culture, "multiplayer.ui.lanUnavailable"); } }
+            public static string ServerListHeader { get { return Localizer.Get(_culture, "multiplayer.ui.serverListHeader"); } }
+            public static string ServerListLoading { get { return Localizer.Get(_culture, "multiplayer.ui.serverListLoading"); } }
+            public static string ServerListEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.serverListEmpty"); } }
+            public static string ServerListDegraded { get { return Localizer.Get(_culture, "multiplayer.ui.serverListDegraded"); } }
+            public static string ServerListSourceNetwork { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSourceNetwork"); } }
+            public static string ServerListSourceCustom { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSourceCustom"); } }
+            public static string ServerListOnlineModeVerified { get { return Localizer.Get(_culture, "multiplayer.ui.serverListOnlineModeVerified"); } }
+            public static string ServerListOnlineModeFree { get { return Localizer.Get(_culture, "multiplayer.ui.serverListOnlineModeFree"); } }
+            public static string ServerListOnlineModeUnknown { get { return Localizer.Get(_culture, "multiplayer.ui.serverListOnlineModeUnknown"); } }
+            public static string ServerListPlayersFormat { get { return Localizer.Get(_culture, "multiplayer.ui.serverListPlayersFormat"); } }
+            public static string ServerListLatencyFormat { get { return Localizer.Get(_culture, "multiplayer.ui.serverListLatencyFormat"); } }
+            public static string RefreshServers { get { return Localizer.Get(_culture, "multiplayer.ui.refreshServers"); } }
+            public static string AddServer { get { return Localizer.Get(_culture, "multiplayer.ui.addServer"); } }
+            public static string AddServerNamePlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addServerNamePlaceholder"); } }
+            public static string AddServerAddressPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addServerAddressPlaceholder"); } }
+            public static string RemoveServer { get { return Localizer.Get(_culture, "multiplayer.ui.removeServer"); } }
+            public static string JoinServer { get { return Localizer.Get(_culture, "multiplayer.ui.joinServer"); } }
+            public static string DuplicateServer { get { return Localizer.Get(_culture, "multiplayer.ui.duplicateServer"); } }
+            public static string ServerJoined { get { return Localizer.Get(_culture, "multiplayer.ui.serverJoined"); } }
             public static string ServerTitle { get { return Localizer.Get(_culture, "multiplayer.ui.serverTitle"); } }
             public static string ServerDescription { get { return Localizer.Get(_culture, "multiplayer.ui.serverDescription"); } }
             public static string ServerUnavailable { get { return Localizer.Get(_culture, "multiplayer.ui.serverUnavailable"); } }

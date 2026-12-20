@@ -202,6 +202,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
             PullInviteCommand = new AsyncRelayCommand(PullInviteAsync, () => CanPullInvite);
             ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
             SelectSectionCommand = new RelayCommand(parameter => SelectSection(parameter as string), null);
+            RefreshServersCommand = new AsyncRelayCommand(RefreshServersAsync, () => !IsRefreshingServers);
+            AddCustomServerCommand = new AsyncRelayCommand(AddCustomServerAsync, () => CanAddCustomServer);
+            RemoveCustomServerCommand = new AsyncRelayCommand(parameter => RemoveCustomServerAsync(parameter as NetworkServerRow), parameter => !IsBusy);
+            JoinServerCommand = new AsyncRelayCommand(parameter => JoinServerAsync(parameter as NetworkServerRow), null);
+            ToggleAddServerCommand = new RelayCommand(() => IsAddingServer = !IsAddingServer, null);
 
             IsCoreInstalled = _p2p.IsInstalled;
             ApplyP2pState(_p2p.CurrentState);
@@ -230,6 +235,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public AsyncRelayCommand PullInviteCommand { get; private set; }
         public RelayCommand ToggleConnectionLogCommand { get; private set; }
         public RelayCommand SelectSectionCommand { get; private set; }
+        public AsyncRelayCommand RefreshServersCommand { get; private set; }
+        public AsyncRelayCommand AddCustomServerCommand { get; private set; }
+        public AsyncRelayCommand RemoveCustomServerCommand { get; private set; }
+        public AsyncRelayCommand JoinServerCommand { get; private set; }
+        public RelayCommand ToggleAddServerCommand { get; private set; }
 
         public IAccount CurrentAccount
         {
@@ -721,7 +731,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool IsLanImplemented
         {
-            get { return false; }
+            get { return true; }
         }
 
         public bool IsServerImplemented
@@ -883,6 +893,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                         return L.MultiplayerUi.ProtocolRegistered;
                     case StatusKind.ProtocolUnavailable:
                         return L.MultiplayerUi.ProtocolUnavailable;
+                    case StatusKind.ServerJoined:
+                        return L.MultiplayerUi.ServerJoined;
                     case StatusKind.Error:
                         return _errorMessage;
                     default:
@@ -925,6 +937,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             if (string.Equals(section, MultiplayerSection.Lan, StringComparison.OrdinalIgnoreCase))
             {
                 SelectedSection = MultiplayerSection.Lan;
+                EnsureServerListAutoRefresh();
             }
             else if (string.Equals(section, MultiplayerSection.Server, StringComparison.OrdinalIgnoreCase))
             {
@@ -1025,6 +1038,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
             CopyInviteHandleCommand.RaiseCanExecuteChanged();
             PullInviteCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged("CanInviteFriends");
+            RefreshServersCommand.RaiseCanExecuteChanged();
+            AddCustomServerCommand.RaiseCanExecuteChanged();
+            RemoveCustomServerCommand.RaiseCanExecuteChanged();
         }
 
         private enum StatusKind
@@ -1047,6 +1063,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             FriendRemoved,
             ProtocolRegistered,
             ProtocolUnavailable,
+            ServerJoined,
             Error,
         }
     }
