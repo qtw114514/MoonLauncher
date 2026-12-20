@@ -286,18 +286,99 @@
     </Grid>
 
     <Grid Classes="mp-page" Classes.leaving="{Binding IsLanSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsLanSection}">
-      <Border Classes="mp-empty-card">
-        <StackPanel Spacing="13">
-          <Border Classes="mp-empty-icon">
-            <Path Classes="mp-empty-icon-path" Data="{DynamicResource Icon.Globe}" />
+      <Grid Margin="24,18,64,20" RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <StackPanel VerticalAlignment="Center" Spacing="1">
+            <TextBlock Classes="mp-listhead-title" Text="{Binding ServerListHeaderLabel}" />
+            <TextBlock Classes="mp-room-note" Text="{Binding ServerListNotice}"
+                       IsVisible="{Binding HasServerListNotice}" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="mp-core-download" VerticalAlignment="Center"
+                  ToolTip.Tip="{Binding RefreshServersLabel}" Command="{Binding RefreshServersCommand}">
+            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Refresh}" />
+          </Button>
+          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0" VerticalAlignment="Center"
+                  ToolTip.Tip="{Binding AddServerLabel}" Command="{Binding ToggleAddServerCommand}">
+            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Plus}" />
+          </Button>
+        </Grid>
+
+        <Border Grid.Row="1" Classes="mp-card" Margin="0,12,0,0">
+          <Grid RowDefinitions="Auto,*">
+            <Border Classes="mp-cardhead">
+              <TextBlock Classes="mp-cardhead-title" Text="{Binding SectionTitle}" />
+            </Border>
+            <Border Grid.Row="1" Classes="mp-card-body-form">
+              <Grid>
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding NetworkServers}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="mp-player-row">
+                          <StackPanel Spacing="4">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Classes="mp-player-name" Text="{Binding Name}" MaxWidth="260"
+                                         ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
+                              <Border Classes="mp-player-role">
+                                <TextBlock Classes="mp-player-role-text" VerticalAlignment="Center" Text="{Binding SourceText}" />
+                              </Border>
+                              <Border Classes="mp-player-role">
+                                <TextBlock Classes="mp-player-role-text" VerticalAlignment="Center" Text="{Binding OnlineModeText}" />
+                              </Border>
+                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center" Text="{Binding VersionText}" />
+                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center" Text="{Binding PlayersText}" />
+                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center"
+                                         Text="{Binding LatencyText}" IsVisible="{Binding HasLatency}" />
+                            </StackPanel>
+                            <TextBlock Classes="mp-player-vendor" Text="{Binding Motd}"
+                                       ToolTip.Tip="{Binding Motd}" IsVisible="{Binding HasMotd}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <Button Classes="mp-secondary" Content="{Binding $parent[ItemsControl].DataContext.JoinServerLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.JoinServerCommand}"
+                                      CommandParameter="{Binding}" />
+                              <Button Classes="mp-secondary" Content="{Binding $parent[ItemsControl].DataContext.RemoveServerLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.RemoveCustomServerCommand}"
+                                      CommandParameter="{Binding}" IsVisible="{Binding IsCustom}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Classes="mp-friends-empty" Text="{Binding ServerListLoadingLabel}"
+                           IsVisible="{Binding IsRefreshingServers}" />
+                <TextBlock Classes="mp-friends-empty" Text="{Binding ServerListEmptyLabel}"
+                           IsVisible="{Binding ShowsServerListEmpty}" />
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="2" Spacing="6" Margin="0,12,0,0" IsVisible="{Binding IsAddingServer}">
+          <Border Classes="mp-search">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Server}" />
+              <TextBox Grid.Column="1" Text="{Binding NewServerName, Mode=TwoWay}"
+                       Watermark="{Binding AddServerNamePlaceholder}" />
+            </Grid>
           </Border>
-          <TextBlock Classes="mp-empty-title" Text="{Binding SectionTitle}" />
-          <TextBlock Classes="mp-empty-desc" Text="{Binding SectionDescription}" />
-          <Border Classes="mp-empty-tag">
-            <TextBlock Classes="mp-empty-tag-text" Text="{Binding PlaceholderTagLabel}" />
+          <Border Classes="mp-search">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Globe}" />
+              <TextBox Grid.Column="1" Text="{Binding NewServerAddress, Mode=TwoWay}"
+                       Watermark="{Binding AddServerAddressPlaceholder}" />
+            </Grid>
           </Border>
+          <Button Classes="mp-primary" Content="{Binding AddServerLabel}" HorizontalAlignment="Stretch"
+                  Command="{Binding AddCustomServerCommand}" />
         </StackPanel>
-      </Border>
+      </Grid>
     </Grid>
 
     <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">

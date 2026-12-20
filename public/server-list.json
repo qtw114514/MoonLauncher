@@ -1,0 +1,8 @@
+{
+  "servers": [
+    { "name": "Hypixel", "host": "mc.hypixel.net", "port": 25565, "description": "Minigames network", "onlineMode": true },
+    { "name": "2b2t", "host": "2b2t.org", "port": 25565, "description": "Anarchy, oldest anarchy server in Minecraft", "onlineMode": true },
+    { "name": "MCC Island", "host": "play.mccisland.net", "port": 25565, "description": "MCC Island network by Noxcrew", "onlineMode": true },
+    { "name": "CubeCraft", "host": "play.cubecraft.net", "port": 25565, "description": "Minigames network", "onlineMode": true }
+  ]
+}

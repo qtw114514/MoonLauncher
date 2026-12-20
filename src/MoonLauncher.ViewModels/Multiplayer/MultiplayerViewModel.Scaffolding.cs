@@ -273,6 +273,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             _p2p.StateChanged -= OnP2pStateChanged;
             _accounts.Store.Changed -= OnAccountsChanged;
+            StopServerListTimer();
         }
 
         private void OnP2pStateChanged(ScaffoldingStateSnapshot snapshot)
