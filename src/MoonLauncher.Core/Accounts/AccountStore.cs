@@ -528,6 +528,7 @@ namespace MoonLauncher.Core.Accounts
                 {
                     string backupPath = _filePath + ".bak";
                     File.Copy(_filePath, backupPath, true);
+                    RestrictFile(backupPath);
                     _lastBackupPath = backupPath;
                     _pendingRecoveryBackupPath = backupPath;
                 }

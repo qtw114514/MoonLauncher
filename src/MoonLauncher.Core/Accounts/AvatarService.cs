@@ -120,8 +120,13 @@ namespace MoonLauncher.Core.Accounts
                 return false;
             }
 
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
             return string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+                && (uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase));
         }
 
         public async Task<SkinTextureInfo> GetSkinInfoAsync(IAccount account, CancellationToken cancellationToken)

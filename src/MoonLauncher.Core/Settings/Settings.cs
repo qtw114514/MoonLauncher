@@ -249,7 +249,9 @@ namespace MoonLauncher.Core.Settings
 
                         tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                         File.WriteAllText(tempPath, text);
+                        RestrictFile(tempPath);
                         ReplaceFileAtomically(tempPath, _filePath);
+                        RestrictFile(_filePath);
                         tempPath = null;
                     }
                 }
@@ -325,6 +327,7 @@ namespace MoonLauncher.Core.Settings
                 try
                 {
                     File.Copy(_filePath, _filePath + ".bak", true);
+                    RestrictFile(_filePath + ".bak");
                 }
                 catch
                 {
@@ -390,6 +393,18 @@ namespace MoonLauncher.Core.Settings
                 {
                     parent[leaf] = pair.Value;
                 }
+            }
+        }
+
+        private static void RestrictFile(string path)
+        {
+            try
+            {
+                PlatformInfo.RestrictToCurrentUser(path);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("failed to restrict settings file permissions: " + ex.Message);
             }
         }
 
@@ -487,6 +502,7 @@ namespace MoonLauncher.Core.Settings
                     try
                     {
                         File.Copy(_filePath, _filePath + ".bak", true);
+                    RestrictFile(_filePath + ".bak");
                     }
                     catch
                     {

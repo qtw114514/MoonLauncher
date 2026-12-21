@@ -553,7 +553,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 }
 
                 ValidateDownloadUrl(url);
-                string expectedSha256 = ResolveExpectedSha256();
+                string expectedSha256 = ResolveExpectedSha256(url);
                 Directory.CreateDirectory(_installDirectory);
                 string archivePath = Path.Combine(_installDirectory, "easytier-download-" + Guid.NewGuid().ToString("N") + ".zip");
                 try
@@ -565,11 +565,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     };
                     item.Urls.Add(url);
                     await _downloader.DownloadFileAsync(item, new DownloadOptions(), cancellationToken).ConfigureAwait(false);
-                    if (!string.IsNullOrEmpty(expectedSha256))
-                    {
-                        VerifyArchiveSha256(archivePath, expectedSha256);
-                    }
-
+                    VerifyArchiveSha256(archivePath, expectedSha256);
                     ExtractBinariesFromZip(archivePath, _installDirectory);
                 }
                 finally
@@ -813,10 +809,43 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             }
         }
 
-        private string ResolveExpectedSha256()
+        private string ResolveExpectedSha256(string url)
         {
             string configured = _settings == null ? null : _settings.GetString(DownloadSha256SettingKey, null);
-            return string.IsNullOrWhiteSpace(configured) ? null : configured.Trim();
+            string value = string.IsNullOrWhiteSpace(configured) ? ResolveOfficialSha256(url) : configured.Trim();
+            if (string.IsNullOrEmpty(value) || value.Length != 64 || !IsHex(value))
+            {
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+            }
+
+            return value.ToLowerInvariant();
+        }
+
+        private static bool IsHex(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+            }
+
+            return true;
+        }
+
+        internal static string ResolveOfficialSha256(string url)
+        {
+            const string prefix = "https://github.com/EasyTier/EasyTier/releases/download/v2.4.5/easytier-";
+            if (string.IsNullOrEmpty(url) || !url.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            switch (url.Substring(prefix.Length))
+            {
+                case "windows-x86_64-v2.4.5.zip": return "5d67089df8367bf449a1f60dd4edc4f67da5b88db20f92d69a0c2bcddd1e07c5";
+                case "windows-arm64-v2.4.5.zip": return "823d796c31a6a90c9a84216fb43433098c5c2d7ad7a0e4b9b7dd07180e0677a2";
+                case "macos-x86_64-v2.4.5.zip": return "282abe285e7802c74e2ef1dfb0186c794c371d8350f4f5b1d6ade12031b82333";
+                case "macos-aarch64-v2.4.5.zip": return "ddf94b070f84d899504ad154666ea3f0369be6cc4da375a2d98143a312daef01";
+                case "linux-x86_64-v2.4.5.zip": return "d33d1fe6e06fae6155ca7a6ea214657de8d29c4edd5e16fb51f128bef29d3aec";
+                case "linux-aarch64-v2.4.5.zip": return "df08c842f2ab2b8e9922f13c686a1d0f5a5219775cfdabb3e4a8599c6772201f";
+                default: return null;
+            }
         }
 
         private string ResolveDownloadUrl()
@@ -917,6 +946,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 Directory.CreateDirectory(configDirectory);
                 string configPath = Path.Combine(configDirectory, "runtime-" + Guid.NewGuid().ToString("N") + ".toml");
                 File.WriteAllText(configPath, configText, new UTF8Encoding(false));
+                if (PlatformInfo.IsWindows) PrivateFileAcl.RestrictToCurrentUser(configPath);
+                else PlatformInfo.RestrictToCurrentUser(configPath);
                 var arguments = new List<string>
                 {
                     "-c",
@@ -965,6 +996,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         Log.Warn("easytier: " + args.Data);
                     }
                 };
+                process.EnableRaisingEvents = true;
+                process.Exited += (sender, args) => DeleteConfigFile(configPath);
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 return new EasyTierProcessInstance(process, cliPath, configPath, rpcPort);
