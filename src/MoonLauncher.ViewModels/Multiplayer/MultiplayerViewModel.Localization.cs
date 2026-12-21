@@ -138,6 +138,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("CoreTitleText");
             RaisePropertyChanged("CoreActionText");
             RaisePropertyChanged("P2pStatusText");
+            RaisePropertyChanged("P2pScanHintText");
+            RaisePropertyChanged("P2pFailureDetail");
             RaisePropertyChanged("SelectedInstanceName");
             RaisePropertyChanged("BackendDisplayName");
             RaisePropertyChanged("BackendStatusText");

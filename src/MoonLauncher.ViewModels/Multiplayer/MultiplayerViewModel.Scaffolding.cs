@@ -29,6 +29,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private bool _copyRoomCodeWhenReady;
         private string _p2pRoomCode = string.Empty;
         private string _directConnectAddress = string.Empty;
+        private string _p2pFailureDetail = string.Empty;
         private IList<ScaffoldingProfile> _roomProfiles = new List<ScaffoldingProfile>();
         private IList<ScaffoldingManifestItem> _receivedManifests = new List<ScaffoldingManifestItem>();
 
@@ -91,6 +92,33 @@ namespace MoonLauncher.ViewModels.Multiplayer
                         return L.MultiplayerUi.P2pWaiting;
                 }
             }
+        }
+
+        public string P2pScanHintText
+        {
+            get { return L.MultiplayerUi.P2pScanHint; }
+        }
+
+        public string P2pFailureDetail
+        {
+            get { return _p2pFailureDetail; }
+            private set
+            {
+                string next = value ?? string.Empty;
+                if (_p2pFailureDetail == next)
+                {
+                    return;
+                }
+
+                _p2pFailureDetail = next;
+                RaisePropertyChanged("P2pFailureDetail");
+                RaisePropertyChanged("HasP2pFailureDetail");
+            }
+        }
+
+        public bool HasP2pFailureDetail
+        {
+            get { return !string.IsNullOrWhiteSpace(P2pFailureDetail); }
         }
 
         public string P2pRoomCode
@@ -264,6 +292,22 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 {
                     DirectConnectAddress = snapshot.DirectConnectAddress;
                 }
+
+                if (_p2pState == ScaffoldingSessionState.Exception)
+                {
+                    DirectConnectAddress = string.Empty;
+                    string failureDetail = MapP2pFailureDetail(snapshot.FailureKind);
+                    P2pFailureDetail = failureDetail;
+                    SetError(failureDetail);
+                }
+                else
+                {
+                    P2pFailureDetail = string.Empty;
+                    if (_p2pState == ScaffoldingSessionState.HostOk)
+                    {
+                        SetStatus(StatusKind.Ready);
+                    }
+                }
             }
 
             RaiseP2pStateProperties();
@@ -371,7 +415,15 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 {
                     _corePathSelected(path);
                     IsCoreInstalled = _p2p.IsInstalled;
-                    SetStatus(StatusKind.Ready);
+                    if (IsCoreInstalled)
+                    {
+                        SetStatus(StatusKind.Ready);
+                    }
+                    else
+                    {
+                        SetError(L.Multiplayer.CoreBinaryInvalid);
+                        _notifications.Show(L.MultiplayerUi.CoreDownloadFailedTitle, L.Multiplayer.CoreBinaryInvalid);
+                    }
                 });
             }
         }
@@ -398,12 +450,6 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private async Task CreateP2pRoomAsync()
         {
             RunOnUi(() => RefreshInstance());
-            if (!HasAccount)
-            {
-                RunOnUi(() => SetError(L.MultiplayerUi.NoAccount));
-                return;
-            }
-
             if (!HasSelectedInstance)
             {
                 RunOnUi(() => SetError(L.MultiplayerUi.NoInstanceSelected));
@@ -415,7 +461,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            string accountName = AccountName;
+            string accountName = string.IsNullOrWhiteSpace(AccountName) ? "Player" : AccountName;
             RunOnUi(() =>
             {
                 IsBusy = true;
@@ -430,7 +476,10 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 RunOnUi(() =>
                 {
                     ApplyP2pState(state);
-                    SetStatus(StatusKind.Ready);
+                    if (IsP2pHost && _p2pState != ScaffoldingSessionState.HostOk)
+                    {
+                        SetStatus(StatusKind.CreatingRoom);
+                    }
                 });
             }
             catch (Exception ex)
@@ -462,19 +511,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 return;
             }
 
-            if (!HasAccount)
-            {
-                RunOnUi(() => SetError(L.MultiplayerUi.NoAccount));
-                return;
-            }
-
             if (!IsCoreInstalled || IsP2pSessionActive || IsBusy)
             {
                 return;
             }
 
             string invite = ActivationUri.Trim();
-            string accountName = AccountName;
+            string accountName = string.IsNullOrWhiteSpace(AccountName) ? "Player" : AccountName;
             InstalledVersion instance = _selectedInstance;
             RunOnUi(() =>
             {
@@ -542,8 +585,23 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             P2pRoomCode = string.Empty;
             DirectConnectAddress = string.Empty;
+            P2pFailureDetail = string.Empty;
             RoomProfiles = new List<ScaffoldingProfile>();
             ReceivedManifests = new List<ScaffoldingManifestItem>();
+        }
+
+        private static string MapP2pFailureDetail(ScaffoldingFailureKind failureKind)
+        {
+            switch (failureKind)
+            {
+                case ScaffoldingFailureKind.MinecraftServerLost:
+                    return L.MultiplayerUi.P2pFailureWorldClosed;
+                case ScaffoldingFailureKind.HostUnreachable:
+                case ScaffoldingFailureKind.HostDisconnected:
+                    return L.MultiplayerUi.P2pFailureHostUnreachable;
+                default:
+                    return L.MultiplayerUi.P2pFailureNetwork;
+            }
         }
 
         private void RaiseP2pStateProperties()

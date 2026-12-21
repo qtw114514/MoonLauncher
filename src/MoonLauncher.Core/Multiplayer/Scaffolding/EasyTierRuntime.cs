@@ -532,7 +532,14 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 string corePath;
                 string cliPath;
-                return TryResolveBinaries(out corePath, out cliPath);
+                try
+                {
+                    return TryResolveBinaries(out corePath, out cliPath);
+                }
+                catch (MultiplayerException)
+                {
+                    return false;
+                }
             }
         }
 
@@ -706,14 +713,23 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
                 if (File.Exists(trimmed))
                 {
-                    string dir = Path.GetDirectoryName(Path.GetFullPath(trimmed));
+                    string fullCorePath = Path.GetFullPath(trimmed);
+                    string fileName = Path.GetFileName(fullCorePath);
+                    string baseName = string.Equals(Path.GetExtension(fileName), ".exe", StringComparison.OrdinalIgnoreCase)
+                        ? Path.GetFileNameWithoutExtension(fileName)
+                        : fileName;
+                    string dir = Path.GetDirectoryName(fullCorePath);
                     string siblingCli = Path.Combine(dir ?? ".", CliBinaryName());
-                    if (File.Exists(siblingCli) && HasWindowsNativeDependencies(dir))
+                    bool isCoreName = string.Equals(baseName, "easytier-core", StringComparison.OrdinalIgnoreCase);
+                    bool sameAsCli = string.Equals(fullCorePath, Path.GetFullPath(siblingCli), StringComparison.OrdinalIgnoreCase);
+                    if (!isCoreName || sameAsCli || !File.Exists(siblingCli) || !HasWindowsNativeDependencies(dir))
                     {
-                        corePath = trimmed;
-                        cliPath = siblingCli;
-                        return true;
+                        throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.CoreBinaryInvalid);
                     }
+
+                    corePath = fullCorePath;
+                    cliPath = siblingCli;
+                    return true;
                 }
 
                 corePath = null;
@@ -784,7 +800,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
             if (!string.Equals(actual, normalized, StringComparison.Ordinal))
             {
-                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.EasyTierHashMismatch);
             }
         }
 
@@ -815,7 +831,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             string value = string.IsNullOrWhiteSpace(configured) ? ResolveOfficialSha256(url) : configured.Trim();
             if (string.IsNullOrEmpty(value) || value.Length != 64 || !IsHex(value))
             {
-                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.InvalidResponse);
+                throw new MultiplayerException(MultiplayerError.InvalidResponse, L.Multiplayer.EasyTierHashMissing);
             }
 
             return value.ToLowerInvariant();

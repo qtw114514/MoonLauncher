@@ -116,6 +116,10 @@
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pStatusText}" />
                   </StackPanel>
                   <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding P2pFailureDetail}" IsVisible="{Binding HasP2pFailureDetail}"
+                             TextWrapping="Wrap" HorizontalAlignment="Center" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding P2pScanHintText}" IsVisible="{Binding IsP2pHost}"
+                             TextWrapping="Wrap" HorizontalAlignment="Center" />
                   <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
                               IsVisible="{Binding HasP2pRoomCode}">
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pRoomCode}" />
@@ -233,7 +237,7 @@
         </Border>
 
         <Border Grid.Row="2" Classes="mp-card"
-                IsVisible="{Binding IsP2pWaiting, Converter={StaticResource BoolNotConverter}}">
+                IsVisible="{Binding IsP2pHost}">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
               <TextBlock Classes="mp-cardhead-title" Text="{Binding PlayersLabel}" />

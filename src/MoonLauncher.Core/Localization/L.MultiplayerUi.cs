@@ -158,6 +158,10 @@ namespace MoonLauncher.Core.Localization
             public static string InviteCodeLoaded { get { return Localizer.Get(_culture, "multiplayer.ui.inviteCodeLoaded"); } }
             public static string CopyInviteHandle { get { return Localizer.Get(_culture, "multiplayer.ui.copyInviteHandle"); } }
             public static string InviteHandleCopied { get { return Localizer.Get(_culture, "multiplayer.ui.inviteHandleCopied"); } }
+            public static string P2pScanHint { get { return Localizer.Get(_culture, "multiplayer.ui.p2pScanHint"); } }
+            public static string P2pFailureWorldClosed { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureWorldClosed"); } }
+            public static string P2pFailureHostUnreachable { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureHostUnreachable"); } }
+            public static string P2pFailureNetwork { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureNetwork"); } }
         }
     }
 }

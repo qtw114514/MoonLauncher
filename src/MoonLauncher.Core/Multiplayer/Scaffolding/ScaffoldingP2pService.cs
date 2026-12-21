@@ -553,10 +553,14 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         {
                             localPeer = peer;
                         }
-                        else if (peer.Ipv4 != null
-                            && EasyTierProtocolHelpers.TryParseScaffoldingServerPort(peer.Hostname, out remoteScaffoldingPort))
+                        else if (peer.Ipv4 != null)
                         {
-                            hostPeer = peer;
+                            int candidatePort;
+                            if (EasyTierProtocolHelpers.TryParseScaffoldingServerPort(peer.Hostname, out candidatePort))
+                            {
+                                hostPeer = peer;
+                                remoteScaffoldingPort = candidatePort;
+                            }
                         }
                     }
 

@@ -459,7 +459,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool IsXboxInviteConfigMissing
         {
-            get { return IsXboxAccount && !IsXboxInviteConfigValid; }
+            get { return false; }
         }
 
         private void OnInviteSettingsChanged(string key)
@@ -827,7 +827,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanCreateRoom
         {
-            get { return !IsBusy && IsCoreInstalled && HasAccount && HasSelectedInstance && !IsP2pSessionActive; }
+            get { return !IsBusy && IsCoreInstalled && HasSelectedInstance && !IsP2pSessionActive; }
         }
 
         public bool CanInviteFriends
@@ -842,7 +842,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanActivateInvite
         {
-            get { return !IsBusy && IsCoreInstalled && HasAccount && HasSelectedInstance && !IsP2pSessionActive && ActivationUri.Trim().Length > 0; }
+            get { return !IsBusy && IsCoreInstalled && HasSelectedInstance && !IsP2pSessionActive && ActivationUri.Trim().Length > 0; }
         }
 
         public bool CanCloseRoom
