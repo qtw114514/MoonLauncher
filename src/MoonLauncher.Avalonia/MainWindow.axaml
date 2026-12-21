@@ -374,6 +374,11 @@
                         </Button>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                           <Button Classes="acct-opt-del" Width="NaN" Padding="10,0"
+                                  Command="{Binding $parent[Window].DataContext.Accounts.ReloginAccountCommand}"
+                                  CommandParameter="{Binding}"
+                                  Content="{Binding $parent[Window].DataContext.Accounts.ReloginButtonLabel}"
+                                  IsVisible="{Binding NeedsRelogin}" />
+                          <Button Classes="acct-opt-del" Width="NaN" Padding="10,0"
                                   Command="{Binding $parent[Window].DataContext.Accounts.OpenSkinCommand}"
                                   CommandParameter="{Binding}"
                                   Content="{Binding $parent[Window].DataContext.Accounts.ManageSkinLabel}" />

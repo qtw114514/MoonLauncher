@@ -646,6 +646,13 @@ namespace MoonLauncher.Avalonia
                     }
 
                     break;
+                case "SkinLayer":
+                    if (viewModel.Accounts != null)
+                    {
+                        viewModel.Accounts.CloseSkinCommand.Execute(null);
+                    }
+
+                    break;
                 case "InstanceLayer":
                     if (viewModel.Home != null)
                     {

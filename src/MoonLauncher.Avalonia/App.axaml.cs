@@ -496,8 +496,12 @@ namespace MoonLauncher.Avalonia
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
+            bool windowClosed = false;
+            bool hiddenForGame = false;
             window.Closed += (sender, args) =>
             {
+                windowClosed = true;
+                hiddenForGame = false;
                 if (ReferenceEquals(MainWindow, window))
                 {
                     MainWindow = null;
@@ -522,15 +526,42 @@ namespace MoonLauncher.Avalonia
             {
                 if (string.Equals(action, "close", StringComparison.Ordinal))
                 {
+                    hiddenForGame = false;
                     window.Close();
                 }
-                else if (!string.Equals(action, "none", StringComparison.Ordinal))
+                else if (string.Equals(action, "hide", StringComparison.Ordinal))
                 {
-                    window.WindowState = WindowState.Minimized;
+                    hiddenForGame = true;
+                    window.Hide();
                 }
+                else
+                {
+                    hiddenForGame = false;
+                    if (string.Equals(action, "minimize", StringComparison.Ordinal))
+                    {
+                        window.WindowState = WindowState.Minimized;
+                    }
+                }
+            });
+            home.GameExited += (sender, args) => Dispatcher.UIThread.Post(() =>
+            {
+                if (!hiddenForGame || windowClosed)
+                {
+                    return;
+                }
+
+                hiddenForGame = false;
+                if (!window.IsVisible)
+                {
+                    window.Show();
+                }
+
+                window.WindowState = WindowState.Normal;
+                window.Activate();
             });
             window.Closed += (sender, args) =>
             {
+                mainViewModel.Dispose();
                 multiplayer.Dispose();
                 versionSettings.Dispose();
                 settings.SaveNow();
