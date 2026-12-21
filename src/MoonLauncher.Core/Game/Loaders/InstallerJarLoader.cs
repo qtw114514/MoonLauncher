@@ -450,6 +450,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task InstallAsync(LoaderInstallContext context)
         {
+            GameRepo.ValidateVersionId(context.McVersion);
             List<string> versions = await ListVersionsAsync(context).ConfigureAwait(false);
             if (versions.Count == 0)
             {
@@ -470,8 +471,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
             }
 
+            GameRepo.ValidateVersionId(bare);
             string full = FullVersion(context.McVersion, bare);
             context.NewVersionId = context.McVersion + "-" + IdPrefix + "-" + bare;
+            GameRepo.ValidateVersionId(context.NewVersionId);
             context.ResolvedLoaderVersion = bare;
 
             string relativePath = InstallerJarPath(full);

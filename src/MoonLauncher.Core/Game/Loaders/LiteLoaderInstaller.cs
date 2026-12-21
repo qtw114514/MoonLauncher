@@ -64,7 +64,11 @@ namespace MoonLauncher.Core.Game.Loaders
             bool onLoader = !string.IsNullOrEmpty(context.BaseVersionId)
                 && !string.Equals(context.BaseVersionId, context.McVersion, StringComparison.OrdinalIgnoreCase);
             string baseVersionId = onLoader ? context.BaseVersionId : context.McVersion;
+            GameRepo.ValidateVersionId(context.McVersion);
+            GameRepo.ValidateVersionId(baseVersionId);
+            GameRepo.ValidateVersionId(selected.Version);
             context.NewVersionId = baseVersionId + "-liteloader-" + selected.Version;
+            GameRepo.ValidateVersionId(context.NewVersionId);
             context.ResolvedLoaderVersion = selected.Version;
 
             string libraryName = "com.mumfrey:liteloader:" + selected.Version;

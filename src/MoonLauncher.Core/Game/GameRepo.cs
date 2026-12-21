@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Platform;
 
@@ -63,36 +64,82 @@ namespace MoonLauncher.Core.Game
             get { return Path.Combine(GameDir, "assets"); }
         }
 
+        public static bool IsValidVersionId(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)
+                || id == "."
+                || id == ".."
+                || Path.IsPathRooted(id)
+                || id.IndexOf('/') >= 0
+                || id.IndexOf('\\') >= 0
+                || id.IndexOf(':') >= 0
+                || id[0] == '.'
+                || id[id.Length - 1] == '.'
+                || id[0] == ' '
+                || id[id.Length - 1] == ' ')
+            {
+                return false;
+            }
+
+            if (Path.GetFileName(id) != id)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < id.Length; i++)
+            {
+                char c = id[i];
+                if (char.IsControl(c) || "<>\"|?*".IndexOf(c) >= 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public static void ValidateVersionId(string id)
+        {
+            if (!IsValidVersionId(id))
+            {
+                throw new ArgumentException(L.Game.VersionManifestInvalid, "id");
+            }
+        }
+
         public string VersionDir(string id)
         {
+            ValidateVersionId(id);
             return Path.Combine(VersionsDir, id);
         }
 
         public string VersionJsonPath(string id)
         {
+            ValidateVersionId(id);
             return Path.Combine(VersionsDir, id, id + ".json");
         }
 
         public string VersionJarPath(string id)
         {
+            ValidateVersionId(id);
             return Path.Combine(VersionsDir, id, id + ".jar");
         }
 
         public string NativesDir(string id)
         {
-            return Path.Combine(VersionsDir, id, "natives-" + LaunchRules.CurrentOsName);
+            ValidateVersionId(id);
+            return Path.Combine(VersionDir(id), "natives-" + LaunchRules.CurrentOsName);
         }
 
         public bool IsInstalled(string id)
         {
-            return !string.IsNullOrEmpty(id) && File.Exists(VersionJsonPath(id));
+            return IsValidVersionId(id) && File.Exists(VersionJsonPath(id));
         }
 
         public string GetLoaderVersion(string id)
         {
             string current = id;
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int depth = 0; !string.IsNullOrEmpty(current) && depth < 8 && seen.Add(current); depth++)
+            for (int depth = 0; IsValidVersionId(current) && depth < 8 && seen.Add(current); depth++)
             {
                 string path = VersionJsonPath(current);
                 if (!File.Exists(path))
@@ -119,7 +166,7 @@ namespace MoonLauncher.Core.Game
             string current = id;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             bool foundTweaker = false;
-            for (int depth = 0; !string.IsNullOrEmpty(current) && depth < 8 && seen.Add(current); depth++)
+            for (int depth = 0; IsValidVersionId(current) && depth < 8 && seen.Add(current); depth++)
             {
                 string path = VersionJsonPath(current);
                 if (!File.Exists(path))
@@ -226,6 +273,11 @@ namespace MoonLauncher.Core.Game
             foreach (string dir in dirs)
             {
                 string id = Path.GetFileName(dir);
+                if (!IsValidVersionId(id))
+                {
+                    continue;
+                }
+
                 string jsonPath = VersionJsonPath(id);
                 if (!File.Exists(jsonPath))
                 {
@@ -264,7 +316,7 @@ namespace MoonLauncher.Core.Game
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             string current = id;
-            for (int depth = 0; current != null && depth < 8 && seen.Add(current); depth++)
+            for (int depth = 0; IsValidVersionId(current) && depth < 8 && seen.Add(current); depth++)
             {
                 if (File.Exists(Path.Combine(versionsDir, current, current + ".jar")))
                 {
@@ -309,7 +361,7 @@ namespace MoonLauncher.Core.Game
             string current = JsonFields.String(json, "inheritsFrom");
             var seen = new HashSet<string>(StringComparer.Ordinal);
             seen.Add(id);
-            for (int depth = 0; current != null && depth < 8 && seen.Add(current); depth++)
+            for (int depth = 0; IsValidVersionId(current) && depth < 8 && seen.Add(current); depth++)
             {
                 baseId = current;
                 JNode parent = null;
@@ -357,7 +409,7 @@ namespace MoonLauncher.Core.Game
                 }
 
                 current = JsonFields.String(json, "inheritsFrom");
-                if (current == null)
+                if (!IsValidVersionId(current))
                 {
                     break;
                 }

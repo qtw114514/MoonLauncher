@@ -68,6 +68,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task InstallAsync(LoaderInstallContext context)
         {
+            GameRepo.ValidateVersionId(context.McVersion);
             List<string> versions = await ListVersionsAsync(context).ConfigureAwait(false);
             if (versions.Count == 0)
             {
@@ -80,8 +81,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.VersionNotFound + " (" + loaderVersion + ")");
             }
 
+            GameRepo.ValidateVersionId(loaderVersion);
             context.ResolvedLoaderVersion = loaderVersion;
             context.NewVersionId = context.McVersion + "-quilt-" + loaderVersion;
+            GameRepo.ValidateVersionId(context.NewVersionId);
 
             string path = "v3/versions/loader/"
                 + Uri.EscapeDataString(context.McVersion) + "/"

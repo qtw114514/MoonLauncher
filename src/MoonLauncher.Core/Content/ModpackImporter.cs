@@ -347,7 +347,7 @@ namespace MoonLauncher.Core.Content
                 }
 
                 string parent = JsonFields.String(json, "inheritsFrom");
-                string parentPath = string.IsNullOrEmpty(parent) ? null : repo.VersionJsonPath(parent);
+                string parentPath = !GameRepo.IsValidVersionId(parent) ? null : repo.VersionJsonPath(parent);
                 json = string.IsNullOrEmpty(parentPath) || !File.Exists(parentPath)
                     ? null
                     : JNode.Parse(File.ReadAllText(parentPath));
@@ -823,7 +823,10 @@ namespace MoonLauncher.Core.Content
         private string ResolvePackPath(string packPath, InstalledVersion target)
         {
             string isolation = ContentDirResolver.ResolveIsolation(_repo, _settings, target.Id);
-            if (!ContentDirs.IsIsolated(target.Loader, isolation) && IsSharedInternalPackPath(packPath))
+            bool isolated = ContentDirs.IsIsolated(target.Loader, isolation);
+            if (!IsSafeRelative(packPath)
+                || (isolated && IsInstanceInternalPackPath(packPath, target))
+                || (!isolated && IsSharedInternalPackPath(packPath)))
             {
                 throw new InvalidOperationException(
                     string.Format(CultureInfo.CurrentCulture, L.Content.Pack.PathUnsafe, packPath));
@@ -831,6 +834,20 @@ namespace MoonLauncher.Core.Content
 
             string instanceGameDir = GetInstanceGameDir(target);
             return Path.Combine(instanceGameDir, packPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        private static bool IsInstanceInternalPackPath(string packPath, InstalledVersion target)
+        {
+            string normalized = StripMinecraftPrefix(NormalizePath(packPath).TrimStart('/'));
+            if (normalized.IndexOf('/') >= 0 || normalized.Length == 0)
+            {
+                return false;
+            }
+
+            return string.Equals(normalized, target.Id + ".json", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "moonlauncher.json", StringComparison.OrdinalIgnoreCase)
+                || normalized.StartsWith(".ml-", StringComparison.OrdinalIgnoreCase)
+                || normalized.StartsWith(".moonlauncher-", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsSharedInternalPackPath(string packPath)

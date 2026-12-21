@@ -186,6 +186,8 @@ namespace MoonLauncher.Core.Game.Loaders
                 NewVersionId = CustomVersionId.Trim();
             }
 
+            GameRepo.ValidateVersionId(NewVersionId);
+            GameRepo.ValidateVersionId(BaseVersionId ?? McVersion);
             if (string.Equals(NewVersionId, McVersion, Platform.PlatformInfo.PathComparison))
             {
                 throw new InvalidOperationException(L.Game.LoaderTargetMatchesVanilla);

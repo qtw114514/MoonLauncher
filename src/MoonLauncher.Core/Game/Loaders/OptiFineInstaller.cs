@@ -71,6 +71,7 @@ namespace MoonLauncher.Core.Game.Loaders
 
         public async Task<string> ResolveInstallerJarAsync(LoaderInstallContext context, string tempDir)
         {
+            GameRepo.ValidateVersionId(context.McVersion);
             List<OptiFineVersion> forMc = await FetchVersionsForMcAsync(context).ConfigureAwait(false);
             OptiFineVersion entry = null;
             if (context.LoaderVersion != null)
@@ -87,9 +88,9 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
             }
 
+            ValidateInstallerFileName(entry.FileName);
             string jarPath = Path.Combine(tempDir, entry.FileName);
-            List<string> urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
-            await context.DownloadFileAsync(RemoteFile.Create(jarPath, null, -1, urls)).ConfigureAwait(false);
+            await DownloadInstallerAsync(context, entry, jarPath).ConfigureAwait(false);
             context.ResolvedLoaderVersion = entry.Name;
             return jarPath;
         }
@@ -124,7 +125,16 @@ namespace MoonLauncher.Core.Game.Loaders
                 throw new InvalidOperationException(L.Loaders.NoVersionForMc + " (OptiFine " + context.McVersion + ")");
             }
 
+            GameRepo.ValidateVersionId(context.McVersion);
+            if (!string.IsNullOrEmpty(context.BaseVersionId))
+            {
+                GameRepo.ValidateVersionId(context.BaseVersionId);
+            }
+
+            ValidateInstallerFileName(entry.FileName);
+            GameRepo.ValidateVersionId(entry.Name);
             context.NewVersionId = (context.BaseVersionId ?? context.McVersion) + "-optifine-" + entry.Name;
+            GameRepo.ValidateVersionId(context.NewVersionId);
 
             string libraryName = "optifine:OptiFine:" + context.McVersion + "_" + entry.Name;
             var maven = MavenName.Parse(libraryName);
@@ -215,39 +225,77 @@ namespace MoonLauncher.Core.Game.Loaders
 
         private static async Task DownloadInstallerAsync(LoaderInstallContext context, OptiFineVersion entry, string installerPath)
         {
-            string mode = context.Settings == null
-                ? MirrorRules.ModeMirrorFirst
-                : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
-            bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
-            bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
-            string mirror = BuildMirrorUrl(context.McVersion, entry);
-            bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
-            List<string> urls = null;
-            if (!officialFirst && mirrorEnabled)
+            ValidateInstallerFileName(entry.FileName);
+            try
             {
-                try
+                string mode = context.Settings == null
+                    ? MirrorRules.ModeMirrorFirst
+                    : context.Settings.GetString("download.gameSource", MirrorRules.ModeMirrorFirst);
+                bool officialOnly = string.Equals(mode, MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+                bool officialFirst = string.Equals(mode, MirrorRules.ModeOfficialFirst, StringComparison.OrdinalIgnoreCase);
+                string mirror = BuildMirrorUrl(context.McVersion, entry);
+                bool mirrorEnabled = !officialOnly && mirror != null && MirrorSet.IsMirrorEnabled(mirror, context.Settings);
+                List<string> urls = null;
+                if (!officialFirst && mirrorEnabled)
                 {
-                    urls = new List<string> { mirror };
+                    try
+                    {
+                        urls = new List<string> { mirror };
+                        await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        TryDeleteInstaller(installerPath);
+                        urls = null;
+                    }
+                }
+
+                if (urls == null)
+                {
+                    urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
                     await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception)
-                {
-                    urls = null;
-                }
-            }
 
-            if (urls == null)
+                string expectedSha256 = await ResolveTrustedSha256Async(context, entry, urls).ConfigureAwait(false);
+                VerifyInstallerSha256(installerPath, expectedSha256);
+            }
+            catch
             {
-                urls = await ResolveDownloadUrlsAsync(context, entry).ConfigureAwait(false);
-                await context.DownloadFileAsync(RemoteFile.Create(installerPath, null, -1, urls)).ConfigureAwait(false);
+                TryDeleteInstaller(installerPath);
+                throw;
+            }
+        }
+
+        internal static void ValidateInstallerFileName(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName)
+                || Path.IsPathRooted(fileName)
+                || Path.GetFileName(fileName) != fileName
+                || fileName.IndexOf('/') >= 0
+                || fileName.IndexOf('\\') >= 0
+                || fileName.IndexOf(':') >= 0
+                || fileName == "."
+                || fileName == ".."
+                || fileName[0] == '.'
+                || fileName[fileName.Length - 1] == '.'
+                || char.IsWhiteSpace(fileName[0])
+                || char.IsWhiteSpace(fileName[fileName.Length - 1]))
+            {
+                throw new InvalidDataException(string.Format(L.Content.Pack.PathUnsafe, fileName ?? string.Empty));
             }
 
-            string expectedSha256 = await ResolveTrustedSha256Async(context, entry, urls).ConfigureAwait(false);
-            VerifyInstallerSha256(installerPath, expectedSha256);
+            for (int i = 0; i < fileName.Length; i++)
+            {
+                char c = fileName[i];
+                if (char.IsControl(c) || "<>\"|?*".IndexOf(c) >= 0)
+                {
+                    throw new InvalidDataException(string.Format(L.Content.Pack.PathUnsafe, fileName));
+                }
+            }
         }
 
         private static async Task<string> ResolveTrustedSha256Async(LoaderInstallContext context, OptiFineVersion entry, IList<string> downloadUrls)

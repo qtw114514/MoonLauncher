@@ -1349,6 +1349,13 @@ namespace MoonLauncher.Tests.Game.Loaders
 
             var patcher = new FakeProcessorRunner();
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-forge.json"));
+            settings.Set("optifine.sha256MetadataUrl", "https://checksums.example.com/{fileName}");
+            string optiFineSha256;
+            using (var sha256 = System.Security.Cryptography.SHA256.Create())
+            {
+                optiFineSha256 = BitConverter.ToString(sha256.ComputeHash(optiFineJar)).Replace("-", "").ToLowerInvariant();
+            }
+            _http.Texts["https://checksums.example.com/OptiFine_1.20.1_HD_U_I6.jar"] = optiFineSha256;
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
 
             string combinedId = await installer.InstallAsync(VersionLoader.Forge, McVersion, null, "My Forge OptiFine", null, CancellationToken.None, withOptiFine: true);
@@ -1435,7 +1442,8 @@ namespace MoonLauncher.Tests.Game.Loaders
         {
             _http.Texts["https://bmclapi2.bangbang93.com/optifine/1.20.1"] =
                 "[{\"type\":\"HD_U\",\"patch\":\"I6\",\"filename\":\"OptiFine_1.20.1_HD_U_I6.jar\",\"forge\":\"47.2.0\"}]";
-            _http.Blobs["https://bmclapi2.bangbang93.com/optifine/1.20.1/HD_U/I6"] = Encoding.UTF8.GetBytes("optifine-mod-jar");
+            byte[] optiFineJar = Encoding.UTF8.GetBytes("optifine-mod-jar");
+            _http.Blobs["https://bmclapi2.bangbang93.com/optifine/1.20.1/HD_U/I6"] = optiFineJar;
             byte[] optiFabricBytes = Encoding.UTF8.GetBytes("optifabric-mod-jar");
             string optiFabricApi = "https://api.modrinth.com/v2/project/optifabric/version?game_versions=%5B%221.20.1%22%5D&loaders=%5B%22fabric%22%5D";
             _http.Texts[optiFabricApi] = "[{\"files\":[{\"filename\":\"optifabric-1.14.3.jar\",\"url\":\"https://cdn.modrinth.com/optifabric.jar\",\"hashes\":{\"sha1\":\"" + FileHash.Sha1Hex(optiFabricBytes) + "\"},\"size\":" + optiFabricBytes.Length + "}]}]";
@@ -1449,7 +1457,15 @@ namespace MoonLauncher.Tests.Game.Loaders
             _http.Blobs["https://bmclapi2.bangbang93.com/maven/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar"] = loaderBytes;
             _http.Blobs["https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar"] = loaderBytes;
 
-            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir);
+            var optiFineSettings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_gameDir, "optifine-fabric.json"));
+            optiFineSettings.Set("optifine.sha256MetadataUrl", "https://checksums.example.com/{fileName}");
+            string optiFineSha256;
+            using (var sha256 = System.Security.Cryptography.SHA256.Create())
+            {
+                optiFineSha256 = BitConverter.ToString(sha256.ComputeHash(optiFineJar)).Replace("-", "").ToLowerInvariant();
+            }
+            _http.Texts["https://checksums.example.com/OptiFine_1.20.1_HD_U_I6.jar"] = optiFineSha256;
+            var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, optiFineSettings);
             string id = await installer.InstallAsync(
                 VersionLoader.Fabric,
                 McVersion,

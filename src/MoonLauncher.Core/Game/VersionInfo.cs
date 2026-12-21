@@ -120,6 +120,7 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("id");
             }
 
+            GameRepo.ValidateVersionId(id);
             string path = Path.Combine(versionsDir, id, id + ".json");
             if (!File.Exists(path))
             {
@@ -137,6 +138,7 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("id");
             }
 
+            GameRepo.ValidateVersionId(id);
             if (childJson == null)
             {
                 throw new ArgumentNullException("childJson");
@@ -152,6 +154,11 @@ namespace MoonLauncher.Core.Game
             string current = JsonFields.String(childJson, "inheritsFrom");
             for (int depth = 1; current != null && depth < MaxInheritDepth; depth++)
             {
+                if (!GameRepo.IsValidVersionId(current))
+                {
+                    throw new InvalidDataException(L.Game.VersionManifestInvalid);
+                }
+
                 if (chain.Contains(current))
                 {
                     throw new FormatException(string.Format(L.Game.InheritanceCycle, current));

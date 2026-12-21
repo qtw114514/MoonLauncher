@@ -87,7 +87,9 @@ namespace MoonLauncher.Core.Game
                 throw new ArgumentNullException("versionId");
             }
 
+            GameRepo.ValidateVersionId(versionId);
             string targetId = InstallService.SanitizeCustomVersionId(customVersionId) ?? versionId;
+            GameRepo.ValidateVersionId(targetId);
             SemaphoreSlim gate = InstallGate(_gameDir, targetId);
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -114,6 +116,11 @@ namespace MoonLauncher.Core.Game
             DownloadOptions options = OptionsFor(null, verifyExistingContent);
 
             string jarId = info.Chain != null && info.Chain.Count > 0 ? info.Chain[info.Chain.Count - 1] : info.Id;
+            if (!GameRepo.IsValidVersionId(jarId))
+            {
+                throw new InvalidDataException(L.Game.VersionManifestInvalid);
+            }
+
             await InstallGameFilesAsync(repo, info, jarId, progress, options, cancellationToken, verifyExistingContent).ConfigureAwait(false);
 
             IList<string> repairedVersions = info.Chain;
@@ -124,6 +131,11 @@ namespace MoonLauncher.Core.Game
 
             for (int i = 0; i < repairedVersions.Count; i++)
             {
+                if (!GameRepo.IsValidVersionId(repairedVersions[i]))
+                {
+                    continue;
+                }
+
                 string versionDir = repo.VersionDir(repairedVersions[i]);
                 File.WriteAllText(Path.Combine(versionDir, GameRepo.CompletionMarker), string.Empty);
                 TryDelete(Path.Combine(versionDir, GameRepo.InstallingMarker));

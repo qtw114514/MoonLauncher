@@ -143,6 +143,7 @@ namespace MoonLauncher.Core.Game
                 return Task.CompletedTask;
             }
 
+            GameRepo.ValidateVersionId(versionId);
             VersionInfo info = VersionInfo.Load(_repo.VersionsDir, versionId);
             string versionDir = _repo.VersionDir(versionId);
             bool verifyExistingContent = File.Exists(Path.Combine(versionDir, GameRepo.InstallingMarker))
@@ -151,6 +152,11 @@ namespace MoonLauncher.Core.Game
             {
                 for (int i = 1; i < info.Chain.Count; i++)
                 {
+                    if (!GameRepo.IsValidVersionId(info.Chain[i]))
+                    {
+                        continue;
+                    }
+
                     string ancestorDir = _repo.VersionDir(info.Chain[i]);
                     if (File.Exists(Path.Combine(ancestorDir, GameRepo.InstallingMarker))
                         || !File.Exists(Path.Combine(ancestorDir, GameRepo.CompletionMarker)))
@@ -219,7 +225,7 @@ namespace MoonLauncher.Core.Game
 
                 string current = installed.Id;
                 var seen = new HashSet<string>(Platform.PlatformInfo.PathComparer);
-                while (current != null && seen.Add(current))
+                while (GameRepo.IsValidVersionId(current) && seen.Add(current))
                 {
                     if (string.Equals(current, versionId, Platform.PlatformInfo.PathComparison))
                     {
