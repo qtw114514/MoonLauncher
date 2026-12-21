@@ -12,6 +12,12 @@ namespace MoonLauncher.Wpf.Services
     {
         public void OpenUrl(string url)
         {
+            if (!IsAllowedOpenUrl(url))
+            {
+                MoonLauncher.Core.Logging.Log.Warn("blocked url open with disallowed scheme");
+                return;
+            }
+
             try
             {
                 Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
@@ -19,6 +25,14 @@ namespace MoonLauncher.Wpf.Services
             catch (Exception)
             {
             }
+        }
+
+        public static bool IsAllowedOpenUrl(string url)
+        {
+            Uri uri;
+            return Uri.TryCreate(url, UriKind.Absolute, out uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
         }
 
         public void OpenFolder(string path)

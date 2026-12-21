@@ -12,8 +12,9 @@ namespace MoonLauncher.Avalonia.Services
     {
         public void OpenUrl(string url)
         {
-            if (string.IsNullOrEmpty(url))
+            if (!IsAllowedOpenUrl(url))
             {
+                MoonLauncher.Core.Logging.Log.Warn("blocked url open with disallowed scheme");
                 return;
             }
 
@@ -24,6 +25,14 @@ namespace MoonLauncher.Avalonia.Services
             catch (Exception)
             {
             }
+        }
+
+        public static bool IsAllowedOpenUrl(string url)
+        {
+            Uri uri;
+            return Uri.TryCreate(url, UriKind.Absolute, out uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
         }
 
         public void OpenFolder(string path)
