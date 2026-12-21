@@ -29,6 +29,9 @@ namespace MoonLauncher.Core.Localization
             public static string ConfirmPermissionsFormat { get { return Localizer.Get(_culture, "widgets.confirmPermissionsFormat"); } }
             public static string ConfirmScopePermissions { get { return Localizer.Get(_culture, "widgets.confirmScopePermissions"); } }
             public static string ErrorNetwork { get { return Localizer.Get(_culture, "widgets.errorNetwork"); } }
+            public static string MoveHint { get { return Localizer.Get(_culture, "widgets.moveHint"); } }
+            public static string ResizeHint { get { return Localizer.Get(_culture, "widgets.resizeHint"); } }
+            public static string ResetLayoutHint { get { return Localizer.Get(_culture, "widgets.resetLayout"); } }
         }
     }
 }

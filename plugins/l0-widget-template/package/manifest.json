@@ -9,7 +9,24 @@
       "id": "welcome-card",
       "title": "L0 静态卡片",
       "description": "纯声明式 JSON 小组件，不含任何代码。",
-      "icon": "widgets"
+      "icon": "widgets",
+      "slot": "home.right",
+      "position": "bottom-left",
+      "width": 0,
+      "height": 200,
+      "layout": {
+        "type": "box",
+        "padding": "md",
+        "child": {
+          "type": "stack",
+          "direction": "vertical",
+          "spacing": "sm",
+          "children": [
+            { "type": "text", "content": "L0 静态卡片", "role": "title", "maxLines": 2 },
+            { "type": "text", "content": "默认放在左下象限。拖动右上角把手可换到其他象限，拖右下角可调宽高。", "role": "body", "maxLines": 4 }
+          ]
+        }
+      }
     }
   ]
 }

@@ -311,6 +311,49 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal("second", host.ThemeTokens["shared"]);
         }
 
+        [Fact]
+        public async Task HomeCardsAreDistributedAcrossFourQuadrantsInOrder()
+        {
+            var manager = new FakeWidgetManager();
+            for (int i = 0; i < 6; i++)
+            {
+                manager.Items.Add(new InstalledWidget(
+                    "p" + i,
+                    "w" + i,
+                    "1",
+                    "Card " + i,
+                    string.Empty,
+                    string.Empty,
+                    true,
+                    "l0",
+                    null,
+                    new WidgetContributionDefinition
+                    {
+                        Slot = "home.right",
+                        Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "card-" + i },
+                    }));
+            }
+
+            var host = new WidgetUiHostViewModel(manager, new FakeWidgetResourceService(), null, new InlineDispatcher());
+            await host.ReloadAsync();
+
+            Assert.True(host.HasHomeCards);
+            Assert.Equal(6, host.HomeCards.Count);
+            Assert.Equal(new[] { "card-0", "card-4" }, host.HomeCardsTopLeft.Select(card => ((WidgetTextNodeViewModel)card.Root).Text));
+            Assert.Equal(new[] { "card-1", "card-5" }, host.HomeCardsTopRight.Select(card => ((WidgetTextNodeViewModel)card.Root).Text));
+            Assert.Equal("card-2", Assert.Single(host.HomeCardsBottomLeft).Root is WidgetTextNodeViewModel bottomLeft ? bottomLeft.Text : null);
+            Assert.Equal("card-3", Assert.Single(host.HomeCardsBottomRight).Root is WidgetTextNodeViewModel bottomRight ? bottomRight.Text : null);
+
+            manager.Items.Clear();
+            await host.ReloadAsync();
+
+            Assert.False(host.HasHomeCards);
+            Assert.Empty(host.HomeCardsTopLeft);
+            Assert.Empty(host.HomeCardsTopRight);
+            Assert.Empty(host.HomeCardsBottomLeft);
+            Assert.Empty(host.HomeCardsBottomRight);
+        }
+
         private static InstalledWidget CreateTokenWidget(string id, IDictionary<string, string> tokens)
         {
             return new InstalledWidget(

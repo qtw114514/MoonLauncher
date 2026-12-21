@@ -1024,7 +1024,10 @@
     "run": "Run",
     "confirmPermissionsFormat": "Plugin {0} requests network access to: {1}. Grant and install?",
     "confirmScopePermissions": "The plugin also requests UI display permissions (such as theme, background, or settings sections). Grant them as well?",
-    "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied)."
+    "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied).",
+    "moveHint": "Drag to another home quadrant to move this card",
+    "resizeHint": "Drag to resize card",
+    "resetLayout": "Reset position and size"
   },
   "more": {
     "about": {

@@ -1,6 +1,42 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:MoonLauncher.Avalonia.Controls"
+             xmlns:vm="clr-namespace:MoonLauncher.ViewModels.Ui.Plugins;assembly=MoonLauncher.ViewModels"
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
+  <UserControl.Resources>
+    <DataTemplate x:Key="HomeCardTemplate" DataType="vm:WidgetCardViewModel">
+      <Border Classes="widget-card" Padding="0" ClipToBounds="True"
+              Width="{Binding Width}" Height="{Binding Height}" MinHeight="100"
+              HorizontalAlignment="Stretch" VerticalAlignment="Top">
+        <Grid>
+          <ContentControl Content="{Binding Root}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+          <Border controls:HomeWidgetInteraction.IsMoveHandle="True"
+                  ToolTip.Tip="{Binding Host.MoveHint}"
+                  Width="36" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,4,8,0" Cursor="SizeAll" Background="Transparent">
+            <Path Data="M1,3 L15,3 M1,7 L15,7 M1,11 L15,11" Width="16" Height="12"
+                  Stretch="Uniform" Stroke="{DynamicResource Brush.TextSecondary}"
+                  StrokeThickness="1.5" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <Button controls:HomeWidgetInteraction.IsResetTrigger="True"
+                  ToolTip.Tip="{Binding Host.ResetLayoutHint}"
+                  Classes="btn-ghost" Padding="0" Width="22" Height="20"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,50,0"
+                  Background="Transparent">
+            <Path Data="M18,10 A7,7 0 1,1 12,3 M12,3 L9,6 M12,3 L15,6" Width="12" Height="12"
+                  Stretch="Uniform" Stroke="{DynamicResource Brush.TextSecondary}" StrokeThickness="1.5" />
+          </Button>
+          <Border controls:HomeWidgetInteraction.IsResizeHandle="True"
+                  ToolTip.Tip="{Binding Host.ResizeHint}"
+                  Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,4,4" Cursor="SizeNorthWestSouthEast" Background="Transparent">
+            <Path Data="M2,16 L16,2 M8,16 L16,8 M13,16 L16,13" Width="18" Height="18"
+                  Stretch="Uniform" Stroke="{DynamicResource Brush.TextSecondary}" StrokeThickness="1.5" Opacity="0.7" />
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <Grid ColumnDefinitions="320,*">
     <Border Grid.Column="0" Classes="home-rail">
       <Grid RowDefinitions="Auto,12,Auto,10,40,16,Auto,8,*,12,34">
@@ -141,17 +177,34 @@
 
     <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="24,20,24,24">
-        <ItemsControl ItemsSource="{Binding PluginUi.HomeCards}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Classes="widget-card" Padding="0" ClipToBounds="True">
-                <ContentControl Content="{Binding Root}" />
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" IsVisible="{Binding PluginUi.HasHomeCards}">
+          <Border Grid.Row="0" Grid.Column="0" Margin="0,0,7,7" CornerRadius="10"
+                  controls:HomeWidgetInteraction.IsDropZone="True"
+                  controls:HomeWidgetInteraction.DropPosition="top-left">
+            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsTopLeft}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}" />
+          </Border>
+          <Border Grid.Row="0" Grid.Column="1" Margin="7,0,0,7" CornerRadius="10"
+                  controls:HomeWidgetInteraction.IsDropZone="True"
+                  controls:HomeWidgetInteraction.DropPosition="top-right">
+            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsTopRight}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}" />
+          </Border>
+          <Border Grid.Row="1" Grid.Column="0" Margin="0,7,7,0" CornerRadius="10"
+                  controls:HomeWidgetInteraction.IsDropZone="True"
+                  controls:HomeWidgetInteraction.DropPosition="bottom-left">
+            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsBottomLeft}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}" />
+          </Border>
+          <Border Grid.Row="1" Grid.Column="1" Margin="7,7,0,0" CornerRadius="10"
+                  controls:HomeWidgetInteraction.IsDropZone="True"
+                  controls:HomeWidgetInteraction.DropPosition="bottom-right">
+            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsBottomRight}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}" />
+          </Border>
+        </Grid>
 
-        <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasPluginWidgets}">
+        <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasLegacyPluginWidgets}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Border Classes="widget-card">

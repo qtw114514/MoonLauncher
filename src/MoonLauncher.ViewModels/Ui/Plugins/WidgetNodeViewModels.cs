@@ -28,6 +28,38 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private byte[] _backgroundImageBytes;
         private bool _hasBackgroundImage;
         private bool _showOverlay;
+        private double _minHeight = 140;
+        private double _maxHeight = 240;
+
+        public double MinHeight
+        {
+            get { return _minHeight; }
+            set
+            {
+                if (_minHeight == value)
+                {
+                    return;
+                }
+
+                _minHeight = value;
+                RaisePropertyChanged("MinHeight");
+            }
+        }
+
+        public double MaxHeight
+        {
+            get { return _maxHeight; }
+            set
+            {
+                if (_maxHeight == value)
+                {
+                    return;
+                }
+
+                _maxHeight = value;
+                RaisePropertyChanged("MaxHeight");
+            }
+        }
 
         public WidgetNodeViewModel Child
         {
@@ -126,8 +158,13 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         public RelayCommand ClickCommand { get; set; }
     }
 
-    public sealed class WidgetCardViewModel
+    public sealed class WidgetCardViewModel : ViewModelBase
     {
+        private string _position = "top-left";
+        private double _width = double.NaN;
+        private double _height = 220;
+        private WidgetUiHostViewModel _host;
+
         public string PluginId { get; set; }
 
         public string WidgetId { get; set; }
@@ -139,6 +176,66 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         public string Description { get; set; }
 
         public WidgetNodeViewModel Root { get; set; }
+
+        public string Position
+        {
+            get { return _position; }
+            set
+            {
+                if (_position == value)
+                {
+                    return;
+                }
+
+                _position = value;
+                RaisePropertyChanged("Position");
+            }
+        }
+
+        public double Width
+        {
+            get { return _width; }
+            set
+            {
+                if (_width.Equals(value))
+                {
+                    return;
+                }
+
+                _width = value;
+                RaisePropertyChanged("Width");
+            }
+        }
+
+        public double Height
+        {
+            get { return _height; }
+            set
+            {
+                if (_height.Equals(value))
+                {
+                    return;
+                }
+
+                _height = value;
+                RaisePropertyChanged("Height");
+            }
+        }
+
+        public WidgetUiHostViewModel Host
+        {
+            get { return _host; }
+            set
+            {
+                if (ReferenceEquals(_host, value))
+                {
+                    return;
+                }
+
+                _host = value;
+                RaisePropertyChanged("Host");
+            }
+        }
     }
 
     public sealed class WidgetPageViewModel : ViewModelBase

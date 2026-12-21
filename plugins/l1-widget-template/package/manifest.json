@@ -13,7 +13,30 @@
       "id": "sample-widget",
       "title": "示例 L1 小组件",
       "description": "由独立插件进程提供计数器状态与 RPC 行为。",
-      "icon": "widgets"
+      "icon": "widgets",
+      "slot": "home.right",
+      "position": "bottom-right",
+      "width": 0,
+      "height": 240,
+      "layout": {
+        "type": "box",
+        "padding": "md",
+        "child": {
+          "type": "stack",
+          "direction": "vertical",
+          "spacing": "sm",
+          "children": [
+            { "type": "text", "content": "示例 L1 小组件", "role": "title", "maxLines": 2 },
+            { "type": "text", "content": "编译型 L1 也可在首页四宫格声明默认位置与宽高；拖到其他位置或缩放后自动记住。", "role": "body", "maxLines": 4 },
+            {
+              "type": "button",
+              "label": "打开项目仓库",
+              "style": "ghost",
+              "action": { "type": "openUrl", "url": "https://github.com/qtw114514/MoonLauncher" }
+            }
+          ]
+        }
+      }
     }
   ]
 }

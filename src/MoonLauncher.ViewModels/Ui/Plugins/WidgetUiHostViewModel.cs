@@ -7,17 +7,23 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Ui.Plugins
 {
     public sealed class WidgetUiHostViewModel : ViewModelBase
     {
+        private const string LayoutSettingsKey = "widgetHomeLayouts";
         private readonly IWidgetManager _widgetManager;
         private readonly IWidgetResourceService _resources;
         private readonly IShellService _shell;
         private readonly IUiDispatcher _dispatcher;
+        private readonly CoreSettings _settings;
         private readonly object _sync = new object();
+        private readonly Dictionary<string, CardLayoutValues> _defaultLayouts = new Dictionary<string, CardLayoutValues>(StringComparer.Ordinal);
         private CancellationTokenSource _loadCts;
         private int _version;
         private IReadOnlyDictionary<string, string> _themeTokens = new Dictionary<string, string>();
@@ -27,7 +33,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             IWidgetManager widgetManager,
             IWidgetResourceService resources,
             IShellService shell,
-            IUiDispatcher dispatcher)
+            IUiDispatcher dispatcher,
+            CoreSettings settings = null)
         {
             if (widgetManager == null)
             {
@@ -38,7 +45,12 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             _resources = resources;
             _shell = shell;
             _dispatcher = dispatcher;
+            _settings = settings;
             HomeCards = new ObservableCollection<WidgetCardViewModel>();
+            HomeCardsTopLeft = new ObservableCollection<WidgetCardViewModel>();
+            HomeCardsTopRight = new ObservableCollection<WidgetCardViewModel>();
+            HomeCardsBottomLeft = new ObservableCollection<WidgetCardViewModel>();
+            HomeCardsBottomRight = new ObservableCollection<WidgetCardViewModel>();
             Pages = new ObservableCollection<WidgetPageViewModel>();
             NavPages = new ObservableCollection<WidgetPageViewModel>();
             SettingsSections = new ObservableCollection<WidgetSettingsSectionViewModel>();
@@ -47,6 +59,16 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         }
 
         public ObservableCollection<WidgetCardViewModel> HomeCards { get; private set; }
+
+        public ObservableCollection<WidgetCardViewModel> HomeCardsTopLeft { get; private set; }
+
+        public ObservableCollection<WidgetCardViewModel> HomeCardsTopRight { get; private set; }
+
+        public ObservableCollection<WidgetCardViewModel> HomeCardsBottomLeft { get; private set; }
+
+        public ObservableCollection<WidgetCardViewModel> HomeCardsBottomRight { get; private set; }
+
+        public bool HasHomeCards { get { return HomeCards.Count > 0; } }
 
         public ObservableCollection<WidgetPageViewModel> Pages { get; private set; }
 
@@ -74,7 +96,94 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
 
         public Task LastLoadTask { get; private set; }
 
+        public string MoveHint { get { return L.Widgets.MoveHint; } }
+
+        public string ResizeHint { get { return L.Widgets.ResizeHint; } }
+
+        public string ResetLayoutHint { get { return L.Widgets.ResetLayoutHint; } }
+
         public event EventHandler Changed;
+
+        public void MoveHomeCard(string pluginId, string widgetId, string position)
+        {
+            if (!IsQuadrant(position))
+            {
+                return;
+            }
+
+            WidgetCardViewModel card = FindHomeCard(pluginId, widgetId);
+            if (card == null)
+            {
+                return;
+            }
+
+            card.Position = position;
+            RebucketHomeCards();
+            SaveCardLayout(card, position);
+            RaiseHostPropertiesChanged();
+        }
+
+        public void ResizeHomeCard(string pluginId, string widgetId, double width, double height)
+        {
+            WidgetCardViewModel card = FindHomeCard(pluginId, widgetId);
+            if (card == null)
+            {
+                return;
+            }
+
+            if (!double.IsNaN(width))
+            {
+                if (width <= 0 || double.IsNegativeInfinity(width))
+                {
+                    card.Width = double.NaN;
+                }
+                else
+                {
+                    card.Width = Clamp(Math.Round(width), 180, 1200);
+                }
+            }
+
+            if (!double.IsNaN(height) && !double.IsInfinity(height))
+            {
+                card.Height = Clamp(Math.Round(height), 100, 900);
+            }
+
+            JNode existing = GetSavedEntry(GetCardKey(pluginId, widgetId));
+            string position = card.Position;
+            if (existing != null)
+            {
+                JNode savedPosition = existing["position"];
+                if (savedPosition != null && savedPosition.Type == JNodeType.String && IsQuadrant(savedPosition.AsString()))
+                {
+                    position = savedPosition.AsString();
+                }
+            }
+
+            SaveCardLayout(card, position);
+            RebucketHomeCards();
+            RaiseHostPropertiesChanged();
+        }
+
+        public void ResetHomeCardLayout(string pluginId, string widgetId)
+        {
+            WidgetCardViewModel card = FindHomeCard(pluginId, widgetId);
+            if (card == null)
+            {
+                return;
+            }
+
+            CardLayoutValues defaults;
+            if (_defaultLayouts.TryGetValue(GetCardKey(pluginId, widgetId), out defaults))
+            {
+                card.Position = defaults.Position;
+                card.Width = defaults.Width;
+                card.Height = defaults.Height;
+            }
+
+            RemoveSavedLayout(GetCardKey(pluginId, widgetId));
+            RebucketHomeCards();
+            RaiseHostPropertiesChanged();
+        }
 
         public Task ReloadAsync()
         {
@@ -130,6 +239,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             {
                 IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(ct).ConfigureAwait(false);
                 var homeCards = new List<WidgetCardViewModel>();
+                var defaultLayouts = new Dictionary<string, CardLayoutValues>(StringComparer.Ordinal);
                 var explicitPages = new List<WidgetPageViewModel>();
                 var explicitPageKeys = new HashSet<string>(StringComparer.Ordinal);
                 var navPages = new List<WidgetPageViewModel>();
@@ -197,6 +307,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                         await ProcessContributionAsync(
                             widget,
                             homeCards,
+                            defaultLayouts,
                             navPages,
                             navOnlyPages,
                             navOnlyKeys,
@@ -225,6 +336,14 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     {
                         HomeCards.Add(homeCards[i]);
                     }
+
+                    _defaultLayouts.Clear();
+                    foreach (KeyValuePair<string, CardLayoutValues> pair in defaultLayouts)
+                    {
+                        _defaultLayouts[pair.Key] = pair.Value;
+                    }
+
+                    RebucketHomeCards();
 
                     Pages.Clear();
                     for (int i = 0; i < pages.Count; i++)
@@ -266,6 +385,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private async Task ProcessContributionAsync(
             InstalledWidget widget,
             List<WidgetCardViewModel> homeCards,
+            Dictionary<string, CardLayoutValues> defaultLayouts,
             List<WidgetPageViewModel> navPages,
             List<WidgetPageViewModel> navOnlyPages,
             HashSet<string> navOnlyKeys,
@@ -326,8 +446,16 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             if (string.Equals(slot, "home.right", StringComparison.Ordinal) && contribution.Layout != null)
             {
                 WidgetNodeViewModel root = await BuildNodeAsync(widget, contribution.Layout, values, ct).ConfigureAwait(false);
+                var box = root as WidgetBoxNodeViewModel;
+                if (box != null)
+                {
+                    box.MinHeight = 0;
+                    box.MaxHeight = 10000;
+                }
+
                 string title = string.IsNullOrEmpty(widget.Title) ? FindFirstText(contribution.Layout, values) ?? widget.WidgetId : widget.Title;
-                homeCards.Add(new WidgetCardViewModel
+                CardLayoutValues defaults = CreateDefaultLayout(contribution);
+                var card = new WidgetCardViewModel
                 {
                     PluginId = widget.PluginId,
                     WidgetId = widget.WidgetId,
@@ -335,7 +463,14 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     Title = title,
                     Description = widget.Description,
                     Root = root,
-                });
+                    Host = this,
+                    Position = defaults.Position,
+                    Width = defaults.Width,
+                    Height = defaults.Height,
+                };
+                ApplySavedLayout(card);
+                defaultLayouts[GetCardKey(widget.PluginId, widget.WidgetId)] = defaults;
+                homeCards.Add(card);
             }
             else if (string.Equals(slot, "nav.items", StringComparison.Ordinal))
             {
@@ -685,12 +820,205 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             return FindBackgroundUrl(node.Child, values);
         }
 
+        private sealed class CardLayoutValues
+        {
+            public string Position { get; set; }
+            public double Width { get; set; }
+            public double Height { get; set; }
+        }
+
+        private static CardLayoutValues CreateDefaultLayout(WidgetContributionDefinition contribution)
+        {
+            double height = contribution.Height >= 100 && contribution.Height <= 900
+                ? contribution.Height
+                : contribution.Height >= 1 && contribution.Height <= 99 ? 100 : 220;
+            return new CardLayoutValues
+            {
+                Position = IsQuadrant(contribution.Position) ? contribution.Position : "auto",
+                Width = contribution.Width > 0 ? contribution.Width : double.NaN,
+                Height = height,
+            };
+        }
+
+        private static bool IsQuadrant(string position)
+        {
+            return string.Equals(position, "top-left", StringComparison.Ordinal)
+                || string.Equals(position, "top-right", StringComparison.Ordinal)
+                || string.Equals(position, "bottom-left", StringComparison.Ordinal)
+                || string.Equals(position, "bottom-right", StringComparison.Ordinal);
+        }
+
+        private static double Clamp(double value, double min, double max)
+        {
+            return value < min ? min : value > max ? max : value;
+        }
+
+        private static string GetCardKey(string pluginId, string widgetId)
+        {
+            return (pluginId ?? string.Empty) + "|" + (widgetId ?? string.Empty);
+        }
+
+        private WidgetCardViewModel FindHomeCard(string pluginId, string widgetId)
+        {
+            for (int i = 0; i < HomeCards.Count; i++)
+            {
+                WidgetCardViewModel card = HomeCards[i];
+                if (string.Equals(card.PluginId, pluginId, StringComparison.Ordinal)
+                    && string.Equals(card.WidgetId, widgetId, StringComparison.Ordinal))
+                {
+                    return card;
+                }
+            }
+
+            return null;
+        }
+
+        private void RebucketHomeCards()
+        {
+            HomeCardsTopLeft.Clear();
+            HomeCardsTopRight.Clear();
+            HomeCardsBottomLeft.Clear();
+            HomeCardsBottomRight.Clear();
+
+            for (int i = 0; i < HomeCards.Count; i++)
+            {
+                AddToQuadrant(HomeCards[i], HomeCards[i].Position);
+            }
+
+            for (int i = 0; i < HomeCards.Count; i++)
+            {
+                WidgetCardViewModel card = HomeCards[i];
+                if (IsQuadrant(card.Position))
+                {
+                    continue;
+                }
+
+                ObservableCollection<WidgetCardViewModel> target = HomeCardsTopLeft;
+                int minCount = target.Count;
+                if (HomeCardsTopRight.Count < minCount)
+                {
+                    target = HomeCardsTopRight;
+                    minCount = target.Count;
+                }
+
+                if (HomeCardsBottomLeft.Count < minCount)
+                {
+                    target = HomeCardsBottomLeft;
+                    minCount = target.Count;
+                }
+
+                if (HomeCardsBottomRight.Count < minCount)
+                {
+                    target = HomeCardsBottomRight;
+                }
+
+                target.Add(card);
+            }
+
+            RaisePropertyChanged("HasHomeCards");
+        }
+
+        private void AddToQuadrant(WidgetCardViewModel card, string position)
+        {
+            if (string.Equals(position, "top-left", StringComparison.Ordinal)) HomeCardsTopLeft.Add(card);
+            else if (string.Equals(position, "top-right", StringComparison.Ordinal)) HomeCardsTopRight.Add(card);
+            else if (string.Equals(position, "bottom-left", StringComparison.Ordinal)) HomeCardsBottomLeft.Add(card);
+            else if (string.Equals(position, "bottom-right", StringComparison.Ordinal)) HomeCardsBottomRight.Add(card);
+        }
+
+        private void ApplySavedLayout(WidgetCardViewModel card)
+        {
+            JNode entry = GetSavedEntry(GetCardKey(card.PluginId, card.WidgetId));
+            if (entry == null)
+            {
+                return;
+            }
+
+            JNode position = entry["position"];
+            if (position != null && position.Type == JNodeType.String && IsQuadrant(position.AsString()))
+            {
+                card.Position = position.AsString();
+            }
+
+            JNode width = entry["width"];
+            if (width != null && width.Type == JNodeType.Number && !double.IsNaN(width.AsNumber()) && !double.IsInfinity(width.AsNumber()))
+            {
+                card.Width = width.AsNumber() == 0 ? double.NaN : Clamp(width.AsNumber(), 180, 1200);
+            }
+
+            JNode height = entry["height"];
+            if (height != null && height.Type == JNodeType.Number && !double.IsNaN(height.AsNumber()) && !double.IsInfinity(height.AsNumber()) && height.AsNumber() > 0)
+            {
+                card.Height = Clamp(height.AsNumber(), 100, 900);
+            }
+        }
+
+        private JNode GetSavedEntry(string key)
+        {
+            if (_settings == null)
+            {
+                return null;
+            }
+
+            JNode root = _settings.GetNode(LayoutSettingsKey);
+            if (root == null || root.Type != JNodeType.Object)
+            {
+                return null;
+            }
+
+            JNode entry = root[key];
+            return entry != null && entry.Type == JNodeType.Object ? entry : null;
+        }
+
+        private void SaveCardLayout(WidgetCardViewModel card, string position)
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            JNode root = _settings.GetNode(LayoutSettingsKey);
+            if (root == null || root.Type != JNodeType.Object)
+            {
+                root = JNode.CreateObject();
+            }
+
+            var entry = JNode.CreateObject();
+            entry["position"] = JNode.CreateString(position ?? card.Position);
+            entry["width"] = JNode.CreateNumber(double.IsNaN(card.Width) || card.Width <= 0 ? 0 : card.Width);
+            entry["height"] = JNode.CreateNumber(card.Height);
+            root[GetCardKey(card.PluginId, card.WidgetId)] = entry;
+            _settings.SetNode(LayoutSettingsKey, root);
+        }
+
+        private void RemoveSavedLayout(string key)
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            JNode root = _settings.GetNode(LayoutSettingsKey);
+            if (root == null || root.Type != JNodeType.Object)
+            {
+                return;
+            }
+
+            root.Remove(key);
+            _settings.SetNode(LayoutSettingsKey, root);
+        }
+
         private void RaiseHostPropertiesChanged()
         {
             RaisePropertyChanged("ThemeTokens");
             RaisePropertyChanged("BackgroundImageBytes");
             RaisePropertyChanged("HasBackgroundImage");
             RaisePropertyChanged("HomeCards");
+            RaisePropertyChanged("HomeCardsTopLeft");
+            RaisePropertyChanged("HomeCardsTopRight");
+            RaisePropertyChanged("HomeCardsBottomLeft");
+            RaisePropertyChanged("HomeCardsBottomRight");
+            RaisePropertyChanged("HasHomeCards");
             RaisePropertyChanged("Pages");
             RaisePropertyChanged("NavPages");
             RaisePropertyChanged("SettingsSections");

@@ -53,6 +53,9 @@ namespace MoonLauncher.Plugins.L0
             return new WidgetContributionDefinition
             {
                 Slot = source.Slot,
+                Position = source.Position ?? "auto",
+                Width = source.Width,
+                Height = source.Height,
                 CacheSeconds = source.CacheSeconds,
                 Defaults = defaults,
                 StartupActions = actions,

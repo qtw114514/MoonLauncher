@@ -11,6 +11,9 @@ namespace MoonLauncher.Abstractions.Plugins
         public WidgetLayoutNodeDefinition Layout { get; set; }
         public IDictionary<string, string> Tokens { get; set; }
         public string PageKey { get; set; }
+        public string Position { get; set; } = "auto";
+        public int Width { get; set; }
+        public int Height { get; set; }
     }
 
     public sealed class WidgetFetchActionDefinition

@@ -301,7 +301,7 @@ namespace MoonLauncher.Avalonia
             var widgetResources = new MoonLauncher.Core.Plugins.WidgetResourceService(
                 fileDownloader,
                 Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
-            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher);
+            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher, settings);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,

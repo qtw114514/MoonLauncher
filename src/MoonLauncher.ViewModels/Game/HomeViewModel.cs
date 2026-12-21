@@ -238,9 +238,15 @@ namespace MoonLauncher.ViewModels.Game
             });
         }
 
+        public bool HasLegacyPluginWidgets
+        {
+            get { return PluginWidgets.Count > 0; }
+        }
+
         private void UpdateHasPluginWidgets()
         {
             HasPluginWidgets = PluginWidgets.Count > 0 || (_pluginUi != null && _pluginUi.HomeCards.Count > 0);
+            RaisePropertyChanged("HasLegacyPluginWidgets");
         }
 
         private async Task ReloadPluginWidgetsAsync()

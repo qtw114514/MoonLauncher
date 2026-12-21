@@ -111,7 +111,7 @@
   </Application.Resources>
   <Application.DataTemplates>
     <DataTemplate DataType="plugins:WidgetBoxNodeViewModel">
-      <Border MinHeight="140" MaxHeight="240"
+      <Border MinHeight="{Binding MinHeight}" MaxHeight="{Binding MaxHeight}"
               CornerRadius="{DynamicResource CornerRadius.Card}"
               ClipToBounds="True">
         <Grid>
@@ -120,7 +120,7 @@
           <Border IsVisible="{Binding ShowOverlay}" Background="{Binding ShowOverlay, Converter={StaticResource WidgetScrimBrushConverter}}" />
           <ContentControl Content="{Binding Child}"
                           Margin="{Binding Padding, Converter={StaticResource WidgetPaddingConverter}}"
-                          VerticalAlignment="Top" />
+                          VerticalAlignment="Stretch" />
         </Grid>
       </Border>
     </DataTemplate>

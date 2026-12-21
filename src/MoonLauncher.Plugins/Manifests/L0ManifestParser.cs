@@ -140,7 +140,7 @@ namespace MoonLauncher.Plugins.Manifests
         internal static L0WidgetPrimitive ParseWidgetDefinition(JNode node, string path, string kind)
         {
             ManifestJson.Fields(node, path, new[] { "type", "id" },
-                new[] { "title", "description", "icon", "slot", "cacheSeconds", "slots", "actions", "layout", "tokens", "pageKey" });
+                new[] { "title", "description", "icon", "slot", "cacheSeconds", "slots", "actions", "layout", "tokens", "pageKey", "position", "width", "height" });
             if (ManifestJson.String(node["type"], path + ".type", 16) != "widget")
             {
                 throw new PluginManifestException(path + ".type must be widget");
@@ -155,7 +155,8 @@ namespace MoonLauncher.Plugins.Manifests
                 ? string.Empty
                 : ManifestValidation.KeyName(ManifestJson.String(node["icon"], path + ".icon", 128), path + ".icon");
             var primitive = new L0WidgetPrimitive(id, title, description, icon);
-            if (node["slot"] != null || node["layout"] != null)
+            if (node["slot"] != null || node["layout"] != null || node["position"] != null
+                || node["width"] != null || node["height"] != null)
             {
                 primitive.Contribution = ParseContribution(node, path, kind);
             }
@@ -188,9 +189,33 @@ namespace MoonLauncher.Plugins.Manifests
                 throw new PluginManifestException(path + ".cacheSeconds is out of range");
             }
 
+            string position = node["position"] == null
+                ? "auto"
+                : ManifestJson.String(node["position"], path + ".position", 32);
+            if (position != "auto" && position != "top-left" && position != "top-right"
+                && position != "bottom-left" && position != "bottom-right")
+            {
+                throw new PluginManifestException(path + ".position is not supported");
+            }
+
+            int width = node["width"] == null ? 0 : ManifestJson.Integer(node["width"], path + ".width");
+            if (width < 0 || width > 1200)
+            {
+                throw new PluginManifestException(path + ".width is out of range");
+            }
+
+            int height = node["height"] == null ? 0 : ManifestJson.Integer(node["height"], path + ".height");
+            if (height < 0 || height > 900)
+            {
+                throw new PluginManifestException(path + ".height is out of range");
+            }
+
             var contribution = new WidgetContributionDefinition
             {
                 Slot = slot,
+                Position = position,
+                Width = width,
+                Height = height,
                 CacheSeconds = cacheSeconds,
                 Defaults = ParseDefaults(node["slots"], path + ".slots"),
                 StartupActions = ParseStartupActions(node["actions"], path + ".actions"),
