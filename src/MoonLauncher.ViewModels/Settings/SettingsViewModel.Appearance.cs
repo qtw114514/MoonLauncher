@@ -220,13 +220,16 @@ namespace MoonLauncher.ViewModels.Settings
 
         private void SetOperationFailed(bool failed)
         {
-            if (_operationFailed == failed)
+            RunOnUi(() =>
             {
-                return;
-            }
+                if (_operationFailed == failed)
+                {
+                    return;
+                }
 
-            _operationFailed = failed;
-            RaisePropertyChanged("OperationStatusText");
+                _operationFailed = failed;
+                RaisePropertyChanged("OperationStatusText");
+            });
         }
 
         private void RefreshAppearanceLabels()

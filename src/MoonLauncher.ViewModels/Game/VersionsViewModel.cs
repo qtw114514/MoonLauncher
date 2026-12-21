@@ -1507,6 +1507,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private void TrackInstallTask(string taskId, string targetKey, Action release)
         {
+            int cleanedUp = 0;
             EventHandler handler = null;
             handler = (sender, args) => RunOnUi(() =>
             {
@@ -1529,6 +1530,11 @@ namespace MoonLauncher.ViewModels.Game
                     }
 
                     _installTaskIds.Remove(taskId);
+                }
+
+                if (Interlocked.CompareExchange(ref cleanedUp, 1, 0) != 0)
+                {
+                    return;
                 }
 
                 release();

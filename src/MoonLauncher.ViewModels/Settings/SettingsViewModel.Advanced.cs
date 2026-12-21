@@ -199,12 +199,15 @@ namespace MoonLauncher.ViewModels.Settings
             try
             {
                 IList<JavaRuntimeOption> runtimes = await _java.ScanJavaAsync().ConfigureAwait(false);
-                ReplaceJavaRuntimes(runtimes);
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    ReplaceJavaRuntimes(runtimes);
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
-                SetOperationFailed(true);
+                await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
             }
         }
 
@@ -226,7 +229,7 @@ namespace MoonLauncher.ViewModels.Settings
                 MoonLauncher.Core.Game.JavaRuntimeOption runtime = await MoonLauncher.Core.Game.JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(false);
                 if (runtime == null)
                 {
-                    SetOperationFailed(true);
+                    await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
                     if (_dialogs != null)
                     {
                         await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, string.Format(L.Game.JavaInstallInvalid, directory)).ConfigureAwait(false);
@@ -235,13 +238,16 @@ namespace MoonLauncher.ViewModels.Settings
                     return;
                 }
 
-                AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
-                JavaPath = runtime.Path;
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
+                    JavaPath = runtime.Path;
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
-                SetOperationFailed(true);
+                await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
             }
         }
 
@@ -264,13 +270,16 @@ namespace MoonLauncher.ViewModels.Settings
                 JavaRuntimeOption runtime = await _java.DownloadJavaAsync(vendor, major).ConfigureAwait(false);
                 if (runtime == null || string.IsNullOrEmpty(runtime.Path))
                 {
-                    SetOperationFailed(true);
+                    await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
                     return;
                 }
 
-                AddJavaRuntime(runtime);
-                JavaPath = runtime.Path;
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    AddJavaRuntime(runtime);
+                    JavaPath = runtime.Path;
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -339,6 +348,7 @@ namespace MoonLauncher.ViewModels.Settings
             }
 
             JavaRuntimes = options;
+            RaisePropertyChanged("SelectedJavaRuntime");
         }
 
         private void AddJavaRuntime(JavaRuntimeOption runtime)

@@ -281,6 +281,8 @@ namespace MoonLauncher.ViewModels.Game
 
         public Action<string> AfterLaunchRequested { get; set; }
 
+        public event EventHandler GameExited;
+
         public Func<bool> IsInstallInProgress { get; set; }
 
         public RelayCommand NewAccountCommand { get; private set; }
@@ -817,6 +819,7 @@ namespace MoonLauncher.ViewModels.Game
             IsPreparing = true;
             ClearGameLog();
             _launchCts = new CancellationTokenSource();
+            bool sessionStarted = false;
             try
             {
                 LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(true);
@@ -827,6 +830,7 @@ namespace MoonLauncher.ViewModels.Game
                 RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options, _launchCts.Token).ConfigureAwait(true);
                 MoonLauncher.Core.Logging.Log.Info("launch: game process started");
                 _runningGame = game;
+                sessionStarted = true;
                 _runningVersionId = plan.Info.Id;
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
@@ -871,6 +875,10 @@ namespace MoonLauncher.ViewModels.Game
                     IsPreparing = false;
                     IsGameRunning = false;
                     IsLaunching = false;
+                    if (sessionStarted && GameExited != null)
+                    {
+                        GameExited(this, EventArgs.Empty);
+                    }
                 });
             }
         }
@@ -1011,8 +1019,11 @@ namespace MoonLauncher.ViewModels.Game
                     _iconStore.SetIcon(version.Id, png);
                 }
 
-                RefreshInstalledVersions();
-                Notify(L.Versions.IconUpdated);
+                RunOnUi(() =>
+                {
+                    RefreshInstalledVersions();
+                    Notify(L.Versions.IconUpdated);
+                });
             }
             catch (System.IO.InvalidDataException)
             {

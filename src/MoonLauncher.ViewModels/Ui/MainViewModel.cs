@@ -16,7 +16,7 @@ using MoonLauncher.ViewModels.Ui.Tasks;
 
 namespace MoonLauncher.ViewModels.Ui
 {
-    public class MainViewModel : ViewModelBase
+    public class MainViewModel : ViewModelBase, IDisposable
     {
         private readonly IUiDispatcher _dispatcher;
         private readonly INavigationService _navigation;
@@ -637,10 +637,36 @@ namespace MoonLauncher.ViewModels.Ui
 
         public async Task ShowToastAsync(string message, bool warning)
         {
-            int sequence = ++_toastSequence;
-            IsToastWarning = warning;
-            ToastText = message ?? string.Empty;
-            IsToastVisible = true;
+            int sequence = 0;
+            Action show = () =>
+            {
+                sequence = ++_toastSequence;
+                IsToastWarning = warning;
+                ToastText = message ?? string.Empty;
+                IsToastVisible = true;
+            };
+            if (_dispatcher.IsUiThread)
+            {
+                show();
+            }
+            else
+            {
+                var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _dispatcher.Post(() =>
+                {
+                    try
+                    {
+                        show();
+                        ready.TrySetResult(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        ready.TrySetException(ex);
+                    }
+                });
+                await ready.Task.ConfigureAwait(false);
+            }
+
             await Task.Delay(TimeSpan.FromSeconds(ThemeTokens.NotificationSeconds)).ConfigureAwait(false);
             if (sequence != _toastSequence)
             {
@@ -760,68 +786,88 @@ namespace MoonLauncher.ViewModels.Ui
 
         private void CloseOverlays()
         {
-            IsTaskDrawerOpen = false;
-            IsSearchOpen = false;
-            if (Content != null && Content.IsImportDialogOpen)
+            if (IsSearchOpen)
             {
-                Content.CloseImportDialog();
+                CloseSearch();
+                return;
             }
 
-            if (Content != null && Content.IsDetailsOpen)
+            if (Content != null && Content.IsLocalDialogOpen)
             {
-                Content.CloseDetails();
+                Content.CloseLocalDialog();
+                return;
+            }
+
+            if (Home != null && Home.IsInstanceDialogOpen)
+            {
+                Home.CloseInstanceDialog();
+                return;
+            }
+
+            if (Settings != null && Settings.IsMirrorDialogOpen)
+            {
+                Settings.CloseMirrorDialog();
+                return;
             }
 
             if (More != null && More.IsCrashDialogOpen)
             {
                 More.CloseCrashDialog();
+                return;
+            }
+
+            if (Accounts != null && Accounts.IsAddDialogOpen)
+            {
+                Accounts.CloseAddDialogFromOverlay();
+                return;
             }
 
             if (Accounts != null && Accounts.IsSkinDialogOpen)
             {
                 Accounts.CloseSkinCommand.Execute(null);
-            }
-
-            if (More != null && More.IsLogDialogOpen)
-            {
-                More.CloseLogDialog();
-            }
-
-            if (More != null && More.IsSourcesDialogOpen)
-            {
-                More.CloseSourcesDialog();
-            }
-
-            if (Accounts != null && Accounts.IsAddDialogOpen)
-            {
-                Accounts.CloseAddDialog();
+                return;
             }
 
             if (Accounts != null && Accounts.IsManagerDialogOpen)
             {
                 Accounts.CloseManagerDialog();
+                return;
+            }
+
+            if (More != null && More.IsSourcesDialogOpen)
+            {
+                More.CloseSourcesDialog();
+                return;
+            }
+
+            if (More != null && More.IsLogDialogOpen)
+            {
+                More.CloseLogDialog();
+                return;
+            }
+
+            if (Content != null && Content.IsImportDialogOpen)
+            {
+                Content.CloseImportDialog();
+                return;
+            }
+
+            if (IsTaskDrawerOpen)
+            {
+                IsTaskDrawerOpen = false;
+                return;
+            }
+
+            if (Content != null && Content.IsDetailsOpen)
+            {
+                Content.CloseDetails();
+                return;
             }
 
             if (Home != null && Home.IsAccountMenuOpen)
             {
                 Home.IsAccountMenuOpen = false;
             }
-
-            if (Home != null && Home.IsInstanceDialogOpen)
-            {
-                Home.CloseInstanceDialog();
-            }
-
-            if (Content != null && Content.IsLocalDialogOpen)
-            {
-                Content.CloseLocalDialog();
-            }
-
-            if (Settings != null && Settings.IsMirrorDialogOpen)
-            {
-                Settings.CloseMirrorDialog();
-            }
-
         }
 
         private void RefreshSearchResults()
@@ -1026,8 +1072,15 @@ namespace MoonLauncher.ViewModels.Ui
             }
             else
             {
-                _dispatcher.Send(ApplyCultureChange);
+                _dispatcher.Post(ApplyCultureChange);
             }
+        }
+
+        public void Dispose()
+        {
+            L.Changed -= OnCultureChanged;
+            ThemeTokens.ThemeChanged -= OnThemeTokensChanged;
+            _navigation.CurrentPageChanged -= OnNavigationChanged;
         }
 
         private void OnSettingsPropertyChanged(object sender, PropertyChangedEventArgs args)
