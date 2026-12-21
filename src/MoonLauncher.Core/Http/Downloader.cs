@@ -25,8 +25,7 @@ namespace MoonLauncher.Core.Http
         private const long SegmentGranularityBytes = 2L * 1024 * 1024;
         private const int MaxSegments = 16;
         private const int MaxAttemptsPerUrl = 2;
-        private const int SegmentStateMagic = 0x4D4C5331;
-        private const int SegmentStateBytes = 20;
+        private const int SegmentStateMagic = 0x4D4C5332;
         private static readonly object GlobalConcurrencyGate = new object();
         private static readonly LinkedList<SlotWaiter> GlobalWaiters = new LinkedList<SlotWaiter>();
         private static readonly SemaphoreSlim GlobalExtraSegmentGate = new SemaphoreSlim(32, 32);
@@ -541,6 +540,13 @@ namespace MoonLauncher.Core.Http
         {
             SegmentState savedState;
             bool hasSegmentState = TryReadSegmentState(tempPath, out savedState);
+            if (!hasSegmentState && File.Exists(SegmentStatePath(tempPath)))
+            {
+                DeleteSegmentArtifacts(tempPath);
+                TryDelete(tempPath);
+                itemProgress.Restart();
+            }
+
             long existing = hasSegmentState ? 0 : (File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0);
             if (hasSegmentState && item.Size >= 0 && item.Size != savedState.TotalLength)
             {
@@ -588,7 +594,7 @@ namespace MoonLauncher.Core.Http
                         if (firstProbe.StatusCode == 206 && totalLength == knownTotal)
                         {
                             ownershipTransferred = true;
-                            await DownloadSegmentsAsync(url, tempPath, 0, totalLength, plannedSegments, firstProbe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            await DownloadSegmentsAsync(url, tempPath, 0, totalLength, plannedSegments, firstProbe.Stream, item, firstProbe.EntityTag, options, itemProgress, limiter, ct).ConfigureAwait(false);
                             return;
                         }
                     }
@@ -636,7 +642,7 @@ namespace MoonLauncher.Core.Http
                         if (segments >= 2)
                         {
                             transferred = true;
-                            await DownloadSegmentsAsync(url, tempPath, 0, probe.TotalLength, segments, probe.Stream, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                            await DownloadSegmentsAsync(url, tempPath, 0, probe.TotalLength, segments, probe.Stream, item, probe.EntityTag, options, itemProgress, limiter, ct).ConfigureAwait(false);
                             return;
                         }
                     }
@@ -649,7 +655,7 @@ namespace MoonLauncher.Core.Http
                     {
                         probe.Stream.Dispose();
                         transferred = true;
-                        await DownloadSegmentsAsync(url, tempPath, existing, probe.TotalLength, segments, null, options, itemProgress, limiter, ct).ConfigureAwait(false);
+                        await DownloadSegmentsAsync(url, tempPath, existing, probe.TotalLength, segments, null, item, probe.EntityTag, options, itemProgress, limiter, ct).ConfigureAwait(false);
                         return;
                     }
                 }
@@ -678,6 +684,8 @@ namespace MoonLauncher.Core.Http
             long total,
             int segments,
             Stream firstSegmentStream,
+            DownloadItem item,
+            string entityTag,
             DownloadOptions options,
             ItemProgressHandle itemProgress,
             SpeedLimiter limiter,
@@ -695,9 +703,15 @@ namespace MoonLauncher.Core.Http
                 offset += lengths[i];
             }
 
+            bool hasHash = !string.IsNullOrEmpty(item.Sha1) || !string.IsNullOrEmpty(item.Sha512);
             SegmentState saved;
+            bool stateReadable = TryReadSegmentState(tempPath, out saved);
+            bool sameSource = stateReadable
+                && string.Equals(saved.SourceUrl, url, StringComparison.Ordinal)
+                && (string.IsNullOrEmpty(saved.EntityTag) || string.IsNullOrEmpty(entityTag) || string.Equals(saved.EntityTag, entityTag, StringComparison.Ordinal));
             int initialMask;
-            if (TryReadSegmentState(tempPath, out saved)
+            if (stateReadable
+                && (hasHash || sameSource)
                 && saved.TotalLength == total
                 && saved.SegmentCount == segments
                 && File.Exists(tempPath)
@@ -710,13 +724,16 @@ namespace MoonLauncher.Core.Http
                 initialMask = 0;
                 for (int i = 0; i < segments; i++)
                 {
-                    if (offsets[i] + lengths[i] <= prefixLength)
+                    if (!stateReadable || sameSource || hasHash)
                     {
-                        initialMask |= 1 << i;
+                        if (offsets[i] + lengths[i] <= prefixLength)
+                        {
+                            initialMask |= 1 << i;
+                        }
                     }
                 }
 
-                using (var preallocate = new FileStream(tempPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite))
+                using (var preallocate = new FileStream(tempPath, !stateReadable || sameSource || hasHash ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
                 {
                     if (preallocate.Length != total)
                     {
@@ -724,10 +741,10 @@ namespace MoonLauncher.Core.Http
                     }
                 }
 
-                WriteSegmentState(SegmentStatePath(tempPath), total, segments, initialMask);
+                WriteSegmentState(SegmentStatePath(tempPath), total, segments, initialMask, url, entityTag);
             }
 
-            var session = new SegmentWriteSession(tempPath, total, segments, initialMask);
+            var session = new SegmentWriteSession(tempPath, total, segments, initialMask, url, entityTag);
             var tasks = new List<Task>(segments);
             for (int i = 0; i < segments; i++)
             {
@@ -818,7 +835,15 @@ namespace MoonLauncher.Core.Http
                 timeout.CancelAfter(HeaderTimeout);
                 try
                 {
-                    return await _http.OpenRangeStreamAsync(url, from, to, timeout.Token).ConfigureAwait(false);
+                    RangeStreamResult result = await _http.OpenRangeStreamAsync(url, from, to, timeout.Token).ConfigureAwait(false);
+                    if (result.StatusCode == 206 && result.ContentRangeFrom.HasValue
+                        && result.ContentRangeFrom.Value != from)
+                    {
+                        if (result.Stream != null) result.Stream.Dispose();
+                        throw new InvalidDataException("range response offset mismatch: " + url);
+                    }
+
+                    return result;
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
@@ -1086,46 +1111,47 @@ namespace MoonLauncher.Core.Http
             string path = SegmentStatePath(tempPath);
             try
             {
-                if (!File.Exists(path) || new FileInfo(path).Length != SegmentStateBytes)
+                if (!File.Exists(path) || new FileInfo(path).Length > 65536)
                 {
                     return false;
                 }
 
-                byte[] bytes = File.ReadAllBytes(path);
-                if (BitConverter.ToInt32(bytes, 0) != SegmentStateMagic)
+                using (var stream = File.OpenRead(path))
+                using (var reader = new BinaryReader(stream))
                 {
-                    return false;
-                }
+                    if (reader.ReadInt32() != SegmentStateMagic) return false;
+                    long total = reader.ReadInt64();
+                    int segments = reader.ReadInt32();
+                    int mask = reader.ReadInt32();
+                    string sourceUrl = reader.ReadString();
+                    string entityTag = reader.ReadString();
+                    if (total <= 0 || segments < 2 || segments > MaxSegments || mask < 0 || string.IsNullOrEmpty(sourceUrl))
+                    {
+                        return false;
+                    }
 
-                long total = BitConverter.ToInt64(bytes, 4);
-                int segments = BitConverter.ToInt32(bytes, 12);
-                int mask = BitConverter.ToInt32(bytes, 16);
-                if (total <= 0 || segments < 2 || segments > MaxSegments || mask < 0)
-                {
-                    return false;
+                    state = new SegmentState(total, segments, mask, sourceUrl, entityTag);
+                    return true;
                 }
-
-                state = new SegmentState(total, segments, mask);
-                return true;
             }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
                 return false;
             }
         }
 
-        private static void WriteSegmentState(string statePath, long total, int segments, int mask)
+        private static void WriteSegmentState(string statePath, long total, int segments, int mask, string sourceUrl, string entityTag)
         {
-            var bytes = new byte[SegmentStateBytes];
-            Buffer.BlockCopy(BitConverter.GetBytes(SegmentStateMagic), 0, bytes, 0, 4);
-            Buffer.BlockCopy(BitConverter.GetBytes(total), 0, bytes, 4, 8);
-            Buffer.BlockCopy(BitConverter.GetBytes(segments), 0, bytes, 12, 4);
-            Buffer.BlockCopy(BitConverter.GetBytes(mask), 0, bytes, 16, 4);
-            File.WriteAllBytes(statePath, bytes);
+            using (var stream = new FileStream(statePath, FileMode.Create, FileAccess.Write, FileShare.Read))
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write(SegmentStateMagic);
+                writer.Write(total);
+                writer.Write(segments);
+                writer.Write(mask);
+                writer.Write(sourceUrl ?? string.Empty);
+                writer.Write(entityTag ?? string.Empty);
+            }
         }
 
         private static long CompletedSegmentBytes(SegmentState state)
@@ -1146,27 +1172,35 @@ namespace MoonLauncher.Core.Http
 
         private sealed class SegmentState
         {
-            public SegmentState(long totalLength, int segmentCount, int completedMask)
+            public SegmentState(long totalLength, int segmentCount, int completedMask, string sourceUrl, string entityTag)
             {
                 TotalLength = totalLength;
                 SegmentCount = segmentCount;
                 CompletedMask = completedMask;
+                SourceUrl = sourceUrl;
+                EntityTag = entityTag;
             }
 
             public long TotalLength { get; private set; }
             public int SegmentCount { get; private set; }
             public int CompletedMask { get; private set; }
+            public string SourceUrl { get; private set; }
+            public string EntityTag { get; private set; }
         }
 
         private sealed class SegmentWriteSession
         {
             private readonly string _statePath;
+            private readonly string _sourceUrl;
+            private readonly string _entityTag;
             private readonly object _gate = new object();
             private int _mask;
 
-            public SegmentWriteSession(string tempPath, long total, int segments, int initialMask)
+            public SegmentWriteSession(string tempPath, long total, int segments, int initialMask, string sourceUrl, string entityTag)
             {
                 _statePath = SegmentStatePath(tempPath);
+                _sourceUrl = sourceUrl;
+                _entityTag = entityTag;
                 Total = total;
                 Segments = segments;
                 _mask = initialMask;
@@ -1185,7 +1219,7 @@ namespace MoonLauncher.Core.Http
                 lock (_gate)
                 {
                     _mask |= 1 << index;
-                    WriteSegmentState(_statePath, Total, Segments, _mask);
+                    WriteSegmentState(_statePath, Total, Segments, _mask, _sourceUrl, _entityTag);
                 }
             }
 

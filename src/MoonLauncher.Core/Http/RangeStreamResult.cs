@@ -6,13 +6,25 @@ namespace MoonLauncher.Core.Http
     public sealed class RangeStreamResult
     {
         public RangeStreamResult(Stream stream, int statusCode, long totalLength, bool acceptsRanges, string contentType)
+            : this(stream, statusCode, totalLength, acceptsRanges, contentType, null, null, null)
+        {
+        }
+
+        public RangeStreamResult(Stream stream, int statusCode, long totalLength, bool acceptsRanges, string contentType, long? contentRangeFrom, long? contentRangeTo, string entityTag)
         {
             Stream = stream;
             StatusCode = statusCode;
             TotalLength = totalLength;
             AcceptsRanges = acceptsRanges;
             ContentType = contentType;
+            ContentRangeFrom = contentRangeFrom;
+            ContentRangeTo = contentRangeTo;
+            EntityTag = entityTag;
         }
+
+        public long? ContentRangeFrom { get; private set; }
+        public long? ContentRangeTo { get; private set; }
+        public string EntityTag { get; private set; }
 
         public Stream Stream { get; private set; }
 

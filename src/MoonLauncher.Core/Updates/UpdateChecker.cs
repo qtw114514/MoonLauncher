@@ -110,6 +110,16 @@ namespace MoonLauncher.Core.Updates
                             continue;
                         }
 
+                        try
+                        {
+                            _revisions.Commit(item.Feed);
+                        }
+                        catch (Exception ex)
+                        {
+                            MoonLauncher.Core.Logging.Log.Warn("update revision persistence failed: " + ex.Message);
+                        }
+
+                        if (item.Feed.Revision > acceptedRevision) acceptedRevision = item.Feed.Revision;
                         candidates.Add(item);
                         if (graceTask == null && pending.Count > 0)
                         {
@@ -137,7 +147,7 @@ namespace MoonLauncher.Core.Updates
             SourceResult best = null;
             for (int i = 0; i < candidates.Count; i++)
             {
-                UpdateArtifact artifact = FindArtifact(candidates[i].Feed, identity);
+                UpdateArtifact artifact = FindArtifact(candidates[i].Feed, identity, current);
                 candidates[i].BestArtifact = artifact;
                 if (artifact != null && (best == null || Compare(candidates[i], best) > 0)) best = candidates[i];
             }
@@ -148,7 +158,7 @@ namespace MoonLauncher.Core.Updates
                 best = candidates[0];
             }
 
-            bool forced = !string.IsNullOrEmpty(best.Feed.MinSupported) && current < SemanticVersion.Parse(best.Feed.MinSupported);
+            bool forced = best.BestArtifact != null && !string.IsNullOrEmpty(best.Feed.MinSupported) && current < SemanticVersion.Parse(best.Feed.MinSupported);
             return new UpdateCheckResult
             {
                 Feed = best.Feed,
@@ -167,6 +177,11 @@ namespace MoonLauncher.Core.Updates
             CancellationToken cancellationToken = default(CancellationToken))
         {
             if (result == null || result.Artifact == null) throw new ArgumentException("no downloadable artifact", "result");
+            if (result.CurrentVersion != null && SemanticVersion.Parse(result.Artifact.Version) < result.CurrentVersion)
+            {
+                throw new InvalidDataException(L.Updates.RevisionRollback);
+            }
+
             string path = await new UpdateDownloader(_downloader).DownloadAsync(result.Artifact, destinationPath, progress, cancellationToken).ConfigureAwait(false);
             revisions.Commit(result.Feed);
             return path;
@@ -191,11 +206,11 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        private static UpdateArtifact FindArtifact(UpdateFeed feed, UpdateIdentity identity)
+        private static UpdateArtifact FindArtifact(UpdateFeed feed, UpdateIdentity identity, SemanticVersion current)
         {
             for (int i = 0; i < feed.Artifacts.Count; i++)
             {
-                if (identity.Matches(feed.Artifacts[i])) return feed.Artifacts[i];
+                if (identity.Matches(feed.Artifacts[i]) && SemanticVersion.Parse(feed.Artifacts[i].Version).CompareTo(current) >= 0) return feed.Artifacts[i];
             }
 
             return null;

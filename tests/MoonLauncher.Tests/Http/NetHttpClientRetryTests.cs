@@ -33,7 +33,7 @@ namespace MoonLauncher.Tests.Http
                 await Assert.ThrowsAsync<HttpRequestException>(
                     () => new NetHttpClient().GetStringAsync(server.Url + "text"));
 
-                Assert.Equal(6, server.Attempts);
+                Assert.Equal(3, server.Attempts);
             }
         }
 

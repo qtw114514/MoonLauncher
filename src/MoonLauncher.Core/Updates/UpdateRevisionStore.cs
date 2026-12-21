@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Updates
 {
@@ -21,21 +22,29 @@ namespace MoonLauncher.Core.Updates
         {
             _path = Path.GetFullPath(path);
             if (!File.Exists(_path)) return;
-            var root = JNode.Parse(File.ReadAllText(_path));
-            if (root == null || root.Type != JNodeType.Object || root["revisions"] == null || root["revisions"].Type != JNodeType.Object)
+            try
             {
-                throw new InvalidDataException(L.Updates.InvalidRevisionStore);
-            }
-
-            foreach (var pair in root["revisions"].Properties())
-            {
-                if (pair.Value == null || pair.Value.Type != JNodeType.Number || pair.Value.AsNumber() < 0
-                    || pair.Value.AsNumber() > 9007199254740991L || pair.Value.AsNumber() != Math.Floor(pair.Value.AsNumber()))
+                var root = JNode.Parse(File.ReadAllText(_path));
+                if (root == null || root.Type != JNodeType.Object || root["revisions"] == null || root["revisions"].Type != JNodeType.Object)
                 {
                     throw new InvalidDataException(L.Updates.InvalidRevisionStore);
                 }
 
-                _revisions[pair.Key] = (long)pair.Value.AsNumber();
+                foreach (var pair in root["revisions"].Properties())
+                {
+                    if (pair.Value == null || pair.Value.Type != JNodeType.Number || pair.Value.AsNumber() < 0
+                        || pair.Value.AsNumber() > 9007199254740991L || pair.Value.AsNumber() != Math.Floor(pair.Value.AsNumber()))
+                    {
+                        throw new InvalidDataException(L.Updates.InvalidRevisionStore);
+                    }
+
+                    _revisions[pair.Key] = (long)pair.Value.AsNumber();
+                }
+            }
+            catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _revisions.Clear();
+                Log.Warn("invalid update revision store ignored: " + ex.Message);
             }
         }
 
@@ -56,7 +65,14 @@ namespace MoonLauncher.Core.Updates
                 long current = GetRevision(feed.Channel);
                 if (feed.Revision < current) throw new InvalidDataException(L.Updates.RevisionRollback);
                 _revisions[feed.Channel] = feed.Revision;
-                Save();
+                try
+                {
+                    Save();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Log.Warn("update revision store save failed: " + ex.Message);
+                }
             }
         }
 
@@ -81,14 +97,21 @@ namespace MoonLauncher.Core.Updates
 
         public long GetRevision(string channel)
         {
-            long revision;
-            return _revisions.TryGetValue(channel, out revision) ? revision : 0;
+            lock (_revisions)
+            {
+                long revision;
+                return _revisions.TryGetValue(channel, out revision) ? revision : 0;
+            }
         }
 
         public void Commit(UpdateFeed feed)
         {
-            if (feed.Revision < GetRevision(feed.Channel)) throw new InvalidDataException(L.Updates.RevisionRollback);
-            _revisions[feed.Channel] = feed.Revision;
+            if (feed == null) throw new ArgumentNullException("feed");
+            lock (_revisions)
+            {
+                if (feed.Revision < GetRevision(feed.Channel)) throw new InvalidDataException(L.Updates.RevisionRollback);
+                _revisions[feed.Channel] = feed.Revision;
+            }
         }
     }
 }

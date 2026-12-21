@@ -118,7 +118,7 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async System.Threading.Tasks.Task OpenRangeStreamRetriesDirectAfterUnexpectedEof()
+        public async System.Threading.Tasks.Task OpenRangeStreamDoesNotUseDirectFallbackAfterUnexpectedEof()
         {
             var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -179,7 +179,27 @@ namespace MoonLauncher.Tests.Http
         }
 
         [Fact]
-        public async System.Threading.Tasks.Task PostFormRetriesOnceAfterUnexpectedEof()
+        public void DirectFallbackIsDisabledByDefaultAndNeverUsedForTlsFailures()
+        {
+            var tls = new HttpRequestException("tls", new System.Security.Authentication.AuthenticationException("auth",
+                new IOException("Received an unexpected EOF or 0 bytes from the transport stream.")));
+            var refused = new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
+            var settings = NewSettings("system");
+            var client = new NetHttpClient(TimeSpan.FromSeconds(5), settings);
+
+            Assert.False(client.ShouldRetryWithDirectConnection(tls));
+            Assert.False(client.ShouldRetryWithDirectConnection(refused));
+
+            settings.Set("network.proxyAllowDirectFallback", true);
+            Assert.True(client.ShouldRetryWithDirectConnection(refused));
+            Assert.False(client.ShouldRetryWithDirectConnection(tls));
+
+            var directClient = new NetHttpClient(TimeSpan.FromSeconds(5), NewSettings("direct"));
+            Assert.False(directClient.ShouldRetryWithDirectConnection(refused));
+        }
+
+        [Fact]
+        public async System.Threading.Tasks.Task PostFormDoesNotRetryDirectAfterUnexpectedEof()
         {
             var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -189,43 +209,20 @@ namespace MoonLauncher.Tests.Http
                 using (var first = await listener.AcceptTcpClientAsync())
                 {
                     var buffer = new byte[512];
-                    var stream = first.GetStream();
-                    int read = await stream.ReadAsync(buffer, 0, buffer.Length);
-                    Assert.True(read > 0);
-                }
-
-                using (var second = await listener.AcceptTcpClientAsync())
-                {
-                    var buffer = new byte[4096];
-                    var stream = second.GetStream();
-                    int total = 0;
-                    while (true)
-                    {
-                        int read = await stream.ReadAsync(buffer, total, buffer.Length - total);
-                        if (read <= 0) break;
-                        total += read;
-                        string headers = System.Text.Encoding.ASCII.GetString(buffer, 0, total);
-                        if (headers.Contains("\r\n\r\n")) break;
-                    }
-
-                    byte[] payload = System.Text.Encoding.UTF8.GetBytes("{\"ok\":true}");
-                    byte[] response = System.Text.Encoding.ASCII.GetBytes(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + payload.Length + "\r\nConnection: close\r\n\r\n");
-                    await stream.WriteAsync(response, 0, response.Length);
-                    await stream.WriteAsync(payload, 0, payload.Length);
+                    await first.GetStream().ReadAsync(buffer, 0, buffer.Length);
                 }
             });
 
             try
             {
                 var client = new NetHttpClient(TimeSpan.FromSeconds(5), NewSettings("system"));
-                var result = await client.PostFormAsync(
+                await Assert.ThrowsAsync<HttpRequestException>(() => client.PostFormAsync(
                     "http://127.0.0.1:" + port + "/token",
                     new System.Collections.Generic.Dictionary<string, string> { { "a", "b" } },
                     null,
-                    System.Threading.CancellationToken.None);
-                Assert.True(result["ok"].AsBool());
+                    System.Threading.CancellationToken.None));
                 await server;
+                Assert.Equal(default(DateTime), client.DirectFallbackUntilUtc);
             }
             finally
             {

@@ -489,8 +489,25 @@ namespace MoonLauncher.Core.Http
                 return new RangeStreamResult(null, status, totalLength, acceptsRanges, contentType);
             }
 
+            if (status == 206 && (from > 0 || to >= 0))
+            {
+                long? rangeFrom = contentRange == null ? (long?)null : contentRange.From;
+                long? rangeTo = contentRange == null ? (long?)null : contentRange.To;
+                long contentLength = response.Content.Headers.ContentLength ?? -1;
+                if (!rangeFrom.HasValue || rangeFrom.Value != from || rangeFrom.Value < 0
+                    || (rangeTo.HasValue && (rangeTo.Value < rangeFrom.Value || (contentLength >= 0 && rangeTo.Value - rangeFrom.Value + 1 != contentLength))))
+                {
+                    response.Dispose();
+                    request.Dispose();
+                    throw new InvalidDataException("response Content-Range does not match requested range");
+                }
+            }
+
+            string entityTag = response.Headers.ETag == null ? null : response.Headers.ETag.Tag;
+            long? parsedFrom = contentRange == null ? (long?)null : contentRange.From;
+            long? parsedTo = contentRange == null ? (long?)null : contentRange.To;
             Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType);
+            return new RangeStreamResult(new ResponseOwnedStream(stream, response, request), status, totalLength, acceptsRanges, contentType, parsedFrom, parsedTo, entityTag);
         }
 
         private Task<string> SendForTextWithFallbackAsync(
@@ -531,14 +548,17 @@ namespace MoonLauncher.Core.Http
             }
         }
 
-        private bool ShouldRetryWithDirectConnection(Exception ex)
+        internal bool ShouldRetryWithDirectConnection(Exception ex)
         {
             if (!string.Equals(ProxyMode(Settings), "system", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            return IsTlsHandshakeFailure(ex) || IsConnectionRefused(ex);
+            if (IsTlsHandshakeFailure(ex)) return false;
+            return Settings != null
+                && Settings.GetBool("network.proxyAllowDirectFallback", false)
+                && IsConnectionRefused(ex);
         }
 
         internal static bool IsConnectionRefused(Exception ex)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Logging;
 
 namespace MoonLauncher.Core.Updates
 {
@@ -107,6 +108,19 @@ namespace MoonLauncher.Core.Updates
         private void Load()
         {
             if (!File.Exists(_path)) return;
+            try
+            {
+                LoadCore();
+            }
+            catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _keys.Clear();
+                Log.Warn("invalid trusted key store ignored: " + ex.Message);
+            }
+        }
+
+        private void LoadCore()
+        {
             var root = JNode.Parse(File.ReadAllText(_path));
             if (root == null || root.Type != JNodeType.Object || root["keys"] == null || root["keys"].Type != JNodeType.Array)
             {
