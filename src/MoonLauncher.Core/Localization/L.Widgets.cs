@@ -32,6 +32,9 @@ namespace MoonLauncher.Core.Localization
             public static string MoveHint { get { return Localizer.Get(_culture, "widgets.moveHint"); } }
             public static string ResizeHint { get { return Localizer.Get(_culture, "widgets.resizeHint"); } }
             public static string ResetLayoutHint { get { return Localizer.Get(_culture, "widgets.resetLayout"); } }
+            public static string ErrorSignature { get { return Localizer.Get(_culture, "widgets.errorSignature"); } }
+            public static string ErrorHashMismatch { get { return Localizer.Get(_culture, "widgets.errorHashMismatch"); } }
+            public static string ErrorVersionInstalled { get { return Localizer.Get(_culture, "widgets.errorVersionInstalled"); } }
         }
     }
 }

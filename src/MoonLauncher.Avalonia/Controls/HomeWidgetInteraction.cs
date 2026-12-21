@@ -11,7 +11,6 @@ namespace MoonLauncher.Avalonia.Controls
 {
     public static class HomeWidgetInteraction
     {
-        private const string WidgetCardFormat = "MoonLauncher.WidgetCard";
         private const double MoveThresholdPixels = 6.0;
         private const double ResizeMaxFallback = 1200.0;
         private const double ResizeMaxPadding = 16.0;
@@ -68,84 +67,60 @@ namespace MoonLauncher.Avalonia.Controls
         private static void OnIsDropZoneChanged(Control control, AvaloniaPropertyChangedEventArgs args)
         {
             bool enabled = args.NewValue is bool flag && flag;
-            DragDrop.SetAllowDrop(control, enabled);
-            if (enabled)
-            {
-                control.AddHandler(DragDrop.DragEnterEvent, OnDropZoneDragEnter);
-                control.AddHandler(DragDrop.DragOverEvent, OnDropZoneDragOver);
-                control.AddHandler(DragDrop.DragLeaveEvent, OnDropZoneDragLeave);
-                control.AddHandler(DragDrop.DropEvent, OnDropZoneDrop);
-            }
-            else
-            {
-                control.RemoveHandler(DragDrop.DragEnterEvent, OnDropZoneDragEnter);
-                control.RemoveHandler(DragDrop.DragOverEvent, OnDropZoneDragOver);
-                control.RemoveHandler(DragDrop.DragLeaveEvent, OnDropZoneDragLeave);
-                control.RemoveHandler(DragDrop.DropEvent, OnDropZoneDrop);
-                if (control is Border border)
-                {
-                    RestoreBorder(border);
-                }
-            }
-        }
-
-        private static bool HasCardData(DragEventArgs e) =>
-            e.Data != null && (e.Data.Contains(WidgetCardFormat) || e.Data.Get(WidgetCardFormat) is WidgetCardViewModel);
-
-        private static void OnDropZoneDragEnter(object sender, DragEventArgs e)
-        {
-            if (sender is Border border && HasCardData(e))
-            {
-                ApplyHighlight(border);
-            }
-        }
-
-        private static void OnDropZoneDragOver(object sender, DragEventArgs e)
-        {
-            bool canMove = HasCardData(e);
-            e.DragEffects = canMove ? DragDropEffects.Move : DragDropEffects.None;
-            e.Handled = true;
-            if (sender is Border border)
-            {
-                if (canMove)
-                {
-                    ApplyHighlight(border);
-                }
-                else
-                {
-                    RestoreBorder(border);
-                }
-            }
-        }
-
-        private static void OnDropZoneDragLeave(object sender, DragEventArgs e)
-        {
-            if (sender is Border border)
+            if (!enabled && control is Border border)
             {
                 RestoreBorder(border);
             }
         }
 
-        private static void OnDropZoneDrop(object sender, DragEventArgs e)
+        private static Border FindDropZoneAt(Control source, Control origin, Point point)
         {
-            if (sender is Border border)
+            foreach (var descendant in source.GetVisualDescendants())
             {
-                RestoreBorder(border);
+                if (descendant is Border zone && GetIsDropZone(zone) && zone.Bounds.Width > 0 && zone.Bounds.Height > 0)
+                {
+                    Point? topLeft = zone.TranslatePoint(new Point(0, 0), origin);
+                    if (topLeft.HasValue)
+                    {
+                        var rect = new Rect(topLeft.Value.X, topLeft.Value.Y, zone.Bounds.Width, zone.Bounds.Height);
+                        if (rect.Contains(point))
+                        {
+                            return zone;
+                        }
+                    }
+                }
             }
+            return null;
+        }
 
-            string position = sender is Control control ? GetDropPosition(control) : null;
-            var card = e.Data?.Get(WidgetCardFormat) as WidgetCardViewModel;
+        private static void RefreshDropHighlights(Control source, Control origin, Point point)
+        {
+            Border matched = FindDropZoneAt(source, origin, point);
+            foreach (var descendant in source.GetVisualDescendants())
+            {
+                if (descendant is Border zone && GetIsDropZone(zone))
+                {
+                    if (ReferenceEquals(zone, matched))
+                    {
+                        ApplyHighlight(zone);
+                    }
+                    else
+                    {
+                        RestoreBorder(zone);
+                    }
+                }
+            }
+        }
 
-            if (card?.Host != null && !string.IsNullOrEmpty(position))
+        private static void ClearDropHighlights(Control source)
+        {
+            foreach (var descendant in source.GetVisualDescendants())
             {
-                card.Host.MoveHomeCard(card.PluginId, card.WidgetId, position);
-                e.DragEffects = DragDropEffects.Move;
+                if (descendant is Border zone && GetIsDropZone(zone))
+                {
+                    RestoreBorder(zone);
+                }
             }
-            else
-            {
-                e.DragEffects = DragDropEffects.None;
-            }
-            e.Handled = true;
         }
 
         private static void ApplyHighlight(Border border)
@@ -184,10 +159,10 @@ namespace MoonLauncher.Avalonia.Controls
             bool enabled = args.NewValue is bool flag && flag;
             if (enabled)
             {
-                control.AddHandler(InputElement.PointerPressedEvent, OnMovePointerPressed);
-                control.AddHandler(InputElement.PointerMovedEvent, OnMovePointerMoved);
-                control.AddHandler(InputElement.PointerReleasedEvent, OnMovePointerReleased);
-                control.AddHandler(InputElement.PointerCaptureLostEvent, OnMoveCaptureLost);
+                control.AddHandler(InputElement.PointerPressedEvent, OnMovePointerPressed, RoutingStrategies.Bubble, true);
+                control.AddHandler(InputElement.PointerMovedEvent, OnMovePointerMoved, RoutingStrategies.Bubble, true);
+                control.AddHandler(InputElement.PointerReleasedEvent, OnMovePointerReleased, RoutingStrategies.Bubble, true);
+                control.AddHandler(InputElement.PointerCaptureLostEvent, OnMoveCaptureLost, RoutingStrategies.Bubble, true);
             }
             else
             {
@@ -198,13 +173,32 @@ namespace MoonLauncher.Avalonia.Controls
             }
         }
 
+        private static bool StartsOnInnerButton(object source, Control boundary)
+        {
+            global::Avalonia.Visual current = source as global::Avalonia.Visual;
+            while (current != null && !ReferenceEquals(current, boundary))
+            {
+                if (current is Button || GetIsResizeHandle(current))
+                {
+                    return true;
+                }
+                current = current.GetVisualParent();
+            }
+            return false;
+        }
+
         private static void OnMovePointerPressed(object sender, PointerPressedEventArgs e)
         {
             if (sender is not Control control || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
             {
                 return;
             }
+            if (StartsOnInnerButton(e.Source, control))
+            {
+                return;
+            }
             var card = FindCard(control);
+            var origin = TopLevel.GetTopLevel(control) as Control ?? control;
             if (card == null)
             {
                 return;
@@ -213,43 +207,58 @@ namespace MoonLauncher.Avalonia.Controls
             control.SetValue(MoveStateProperty, new MoveDragState
             {
                 Pointer = e.Pointer,
-                StartPoint = e.GetPosition(control),
+                Origin = origin,
+                StartPoint = e.GetPosition(origin),
                 Card = card,
                 Dragging = false
             });
             e.Handled = true;
         }
 
-        private static async void OnMovePointerMoved(object sender, PointerEventArgs e)
+        private static void OnMovePointerMoved(object sender, PointerEventArgs e)
         {
             if (sender is not Control control)
             {
                 return;
             }
             var state = control.GetValue(MoveStateProperty);
-            if (state == null || state.Dragging || e.Pointer != state.Pointer)
+            if (state == null || e.Pointer != state.Pointer)
             {
                 return;
             }
-            Point current = e.GetPosition(control);
-            double dx = current.X - state.StartPoint.X;
-            double dy = current.Y - state.StartPoint.Y;
-            if (Math.Sqrt(dx * dx + dy * dy) < MoveThresholdPixels)
+            Point current = e.GetPosition(state.Origin);
+            if (!state.Dragging)
             {
-                return;
+                double dx = current.X - state.StartPoint.X;
+                double dy = current.Y - state.StartPoint.Y;
+                if (Math.Sqrt(dx * dx + dy * dy) < MoveThresholdPixels)
+                {
+                    return;
+                }
+                state.Dragging = true;
             }
 
-            state.Dragging = true;
-            e.Pointer.Capture(null);
-            var data = new DataObject();
-            data.Set(WidgetCardFormat, state.Card);
-            control.ClearValue(MoveStateProperty);
+            Control root = state.Origin;
+            RefreshDropHighlights(root, state.Origin, current);
             e.Handled = true;
-            await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
         }
 
         private static void OnMovePointerReleased(object sender, PointerReleasedEventArgs e)
         {
+            if (sender is Control control)
+            {
+                var state = control.GetValue(MoveStateProperty);
+                if (state != null && state.Dragging)
+                {
+                    Point current = e.GetPosition(state.Origin);
+                    Border target = FindDropZoneAt(state.Origin, state.Origin, current);
+                    if (target != null && state.Card != null && state.Card.Host != null)
+                    {
+                        string position = GetDropPosition(target);
+                        state.Card.Host.MoveHomeCard(state.Card.PluginId, state.Card.WidgetId, position);
+                    }
+                }
+            }
             ClearMoveState(sender as Control, e.Pointer);
         }
 
@@ -257,6 +266,9 @@ namespace MoonLauncher.Avalonia.Controls
         {
             if (sender is Control control)
             {
+                var state = control.GetValue(MoveStateProperty);
+                Control root = state?.Origin ?? TopLevel.GetTopLevel(control) as Control ?? control;
+                ClearDropHighlights(root);
                 control.ClearValue(MoveStateProperty);
             }
         }
@@ -268,8 +280,9 @@ namespace MoonLauncher.Avalonia.Controls
                 return;
             }
             var state = control.GetValue(MoveStateProperty);
-            if (state != null && ReferenceEquals(state.Pointer, pointer))
+            if (state != null)
             {
+                ClearDropHighlights(state.Origin);
                 control.ClearValue(MoveStateProperty);
             }
             pointer.Capture(null);
@@ -374,7 +387,7 @@ namespace MoonLauncher.Avalonia.Controls
                 return;
             }
             var state = control.GetValue(ResizeStateProperty);
-            if (state != null && ReferenceEquals(state.Pointer, pointer))
+            if (state != null)
             {
                 control.ClearValue(ResizeStateProperty);
             }
@@ -433,6 +446,7 @@ namespace MoonLauncher.Avalonia.Controls
         private sealed class MoveDragState
         {
             public IPointer Pointer { get; set; }
+            public Control Origin { get; set; }
             public Point StartPoint { get; set; }
             public WidgetCardViewModel Card { get; set; }
             public bool Dragging { get; set; }

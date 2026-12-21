@@ -1027,7 +1027,10 @@
     "errorNetwork": "小组件网络请求被安全策略拦截（仅允许已授权域名的 HTTPS/443，禁止私网地址与未授权重定向）。",
     "moveHint": "拖动到四宫格中的其他位置可移动卡片",
     "resizeHint": "拖动调整卡片宽高",
-    "resetLayout": "恢复默认位置与大小"
+    "resetLayout": "恢复默认位置与大小",
+    "errorSignature": "插件签名校验未通过或签名者不受信任（编译型 L1 包默认拒绝未签名来源）。",
+    "errorHashMismatch": "插件包校验值不匹配，文件可能损坏或被修改，请重新获取安装包。",
+    "errorVersionInstalled": "该插件的同一版本已经安装过了，如需升级请使用更高版本号的安装包。"
   },
   "more": {
     "about": {
@@ -1198,6 +1201,9 @@
     "payloadTooLarge": "联机数据过大，已拒绝",
     "subscriptionRejected": "联机订阅被拒绝",
     "subscriptionTimeout": "等待联机订阅超时",
+    "easyTierHashMissing": "自定义 EasyTier 下载地址需先配置对应的 SHA-256（multiplayer.easyTierDownloadSha256）后才能下载。",
+    "easyTierHashMismatch": "EasyTier 下载包的 SHA-256 校验不一致，已中止安装。请检查下载地址或更换网络。",
+    "coreBinaryInvalid": "所选文件不是 EasyTier 核心，或同目录下缺少 easytier-cli 及运行库文件。请选择完整的 easytier-core 程序。",
     "ui": {
       "title": "联机",
       "taowareTitle": "陶瓦联机",
@@ -1340,7 +1346,11 @@
       "pullInvite": "获取房间码",
       "inviteCodeLoaded": "已获取房间码并填入加入输入框，确认后可加入",
       "copyInviteHandle": "复制邀请句柄",
-      "inviteHandleCopied": "邀请句柄已复制，可发送给好友"
+      "inviteHandleCopied": "邀请句柄已复制，可发送给好友",
+      "p2pScanHint": "请先进入单人游戏世界，点击「对局域网开放」。检测到局域网世界后会自动生成房间码，把房间码发给好友即可加入。",
+      "p2pFailureWorldClosed": "房主的世界已关闭，或不再对局域网开放",
+      "p2pFailureHostUnreachable": "无法连接到房主，请确认房主世界已开启局域网开放且双方网络可互通",
+      "p2pFailureNetwork": "联机隧道连接异常，请检查 EasyTier 核心状态后重新建房或加入"
     }
   }
 }

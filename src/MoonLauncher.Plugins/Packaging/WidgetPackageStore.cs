@@ -84,15 +84,26 @@ namespace MoonLauncher.Plugins.Packaging
             MlpPackage package = MlpPackage.Read(mlpPath, key, unsigned.Kind == "l1");
             var granted = new HashSet<string>(grantedDomains ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
             var effective = new List<WidgetPermission>();
+            var missing = new List<string>();
             var requested = package.Kind == "l0" ? package.L0.Permissions : package.L1.Permissions;
             foreach (WidgetPermission permission in requested)
             {
                 if (permission.Type == "network" && !granted.Contains(permission.Domain))
                 {
-                    throw new WidgetPackageException("permission", "network permission was not granted: " + permission.Domain);
+                    if (!missing.Contains(permission.Domain))
+                    {
+                        missing.Add(permission.Domain);
+                    }
+
+                    continue;
                 }
 
                 effective.Add(permission);
+            }
+
+            if (missing.Count > 0)
+            {
+                throw new WidgetPackageException("permission", "network permission was not granted", missing);
             }
 
             string target = Path.Combine(PackagesDirectory, package.Id, package.Version);

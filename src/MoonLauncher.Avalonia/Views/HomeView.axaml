@@ -5,12 +5,13 @@
              x:Class="MoonLauncher.Avalonia.Views.HomeView">
   <UserControl.Resources>
     <DataTemplate x:Key="HomeCardTemplate" DataType="vm:WidgetCardViewModel">
-      <Border Classes="widget-card" Padding="0" ClipToBounds="True"
-              Width="{Binding Width}" Height="{Binding Height}" MinHeight="100"
-              HorizontalAlignment="Stretch" VerticalAlignment="Top">
-        <Grid>
+      <Border Classes="widget-card" Padding="0" Margin="0" ClipToBounds="True"
+              Width="{Binding Width}" MinHeight="{Binding Height}"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              controls:HomeWidgetInteraction.IsMoveHandle="True">
+        <Grid Background="Transparent">
           <ContentControl Content="{Binding Root}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-          <Border controls:HomeWidgetInteraction.IsMoveHandle="True"
+          <Border
                   ToolTip.Tip="{Binding Host.MoveHint}"
                   Width="36" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top"
                   Margin="0,4,8,0" Cursor="SizeAll" Background="Transparent">
@@ -29,7 +30,7 @@
           <Border controls:HomeWidgetInteraction.IsResizeHandle="True"
                   ToolTip.Tip="{Binding Host.ResizeHint}"
                   Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                  Margin="0,0,4,4" Cursor="SizeNorthWestSouthEast" Background="Transparent">
+                  Margin="0,0,4,4" Cursor="BottomRightCorner" Background="Transparent">
             <Path Data="M2,16 L16,2 M8,16 L16,8 M13,16 L16,13" Width="18" Height="18"
                   Stretch="Uniform" Stroke="{DynamicResource Brush.TextSecondary}" StrokeThickness="1.5" Opacity="0.7" />
           </Border>
@@ -175,88 +176,118 @@
       </Grid>
     </Border>
 
-    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="24,20,24,24">
-        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" IsVisible="{Binding PluginUi.HasHomeCards}">
-          <Border Grid.Row="0" Grid.Column="0" Margin="0,0,7,7" CornerRadius="10"
-                  controls:HomeWidgetInteraction.IsDropZone="True"
-                  controls:HomeWidgetInteraction.DropPosition="top-left">
-            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsTopLeft}"
-                          ItemTemplate="{StaticResource HomeCardTemplate}" />
-          </Border>
-          <Border Grid.Row="0" Grid.Column="1" Margin="7,0,0,7" CornerRadius="10"
-                  controls:HomeWidgetInteraction.IsDropZone="True"
-                  controls:HomeWidgetInteraction.DropPosition="top-right">
-            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsTopRight}"
-                          ItemTemplate="{StaticResource HomeCardTemplate}" />
-          </Border>
-          <Border Grid.Row="1" Grid.Column="0" Margin="0,7,7,0" CornerRadius="10"
-                  controls:HomeWidgetInteraction.IsDropZone="True"
-                  controls:HomeWidgetInteraction.DropPosition="bottom-left">
-            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsBottomLeft}"
-                          ItemTemplate="{StaticResource HomeCardTemplate}" />
-          </Border>
-          <Border Grid.Row="1" Grid.Column="1" Margin="7,7,0,0" CornerRadius="10"
-                  controls:HomeWidgetInteraction.IsDropZone="True"
-                  controls:HomeWidgetInteraction.DropPosition="bottom-right">
-            <ItemsControl ItemsSource="{Binding PluginUi.HomeCardsBottomRight}"
-                          ItemTemplate="{StaticResource HomeCardTemplate}" />
-          </Border>
-        </Grid>
+    <Grid Grid.Column="1" Margin="24,20,24,24" RowDefinitions="Auto,*">
+      <ScrollViewer Grid.Row="0" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasLegacyPluginWidgets}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="widget-card">
+                  <StackPanel>
+                    <TextBlock Classes="card-head-title" Text="{Binding Title}" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
 
-        <ItemsControl ItemsSource="{Binding PluginWidgets}" IsVisible="{Binding HasLegacyPluginWidgets}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Classes="widget-card">
-                <StackPanel>
-                  <TextBlock Classes="card-head-title" Text="{Binding Title}" />
-                  <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"
-                             FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <Border Classes="widget-card" IsVisible="{Binding IsPreparing}">
-          <StackPanel>
-            <Grid>
-              <TextBlock Classes="card-head-title" Text="{Binding LaunchButtonText}" VerticalAlignment="Center" />
-              <Button Content="{Binding CancelLaunchLabel}" Command="{Binding CancelLaunchCommand}" Classes="btn-ghost"
-                      HorizontalAlignment="Right" Height="30" Padding="12,0" />
-            </Grid>
-            <ProgressBar IsIndeterminate="True" Margin="0,12,0,0" />
-            <TextBlock Text="{Binding StatusText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                       FontSize="12.5" Foreground="{DynamicResource Brush.TextSecondary}" />
-          </StackPanel>
-        </Border>
-
-        <Border Classes="widget-card" IsVisible="{Binding IsGameRunning}">
-          <StackPanel>
-            <Grid>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
+          <Border Classes="widget-card" IsVisible="{Binding IsPreparing}">
+            <StackPanel>
+              <Grid>
                 <TextBlock Classes="card-head-title" Text="{Binding LaunchButtonText}" VerticalAlignment="Center" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Content="{Binding OpenGameFolderLabel}" Command="{Binding OpenGameFolderCommand}" Classes="btn-ghost"
-                        Height="30" Padding="12,0" />
-                <Button Content="{Binding KillGameLabel}" Command="{Binding KillGameCommand}" Classes="btn-ghost"
-                        Height="30" Padding="12,0" Foreground="{DynamicResource Brush.Danger}" />
-              </StackPanel>
-            </Grid>
-            <TextBox x:Name="GameLogBox" Text="{Binding GameLog, Mode=OneWay}" Height="180" Margin="0,12,0,0" IsReadOnly="True"
-                     FontFamily="{DynamicResource FontFamily.Mono}" FontSize="12" TextWrapping="Wrap"
-                     Foreground="{DynamicResource Brush.LogText}"
-                     Background="{DynamicResource Brush.LogBackground}" />
-          </StackPanel>
-        </Border>
+                <Button Content="{Binding CancelLaunchLabel}" Command="{Binding CancelLaunchCommand}" Classes="btn-ghost"
+                        HorizontalAlignment="Right" Height="30" Padding="12,0" />
+              </Grid>
+              <ProgressBar IsIndeterminate="True" Margin="0,12,0,0" />
+              <TextBlock Text="{Binding StatusText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                         FontSize="12.5" Foreground="{DynamicResource Brush.TextSecondary}" />
+            </StackPanel>
+          </Border>
 
-        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,0,0,16"
-                   FontSize="13" IsVisible="{Binding HasStatusText}"
-                   Foreground="{DynamicResource Brush.TextSecondary}" />
-      </StackPanel>
-    </ScrollViewer>
+          <Border Classes="widget-card" IsVisible="{Binding IsGameRunning}">
+            <StackPanel>
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
+                  <TextBlock Classes="card-head-title" Text="{Binding LaunchButtonText}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                  <Button Content="{Binding OpenGameFolderLabel}" Command="{Binding OpenGameFolderCommand}" Classes="btn-ghost"
+                          Height="30" Padding="12,0" />
+                  <Button Content="{Binding KillGameLabel}" Command="{Binding KillGameCommand}" Classes="btn-ghost"
+                          Height="30" Padding="12,0" Foreground="{DynamicResource Brush.Danger}" />
+                </StackPanel>
+              </Grid>
+              <TextBox x:Name="GameLogBox" Text="{Binding GameLog, Mode=OneWay}" Height="180" Margin="0,12,0,0" IsReadOnly="True"
+                       FontFamily="{DynamicResource FontFamily.Mono}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Brush.LogText}"
+                       Background="{DynamicResource Brush.LogBackground}" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                     FontSize="13" IsVisible="{Binding HasStatusText}"
+                     Foreground="{DynamicResource Brush.TextSecondary}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="*,*" IsVisible="{Binding PluginUi.HasHomeCards}">
+        <Border Grid.Row="0" Grid.Column="0" Margin="0,0,7,7" CornerRadius="10"
+                Background="Transparent"
+                controls:HomeWidgetInteraction.IsDropZone="True"
+                controls:HomeWidgetInteraction.DropPosition="top-left">
+          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopLeft}"
+                        ItemTemplate="{StaticResource HomeCardTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:QuadrantPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Border>
+        <Border Grid.Row="0" Grid.Column="1" Margin="7,0,0,7" CornerRadius="10"
+                Background="Transparent"
+                controls:HomeWidgetInteraction.IsDropZone="True"
+                controls:HomeWidgetInteraction.DropPosition="top-right">
+          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopRight}"
+                        ItemTemplate="{StaticResource HomeCardTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:QuadrantPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Border>
+        <Border Grid.Row="1" Grid.Column="0" Margin="0,7,7,0" CornerRadius="10"
+                Background="Transparent"
+                controls:HomeWidgetInteraction.IsDropZone="True"
+                controls:HomeWidgetInteraction.DropPosition="bottom-left">
+          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomLeft}"
+                        ItemTemplate="{StaticResource HomeCardTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:QuadrantPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Border>
+        <Border Grid.Row="1" Grid.Column="1" Margin="7,7,0,0" CornerRadius="10"
+                Background="Transparent"
+                controls:HomeWidgetInteraction.IsDropZone="True"
+                controls:HomeWidgetInteraction.DropPosition="bottom-right">
+          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomRight}"
+                        ItemTemplate="{StaticResource HomeCardTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:QuadrantPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Border>
+      </Grid>
+    </Grid>
 
     <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="acct-dismiss"
             IsVisible="{Binding IsAccountMenuOpen}" Focusable="False"

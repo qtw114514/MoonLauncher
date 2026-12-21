@@ -126,17 +126,30 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             {
                 await InstallWithPermissionsAsync(path).ConfigureAwait(false);
             }
-            catch (WidgetPackageException)
+            catch (WidgetPackageException ex)
             {
-                await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorInvalid).ConfigureAwait(false);
+                string message;
+                switch (ex.Code)
+                {
+                    case "signature": message = L.Widgets.ErrorSignature; break;
+                    case "hash":
+                    case "size": message = L.Widgets.ErrorHashMismatch; break;
+                    case "permission": message = L.Widgets.ErrorPermission; break;
+                    default: message = L.Widgets.ErrorInvalid; break;
+                }
+
+                await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, message).ConfigureAwait(false);
             }
             catch (FormatException)
             {
                 await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorInvalid).ConfigureAwait(false);
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
-                await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorDuplicate).ConfigureAwait(false);
+                string message = ex.Message != null && ex.Message.IndexOf("version is already installed", StringComparison.Ordinal) >= 0
+                    ? L.Widgets.ErrorVersionInstalled
+                    : L.Widgets.ErrorDuplicate;
+                await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, message).ConfigureAwait(false);
             }
             catch (Exception)
             {

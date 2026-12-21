@@ -117,6 +117,12 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                 return;
             }
 
+            if (string.Equals(card.Position, position, StringComparison.Ordinal) && IsInQuadrantCollection(card, position))
+            {
+                SaveCardLayout(card, position);
+                return;
+            }
+
             card.Position = position;
             RebucketHomeCards();
             SaveCardLayout(card, position);
@@ -160,8 +166,6 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
 
             SaveCardLayout(card, position);
-            RebucketHomeCards();
-            RaiseHostPropertiesChanged();
         }
 
         public void ResetHomeCardLayout(string pluginId, string widgetId)
@@ -260,6 +264,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                             widgets.Add(widget);
                         }
                     }
+
+                    PruneOrphanedHomeLayouts(snapshot);
                 }
 
                 for (int i = 0; i < widgets.Count; i++)
@@ -835,7 +841,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             return new CardLayoutValues
             {
                 Position = IsQuadrant(contribution.Position) ? contribution.Position : "auto",
-                Width = contribution.Width > 0 ? contribution.Width : double.NaN,
+                Width = contribution.Width > 0 ? Math.Min(Math.Max(contribution.Width, 180), 1200) : double.NaN,
                 Height = height,
             };
         }
@@ -989,6 +995,66 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             entry["height"] = JNode.CreateNumber(card.Height);
             root[GetCardKey(card.PluginId, card.WidgetId)] = entry;
             _settings.SetNode(LayoutSettingsKey, root);
+        }
+
+        private void PruneOrphanedHomeLayouts(IList<InstalledWidget> snapshot)
+        {
+            if (_settings == null || snapshot == null)
+            {
+                return;
+            }
+
+            var installedPluginIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                if (snapshot[i] != null && !string.IsNullOrEmpty(snapshot[i].PluginId))
+                {
+                    installedPluginIds.Add(snapshot[i].PluginId);
+                }
+            }
+
+            JNode root = _settings.GetNode(LayoutSettingsKey);
+            if (root == null || root.Type != JNodeType.Object)
+            {
+                return;
+            }
+
+            var staleKeys = new List<string>();
+            foreach (KeyValuePair<string, JNode> pair in root.Properties())
+            {
+                int separator = pair.Key.IndexOf('|');
+                if (separator <= 0)
+                {
+                    continue;
+                }
+
+                string pluginId = pair.Key.Substring(0, separator);
+                if (!installedPluginIds.Contains(pluginId))
+                {
+                    staleKeys.Add(pair.Key);
+                }
+            }
+
+            if (staleKeys.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < staleKeys.Count; i++)
+            {
+                root.Remove(staleKeys[i]);
+            }
+
+            _settings.SetNode(LayoutSettingsKey, root);
+        }
+
+        private bool IsInQuadrantCollection(WidgetCardViewModel card, string position)
+        {
+            if (string.Equals(position, "top-left", StringComparison.Ordinal)) return HomeCardsTopLeft.Contains(card);
+            if (string.Equals(position, "top-right", StringComparison.Ordinal)) return HomeCardsTopRight.Contains(card);
+            if (string.Equals(position, "bottom-left", StringComparison.Ordinal)) return HomeCardsBottomLeft.Contains(card);
+            if (string.Equals(position, "bottom-right", StringComparison.Ordinal)) return HomeCardsBottomRight.Contains(card);
+            return false;
         }
 
         private void RemoveSavedLayout(string key)

@@ -1027,7 +1027,10 @@
     "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied).",
     "moveHint": "Drag to another home quadrant to move this card",
     "resizeHint": "Drag to resize card",
-    "resetLayout": "Reset position and size"
+    "resetLayout": "Reset position and size",
+    "errorSignature": "The plugin signature is invalid or not from a trusted signer (unsigned compiled L1 packages are blocked by default).",
+    "errorHashMismatch": "Package checksum verification failed. The archive may be damaged or modified. Download it again.",
+    "errorVersionInstalled": "This version of the plugin is already installed. Use a package with a higher version number to upgrade."
   },
   "more": {
     "about": {
@@ -1198,6 +1201,9 @@
     "payloadTooLarge": "The multiplayer payload is too large and was rejected",
     "subscriptionRejected": "The multiplayer subscription was rejected",
     "subscriptionTimeout": "Timed out waiting for the multiplayer subscription",
+    "easyTierHashMissing": "A custom EasyTier download URL requires its matching SHA-256 in multiplayer.easyTierDownloadSha256 before downloading.",
+    "easyTierHashMismatch": "The downloaded EasyTier archive failed SHA-256 verification and installation was aborted. Check the download URL or network.",
+    "coreBinaryInvalid": "The selected file is not the EasyTier core, or easytier-cli / runtime libraries are missing in the same folder. Choose the complete easytier-core binary.",
     "ui": {
       "title": "Multiplayer",
       "taowareTitle": "TaoWare multiplayer",
@@ -1341,7 +1347,11 @@
       "pullInvite": "Get room code",
       "inviteCodeLoaded": "Room code loaded into the join field. Confirm to join",
       "copyInviteHandle": "Copy invite handle",
-      "inviteHandleCopied": "Invite handle copied. You can send it to your friend"
+      "inviteHandleCopied": "Invite handle copied. You can send it to your friend",
+      "p2pScanHint": "Enter a single-player world and click Open to LAN first. A room code is generated once the LAN world is detected; share it with friends to let them join.",
+      "p2pFailureWorldClosed": "The host's world was closed or is no longer open to LAN",
+      "p2pFailureHostUnreachable": "Could not reach the host. Make sure the host's world is open to LAN and both networks can connect",
+      "p2pFailureNetwork": "The multiplayer tunnel encountered an error. Check the EasyTier core and create or join the room again"
     }
   }
 }
