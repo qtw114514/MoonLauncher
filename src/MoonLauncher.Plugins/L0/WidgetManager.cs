@@ -300,6 +300,7 @@ namespace MoonLauncher.Plugins.L0
                     }
 
                     _settings.Remove(DomainsSettingKey(pluginId));
+                    _settings.Remove(UiScopeSettingKey(pluginId));
                     _declarative.Remove(pluginId);
                     RebuildWatchersLocked();
                 }
@@ -422,17 +423,7 @@ namespace MoonLauncher.Plugins.L0
                 }
             }
 
-            bool needsL1Scope = false;
-            if (manifest.Kind == "l1")
-            {
-                foreach (L0WidgetPrimitive widget in widgets)
-                {
-                    if (widget.Contribution != null && !widget.Contribution.Slot.StartsWith("home.", StringComparison.Ordinal))
-                    {
-                        needsL1Scope = true;
-                    }
-                }
-            }
+            bool needsL1Scope = NeedsL1UiScope(manifest);
 
             if (needsL1Scope && !granted.Contains(L1UiScopeGrant))
             {
@@ -486,6 +477,7 @@ namespace MoonLauncher.Plugins.L0
                 }
 
                 _settings.Set(DomainsSettingKey(manifest.Id), string.Join(",", grantedNetwork));
+                _settings.Set(UiScopeSettingKey(manifest.Id), granted.Contains(L1UiScopeGrant));
                 _settings.SaveNow();
                 var registration = new DeclarativeRegistration
                 {
@@ -615,6 +607,21 @@ namespace MoonLauncher.Plugins.L0
                     string readPath = sourcePath != null && File.Exists(sourcePath) ? sourcePath : copyPath;
                     string json = File.ReadAllText(readPath, Encoding.UTF8);
                     L0PluginManifest manifest = L0ManifestParser.ParseDeclarative(json);
+                    bool unauthorizedExternal = IsDeclarativeGrantMissing(manifest) || WidgetsOf(manifest).Count == 0;
+                    if (!unauthorizedExternal && File.Exists(copyPath)
+                        && !string.Equals(Path.GetFullPath(readPath), Path.GetFullPath(copyPath), StringComparison.OrdinalIgnoreCase))
+                    {
+                        L0PluginManifest installedManifest = L0ManifestParser.ParseDeclarative(File.ReadAllText(copyPath, Encoding.UTF8));
+                        unauthorizedExternal = !string.Equals(installedManifest.Kind, manifest.Kind, StringComparison.Ordinal);
+                    }
+
+                    if (unauthorizedExternal)
+                    {
+                        Log.Warn("declarative widget external source requires ungranted permissions, falling back to internal copy: " + copyPath);
+                        json = File.ReadAllText(copyPath, Encoding.UTF8);
+                        manifest = L0ManifestParser.ParseDeclarative(json);
+                    }
+
                     if (WidgetsOf(manifest).Count == 0 || _plugins.ContainsKey(manifest.Id) || _declarative.ContainsKey(manifest.Id))
                     {
                         Log.Warn("declarative widget plugin skipped: " + copyPath);
@@ -636,6 +643,38 @@ namespace MoonLauncher.Plugins.L0
             }
 
             RebuildWatchersLocked();
+        }
+
+        private bool IsDeclarativeGrantMissing(L0PluginManifest manifest)
+        {
+            List<string> grantedDomains = ReadGrantedDomains(manifest.Id);
+            foreach (WidgetPermission permission in manifest.Permissions)
+            {
+                if (!grantedDomains.Contains(permission.Domain))
+                {
+                    return true;
+                }
+            }
+
+            return NeedsL1UiScope(manifest) && !_settings.GetBool(UiScopeSettingKey(manifest.Id), false);
+        }
+
+        private static bool NeedsL1UiScope(L0PluginManifest manifest)
+        {
+            if (manifest.Kind != "l1")
+            {
+                return false;
+            }
+
+            foreach (L0WidgetPrimitive widget in WidgetsOf(manifest))
+            {
+                if (widget.Contribution != null && !widget.Contribution.Slot.StartsWith("home.", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private List<string> ReadGrantedDomains(string pluginId)
@@ -949,6 +988,18 @@ namespace MoonLauncher.Plugins.L0
                         }
                     }
 
+                    if (!string.Equals(registration.Manifest.Kind, parsed.Kind, StringComparison.Ordinal))
+                    {
+                        Log.Warn("declarative widget hot reload changes kind without reimport: " + path);
+                        return false;
+                    }
+
+                    if (NeedsL1UiScope(parsed) && !_settings.GetBool(UiScopeSettingKey(registration.Manifest.Id), false))
+                    {
+                        Log.Warn("declarative widget hot reload requests ungranted ui scope: " + path);
+                        return false;
+                    }
+
                     if (string.Equals(registration.SourceText, json, StringComparison.Ordinal))
                     {
                         return false;
@@ -1109,6 +1160,11 @@ namespace MoonLauncher.Plugins.L0
         private static string DomainsSettingKey(string pluginId)
         {
             return "plugins." + pluginId + ".declarativeDomains";
+        }
+
+        private static string UiScopeSettingKey(string pluginId)
+        {
+            return "plugins." + pluginId + ".declarativeUiScope";
         }
 
         private static string ActiveKey(string pluginId)

@@ -22,7 +22,19 @@ namespace MoonLauncher.Tests.Core
         {
             _dir = Path.Combine(Path.GetTempPath(), "ml-widget-res-" + Guid.NewGuid().ToString("N"));
             _http = new FakeHttp();
-            _service = new WidgetResourceService(new Downloader(_http, null), Path.Combine(_dir, "cache"));
+            _service = new WidgetResourceService(new Downloader(_http, null), Path.Combine(_dir, "cache"), FakeDownloadAsync);
+        }
+
+        private async Task<string> FakeDownloadAsync(DownloadItem item, DownloadOptions options, CancellationToken cancellationToken)
+        {
+            RangeStreamResult result = await _http.OpenRangeStreamAsync(item.Urls[0], 0, -1, cancellationToken);
+            using (result.Stream)
+            using (var file = new FileStream(item.LocalPath, FileMode.Create, FileAccess.Write))
+            {
+                await result.Stream.CopyToAsync(file, 81920, cancellationToken);
+            }
+
+            return item.LocalPath;
         }
 
         public void Dispose()
@@ -97,7 +109,7 @@ namespace MoonLauncher.Tests.Core
         [Fact]
         public async Task UsesCacheWithinTtlAndRefreshesAfterExpiry()
         {
-            var allowed = new List<string> { "localhost" };
+            var allowed = new List<string> { "localhost:8080" };
             const string url = "http://localhost:8080/news.json";
             _http.Map(url, Encoding.UTF8.GetBytes("{\"v\":\"one\"}"));
             var extract = new Dictionary<string, string> { { "v", "v" } };

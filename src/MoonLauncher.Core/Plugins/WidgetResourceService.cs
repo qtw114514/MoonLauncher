@@ -3,6 +3,10 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -21,6 +25,7 @@ namespace MoonLauncher.Core.Plugins
 
         private readonly string _cacheDirectory;
         private readonly Func<DownloadItem, DownloadOptions, CancellationToken, Task<string>> _downloadAsync;
+        private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolveAddresses;
         private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new ConcurrentDictionary<string, SemaphoreSlim>();
 
         public WidgetResourceService(Downloader downloader, string cacheDirectory)
@@ -41,7 +46,17 @@ namespace MoonLauncher.Core.Plugins
             }
 
             _cacheDirectory = cacheDirectory;
-            _downloadAsync = downloadAsync ?? downloader.DownloadFileAsync;
+            _downloadAsync = downloadAsync;
+            _resolveAddresses = (host, token) => Dns.GetHostAddressesAsync(host);
+        }
+
+        internal WidgetResourceService(Downloader downloader, string cacheDirectory, Func<DownloadItem, DownloadOptions, CancellationToken, Task<string>> downloadAsync, Func<string, CancellationToken, Task<IPAddress[]>> resolveAddresses)
+            : this(downloader, cacheDirectory, downloadAsync)
+        {
+            if (resolveAddresses != null)
+            {
+                _resolveAddresses = resolveAddresses;
+            }
         }
 
         public async Task<IDictionary<string, string>> FetchFieldsAsync(string url, IDictionary<string, string> extract, IList<string> allowedDomains, int cacheSeconds, CancellationToken cancellationToken)
@@ -96,15 +111,31 @@ namespace MoonLauncher.Core.Plugins
                     File.Delete(cachePath);
                 }
 
-                var item = new DownloadItem
+                if (_downloadAsync != null)
                 {
-                    LocalPath = cachePath,
-                    Size = -1,
-                    UseMirror = true
-                };
-                item.Urls.Add(url);
-                await _downloadAsync(item, null, cancellationToken).ConfigureAwait(false);
-                return await ReadAllBytesAsync(cachePath, maxBytes, cancellationToken).ConfigureAwait(false);
+                    var item = new DownloadItem
+                    {
+                        LocalPath = cachePath,
+                        Size = -1,
+                        UseMirror = true
+                    };
+                    item.Urls.Add(url);
+                    await _downloadAsync(item, null, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await DownloadRestrictedAsync(url, allowedDomains, cachePath, maxBytes, cancellationToken).ConfigureAwait(false);
+                }
+
+                try
+                {
+                    return await ReadAllBytesAsync(cachePath, maxBytes, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    TryDelete(cachePath);
+                    throw;
+                }
             }
             finally
             {
@@ -130,7 +161,7 @@ namespace MoonLauncher.Core.Plugins
             return Path.Combine(_cacheDirectory, builder.ToString());
         }
 
-        private static Uri ValidateUrl(string url, IList<string> allowedDomains)
+        internal static Uri ValidateUrl(string url, IList<string> allowedDomains)
         {
             if (string.IsNullOrEmpty(url) || url.Length > MaxUrlLength)
             {
@@ -145,7 +176,8 @@ namespace MoonLauncher.Core.Plugins
                 throw new UnauthorizedAccessException("Widget resource URL must be an absolute http or https URL without user info: " + url);
             }
 
-            string host = uri.Host;
+            string host = NormalizeHost(uri.Host);
+            int defaultPort = uri.Scheme == Uri.UriSchemeHttps ? 443 : 80;
             if (allowedDomains != null)
             {
                 foreach (string domain in allowedDomains)
@@ -156,24 +188,226 @@ namespace MoonLauncher.Core.Plugins
                     }
 
                     string rule = domain.Trim();
+                    int portSeparator = rule.LastIndexOf(':');
+                    int? explicitPort = null;
+                    if (portSeparator >= 0 && portSeparator < rule.Length - 1)
+                    {
+                        int parsedPort;
+                        if (!int.TryParse(rule.Substring(portSeparator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out parsedPort)
+                            || parsedPort < 1 || parsedPort > 65535)
+                        {
+                            continue;
+                        }
+
+                        explicitPort = parsedPort;
+                        rule = rule.Substring(0, portSeparator);
+                    }
+
+                    bool hostMatches = false;
                     if (rule.StartsWith("*.", StringComparison.Ordinal))
                     {
-                        string suffix = rule.Substring(1).ToLowerInvariant();
-                        string lowerHost = host.ToLowerInvariant();
-                        if (lowerHost.EndsWith(suffix, StringComparison.Ordinal) && lowerHost.Length > suffix.Length)
+                        string suffix = NormalizeHost(rule.Substring(2));
+                        if (suffix.Length > 0)
                         {
-                            return uri;
+                            string fullSuffix = "." + suffix;
+                            hostMatches = host.EndsWith(fullSuffix, StringComparison.OrdinalIgnoreCase)
+                                && host.Length > fullSuffix.Length;
                         }
                     }
-                    else if (host.Equals(rule, StringComparison.OrdinalIgnoreCase)
-                        || host.EndsWith("." + rule, StringComparison.OrdinalIgnoreCase))
+                    else
+                    {
+                        string ruleHost = NormalizeHost(rule);
+                        hostMatches = ruleHost.Length > 0 && host.Equals(ruleHost, StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    if (hostMatches && uri.Port == (explicitPort.HasValue ? explicitPort.Value : defaultPort))
                     {
                         return uri;
                     }
                 }
             }
 
-            throw new UnauthorizedAccessException("Widget resource host is not in allowedDomains: " + host);
+            throw new UnauthorizedAccessException("Widget resource host is not in allowedDomains or port is not allowed: " + host);
+        }
+
+        private static string NormalizeHost(string host)
+        {
+            return (host ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
+        }
+
+        internal static bool IsPublicUnicast(IPAddress address)
+        {
+            if (address == null)
+            {
+                return false;
+            }
+
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+            }
+
+            byte[] bytes = address.GetAddressBytes();
+            if (address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127 || bytes[0] >= 224)
+                {
+                    return false;
+                }
+
+                if (bytes[0] == 169 && bytes[1] == 254)
+                {
+                    return false;
+                }
+
+                if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                {
+                    return false;
+                }
+
+                if (bytes[0] == 192 && bytes[1] == 168)
+                {
+                    return false;
+                }
+
+                if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                if (address.Equals(IPAddress.IPv6Any) || address.Equals(IPAddress.IPv6Loopback))
+                {
+                    return false;
+                }
+
+                if ((bytes[0] & 0xFE) == 0xFC || (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80) || bytes[0] == 0xFF)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private async Task ValidateResolvedAddressesAsync(string host, CancellationToken cancellationToken)
+        {
+            IPAddress[] addresses = await _resolveAddresses(host, cancellationToken).ConfigureAwait(false);
+            if (addresses == null || addresses.Length == 0 || addresses.Any(ip => !IsPublicUnicast(ip)))
+            {
+                throw new UnauthorizedAccessException("Widget resource host resolves to a private or reserved address: " + host);
+            }
+        }
+
+        private async Task DownloadRestrictedAsync(string url, IList<string> allowedDomains, string cachePath, long maxBytes, CancellationToken cancellationToken)
+        {
+            var handler = new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                UseProxy = false
+            };
+            using (var client = new HttpClient(handler, true) { Timeout = TimeSpan.FromSeconds(30) })
+            {
+                const int maxRedirects = 4;
+                Uri current = ValidateUrl(url, allowedDomains);
+                for (int hop = 0; ; hop++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await ValidateResolvedAddressesAsync(current.Host, cancellationToken).ConfigureAwait(false);
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, current))
+                    using (HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                    {
+                        if (response.RequestMessage != null && response.RequestMessage.RequestUri != null)
+                        {
+                            ValidateUrl(response.RequestMessage.RequestUri.AbsoluteUri, allowedDomains);
+                        }
+
+                        int status = (int)response.StatusCode;
+                        if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308)
+                        {
+                            if (response.Headers.Location == null || hop >= maxRedirects)
+                            {
+                                throw new IOException("Widget resource redirect limit exceeded or missing location.");
+                            }
+
+                            Uri next = response.Headers.Location.IsAbsoluteUri
+                                ? response.Headers.Location
+                                : new Uri(current, response.Headers.Location);
+                            current = ValidateUrl(next.AbsoluteUri, allowedDomains);
+                            continue;
+                        }
+
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            throw new IOException("Widget resource download failed with HTTP status " + status + ".");
+                        }
+
+                        if (response.Content.Headers.ContentLength.HasValue && response.Content.Headers.ContentLength.Value > maxBytes)
+                        {
+                            throw new IOException("Widget resource exceeds size limit of " + maxBytes + " bytes.");
+                        }
+
+                        string tempPath = cachePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                        try
+                        {
+                            using (Stream input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                            using (var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+                            {
+                                long total = 0;
+                                var buffer = new byte[81920];
+                                while (true)
+                                {
+                                    cancellationToken.ThrowIfCancellationRequested();
+                                    int read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+                                    if (read <= 0)
+                                    {
+                                        break;
+                                    }
+
+                                    total += read;
+                                    if (total > maxBytes)
+                                    {
+                                        throw new IOException("Widget resource exceeds size limit of " + maxBytes + " bytes.");
+                                    }
+
+                                    await output.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                                }
+
+                                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                            }
+
+                            TryDelete(cachePath);
+                            File.Move(tempPath, cachePath);
+                            return;
+                        }
+                        finally
+                        {
+                            TryDelete(tempPath);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+            }
         }
 
         private static bool IsCacheFresh(string path, int cacheSeconds)
