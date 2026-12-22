@@ -67,7 +67,7 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -102,9 +102,9 @@
     <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
-        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -124,7 +124,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Fill" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Fill" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -164,9 +164,9 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
-        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -268,8 +268,8 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Background" Duration="0:0:0.16" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -290,15 +290,17 @@
     <Setter Property="Fill" Value="{DynamicResource Brush.TextFaint}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Path.mp-gear-icon">
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3"
-                                      Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Gear}"
+                                      Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
   <Style Selector="Button.mp-friend-gear:pointerover Path.mp-gear-icon">
-    <Setter Property="RenderTransform" Value="rotate(35deg)" />
+    <Setter Property="RenderTransform" Value="rotate(15deg)" />
     <Setter Property="Fill" Value="{DynamicResource Brush.TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.mp-friends-empty">
@@ -336,9 +338,9 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -442,8 +444,8 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -481,7 +483,7 @@
     <Setter Property="MaxLines" Value="1" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -525,9 +527,9 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -566,8 +568,8 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14"
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Micro}"
                                       Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
@@ -607,9 +609,9 @@
     <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
-        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -643,13 +645,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.MpFieldPlaceholder}" />
   </Style>
   <Style Selector="Border.mp-log-panel">
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24"
-                                      Easing="{DynamicResource Ease.Out}" />
-      </Transitions>
-    </Setter>
     <Setter Property="Height" Value="118" />
     <Setter Property="Padding" Value="10,12" />
     <Setter Property="CornerRadius" Value="10" />
@@ -657,6 +652,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.MpLogBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.MpLog}" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Border.mp-log-panel">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}"
+                                      Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="ScrollViewer.mp-log-scroll">
     <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
@@ -700,9 +704,9 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -805,9 +809,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
-        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -831,9 +835,11 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Border.mp-netbar-pill">
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3"
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.TabPill}"
                                       Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
@@ -859,8 +865,8 @@
     </Setter>
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -892,14 +898,16 @@
     <Setter Property="LetterSpacing" Value="0.3" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.MpNetBarLabel}" />
     <Setter Property="RenderTransform" Value="translateX(6px)" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) TextBlock.mp-netbar-label">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Width" Duration="0:0:0.32" Easing="{DynamicResource Ease.Out}" />
-        <ThicknessTransition Property="Margin" Duration="0:0:0.32" Easing="{DynamicResource Ease.Out}" />
-        <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.32"
+        <DoubleTransition Property="Width" Duration="{DynamicResource Duration.Sidebar}" Easing="{DynamicResource Ease.Out}" />
+        <ThicknessTransition Property="Margin" Duration="{DynamicResource Duration.Sidebar}" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Sidebar}"
                                       Easing="{DynamicResource Ease.Out}" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -939,11 +947,11 @@
   </Style>
 
   <!-- 动画 -->
-  <Style Selector="Grid.mp-page">
+  <Style Selector="Window:not(.reduced-motion) Grid.mp-page">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.26" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26"
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}"
                                       Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>

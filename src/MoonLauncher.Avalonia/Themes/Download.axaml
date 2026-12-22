@@ -450,6 +450,15 @@
   <Style Selector="Path.dl-group-chevron.open">
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
   </Style>
+  <Style Selector="Window:not(.reduced-motion) Path.dl-group-chevron,
+                   Window:not(.reduced-motion) Path.md-toggle-chevron,
+                   Window:not(.reduced-motion) Path.dl-chevron">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+      </Transitions>
+    </Setter>
+  </Style>
   <Style Selector="Border.dl-type-badge">
     <Setter Property="CornerRadius" Value="5" />
     <Setter Property="Padding" Value="7,2" />
@@ -743,8 +752,8 @@
   <Style Selector="Window:not(.reduced-motion) Border.dl-detail-surface">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Drawer}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
@@ -998,9 +1007,11 @@
   <Style Selector="Grid.dl-layer">
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Grid.dl-layer">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -1013,9 +1024,11 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Width" Value="540" />
     <Setter Property="RenderTransform" Value="translateY(6px)" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) Border.dl-dialog">
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Dialog}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
@@ -1048,10 +1061,12 @@
     <Setter Property="Opacity" Value="0" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Window:not(.reduced-motion) StackPanel.dl-reveal">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="MaxHeight" Duration="0:0:0.18" />
-        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        <DoubleTransition Property="MaxHeight" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>

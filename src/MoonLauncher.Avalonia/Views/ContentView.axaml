@@ -19,6 +19,13 @@
     <Style Selector="Path.detail-chevron.expanded">
       <Setter Property="RenderTransform" Value="rotate(0deg)" />
     </Style>
+    <Style Selector="Window:not(.reduced-motion) Path.detail-chevron">
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        </Transitions>
+      </Setter>
+    </Style>
     <Style Selector="Border.detail-type-badge">
       <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Badge}" />
       <Setter Property="Padding" Value="7,3" />

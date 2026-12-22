@@ -313,7 +313,7 @@
     <Setter Property="RenderTransform" Value="translateY(-6px)" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>

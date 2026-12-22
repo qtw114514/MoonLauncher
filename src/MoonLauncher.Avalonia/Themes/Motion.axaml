@@ -1,49 +1,31 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Style Selector="Window:not(.reduced-motion) Button.dl-btn,
-                   Window:not(.reduced-motion) Button.dl-get,
-                   Window:not(.reduced-motion) Button.dl-mini,
-                   Window:not(.reduced-motion) Button.dl-searchbtn,
-                   Window:not(.reduced-motion) Button.st-mode-btn,
-                   Window:not(.reduced-motion) Button.st-seg-btn,
-                   Window:not(.reduced-motion) Button.st-nav-item,
-                   Window:not(.reduced-motion) Button.st-swatch,
-                   Window:not(.reduced-motion) Button.dl-nav-item,
-                   Window:not(.reduced-motion) Button.dl-import,
-                   Window:not(.reduced-motion) Button.tab,
-                   Window:not(.reduced-motion) Button.topbar-icon,
-                   Window:not(.reduced-motion) Button.cmd-trigger,
-                   Window:not(.reduced-motion) Button.cmd-item,
-                   Window:not(.reduced-motion) Button.win-btn,
-                   Window:not(.reduced-motion) Button.btn-ghost,
-                   Window:not(.reduced-motion) Button.play-primary,
-                   Window:not(.reduced-motion) Button.play-action,
-                   Window:not(.reduced-motion) Button.mr-faq-q,
-                   Window:not(.reduced-motion) Button.dl-tact,
-                   Window:not(.reduced-motion) Button.acct-menu-item,
-                   Window:not(.reduced-motion) Button.acct-more,
-                   Window:not(.reduced-motion) Button.ver-gear,
-                   Window:not(.reduced-motion) Button.dl-drawer-clear,
-                   Window:not(.reduced-motion) Button.dl-x,
-                   Window:not(.reduced-motion) Button.md-toggle">
+  <Style Selector="Window:not(.reduced-motion) Button">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.13" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Press}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
 
-  <Style Selector="Window:not(.reduced-motion) ListBox.versions ListBoxItem,
-                   Window:not(.reduced-motion) ListBox.dl-pills ListBoxItem,
-                   Window:not(.reduced-motion) ComboBox.dl-select,
+  <Style Selector="Window:not(.reduced-motion) Button:pressed">
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="scale(0.97)" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) ListBoxItem,
+                   Window:not(.reduced-motion) ComboBoxItem,
                    Window:not(.reduced-motion) ToggleButton.dl-switch">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.13" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -55,8 +37,8 @@
   <Style Selector="Window:not(.reduced-motion) ToggleButton.dl-switch /template/ Border#thumb">
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
-        <BrushTransition Property="Background" Duration="0:0:0.15" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Spring}" />
+        <BrushTransition Property="Background" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -90,5 +72,19 @@
 
   <Style Selector="Button.ver-gear:focus-visible Path.gear-icon">
     <Setter Property="Opacity" Value="0.85" />
+  </Style>
+
+  <Style Selector="Window.reduced-motion Button,
+                   Window.reduced-motion ToggleButton,
+                   Window.reduced-motion ListBoxItem,
+                   Window.reduced-motion ComboBoxItem,
+                   Window.reduced-motion Border,
+                   Window.reduced-motion Path,
+                   Window.reduced-motion TextBlock,
+                   Window.reduced-motion Grid,
+                   Window.reduced-motion StackPanel">
+    <Setter Property="Transitions">
+      <Transitions />
+    </Setter>
   </Style>
 </Styles>

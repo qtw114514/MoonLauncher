@@ -78,7 +78,7 @@
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -91,8 +91,8 @@
     <Setter Property="RenderTransform" Value="translateY(-4px)" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.13" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
     <Setter Property="Padding" Value="6" />

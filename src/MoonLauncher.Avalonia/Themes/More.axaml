@@ -147,7 +147,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>

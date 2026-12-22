@@ -468,23 +468,28 @@ namespace MoonLauncher.ViewModels.Ui
 
         public const double NotificationSeconds = 2.8;
         public const double ToastSeconds = NotificationSeconds;
-        public const double DurationPressSeconds = 0.1;
-        public const double DurationControlSeconds = 0.14;
-        public const double DurationColorSeconds = 0.15;
-        public const double DurationDrawerSeconds = 0.18;
-        public const double DurationTransitionSeconds = 0.16;
-        public const double DurationPanelSeconds = 0.22;
+        public const double DurationMicroSeconds = 0.12;
+        public const double DurationPressSeconds = 0.16;
+        public const double DurationControlSeconds = 0.16;
+        public const double DurationColorSeconds = 0.12;
+        public const double DurationFeedbackSeconds = 0.18;
+        public const double DurationDialogSeconds = 0.18;
+        public const double DurationDialogExitSeconds = 0.13;
+        public const double DurationDrawerSeconds = 0.2;
+        public const double DurationTransitionSeconds = 0.18;
+        public const double DurationPageExitSeconds = 0.11;
+        public const double DurationPanelSeconds = 0.2;
         public const double DurationTabPillSeconds = 0.18;
-        public const double DurationSearchWidthSeconds = 0.16;
-        public const double DurationMenuSeconds = 0.14;
+        public const double DurationSearchWidthSeconds = 0.18;
+        public const double DurationMenuSeconds = 0.16;
         public const double DurationGearSeconds = 0.18;
-        public const double EaseControlX1 = 0.25;
-        public const double EaseControlY1 = 0.9;
-        public const double EaseControlX2 = 0.3;
+        public const double EaseControlX1 = 0.2;
+        public const double EaseControlY1 = 0;
+        public const double EaseControlX2 = 0;
         public const double EaseControlY2 = 1;
-        public const double EaseSpringX1 = 0.25;
-        public const double EaseSpringY1 = 0.9;
-        public const double EaseSpringX2 = 0.3;
+        public const double EaseSpringX1 = 0.34;
+        public const double EaseSpringY1 = 1.45;
+        public const double EaseSpringX2 = 0.64;
         public const double EaseSpringY2 = 1;
     }
 }

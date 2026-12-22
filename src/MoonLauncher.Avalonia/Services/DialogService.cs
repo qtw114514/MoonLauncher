@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Animation;
@@ -19,11 +22,20 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Platform;
+using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Services
 {
     public sealed class DialogService : IDialogService
     {
+        private static readonly ConditionalWeakTable<Grid, DialogMotionState> MotionStates =
+            new ConditionalWeakTable<Grid, DialogMotionState>();
+
+        private sealed class DialogMotionState
+        {
+            public readonly CancellationTokenSource OpenCancellation = new CancellationTokenSource();
+            public bool Closing;
+        }
         public Task ShowMessageAsync(string title, string message)
         {
             return ShowAsync(title, message, false);
@@ -226,6 +238,10 @@ namespace MoonLauncher.Avalonia.Services
             dialog.VerticalAlignment = VerticalAlignment.Center;
             dialog.RenderTransform = translate;
             dialog.Opacity = reducedMotion ? 1 : 0;
+            layer.Opacity = reducedMotion ? 1 : 0;
+            translate.Y = reducedMotion ? 0 : 6;
+            var motionState = new DialogMotionState();
+            MotionStates.Add(layer, motionState);
             EventHandler<KeyEventArgs> ownerPreviewKeyDown = (sender, args) =>
             {
                 if (args.Key == Key.Escape
@@ -245,14 +261,29 @@ namespace MoonLauncher.Avalonia.Services
 
             try
             {
-                Dispatcher.UIThread.Post(() =>
+                Dispatcher.UIThread.Post(async () =>
                 {
-                    if (!reducedMotion)
+                    if (motionState.Closing)
                     {
-                        PlayOpenAnimation(layer, dialog, translate);
+                        return;
                     }
 
-                    ok.Focus();
+                    bool isReduced = owner.Classes.Contains("reduced-motion");
+                    if (!isReduced)
+                    {
+                        await PlayOpenAnimationAsync(layer, dialog, translate, motionState.OpenCancellation.Token);
+                    }
+                    else
+                    {
+                        layer.Opacity = 1;
+                        dialog.Opacity = 1;
+                        translate.Y = 0;
+                    }
+
+                    if (!motionState.Closing)
+                    {
+                        ok.Focus();
+                    }
                 }, DispatcherPriority.Loaded);
 
                 return await result.Task;
@@ -291,41 +322,34 @@ namespace MoonLauncher.Avalonia.Services
             }
         }
 
-        private static async void PlayOpenAnimation(Grid layer, Border dialog, TranslateTransform translate)
+        private static async Task PlayOpenAnimationAsync(Grid layer, Border dialog, TranslateTransform translate, CancellationToken token)
         {
-            var easing = new SplineEasing(0.2, 0, 0, 1);
-            layer.Opacity = 0;
-            var scrimFade = new Animation
-            {
-                Duration = TimeSpan.FromSeconds(0.14),
-                Easing = easing,
-                FillMode = FillMode.Forward,
-                Children =
-                {
-                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Visual.OpacityProperty, 0.0) } },
-                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.OpacityProperty, 1.0) } },
-                },
-            };
-            var fade = new Animation
-            {
-                Duration = TimeSpan.FromSeconds(0.15),
-                Easing = easing,
-                FillMode = FillMode.Forward,
-                Children =
-                {
-                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Visual.OpacityProperty, 0.0) } },
-                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.OpacityProperty, 1.0) } },
-                },
-            };
-            translate.Transitions = new Transitions
-            {
-                new DoubleTransition { Property = TranslateTransform.YProperty, Duration = TimeSpan.FromSeconds(0.15), Easing = easing },
-            };
-            translate.Y = 6;
+            var controlEasing = new SplineEasing(
+                ThemeTokens.EaseControlX1,
+                ThemeTokens.EaseControlY1,
+                ThemeTokens.EaseControlX2,
+                ThemeTokens.EaseControlY2);
+            var springEasing = new SplineEasing(
+                ThemeTokens.EaseSpringX1,
+                ThemeTokens.EaseSpringY1,
+                ThemeTokens.EaseSpringX2,
+                ThemeTokens.EaseSpringY2);
+            TimeSpan duration = TimeSpan.FromSeconds(ThemeTokens.DurationDialogSeconds);
+            var scrimFade = BuildDoubleAnimation(Visual.OpacityProperty, duration, controlEasing, 0.0, 1.0);
+            var fade = BuildDoubleAnimation(Visual.OpacityProperty, duration, controlEasing, 0.0, 1.0);
+            var rise = BuildDoubleAnimation(TranslateTransform.YProperty, duration, springEasing, 6.0, 0.0);
+            layer.Opacity = 1;
+            dialog.Opacity = 1;
             translate.Y = 0;
             try
             {
-                await Task.WhenAll(scrimFade.RunAsync(layer), fade.RunAsync(dialog));
+                await Task.WhenAll(
+                    scrimFade.RunAsync(layer, token),
+                    fade.RunAsync(dialog, token),
+                    rise.RunAsync(translate, token));
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception)
             {
@@ -334,18 +358,119 @@ namespace MoonLauncher.Avalonia.Services
 
         private static void CloseDialog(Grid host, Grid layer, Border dialog, TaskCompletionSource<bool> result, bool value)
         {
-            result.TrySetResult(value);
             if (layer == null && dialog != null)
             {
                 layer = dialog.Parent as Grid;
             }
 
-            if (layer != null && host.Children.Contains(layer))
+            DialogMotionState state = null;
+            if (layer != null)
+            {
+                MotionStates.TryGetValue(layer, out state);
+            }
+
+            if (state != null && state.Closing)
+            {
+                return;
+            }
+
+            if (state != null)
+            {
+                state.Closing = true;
+            }
+
+            result.TrySetResult(value);
+            if (layer == null || !host.Children.Contains(layer))
+            {
+                host.IsHitTestVisible = host.Children.Count > 0;
+                return;
+            }
+
+            bool reducedMotion = App.MainWindow != null && App.MainWindow.Classes.Contains("reduced-motion");
+            if (reducedMotion || TopLevel.GetTopLevel(host) == null)
+            {
+                if (state != null)
+                {
+                    state.OpenCancellation.Cancel();
+                }
+
+                RemoveLayer(host, layer);
+                return;
+            }
+
+            layer.IsHitTestVisible = false;
+            _ = CloseLayerAsync(host, layer, dialog, state);
+        }
+
+        private static async Task CloseLayerAsync(Grid host, Grid layer, Border dialog, DialogMotionState state)
+        {
+            double dialogOpacity = dialog.Opacity;
+            double layerOpacity = layer.Opacity;
+            TranslateTransform translate = dialog.RenderTransform as TranslateTransform;
+            double offsetY = translate != null ? translate.Y : 6.0;
+            try
+            {
+                state.OpenCancellation.Cancel();
+            }
+            catch (Exception)
+            {
+            }
+
+            var easing = new SplineEasing(
+                ThemeTokens.EaseControlX1,
+                ThemeTokens.EaseControlY1,
+                ThemeTokens.EaseControlX2,
+                ThemeTokens.EaseControlY2);
+            TimeSpan duration = TimeSpan.FromSeconds(ThemeTokens.DurationDialogExitSeconds);
+            dialog.Opacity = 0;
+            layer.Opacity = 0;
+            var tasks = new List<Task>
+            {
+                BuildDoubleAnimation(Visual.OpacityProperty, duration, easing, dialogOpacity, 0.0).RunAsync(dialog),
+                BuildDoubleAnimation(Visual.OpacityProperty, duration, easing, layerOpacity, 0.0).RunAsync(layer),
+            };
+            if (translate != null)
+            {
+                translate.Y = 6;
+                tasks.Add(BuildDoubleAnimation(TranslateTransform.YProperty, duration, easing, offsetY, 6.0).RunAsync(translate));
+            }
+
+            try
+            {
+                await Task.WhenAll(tasks);
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+                RemoveLayer(host, layer);
+            }
+        }
+
+        private static void RemoveLayer(Grid host, Grid layer)
+        {
+            if (host.Children.Contains(layer))
             {
                 host.Children.Remove(layer);
             }
 
             host.IsHitTestVisible = host.Children.Count > 0;
+        }
+
+        private static Animation BuildDoubleAnimation(AvaloniaProperty property, TimeSpan duration, Easing easing, double from, double to)
+        {
+            return new Animation
+            {
+                Duration = duration,
+                Easing = easing,
+                FillMode = FillMode.None,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(property, from) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(property, to) } },
+                },
+            };
         }
 
         private static Button FooterButton(string text, bool primary)

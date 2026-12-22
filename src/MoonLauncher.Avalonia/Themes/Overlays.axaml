@@ -6,7 +6,7 @@
   <Style Selector="Window:not(.reduced-motion) Grid.dl-drawer-layer">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
       </Transitions>
     </Setter>
   </Style>
@@ -28,8 +28,8 @@
   <Style Selector="Window:not(.reduced-motion) Border.dl-drawer">
     <Setter Property="Transitions">
       <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18"
-                                      Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Drawer}"
+                                      Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
@@ -270,9 +270,9 @@
   <Style Selector="Window:not(.reduced-motion) Border.dl-toast">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"
-                                      Easing="{DynamicResource Ease.Out}" />
+        <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}"
+                                      Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>

@@ -23,17 +23,15 @@ namespace MoonLauncher.Avalonia.Themes
 {
     public sealed class PageTransitionHost : Grid
     {
-        private const double ExitDurationSeconds = 0.14;
-        private const double EnterOffsetX = 24;
-        private const double ExitOffsetX = 16;
-        private const double FallbackOffsetY = 12;
+        private const double EnterOffsetX = 12;
+        private const double ExitOffsetX = 12;
 
         public static readonly StyledProperty<object> CurrentViewProperty =
             AvaloniaProperty.Register<PageTransitionHost, object>(nameof(CurrentView));
 
         private readonly Dictionary<Type, Control> _viewCache = new Dictionary<Type, Control>();
-        private readonly TimeSpan _enterDuration = TimeSpan.FromSeconds(ThemeTokens.DurationPanelSeconds);
-        private readonly TimeSpan _exitDuration = TimeSpan.FromSeconds(ExitDurationSeconds);
+        private readonly TimeSpan _enterDuration = TimeSpan.FromSeconds(ThemeTokens.DurationTransitionSeconds);
+        private readonly TimeSpan _exitDuration = TimeSpan.FromSeconds(ThemeTokens.DurationPageExitSeconds);
 
         private Control _activeView;
         private Control _transitionFromView;
@@ -143,21 +141,22 @@ namespace MoonLauncher.Avalonia.Themes
             _transitionFromView = from;
             HideAllExcept(from, to);
 
-            double enterStartX = direction != 0 ? direction * EnterOffsetX : 0;
-            double enterStartY = direction == 0 ? FallbackOffsetY : 0;
-            double exitEndX = direction != 0 ? -direction * ExitOffsetX : 0;
+            int slideDirection = direction != 0 ? direction : 1;
+            double enterStartX = -slideDirection * EnterOffsetX;
+            double exitEndX = slideDirection * ExitOffsetX;
             bool needsLayout = to.Bounds.Width <= 0 || to.Bounds.Height <= 0;
 
             from.IsVisible = true;
             from.IsHitTestVisible = false;
             from.ZIndex = 0;
+            from.Opacity = 1;
             from.RenderTransform = new TranslateTransform();
 
             to.IsVisible = true;
             to.IsHitTestVisible = true;
             to.ZIndex = 1;
             to.Opacity = 0;
-            to.RenderTransform = new TranslateTransform(enterStartX, enterStartY);
+            to.RenderTransform = new TranslateTransform(enterStartX, 0);
 
             if (needsLayout)
             {
@@ -168,24 +167,24 @@ namespace MoonLauncher.Avalonia.Themes
                 }
             }
 
-            var enterEasing = new SplineEasing(0.16, 1, 0.3, 1);
-            var exitEasing = new SplineEasing(0.4, 0, 1, 1);
-            AvaloniaProperty offsetProperty = direction != 0
-                ? TranslateTransform.XProperty
-                : TranslateTransform.YProperty;
-
+            var easing = new SplineEasing(
+                ThemeTokens.EaseControlX1,
+                ThemeTokens.EaseControlY1,
+                ThemeTokens.EaseControlX2,
+                ThemeTokens.EaseControlY2);
+            AvaloniaProperty offsetProperty = TranslateTransform.XProperty;
             from.Opacity = 0;
             to.Opacity = 1;
             to.RenderTransform = new TranslateTransform();
 
             Task exitTask = RunExitAsync(
                 from,
-                BuildSlideFade(_exitDuration, exitEasing, 1.0, 0.0, 0.0, exitEndX, offsetProperty),
+                BuildSlideFade(_exitDuration, easing, 1.0, 0.0, 0.0, exitEndX, offsetProperty),
                 version,
                 ct);
             Task enterTask = RunEnterAsync(
                 to,
-                BuildSlideFade(_enterDuration, enterEasing, 0.0, 1.0, direction != 0 ? enterStartX : enterStartY, 0.0, offsetProperty),
+                BuildSlideFade(_enterDuration, easing, 0.0, 1.0, enterStartX, 0.0, offsetProperty),
                 version,
                 ct);
 
@@ -371,12 +370,12 @@ namespace MoonLauncher.Avalonia.Themes
                 return 0;
             }
 
-            if (content is VersionsViewModel || content is ContentViewModel)
+            if (content is VersionsViewModel || content is ContentViewModel || content is InstallGameViewModel)
             {
                 return 1;
             }
 
-            if (content is InstallGameViewModel)
+            if (content is MultiplayerViewModel)
             {
                 return 2;
             }
@@ -386,19 +385,9 @@ namespace MoonLauncher.Avalonia.Themes
                 return 3;
             }
 
-            if (content is MoreViewModel)
+            if (content is MoreViewModel || content is WidgetsViewModel)
             {
                 return 4;
-            }
-
-            if (content is WidgetsViewModel)
-            {
-                return 5;
-            }
-
-            if (content is MultiplayerViewModel)
-            {
-                return 6;
             }
 
             return -1;
