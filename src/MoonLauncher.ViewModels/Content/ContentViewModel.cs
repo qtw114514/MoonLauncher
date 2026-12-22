@@ -202,10 +202,10 @@ namespace MoonLauncher.ViewModels.Content
             _worldSources = new List<ContentFilterOption> { _sources[0], _sources[2] };
             _sorts = new List<ContentFilterOption>
             {
-                new ContentFilterOption(ContentSort.Relevance, () => L.ContentUi.SortRelevance),
                 new ContentFilterOption(ContentSort.Downloads, () => L.ContentUi.SortDownloads),
                 new ContentFilterOption(ContentSort.Updated, () => L.ContentUi.SortUpdated),
                 new ContentFilterOption(ContentSort.Newest, () => L.ContentUi.SortNewest),
+                new ContentFilterOption(ContentSort.Relevance, () => L.ContentUi.SortRelevance),
             };
             _selectedSort = _sorts[0];
             _loaders = new List<ContentLoaderOption>
@@ -698,7 +698,7 @@ namespace MoonLauncher.ViewModels.Content
             string mcVersion = _selectedGameVersion == null ? string.Empty : _selectedGameVersion.Value;
             string loader = _selectedLoader == null || _selectedLoader.IsAll ? "all" : _selectedLoader.Loader.ToString();
             string source = _selectedSource == null ? string.Empty : _selectedSource.Value;
-            string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
+            string sort = _selectedSort == null ? ContentSort.Downloads : _selectedSort.Value;
             string category = _selectedCategory == null || _selectedCategory.Value == null ? string.Empty : _selectedCategory.Value;
             return string.Join("\n", SelectedSection, source, mcVersion, loader, sort, category, SearchText);
         }
@@ -1515,7 +1515,7 @@ namespace MoonLauncher.ViewModels.Content
             string mcVersion = _selectedGameVersion == null ? string.Empty : _selectedGameVersion.Value;
             VersionLoader loader = _selectedLoader == null || _selectedLoader.IsAll ? VersionLoader.Vanilla : _selectedLoader.Loader;
             string source = _selectedSource == null ? string.Empty : _selectedSource.Value;
-            string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
+            string sort = _selectedSort == null ? ContentSort.Downloads : _selectedSort.Value;
             string category = _selectedCategory == null || string.IsNullOrEmpty(_selectedCategory.Value) ? null : _selectedCategory.Value;
             string query;
             try
@@ -2393,7 +2393,7 @@ namespace MoonLauncher.ViewModels.Content
         private IList<SearchResultRow> SortResults(IList<SearchResultRow> source)
         {
             var sorted = new List<SearchResultRow>(source ?? new List<SearchResultRow>());
-            string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
+            string sort = _selectedSort == null ? ContentSort.Downloads : _selectedSort.Value;
 
             if (sort == ContentSort.Downloads)
             {
