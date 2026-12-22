@@ -1120,6 +1120,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 if (_generation != generation || _currentState.State != ScaffoldingSessionState.HostOk)
                 {
+                    TryDeleteManifestFile(saved.SavedFile);
                     return ScaffoldingPacketResponse.FailText(
                         ScaffoldingFrameCodec.StatusUnknownError,
                         "Host is no longer available.");
@@ -1213,14 +1214,28 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
         private void TryDeleteManifestFile(string savedFile)
         {
-            if (string.IsNullOrEmpty(savedFile) || string.IsNullOrEmpty(_receivedManifestsDir))
+            if (string.IsNullOrEmpty(savedFile)
+                || string.IsNullOrEmpty(_receivedManifestsDir)
+                || savedFile.IndexOf('/') >= 0
+                || savedFile.IndexOf('\\') >= 0
+                || savedFile.IndexOf("..", StringComparison.Ordinal) >= 0)
             {
                 return;
             }
 
+            TryDeleteFileInDirectory(savedFile);
+            if (savedFile.EndsWith(".json", StringComparison.Ordinal))
+            {
+                string metaFile = savedFile.Substring(0, savedFile.Length - ".json".Length) + ".meta.json";
+                TryDeleteFileInDirectory(metaFile);
+            }
+        }
+
+        private void TryDeleteFileInDirectory(string fileName)
+        {
             try
             {
-                string path = Path.Combine(_receivedManifestsDir, savedFile);
+                string path = Path.Combine(_receivedManifestsDir, fileName);
                 if (File.Exists(path))
                 {
                     File.Delete(path);

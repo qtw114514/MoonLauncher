@@ -23,8 +23,12 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         private readonly SemaphoreSlim _clientSlots = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
         private readonly TcpListener _listener;
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
+        private readonly object _clientsGate = new object();
+        private readonly HashSet<TcpClient> _activeClients = new HashSet<TcpClient>();
         private readonly Task _acceptLoop;
         private bool _disposed;
+
+        internal int IdleTimeoutMilliseconds { get; set; }
 
         public ScaffoldingServer(IEnumerable<KeyValuePair<string, ScaffoldingHandler>> handlers, int preferredPort)
         {
@@ -57,6 +61,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 _handlers["c:protocols"] = HandleProtocolsAsync;
             }
 
+            IdleTimeoutMilliseconds = ConnectionTimeoutMilliseconds;
             _listener = BindListener(preferredPort);
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _acceptLoop = Task.Run(() => AcceptLoopAsync(_shutdown.Token));
@@ -124,6 +129,11 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                     continue;
                 }
 
+                lock (_clientsGate)
+                {
+                    _activeClients.Add(client);
+                }
+
                 Task ignored = Task.Run(() => HandleClientWithReleaseAsync(client, cancellationToken));
             }
         }
@@ -134,8 +144,17 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 await HandleClientAsync(client, cancellationToken).ConfigureAwait(false);
             }
+            catch (Exception)
+            {
+            }
             finally
             {
+                lock (_clientsGate)
+                {
+                    _activeClients.Remove(client);
+                }
+
+                client.Dispose();
                 _clientSlots.Release();
             }
         }
@@ -143,98 +162,115 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
         {
             using (client)
+            using (NetworkStream stream = client.GetStream())
             {
                 client.NoDelay = true;
-                client.ReceiveTimeout = ConnectionTimeoutMilliseconds;
                 client.SendTimeout = ConnectionTimeoutMilliseconds;
-                using (NetworkStream stream = client.GetStream())
+                while (!cancellationToken.IsCancellationRequested)
                 {
-                    while (!cancellationToken.IsCancellationRequested)
+                    ScaffoldingRequestFrame request;
+                    try
                     {
-                        ScaffoldingRequestFrame request;
-                        try
+                        using (var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                         {
-                            request = await ScaffoldingFrameCodec.ReadRequestAsync(stream, cancellationToken).ConfigureAwait(false);
-                        }
-                        catch (ScaffoldingFrameTooLargeException)
-                        {
-                            byte[] errorFrame = ScaffoldingFrameCodec.EncodeResponse(
-                                ScaffoldingPacketResponse.FailText(
-                                    ScaffoldingFrameCodec.StatusPayloadTooLarge,
-                                    "Request body is too large."));
+                            idleCts.CancelAfter(IdleTimeoutMilliseconds);
                             try
                             {
-                                await stream.WriteAsync(errorFrame, 0, errorFrame.Length, cancellationToken).ConfigureAwait(false);
-                                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                                request = await ScaffoldingFrameCodec.ReadRequestAsync(stream, idleCts.Token).ConfigureAwait(false);
                             }
-                            catch (IOException)
+                            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                             {
-                            }
-
-                            return;
-                        }
-                        catch (IOException)
-                        {
-                            return;
-                        }
-                        catch (ObjectDisposedException)
-                        {
-                            return;
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return;
-                        }
-
-                        if (request == null)
-                        {
-                            return;
-                        }
-
-                        string key = request.Namespace + ":" + request.Path;
-                        ScaffoldingPacketResponse response;
-                        ScaffoldingHandler handler;
-                        if (_handlers.TryGetValue(key, out handler))
-                        {
-                            try
-                            {
-                                response = await handler(request.Body, cancellationToken).ConfigureAwait(false);
-                            }
-                            catch (OperationCanceledException)
-                            {
+                                client.Close();
                                 return;
                             }
-                            catch (Exception ex)
-                            {
-                                Log.Warn("scaffolding handler failed for " + key + ": " + ex.Message);
-                                response = ScaffoldingPacketResponse.FailText(ScaffoldingFrameCodec.StatusUnknownError, ex.Message);
-                            }
                         }
-                        else
-                        {
-                            response = ScaffoldingPacketResponse.FailText(
-                                ScaffoldingFrameCodec.StatusUnknownError,
-                                "Requested protocol hasn't been implemented.");
-                        }
-
+                    }
+                    catch (ScaffoldingFrameTooLargeException)
+                    {
+                        byte[] errorFrame = ScaffoldingFrameCodec.EncodeResponse(
+                            ScaffoldingPacketResponse.FailText(
+                                ScaffoldingFrameCodec.StatusPayloadTooLarge,
+                                "Request body is too large."));
                         try
                         {
-                            byte[] frame = ScaffoldingFrameCodec.EncodeResponse(response);
-                            await stream.WriteAsync(frame, 0, frame.Length, cancellationToken).ConfigureAwait(false);
+                            await stream.WriteAsync(errorFrame, 0, errorFrame.Length, cancellationToken).ConfigureAwait(false);
                             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                         }
                         catch (IOException)
                         {
-                            return;
                         }
-                        catch (ObjectDisposedException)
+
+                        return;
+                    }
+                    catch (InvalidDataException)
+                    {
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        return;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+
+                    if (request == null)
+                    {
+                        return;
+                    }
+
+                    string key = request.Namespace + ":" + request.Path;
+                    ScaffoldingPacketResponse response;
+                    ScaffoldingHandler handler;
+                    if (_handlers.TryGetValue(key, out handler))
+                    {
+                        try
                         {
-                            return;
+                            response = await handler(request.Body, cancellationToken).ConfigureAwait(false);
                         }
                         catch (OperationCanceledException)
                         {
                             return;
                         }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("scaffolding handler failed for " + key + ": " + ex.Message);
+                            response = ScaffoldingPacketResponse.FailText(ScaffoldingFrameCodec.StatusUnknownError, ex.Message);
+                        }
+                    }
+                    else
+                    {
+                        response = ScaffoldingPacketResponse.FailText(
+                            ScaffoldingFrameCodec.StatusUnknownError,
+                            "Requested protocol hasn't been implemented.");
+                    }
+
+                    try
+                    {
+                        byte[] frame = ScaffoldingFrameCodec.EncodeResponse(response);
+                        await stream.WriteAsync(frame, 0, frame.Length, cancellationToken).ConfigureAwait(false);
+                        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (InvalidDataException)
+                    {
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        return;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
                     }
                 }
             }
@@ -249,6 +285,23 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
             _disposed = true;
             _shutdown.Cancel();
+            TcpClient[] clients;
+            lock (_clientsGate)
+            {
+                clients = new List<TcpClient>(_activeClients).ToArray();
+            }
+
+            foreach (TcpClient client in clients)
+            {
+                try
+                {
+                    client.Close();
+                }
+                catch (Exception)
+                {
+                }
+            }
+
             try
             {
                 _listener.Stop();
