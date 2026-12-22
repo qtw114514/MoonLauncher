@@ -28,6 +28,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private int _version;
         private IReadOnlyDictionary<string, string> _themeTokens = new Dictionary<string, string>();
         private byte[] _backgroundImageBytes;
+        private string _lastActionError;
 
         public WidgetUiHostViewModel(
             IWidgetManager widgetManager,
@@ -95,6 +96,29 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         public bool HasBackgroundImage { get; private set; }
 
         public Task LastLoadTask { get; private set; }
+
+        public bool HasLastActionError
+        {
+            get { return !string.IsNullOrEmpty(LastActionError); }
+        }
+
+        public string LastActionError
+        {
+            get { return _lastActionError; }
+            private set
+            {
+                if (_lastActionError == value)
+                {
+                    return;
+                }
+
+                _lastActionError = value;
+                RaisePropertyChanged("LastActionError");
+                RaisePropertyChanged("HasLastActionError");
+            }
+        }
+
+        public event Action<string> ActionFailed;
 
         public string MoveHint { get { return L.Widgets.MoveHint; } }
 
@@ -634,17 +658,41 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
 
             if (type == "button")
             {
-                string url = definition.Action != null && string.Equals(definition.Action.Type, "openUrl", StringComparison.OrdinalIgnoreCase)
-                    ? ReplaceTokens(definition.Action.Url, values)
-                    : null;
+                if (definition.Action == null)
+                {
+                    return null;
+                }
+
                 var button = new WidgetButtonNodeViewModel
                 {
                     Padding = definition.Padding,
                     Label = ReplaceTokens(definition.Label, values),
                     Style = definition.Style,
                 };
-                button.ClickCommand = new RelayCommand(() => OpenButtonUrl(url), null);
-                return button;
+                if (string.Equals(definition.Action.Type, "openUrl", StringComparison.OrdinalIgnoreCase))
+                {
+                    string url = ReplaceTokens(definition.Action.Url, values);
+                    button.ClickCommand = new RelayCommand(() => OpenButtonUrl(url), null);
+                    return button;
+                }
+
+                if (string.Equals(definition.Action.Type, "invokeWidget", StringComparison.OrdinalIgnoreCase))
+                {
+                    WidgetActionDefinition action = definition.Action;
+                    var busy = new int[1];
+                    button.ClickCommand = new RelayCommand(() =>
+                    {
+                        if (Interlocked.CompareExchange(ref busy[0], 1, 0) != 0)
+                        {
+                            return;
+                        }
+
+                        Task ignored = ExecuteInvokeSafeAsync(widget, values, action, () => Interlocked.Exchange(ref busy[0], 0));
+                    }, null);
+                    return button;
+                }
+
+                return null;
             }
 
             string role = definition.Role ?? string.Empty;
@@ -692,6 +740,215 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             catch (Exception ex)
             {
                 Log.Warn("widget openUrl failed: " + ex.Message);
+            }
+        }
+
+        private async Task ExecuteInvokeSafeAsync(InstalledWidget widget, IDictionary<string, string> values, WidgetActionDefinition action, Action done)
+        {
+            try
+            {
+                await ExecuteInvokeAsync(widget, values, action).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("widget invokeWidget failed: " + ex.Message);
+                ReportActionError(L.Widgets.ErrorPluginExec);
+            }
+            finally
+            {
+                done();
+            }
+        }
+
+        private async Task ExecuteInvokeAsync(InstalledWidget widget, IDictionary<string, string> values, WidgetActionDefinition action)
+        {
+            IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(CancellationToken.None).ConfigureAwait(false);
+            bool enabled = false;
+            if (snapshot != null)
+            {
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    InstalledWidget item = snapshot[i];
+                    if (item != null && string.Equals(item.PluginId, widget.PluginId, StringComparison.Ordinal)
+                        && string.Equals(item.WidgetId, widget.WidgetId, StringComparison.Ordinal) && item.IsEnabled)
+                    {
+                        enabled = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!enabled)
+            {
+                ReportActionError(L.Widgets.ErrorPluginDisabled);
+                return;
+            }
+
+            IWidgetPackageManager packages = _widgetManager as IWidgetPackageManager;
+            if (packages == null)
+            {
+                ReportActionError(L.Widgets.ErrorPluginExec);
+                return;
+            }
+
+            string json = await packages.InvokeL1Async(
+                widget.PluginId,
+                widget.WidgetId,
+                action.Method,
+                string.IsNullOrEmpty(action.Args) ? "{}" : action.Args,
+                CancellationToken.None).ConfigureAwait(false);
+
+            JNode root = string.IsNullOrWhiteSpace(json) ? JNode.CreateObject() : JNode.Parse(json);
+            if (action.Extract != null && action.Extract.Count > 0)
+            {
+                foreach (KeyValuePair<string, string> pair in action.Extract)
+                {
+                    string extracted;
+                    if (TryExtractValue(root, pair.Value, out extracted))
+                    {
+                        values[pair.Key] = extracted;
+                    }
+                }
+            }
+            else if (root.Type == JNodeType.Object)
+            {
+                foreach (KeyValuePair<string, JNode> pair in root.Properties())
+                {
+                    string scalar = ScalarText(pair.Value);
+                    if (scalar != null)
+                    {
+                        values[pair.Key] = scalar;
+                    }
+                }
+            }
+
+            WidgetNodeViewModel newRoot = widget.Contribution.Layout != null
+                ? await BuildNodeAsync(widget, widget.Contribution.Layout, values, CancellationToken.None).ConfigureAwait(false)
+                : new WidgetTextNodeViewModel();
+            var box = newRoot as WidgetBoxNodeViewModel;
+            if (box != null)
+            {
+                box.MinHeight = 0;
+                box.MaxHeight = 10000;
+            }
+
+            RunOnUi(() =>
+            {
+                WidgetCardViewModel card = FindHomeCard(widget.PluginId, widget.WidgetId);
+                if (card != null)
+                {
+                    card.Root = newRoot;
+                }
+
+                LastActionError = null;
+            });
+        }
+
+        private static bool TryExtractValue(JNode root, string expression, out string value)
+        {
+            value = null;
+            if (root == null || string.IsNullOrWhiteSpace(expression))
+            {
+                return false;
+            }
+
+            JNode current = root;
+            int pos = 0;
+            while (pos < expression.Length)
+            {
+                if (expression[pos] == '.')
+                {
+                    pos++;
+                    continue;
+                }
+
+                if (expression[pos] == '[')
+                {
+                    int close = expression.IndexOf(']', pos + 1);
+                    if (close < 0 || current == null || current.Type != JNodeType.Array)
+                    {
+                        return false;
+                    }
+
+                    int index;
+                    if (!int.TryParse(expression.Substring(pos + 1, close - pos - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out index)
+                        || index < 0 || index >= current.Count)
+                    {
+                        return false;
+                    }
+
+                    current = current.Get(index);
+                    pos = close + 1;
+                }
+                else
+                {
+                    int end = pos;
+                    while (end < expression.Length && expression[end] != '.' && expression[end] != '[')
+                    {
+                        end++;
+                    }
+
+                    if (current == null || current.Type != JNodeType.Object)
+                    {
+                        return false;
+                    }
+
+                    current = current[expression.Substring(pos, end - pos)];
+                    if (current == null)
+                    {
+                        return false;
+                    }
+
+                    pos = end;
+                }
+            }
+
+            value = ScalarText(current);
+            return value != null;
+        }
+
+        private static string ScalarText(JNode node)
+        {
+            if (node == null)
+            {
+                return null;
+            }
+
+            switch (node.Type)
+            {
+                case JNodeType.String:
+                    return node.AsString() ?? string.Empty;
+                case JNodeType.Number:
+                    return node.AsNumber().ToString("R", CultureInfo.InvariantCulture);
+                case JNodeType.Bool:
+                    return node.AsBool().ToString();
+                default:
+                    return null;
+            }
+        }
+
+        private void ReportActionError(string message)
+        {
+            RunOnUi(() =>
+            {
+                LastActionError = message;
+                Action<string> handler = ActionFailed;
+                if (handler != null)
+                {
+                    handler(message);
+                }
+            });
+        }
+
+        private void RunOnUi(Action action)
+        {
+            if (_dispatcher != null && !_dispatcher.IsUiThread)
+            {
+                _dispatcher.Post(action);
+            }
+            else
+            {
+                action();
             }
         }
 

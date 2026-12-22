@@ -18,6 +18,9 @@
       "position": "bottom-right",
       "width": 0,
       "height": 240,
+      "slots": {
+        "count": { "type": "text", "default": "0" }
+      },
       "layout": {
         "type": "box",
         "padding": "md",
@@ -27,12 +30,12 @@
           "spacing": "sm",
           "children": [
             { "type": "text", "content": "示例 L1 小组件", "role": "title", "maxLines": 2 },
-            { "type": "text", "content": "编译型 L1 也可在首页四宫格声明默认位置与宽高；拖到其他位置或缩放后自动记住。", "role": "body", "maxLines": 4 },
+            { "type": "text", "content": "当前计数：%count（点下方按钮直接调用沙箱内 C# 方法）", "role": "body", "maxLines": 3 },
             {
               "type": "button",
-              "label": "打开项目仓库",
+              "label": "计数 +1（invokeWidget）",
               "style": "ghost",
-              "action": { "type": "openUrl", "url": "https://github.com/qtw114514/MoonLauncher" }
+              "action": { "type": "invokeWidget", "method": "increment", "args": "{}" }
             }
           ]
         }

@@ -164,6 +164,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private double _width = double.NaN;
         private double _height = 220;
         private WidgetUiHostViewModel _host;
+        private WidgetNodeViewModel _root;
 
         public string PluginId { get; set; }
 
@@ -175,7 +176,20 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
 
         public string Description { get; set; }
 
-        public WidgetNodeViewModel Root { get; set; }
+        public WidgetNodeViewModel Root
+        {
+            get { return _root; }
+            set
+            {
+                if (ReferenceEquals(_root, value))
+                {
+                    return;
+                }
+
+                _root = value;
+                RaisePropertyChanged("Root");
+            }
+        }
 
         public string Position
         {

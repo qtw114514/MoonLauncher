@@ -13,6 +13,31 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
     public sealed class WidgetsViewModel : LocalizedViewModelBase
     {
         private readonly IWidgetManager _manager;
+
+        public static string SelectPreferredInstallFile(IEnumerable<string> paths)
+        {
+            string fallback = null;
+            if (paths == null)
+            {
+                return null;
+            }
+            foreach (string path in paths)
+            {
+                if (string.IsNullOrEmpty(path))
+                {
+                    continue;
+                }
+                if (path.EndsWith(".mlp", StringComparison.OrdinalIgnoreCase))
+                {
+                    return path;
+                }
+                if (fallback == null)
+                {
+                    fallback = path;
+                }
+            }
+            return fallback;
+        }
         private readonly IFilePickerService _filePicker;
         private readonly IDialogService _dialogs;
         private readonly INotificationService _notifications;
@@ -282,7 +307,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
             try
             {
-                string result = await packages.InvokeL1Async(row.PluginId, row.WidgetId, "increment", "null", CancellationToken.None).ConfigureAwait(false);
+                string result = await packages.InvokeL1Async(row.PluginId, row.WidgetId, "get", "{}", CancellationToken.None).ConfigureAwait(false);
                 RunOnUi(() =>
                 {
                     row.StateText = result;
@@ -291,8 +316,14 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             }
             catch (Exception ex)
             {
-                string message = ex.GetType().Name == "PluginRemoteException" ? L.Widgets.ErrorNetwork : L.Widgets.ErrorFailed;
-                RunOnUi(() => _notifications.Show(L.Widgets.ErrorTitle, message));
+                string message = IsPluginRemoteException(ex)
+                    ? L.Widgets.ErrorPluginExec
+                    : ex is System.IO.IOException || ex is TimeoutException ? L.Widgets.ErrorNetwork : L.Widgets.ErrorFailed;
+                RunOnUi(() =>
+                {
+                    row.StateText = message;
+                    _notifications.Show(L.Widgets.ErrorTitle, message);
+                });
             }
         }
 
@@ -371,6 +402,21 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             RaisePropertyChanged("EmptyText");
             RaisePropertyChanged("BackButtonText");
             RaisePropertyChanged("UninstallButtonText");
+            RaisePropertyChanged("RunButtonText");
+            RaisePropertyChanged("PermissionsLabel");
+        }
+
+        private static bool IsPluginRemoteException(Exception ex)
+        {
+            for (Type type = ex.GetType(); type != null; type = type.BaseType)
+            {
+                if (string.Equals(type.Name, "PluginRemoteException", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

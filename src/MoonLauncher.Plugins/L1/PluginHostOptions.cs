@@ -1,11 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using MoonLauncher.Core.Platform;
+using MoonLauncher.Core.Settings;
 
 namespace MoonLauncher.Plugins.L1
 {
     public sealed class PluginHostOptions
     {
-        public static string ResolveDefaultHostPath()
+        public static string RuntimeCacheDirectory
+        {
+            get { return Path.Combine(AppPaths.ConfigDir, "plugin-runtime"); }
+        }
+
+        public static string ResolveDefaultHostPath(Settings settings = null)
         {
             string overridden = Environment.GetEnvironmentVariable("MOONLAUNCHER_PLUGIN_HOST");
             if (!string.IsNullOrEmpty(overridden) && File.Exists(overridden))
@@ -13,10 +21,31 @@ namespace MoonLauncher.Plugins.L1
                 return overridden;
             }
 
+            if (settings != null)
+            {
+                string configured = settings.GetString("plugins.l1HostPath", string.Empty);
+                if (!string.IsNullOrEmpty(configured) && File.Exists(configured))
+                {
+                    return configured;
+                }
+            }
+
             string local = Path.Combine(AppContext.BaseDirectory, "MoonLauncher.PluginHost.dll");
             if (File.Exists(local))
             {
                 return local;
+            }
+
+            string subLocal = Path.Combine(AppContext.BaseDirectory, "PluginHost", "MoonLauncher.PluginHost.dll");
+            if (File.Exists(subLocal))
+            {
+                return subLocal;
+            }
+
+            string cached = FindCachedHost(RuntimeCacheDirectory);
+            if (cached != null)
+            {
+                return cached;
             }
 
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -38,6 +67,36 @@ namespace MoonLauncher.Plugins.L1
             }
 
             throw new FileNotFoundException("MoonLauncher.PluginHost.dll was not found");
+        }
+
+        private static string FindCachedHost(string root)
+        {
+            if (!Directory.Exists(root))
+            {
+                return null;
+            }
+
+            var candidates = new List<string>();
+            foreach (string directory in Directory.GetDirectories(root))
+            {
+                string direct = Path.Combine(directory, "MoonLauncher.PluginHost.dll");
+                if (File.Exists(direct))
+                {
+                    candidates.Add(direct);
+                }
+
+                foreach (string nested in Directory.GetDirectories(directory))
+                {
+                    string candidate = Path.Combine(nested, "MoonLauncher.PluginHost.dll");
+                    if (File.Exists(candidate))
+                    {
+                        candidates.Add(candidate);
+                    }
+                }
+            }
+
+            candidates.Sort((left, right) => File.GetLastWriteTimeUtc(right).CompareTo(File.GetLastWriteTimeUtc(left)));
+            return candidates.Count > 0 ? candidates[0] : null;
         }
 
         public PluginHostOptions(string hostPath)

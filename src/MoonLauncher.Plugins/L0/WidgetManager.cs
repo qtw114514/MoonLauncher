@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Core.Json;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Settings;
 using MoonLauncher.Plugins.Manifests;
@@ -31,6 +32,8 @@ namespace MoonLauncher.Plugins.L0
         private readonly HashSet<string> _watchedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _pendingReloads = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, FileSystemWatcher> _watchers = new Dictionary<string, FileSystemWatcher>(StringComparer.OrdinalIgnoreCase);
+        private readonly object _l1SessionsLock = new object();
+        private readonly Dictionary<string, L1WidgetSession> _l1Sessions = new Dictionary<string, L1WidgetSession>(StringComparer.Ordinal);
         private Timer _reloadTimer;
         private bool _loaded;
         private bool _disposed;
@@ -259,6 +262,11 @@ namespace MoonLauncher.Plugins.L0
                 _gate.Release();
             }
 
+            if (!enabled)
+            {
+                StopL1Sessions(pluginId);
+            }
+
             if (changed)
             {
                 RaiseChanged();
@@ -274,6 +282,7 @@ namespace MoonLauncher.Plugins.L0
                 throw new ArgumentNullException("pluginId");
             }
 
+            var l1Versions = new List<string>();
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -315,6 +324,18 @@ namespace MoonLauncher.Plugins.L0
                         _settings.Remove(EnabledKey(pluginId, widget.Id));
                     }
 
+                    if (package.Kind == "l1" && !string.IsNullOrEmpty(package.L1.Entry))
+                    {
+                        string packageDirectory = Path.Combine(_packages.PackagesDirectory, pluginId);
+                        if (Directory.Exists(packageDirectory))
+                        {
+                            foreach (string child in Directory.GetDirectories(packageDirectory))
+                            {
+                                l1Versions.Add(Path.GetFileName(child));
+                            }
+                        }
+                    }
+
                     _packages.Uninstall(pluginId);
                 }
                 else
@@ -329,30 +350,104 @@ namespace MoonLauncher.Plugins.L0
                 _gate.Release();
             }
 
+            StopL1Sessions(pluginId);
+            DeleteAppContainerProfiles(pluginId, l1Versions);
             RaiseChanged();
         }
 
         public async Task<string> InvokeL1Async(string pluginId, string widgetId, string method, string argumentsJson, CancellationToken cancellationToken)
         {
             MlpPackage package = _packages.GetActive(pluginId);
-            if (package == null || package.Kind != "l1")
+            if (package == null || package.Kind != "l1" || string.IsNullOrEmpty(package.L1.Entry))
             {
                 throw new KeyNotFoundException("installed L1 package was not found: " + pluginId);
             }
 
-            var manifest = _packages.PrepareL1Load(pluginId, out string assemblyPath);
-            var options = new L1.PluginHostOptions(L1.PluginHostOptions.ResolveDefaultHostPath());
-            using (var process = new L1.L1PluginProcess(manifest, assemblyPath, options))
+            bool declared = false;
+            foreach (L0WidgetPrimitive widget in package.L1.Widgets)
             {
-                await process.StartAsync(cancellationToken).ConfigureAwait(false);
+                if (widget.Id == widgetId)
+                {
+                    declared = true;
+                    break;
+                }
+            }
+
+            if (!declared)
+            {
+                throw new KeyNotFoundException("widget was not found: " + widgetId);
+            }
+
+            if (!IsPackageEnabled(pluginId, widgetId))
+            {
+                throw new InvalidOperationException(L.Widgets.ErrorPluginDisabled);
+            }
+
+            var manifest = _packages.PrepareL1Load(pluginId, out string assemblyPath);
+            string hostPath;
+            try
+            {
+                hostPath = L1.PluginHostOptions.ResolveDefaultHostPath(_settings);
+            }
+            catch (FileNotFoundException)
+            {
+                hostPath = await new L1.PluginHostRuntimeDownloader(_settings).EnsureAvailableAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var domains = new List<string>();
+            foreach (WidgetPermission permission in manifest.Permissions)
+            {
+                if (permission.Type == "network")
+                {
+                    domains.Add(permission.Domain);
+                }
+            }
+
+            var options = new L1.PluginHostOptions(hostPath);
+            L1WidgetSession session = GetOrCreateL1Session(pluginId, assemblyPath);
+            await session.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (session.Process == null || !session.Process.IsRunning)
+                {
+                    session.DisposeResources();
+                    var proxy = new L1.MainProcessHttpProxy(domains);
+                    var process = new L1.L1PluginProcess(manifest, assemblyPath, options, proxy.HandleAsync);
+                    try
+                    {
+                        await process.StartAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        try { process.Dispose(); } catch { }
+                        proxy.Dispose();
+                        throw;
+                    }
+
+                    session.Proxy = proxy;
+                    session.Process = process;
+                }
+
                 var payload = JNode.CreateObject();
                 payload["widgetId"] = JNode.CreateString(widgetId);
                 payload["method"] = JNode.CreateString(method);
                 payload["argumentsJson"] = JNode.CreateString(argumentsJson);
-                string result = await process.InvokeAsync("widget.invoke", payload.Serialize(),
+                return await session.Process.InvokeAsync("widget.invoke", payload.Serialize(),
                     cancellationToken).ConfigureAwait(false);
-                process.Stop();
-                return result;
+            }
+            catch (Exception ex)
+            {
+                if (ex is L1.PluginException || session.Process == null || !session.Process.IsRunning)
+                {
+                    RemoveL1Session(pluginId, session);
+                    session.DisposeResources();
+                }
+
+                throw;
+            }
+            finally
+            {
+                session.Gate.Release();
             }
         }
 
@@ -384,7 +479,132 @@ namespace MoonLauncher.Plugins.L0
                 _gate.Release();
             }
 
+            StopAllL1Sessions();
             _gate.Dispose();
+        }
+
+        private L1WidgetSession GetOrCreateL1Session(string pluginId, string assemblyPath)
+        {
+            L1WidgetSession stale = null;
+            L1WidgetSession result;
+            lock (_l1SessionsLock)
+            {
+                L1WidgetSession existing;
+                if (_l1Sessions.TryGetValue(pluginId, out existing))
+                {
+                    if (string.Equals(existing.AssemblyPath, assemblyPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return existing;
+                    }
+
+                    _l1Sessions.Remove(pluginId);
+                    stale = existing;
+                }
+
+                result = new L1WidgetSession { AssemblyPath = assemblyPath };
+                _l1Sessions[pluginId] = result;
+            }
+
+            if (stale != null)
+            {
+                stale.DisposeResources();
+            }
+
+            return result;
+        }
+
+        private void RemoveL1Session(string pluginId, L1WidgetSession session)
+        {
+            lock (_l1SessionsLock)
+            {
+                L1WidgetSession current;
+                if (_l1Sessions.TryGetValue(pluginId, out current) && ReferenceEquals(current, session))
+                {
+                    _l1Sessions.Remove(pluginId);
+                }
+            }
+        }
+
+        private void StopL1Sessions(string pluginId)
+        {
+            var removed = new List<L1WidgetSession>();
+            lock (_l1SessionsLock)
+            {
+                var keys = new List<string>(_l1Sessions.Keys);
+                foreach (string key in keys)
+                {
+                    if (string.Equals(key, pluginId, StringComparison.Ordinal))
+                    {
+                        removed.Add(_l1Sessions[key]);
+                        _l1Sessions.Remove(key);
+                    }
+                }
+            }
+
+            foreach (L1WidgetSession session in removed)
+            {
+                session.DisposeResources();
+            }
+        }
+
+        private void StopAllL1Sessions()
+        {
+            List<L1WidgetSession> removed;
+            lock (_l1SessionsLock)
+            {
+                removed = new List<L1WidgetSession>(_l1Sessions.Values);
+                _l1Sessions.Clear();
+            }
+
+            foreach (L1WidgetSession session in removed)
+            {
+                session.DisposeResources();
+            }
+        }
+
+        private static void DeleteAppContainerProfiles(string pluginId, List<string> versions)
+        {
+            if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
+            {
+                return;
+            }
+
+            foreach (string version in versions)
+            {
+                try
+                {
+                    L1.WindowsAppContainerLauncher.DeleteProfile(pluginId, version);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("AppContainer profile cleanup skipped for " + pluginId + ": " + ex.Message);
+                }
+            }
+        }
+
+        private sealed class L1WidgetSession
+        {
+            public readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+            public string AssemblyPath;
+            public L1.L1PluginProcess Process;
+            public L1.MainProcessHttpProxy Proxy;
+
+            public void DisposeResources()
+            {
+                L1.L1PluginProcess process = Process;
+                Process = null;
+                L1.MainProcessHttpProxy proxy = Proxy;
+                Proxy = null;
+                if (process != null)
+                {
+                    try { process.Dispose(); } catch { }
+                }
+
+                if (proxy != null)
+                {
+                    try { proxy.Dispose(); } catch { }
+                }
+            }
         }
 
         private async Task<WidgetInstallResult> InstallDeclarativeAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)

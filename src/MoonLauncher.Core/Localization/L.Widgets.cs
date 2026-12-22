@@ -35,6 +35,9 @@ namespace MoonLauncher.Core.Localization
             public static string ErrorSignature { get { return Localizer.Get(_culture, "widgets.errorSignature"); } }
             public static string ErrorHashMismatch { get { return Localizer.Get(_culture, "widgets.errorHashMismatch"); } }
             public static string ErrorVersionInstalled { get { return Localizer.Get(_culture, "widgets.errorVersionInstalled"); } }
+            public static string ErrorRuntimeMissing { get { return Localizer.Get(_culture, "widgets.errorRuntimeMissing"); } }
+            public static string ErrorPluginDisabled { get { return Localizer.Get(_culture, "widgets.errorPluginDisabled"); } }
+            public static string ErrorPluginExec { get { return Localizer.Get(_culture, "widgets.errorPluginExec"); } }
         }
     }
 }

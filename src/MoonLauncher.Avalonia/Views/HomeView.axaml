@@ -287,6 +287,11 @@
           </ItemsControl>
         </Border>
       </Grid>
+      <TextBlock Grid.Row="0" Grid.RowSpan="2" Text="{Binding PluginUi.LastActionError}" IsVisible="{Binding PluginUi.HasLastActionError}"
+                 TextWrapping="Wrap" Margin="4" FontSize="12.5"
+                 VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                 Background="{DynamicResource Brush.Surface}" Padding="8,4"
+                 Foreground="{DynamicResource Brush.Danger}" />
     </Grid>
 
     <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="acct-dismiss"

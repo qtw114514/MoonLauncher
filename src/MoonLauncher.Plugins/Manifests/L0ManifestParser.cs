@@ -292,18 +292,7 @@ namespace MoonLauncher.Plugins.Manifests
                 }
 
                 string url = HttpUrl(item["url"], itemPath + ".url");
-                JNode extract = ManifestJson.Object(item["extract"], itemPath + ".extract");
-                if (extract.Count == 0 || extract.Count > 256)
-                {
-                    throw new PluginManifestException(itemPath + ".extract has an invalid size");
-                }
-
-                var paths = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var pair in extract.Properties())
-                {
-                    paths[pair.Key] = Text(pair.Value, itemPath + ".extract." + pair.Key, 512, false);
-                }
-
+                IDictionary<string, string> paths = ParseExtract(item["extract"], itemPath + ".extract");
                 result.Add(new WidgetFetchActionDefinition { Type = type, Url = url, Extract = paths });
             }
 
@@ -430,23 +419,47 @@ namespace MoonLauncher.Plugins.Manifests
                     if (node["action"] != null)
                     {
                         JNode actionNode = node["action"];
-                        ManifestJson.Fields(actionNode, path + ".action", new[] { "type", "url" }, new string[0]);
+                        ManifestJson.Object(actionNode, path + ".action");
                         string actionType = ManifestJson.String(actionNode["type"], path + ".action.type", 32);
-                        string url = Text(actionNode["url"], path + ".action.url", 2048, false);
-                        if (actionType != "openUrl")
+                        if (actionType == "openUrl")
                         {
-                            throw new PluginManifestException(path + ".action.type must be openUrl");
-                        }
+                            ManifestJson.Fields(actionNode, path + ".action", new[] { "type", "url" }, new string[0]);
+                            string url = Text(actionNode["url"], path + ".action.url", 2048, false);
+                            Uri actionUri;
+                            if (!url.StartsWith("%", StringComparison.Ordinal)
+                                && Uri.TryCreate(url, UriKind.Absolute, out actionUri)
+                                && actionUri.Scheme != Uri.UriSchemeHttp && actionUri.Scheme != Uri.UriSchemeHttps)
+                            {
+                                throw new PluginManifestException(path + ".action.url must use HTTP or HTTPS");
+                            }
 
-                        Uri actionUri;
-                        if (!url.StartsWith("%", StringComparison.Ordinal)
-                            && Uri.TryCreate(url, UriKind.Absolute, out actionUri)
-                            && actionUri.Scheme != Uri.UriSchemeHttp && actionUri.Scheme != Uri.UriSchemeHttps)
+                            action = new WidgetActionDefinition { Type = actionType, Url = url };
+                        }
+                        else if (actionType == "invokeWidget")
                         {
-                            throw new PluginManifestException(path + ".action.url must use HTTP or HTTPS");
-                        }
+                            ManifestJson.Fields(actionNode, path + ".action", new[] { "type", "method" }, new[] { "args", "extract" });
+                            string method = ManifestJson.String(actionNode["method"], path + ".action.method", 64);
+                            if (!ValidMethodName(method))
+                            {
+                                throw new PluginManifestException(path + ".action.method contains invalid characters");
+                            }
 
-                        action = new WidgetActionDefinition { Type = actionType, Url = url };
+                            string args = ParseActionArgs(actionNode["args"], path + ".action.args");
+                            IDictionary<string, string> extract = actionNode["extract"] == null
+                                ? null
+                                : ParseExtract(actionNode["extract"], path + ".action.extract");
+                            action = new WidgetActionDefinition
+                            {
+                                Type = actionType,
+                                Method = method,
+                                Args = args,
+                                Extract = extract
+                            };
+                        }
+                        else
+                        {
+                            throw new PluginManifestException(path + ".action.type must be openUrl or invokeWidget");
+                        }
                     }
 
                     return new WidgetLayoutNodeDefinition
@@ -461,6 +474,63 @@ namespace MoonLauncher.Plugins.Manifests
                 default:
                     throw new PluginManifestException(path + ".type is an unsupported layout node");
             }
+        }
+
+        private static IDictionary<string, string> ParseExtract(JNode node, string path)
+        {
+            JNode extract = ManifestJson.Object(node, path);
+            if (extract.Count == 0 || extract.Count > 256)
+            {
+                throw new PluginManifestException(path + " has an invalid size");
+            }
+
+            var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in extract.Properties())
+            {
+                paths[pair.Key] = Text(pair.Value, path + "." + pair.Key, 512, false);
+            }
+
+            return paths;
+        }
+
+        private static string ParseActionArgs(JNode node, string path)
+        {
+            if (node == null)
+            {
+                return "{}";
+            }
+
+            string text;
+            if (node.Type == JNodeType.String)
+            {
+                text = ManifestJson.String(node, path, 8192);
+            }
+            else
+            {
+                text = node.Serialize();
+                if (text.Length == 0 || text.Length > 8192)
+                {
+                    throw new PluginManifestException(path + " has an invalid length");
+                }
+            }
+
+            ManifestJson.Parse(text);
+            return text;
+        }
+
+        private static bool ValidMethodName(string value)
+        {
+            foreach (char c in value)
+            {
+                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == '.' || c == '-' || c == '_';
+                if (!ok)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static string Text(JNode node, string path, int maximumLength, bool allowEmpty)

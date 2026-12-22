@@ -7,6 +7,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
     public sealed class WidgetRowViewModel : ViewModelBase
     {
         private string _stateText;
+        private bool _isEnabled;
 
         public WidgetRowViewModel(InstalledWidget widget)
         {
@@ -30,7 +31,21 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
         public string Version { get; private set; }
 
-        public bool IsEnabled { get; private set; }
+        public bool IsEnabled
+        {
+            get { return _isEnabled; }
+            private set
+            {
+                if (_isEnabled == value)
+                {
+                    return;
+                }
+
+                _isEnabled = value;
+                RaisePropertyChanged("IsEnabled");
+                RaisePropertyChanged("CanRun");
+            }
+        }
 
         public string Kind { get; private set; }
 
@@ -38,7 +53,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
         public bool CanRun
         {
-            get { return Kind == "l1"; }
+            get { return Kind == "l1" && IsEnabled; }
         }
 
         public string PermissionText

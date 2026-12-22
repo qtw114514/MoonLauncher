@@ -160,13 +160,54 @@ namespace MoonLauncher.Plugins.Packaging
         public void Uninstall(string pluginId)
         {
             string directory = Path.Combine(PackagesDirectory, pluginId);
+            var versions = new HashSet<string>(StringComparer.Ordinal);
             if (Directory.Exists(directory))
             {
+                foreach (string child in Directory.GetDirectories(directory))
+                {
+                    versions.Add(Path.GetFileName(child));
+                }
+
                 Directory.Delete(directory, true);
+            }
+
+            foreach (string version in versions)
+            {
+                _settings.Remove(GrantedKey(pluginId, version));
+            }
+
+            var grantPaths = new List<string>();
+            CollectGrantPaths(_settings.GetNode("plugins." + pluginId), new List<string>(), grantPaths);
+            foreach (string path in grantPaths)
+            {
+                _settings.Remove("plugins." + pluginId + "." + path);
             }
 
             _settings.Remove(ActiveKey(pluginId));
             _settings.SaveNow();
+        }
+
+        private static void CollectGrantPaths(JNode node, List<string> prefix, List<string> results)
+        {
+            if (node == null || node.Type != JNodeType.Object)
+            {
+                return;
+            }
+
+            foreach (var pair in node.Properties())
+            {
+                prefix.Add(pair.Key);
+                if (pair.Key == "grantedDomains")
+                {
+                    results.Add(string.Join(".", prefix.ToArray()));
+                }
+                else
+                {
+                    CollectGrantPaths(pair.Value, prefix, results);
+                }
+
+                prefix.RemoveAt(prefix.Count - 1);
+            }
         }
 
         public L1PluginManifest PrepareL1Load(string pluginId, out string assemblyPath)

@@ -27,6 +27,9 @@ namespace MoonLauncher.Abstractions.Plugins
     {
         public string Type { get; set; }
         public string Url { get; set; }
+        public string Method { get; set; }
+        public string Args { get; set; }
+        public IDictionary<string, string> Extract { get; set; }
     }
 
     public sealed class WidgetLayoutNodeDefinition

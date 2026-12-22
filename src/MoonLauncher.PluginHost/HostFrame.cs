@@ -18,7 +18,7 @@ internal static class HostFrame
         byte[] singleByte = new byte[1];
         while (true)
         {
-            int value = await stream.ReadAsync(singleByte) == 0 ? -1 : singleByte[0];
+            int value = (await stream.ReadAsync(singleByte).ConfigureAwait(false)) == 0 ? -1 : singleByte[0];
             if (value < 0)
             {
                 if (header.Count == 0)
@@ -55,7 +55,7 @@ internal static class HostFrame
         }
 
         byte[] body = new byte[length];
-        await stream.ReadExactlyAsync(body);
+        await stream.ReadExactlyAsync(body).ConfigureAwait(false);
         return body;
     }
 
@@ -67,8 +67,8 @@ internal static class HostFrame
         }
 
         byte[] header = Encoding.ASCII.GetBytes("Content-Length: " + body.Length.ToString(CultureInfo.InvariantCulture) + "\r\n\r\n");
-        await stream.WriteAsync(header);
-        await stream.WriteAsync(body);
-        await stream.FlushAsync();
+        await stream.WriteAsync(header).ConfigureAwait(false);
+        await stream.WriteAsync(body).ConfigureAwait(false);
+        await stream.FlushAsync().ConfigureAwait(false);
     }
 }

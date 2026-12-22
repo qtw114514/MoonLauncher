@@ -32,7 +32,11 @@ namespace MoonLauncher.Wpf.Views.Ui.Widgets
                 return;
             }
 
-            viewModel.InstallFileCommand.Execute(files[0]);
+            string preferred = WidgetsViewModel.SelectPreferredInstallFile(files);
+            if (preferred != null)
+            {
+                viewModel.InstallFileCommand.Execute(preferred);
+            }
         }
     }
 }
