@@ -122,6 +122,12 @@ namespace MoonLauncher.Core.Accounts
                         case "access_denied":
                             throw new AccountAuthException(L.Accounts.Microsoft.Declined, false, ex);
                         default:
+                            if (ex.Status == 408 || ex.Status == 429 || (ex.Status >= 500 && ex.Status < 600))
+                            {
+                                interval = Math.Min(interval + 5, 30);
+                                continue;
+                            }
+
                             throw new AccountAuthException(
                                 string.Format(L.Accounts.Microsoft.RequestFailed, AuthErrors.ErrorText(ex.Body) ?? ("HTTP " + ex.Status)), false, ex);
                     }
@@ -194,7 +200,7 @@ namespace MoonLauncher.Core.Accounts
             {
                 Id = account.Id,
                 Xuid = account.Xuid,
-                RefreshToken = rotatedRefresh ?? account.RefreshToken,
+                RefreshToken = string.IsNullOrEmpty(rotatedRefresh) ? account.RefreshToken : rotatedRefresh,
             };
             await FillAccount(next, AuthErrors.Str(token["access_token"]), null, cancellationToken).ConfigureAwait(false);
 
