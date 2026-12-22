@@ -82,8 +82,13 @@ namespace MoonLauncher.Core.Multiplayer
                     IsOnline = false,
                     CanInvite = IsValidXuid(xuid),
                 };
+                List<Friend> snapshot = new List<Friend>(_friends);
                 _friends.Add(friend);
-                SaveLocked();
+                if (!SaveLocked())
+                {
+                    _friends = snapshot;
+                }
+
                 return friend;
             }
         }
@@ -108,8 +113,13 @@ namespace MoonLauncher.Core.Multiplayer
                         continue;
                     }
 
+                    List<Friend> snapshot = new List<Friend>(_friends);
                     _friends.RemoveAt(i);
-                    SaveLocked();
+                    if (!SaveLocked())
+                    {
+                        _friends = snapshot;
+                    }
+
                     return true;
                 }
 
@@ -178,7 +188,7 @@ namespace MoonLauncher.Core.Multiplayer
             }
         }
 
-        private void SaveLocked()
+        private bool SaveLocked()
         {
             var root = JNode.CreateArray();
             foreach (Friend friend in _friends)
@@ -189,6 +199,7 @@ namespace MoonLauncher.Core.Multiplayer
                 root.Add(node);
             }
 
+            string tempPath = _filePath + ".tmp";
             try
             {
                 string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
@@ -197,18 +208,33 @@ namespace MoonLauncher.Core.Multiplayer
                     Directory.CreateDirectory(directory);
                 }
 
-                string tempPath = _filePath + ".tmp";
                 File.WriteAllText(tempPath, root.Serialize());
                 if (File.Exists(_filePath))
                 {
-                    File.Delete(_filePath);
+                    File.Replace(tempPath, _filePath, null);
+                }
+                else
+                {
+                    File.Move(tempPath, _filePath);
                 }
 
-                File.Move(tempPath, _filePath);
+                return true;
             }
             catch (Exception ex)
             {
                 Log.Warn(L.Settings.SaveFailed + ": " + ex.Message);
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                }
+
+                return false;
             }
         }
 

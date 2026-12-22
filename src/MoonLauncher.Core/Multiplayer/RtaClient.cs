@@ -92,18 +92,44 @@ namespace MoonLauncher.Core.Multiplayer
                         subscriptions[i] = Subscribe(socket, pending, sendGate, i, resources[i], cancellationToken);
                     }
 
-                    Task receiving = ReceiveLoop(socket, pending, onEvent, cancellationToken);
-                    await Task.WhenAll(subscriptions).ConfigureAwait(false);
-                    generation++;
-                    failures = 0;
-                    var connected = Connected;
-                    if (connected != null)
+                    using (var receiveCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                     {
-                        connected(generation);
-                    }
+                        Task receiving = ReceiveLoop(socket, pending, onEvent, receiveCancellation.Token);
+                        try
+                        {
+                            await Task.WhenAll(subscriptions).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            receiveCancellation.Cancel();
+                            try
+                            {
+                                await receiving.ConfigureAwait(false);
+                            }
+                            catch
+                            {
+                            }
 
-                    await receiving.ConfigureAwait(false);
-                    throw new MultiplayerException(MultiplayerError.TransportClosed, L.Multiplayer.TransportClosed);
+                            throw;
+                        }
+
+                        generation++;
+                        failures = 0;
+                        var connected = Connected;
+                        if (connected != null)
+                        {
+                            try
+                            {
+                                connected(generation);
+                            }
+                            catch
+                            {
+                            }
+                        }
+
+                        await receiving.ConfigureAwait(false);
+                        throw new MultiplayerException(MultiplayerError.TransportClosed, L.Multiplayer.TransportClosed);
+                    }
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -115,10 +141,23 @@ namespace MoonLauncher.Core.Multiplayer
                     var reconnecting = Reconnecting;
                     if (reconnecting != null)
                     {
-                        reconnecting(failures);
+                        try
+                        {
+                            reconnecting(failures);
+                        }
+                        catch
+                        {
+                        }
                     }
 
-                    await _delay.DelayAsync(Backoff(failures), cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await _delay.DelayAsync(Backoff(failures), cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
                 }
                 finally
                 {
@@ -247,25 +286,37 @@ namespace MoonLauncher.Core.Multiplayer
                 pending.Add(sequence, completion);
             }
 
-            await sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await socket.SendAsync(RtaCodec.EncodeSubscribe(sequence, resource), cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                sendGate.Release();
-            }
+                await sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await socket.SendAsync(RtaCodec.EncodeSubscribe(sequence, resource), cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    sendGate.Release();
+                }
 
-            Task timeout = Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
-            Task finished = await Task.WhenAny(completion.Task, timeout).ConfigureAwait(false);
-            if (finished != completion.Task)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.SubscriptionTimeout);
-            }
+                Task timeout = Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                Task finished = await Task.WhenAny(completion.Task, timeout).ConfigureAwait(false);
+                if (finished != completion.Task)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.SubscriptionTimeout);
+                }
 
-            await completion.Task.ConfigureAwait(false);
+                await completion.Task.ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (pending)
+                {
+                    pending.Remove(sequence);
+                }
+
+                throw;
+            }
         }
 
         private static TimeSpan Backoff(int failures)
