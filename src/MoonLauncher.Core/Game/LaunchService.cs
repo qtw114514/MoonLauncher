@@ -371,9 +371,10 @@ namespace MoonLauncher.Core.Game
             var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
             var running = new RunningGame(process, completion.Task, DateTime.Now, logPath);
             var writer = new StreamWriter(new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.Read), new UTF8Encoding(false));
+            bool logClosed = false;
 
-            process.OutputDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data);
-            process.ErrorDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data);
+            process.OutputDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data, () => logClosed);
+            process.ErrorDataReceived += (sender, args) => WriteOutputLine(writer, running, args.Data, () => logClosed);
             process.Exited += (sender, args) =>
             {
                 int code = 0;
@@ -387,13 +388,17 @@ namespace MoonLauncher.Core.Game
                     Log.Warn("read exit code failed: " + ex.Message);
                 }
 
-                try
+                lock (writer)
                 {
-                    writer.Flush();
-                    writer.Dispose();
-                }
-                catch (Exception)
-                {
+                    logClosed = true;
+                    try
+                    {
+                        writer.Flush();
+                        writer.Dispose();
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
 
                 TryDeleteArgFile(argFilePath);
@@ -550,7 +555,12 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private static void WriteOutputLine(StreamWriter writer, RunningGame running, string line)
+        internal static void WriteOutputLine(StreamWriter writer, RunningGame running, string line)
+        {
+            WriteOutputLine(writer, running, line, null);
+        }
+
+        private static void WriteOutputLine(StreamWriter writer, RunningGame running, string line, Func<bool> isLogClosed)
         {
             if (line == null)
             {
@@ -559,10 +569,25 @@ namespace MoonLauncher.Core.Game
 
             lock (writer)
             {
-                writer.WriteLine(line);
+                if (isLogClosed == null || !isLogClosed())
+                {
+                    try
+                    {
+                        writer.WriteLine(line);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
             }
 
-            running.RaiseOutputLine(line);
+            try
+            {
+                running.RaiseOutputLine(line);
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private string BuildClasspath(GameRepo repo, VersionInfo info)
