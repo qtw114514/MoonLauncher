@@ -1553,10 +1553,16 @@ namespace MoonLauncher.ViewModels.Content
             var baseRows = reset ? new List<SearchResultRow>() : new List<SearchResultRow>(_results);
             var accumulated = new List<SearchResultRow>(baseRows);
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var byName = new Dictionary<string, SearchResultRow>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < baseRows.Count; i++)
             {
                 SearchHit existingHit = baseRows[i].Hit;
                 seen.Add(((int)existingHit.Source).ToString() + ":" + (existingHit.ProjectId ?? string.Empty));
+                string existingNameKey = BuildNameDedupKey(existingHit);
+                if (existingNameKey != null && !byName.ContainsKey(existingNameKey))
+                {
+                    byName[existingNameKey] = baseRows[i];
+                }
             }
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
@@ -1619,12 +1625,40 @@ namespace MoonLauncher.ViewModels.Content
                         }
 
                         string key = ((int)hit.Source).ToString() + ":" + (hit.ProjectId ?? string.Empty);
-                        if (seen.Add(key))
+                        if (!seen.Add(key))
                         {
-                            var row = new SearchResultRow(hit);
-                            accumulated.Add(row);
-                            appended.Add(row);
+                            continue;
                         }
+
+                        string nameKey = BuildNameDedupKey(hit);
+                        SearchResultRow existingRow;
+                        if (nameKey != null && byName.TryGetValue(nameKey, out existingRow))
+                        {
+                            if (reset && hit.Downloads > existingRow.Downloads)
+                            {
+                                var replacement = new SearchResultRow(hit);
+                                int replaceIndex = accumulated.IndexOf(existingRow);
+                                if (replaceIndex >= 0)
+                                {
+                                    accumulated[replaceIndex] = replacement;
+                                }
+                                else
+                                {
+                                    accumulated.Add(replacement);
+                                }
+                                byName[nameKey] = replacement;
+                                appended.Add(replacement);
+                            }
+                            continue;
+                        }
+
+                        var row = new SearchResultRow(hit);
+                        if (nameKey != null)
+                        {
+                            byName[nameKey] = row;
+                        }
+                        accumulated.Add(row);
+                        appended.Add(row);
                     }
                 }
 
@@ -1776,6 +1810,12 @@ namespace MoonLauncher.ViewModels.Content
 
                 cts.Dispose();
             }
+        }
+
+        private static string BuildNameDedupKey(SearchHit hit)
+        {
+            string name = hit == null ? string.Empty : (hit.Name ?? string.Empty).Trim();
+            return name.Length == 0 ? null : name;
         }
 
         private static void SyncObservableItems(ObservableCollection<SearchResultRow> target, IList<SearchResultRow> source)
