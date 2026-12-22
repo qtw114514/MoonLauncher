@@ -18,11 +18,16 @@ namespace MoonLauncher.ViewModels.Content
         private bool _isSelected;
 
         public DetailFileRow(ProjectFileEntry entry)
-            : this(entry, null)
+            : this(entry, null, true)
         {
         }
 
         public DetailFileRow(ProjectFileEntry entry, Action<ProjectFileEntry> onSelected)
+            : this(entry, onSelected, true)
+        {
+        }
+
+        public DetailFileRow(ProjectFileEntry entry, Action<ProjectFileEntry> onSelected, bool isCompatible)
         {
             if (entry == null)
             {
@@ -31,10 +36,17 @@ namespace MoonLauncher.ViewModels.Content
 
             Entry = entry;
             _onSelected = onSelected;
+            IsCompatible = isCompatible;
             TypeBadgeKind = ParseBadgeKind(entry.ReleaseType);
         }
 
         public ProjectFileEntry Entry { get; private set; }
+
+        public bool IsCompatible { get; private set; }
+
+        public bool ShowIncompatibleBadge { get { return !IsCompatible; } }
+
+        public string IncompatibleBadgeText { get { return L.ContentUi.Incompatible; } }
 
         public bool IsSelected
         {

@@ -346,6 +346,7 @@ namespace MoonLauncher.Avalonia
             mainViewModel.RegisterPage(PageKeys.VersionSettings, () => versionSettings);
 
             var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs, taskService);
+            var mcmodClient = new McmodIntro(http);
             var content = new ContentViewModel(
                 dispatcher,
                 new List<IContentProvider>
@@ -358,13 +359,15 @@ namespace MoonLauncher.Avalonia
                 new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
                 new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
                 new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
-                new McmodIntro(http),
+                mcmodClient,
                 filePicker,
                 dialogs,
                 shell,
                 taskService,
                 new ContentIconService(http, settings),
-                imageDecoder);
+                imageDecoder,
+                ct => versionList.FetchAsync(false, ct),
+                mcmodClient.FetchChineseNameAsync);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
             versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };

@@ -8,6 +8,7 @@ namespace MoonLauncher.ViewModels.Content
     {
         private byte[] _icon;
         private IList<ContentCategoryBadge> _categoryBadges;
+        private string _displayName;
 
         internal SearchResultRow(SearchHit hit)
         {
@@ -17,6 +18,7 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             Hit = hit;
+            _displayName = hit.Name;
         }
 
         public SearchHit Hit { get; private set; }
@@ -32,7 +34,46 @@ namespace MoonLauncher.ViewModels.Content
 
         public string ProjectId { get { return Hit.ProjectId; } }
 
-        public string Name { get { return Hit.Name; } }
+        public string Name { get { return _displayName; } }
+
+        internal void SetChineseName(string chineseName)
+        {
+            if (string.IsNullOrWhiteSpace(chineseName))
+            {
+                return;
+            }
+
+            string clean = chineseName.Trim();
+            string original = Hit.Name ?? string.Empty;
+            if (original.IndexOfAny(new[] { '一', '中' }) >= 0 || HasCjk(original))
+            {
+                return;
+            }
+            if (string.Equals(clean, original, StringComparison.OrdinalIgnoreCase)
+                || original.IndexOf(clean, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return;
+            }
+
+            string updated = original + "（" + clean + "）";
+            if (!string.Equals(_displayName, updated, StringComparison.Ordinal))
+            {
+                _displayName = updated;
+                RaisePropertyChanged("Name");
+            }
+        }
+
+        private static bool HasCjk(string value)
+        {
+            foreach (char c in value)
+            {
+                if (c >= '一' && c <= '鿿')
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public string Author { get { return Hit.Author; } }
 

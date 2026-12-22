@@ -37,6 +37,11 @@ namespace MoonLauncher.ViewModels.Content
         private readonly List<ContentFilterOption> _sorts;
         private readonly List<ContentLoaderOption> _loaders;
         private List<ContentFilterOption> _gameVersions;
+        private readonly Func<CancellationToken, Task<List<VersionEntry>>> _gameVersionProvider;
+        private int _gameVersionsRefreshRunning;
+        private readonly Func<string, CancellationToken, Task<string>> _chineseNameProvider;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _chineseNameCache = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly SemaphoreSlim _chineseNameThrottle = new SemaphoreSlim(2, 2);
         private ContentFilterOption _selectedSource;
         private ContentFilterOption _selectedGameVersion;
         private ContentLoaderOption _selectedLoader;
@@ -110,9 +115,13 @@ namespace MoonLauncher.ViewModels.Content
             IContentQueryTranslator translator = null,
             ITaskService tasks = null,
             ContentIconService iconService = null,
-            IImageDecoder imageDecoder = null)
+            IImageDecoder imageDecoder = null,
+            Func<CancellationToken, Task<List<VersionEntry>>> gameVersionProvider = null,
+            Func<string, CancellationToken, Task<string>> chineseNameProvider = null)
             : base(dispatcher)
         {
+            _gameVersionProvider = gameVersionProvider;
+            _chineseNameProvider = chineseNameProvider;
             if (providers == null)
             {
                 throw new ArgumentNullException("providers");
@@ -270,7 +279,9 @@ namespace MoonLauncher.ViewModels.Content
             IShellService shell = null,
             ITaskService tasks = null,
             ContentIconService iconService = null,
-            IImageDecoder imageDecoder = null)
+            IImageDecoder imageDecoder = null,
+            Func<CancellationToken, Task<List<VersionEntry>>> gameVersionProvider = null,
+            Func<string, CancellationToken, Task<string>> chineseNameProvider = null)
             : this(
                 dispatcher,
                 providers,
@@ -285,7 +296,9 @@ namespace MoonLauncher.ViewModels.Content
                 null,
                 tasks,
                 iconService,
-                imageDecoder)
+                imageDecoder,
+                gameVersionProvider,
+                chineseNameProvider)
         {
         }
 
@@ -1703,6 +1716,7 @@ namespace MoonLauncher.ViewModels.Content
                 {
                     StoreSearchCache(cacheKey, combined, canLoadMore);
                     QueueRowIcons(sorted, iconToken);
+                    QueueChineseNames(sorted, sequence);
                 }
             }
 
@@ -2087,10 +2101,189 @@ namespace MoonLauncher.ViewModels.Content
             _selectedGameVersion = selectedVersion;
             RaisePropertyChanged("GameVersions");
             RaisePropertyChanged("SelectedGameVersion");
+            if (_gameVersionProvider != null)
+            {
+                Task ignored = RefreshGameVersionsAsync(CancellationToken.None);
+            }
             InstallCommand.RaiseCanExecuteChanged();
             InstallVersionItemCommand.RaiseCanExecuteChanged();
             RefreshWorlds();
             RefreshLocalContent();
+        }
+
+        private void QueueChineseNames(IList<SearchResultRow> rows, int sequence)
+        {
+            if (_chineseNameProvider == null || rows == null || rows.Count == 0)
+            {
+                return;
+            }
+            var snapshot = new List<SearchResultRow>();
+            for (int i = 0; i < rows.Count && i < 24; i++)
+            {
+                if (rows[i] != null)
+                {
+                    snapshot.Add(rows[i]);
+                }
+            }
+            var ignored = EnrichChineseNamesSafeAsync(snapshot, sequence);
+        }
+
+        private async Task EnrichChineseNamesSafeAsync(List<SearchResultRow> rows, int sequence)
+        {
+            try
+            {
+                await Task.Run(async delegate
+                {
+                    var tasks = new List<Task>();
+                    foreach (SearchResultRow row in rows)
+                    {
+                        if (sequence != _searchSequence)
+                        {
+                            return;
+                        }
+                        tasks.Add(EnrichOneChineseNameAsync(row, sequence));
+                    }
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                MoonLauncher.Core.Logging.Log.Warn("fill chinese names failed: " + ex.Message);
+            }
+        }
+
+        private async Task EnrichOneChineseNameAsync(SearchResultRow row, int sequence)
+        {
+            string key = string.IsNullOrEmpty(row.ProjectId) ? row.Hit.Name : row.ProjectId;
+            if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(row.Hit.Name))
+            {
+                return;
+            }
+
+            string cached;
+            if (_chineseNameCache.TryGetValue(key, out cached))
+            {
+                if (!string.IsNullOrEmpty(cached) && sequence == _searchSequence)
+                {
+                    string value = cached;
+                    RunOnUi(() => row.SetChineseName(value));
+                }
+                return;
+            }
+
+            await _chineseNameThrottle.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (sequence != _searchSequence)
+                {
+                    return;
+                }
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+                {
+                    string chinese = await _chineseNameProvider(row.Hit.Name, timeout.Token).ConfigureAwait(false);
+                    if (_chineseNameCache.Count > 500)
+                    {
+                        _chineseNameCache.Clear();
+                    }
+                    _chineseNameCache[key] = chinese ?? string.Empty;
+                    if (!string.IsNullOrEmpty(chinese) && sequence == _searchSequence)
+                    {
+                        string value = chinese;
+                        RunOnUi(() => row.SetChineseName(value));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _chineseNameCache.TryAdd(key, string.Empty);
+                if (!(ex is OperationCanceledException))
+                {
+                    MoonLauncher.Core.Logging.Log.Warn("chinese name lookup failed for " + row.Hit.Name + ": " + ex.Message);
+                }
+            }
+            finally
+            {
+                _chineseNameThrottle.Release();
+            }
+        }
+
+        public async Task RefreshGameVersionsAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (_gameVersionProvider == null)
+            {
+                return;
+            }
+            if (System.Threading.Interlocked.CompareExchange(ref _gameVersionsRefreshRunning, 1, 0) != 0)
+            {
+                return;
+            }
+
+            List<VersionEntry> entries;
+            try
+            {
+                entries = await _gameVersionProvider(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is OperationCanceledException))
+                {
+                    MoonLauncher.Core.Logging.Log.Warn("load game versions for content filter failed: " + ex.Message);
+                }
+                return;
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _gameVersionsRefreshRunning, 0);
+            }
+
+            RunOnUi(delegate
+            {
+                if (entries == null || entries.Count == 0)
+                {
+                    return;
+                }
+
+                string previousValue = _selectedGameVersion == null ? null : _selectedGameVersion.Value;
+                var allOption = new ContentFilterOption(string.Empty, () => L.ContentUi.AllVersions);
+                var merged = new List<ContentFilterOption> { allOption };
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                ContentFilterOption selectedOption = allOption;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    string id = entries[i] == null ? null : entries[i].Id;
+                    if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+                    {
+                        continue;
+                    }
+                    string captured = id;
+                    var option = new ContentFilterOption(captured, () => captured);
+                    merged.Add(option);
+                    if (string.Equals(captured, previousValue, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedOption = option;
+                    }
+                }
+                foreach (ContentTarget target in Targets)
+                {
+                    string mc = target == null ? null : target.McVersion;
+                    if (string.IsNullOrWhiteSpace(mc) || !seen.Add(mc))
+                    {
+                        continue;
+                    }
+                    string captured = mc;
+                    var option = new ContentFilterOption(captured, () => captured);
+                    merged.Add(option);
+                    if (string.Equals(captured, previousValue, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedOption = option;
+                    }
+                }
+
+                _gameVersions = merged;
+                _selectedGameVersion = selectedOption;
+                RaisePropertyChanged("GameVersions");
+                RaisePropertyChanged("SelectedGameVersion");
+            });
         }
 
         protected override void RefreshLocalized()

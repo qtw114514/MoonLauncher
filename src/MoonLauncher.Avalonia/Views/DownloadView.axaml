@@ -336,7 +336,7 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-                                <TextBlock Classes="dl-tag-text" Text="{Binding GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                                <TextBlock Classes="dl-tag-text" Text="{Binding GameVersions, Converter={StaticResource GameVersionRangeConverter}}" />
                                 <TextBlock Classes="dl-tag-sep" Text="·" />
                                 <TextBlock Classes="dl-tag-text" Text="{Binding Downloads, Converter={StaticResource DownloadsTextConverter}}" />
                                 <TextBlock Classes="dl-tag-sep" Text="·"
@@ -468,7 +468,8 @@
                           <StackPanel Spacing="2">
                             <TextBlock Classes="dl-fact-term" Text="{Binding Content.DetailVersionsLabel}" />
                             <TextBlock Classes="dl-fact-value" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                       Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource FirstGameVersionConverter}}" />
+                                       Text="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource GameVersionRangeConverter}}"
+                                       ToolTip.Tip="{Binding Content.SelectedResult.GameVersions, Converter={StaticResource GameVersionRangeConverter}}" />
                           </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Classes="dl-fact dl-fact-div">
@@ -527,11 +528,14 @@
                         <DataTemplate>
                           <StackPanel Spacing="4" Margin="0,0,0,8">
                             <Button Classes="dl-group-head" Command="{Binding ToggleCommand}">
-                              <Grid ColumnDefinitions="Auto,*">
+                              <Grid ColumnDefinitions="Auto,*,Auto">
                                 <Path Classes="dl-group-chevron" Classes.open="{Binding IsExpanded}"
                                       Data="{DynamicResource Icon.CaretDown}" Width="11" Height="11" Stretch="Uniform"
                                       VerticalAlignment="Center" Fill="{DynamicResource Brush.TextSecondary}" />
                                 <TextBlock Grid.Column="1" Classes="dl-section-title" Text="{Binding Title}" Margin="8,0,0,0" />
+                                <Border Grid.Column="2" Classes="dl-tag" IsVisible="{Binding ShowIncompatibleBadge}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                  <TextBlock Classes="dl-tag-text" Text="{Binding IncompatibleBadgeText}" Foreground="{DynamicResource Brush.Danger}" />
+                                </Border>
                               </Grid>
                             </Button>
                             <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
@@ -548,7 +552,12 @@
                                         <TextBlock Text="{Binding TypeLabel}" />
                                       </Border>
                                       <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Classes="dl-res-name" Text="{Binding Name}" />
+                                        <Grid ColumnDefinitions="*,Auto">
+                                          <TextBlock Classes="dl-res-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                          <TextBlock Grid.Column="1" Classes="dl-tag-text" Text="{Binding IncompatibleBadgeText}"
+                                                     IsVisible="{Binding ShowIncompatibleBadge}" Margin="8,0,0,0"
+                                                     VerticalAlignment="Center" Foreground="{DynamicResource Brush.Danger}" />
+                                        </Grid>
                                         <TextBlock Classes="dl-res-by" Text="{Binding MetaText}" />
                                       </StackPanel>
                                       <Button Grid.Column="2" Classes="dl-get" Margin="12,0,0,0" VerticalAlignment="Center"

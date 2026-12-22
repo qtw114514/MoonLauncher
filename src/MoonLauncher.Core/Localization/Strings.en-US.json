@@ -811,6 +811,7 @@
       "detailTitle": "Resource details",
       "detailDownloads": "Downloads",
       "detailVersions": "Game version",
+      "incompatible": "Incompatible",
       "detailLoader": "Loader",
       "detailUpdated": "Updated",
       "typeRelease": "Release",

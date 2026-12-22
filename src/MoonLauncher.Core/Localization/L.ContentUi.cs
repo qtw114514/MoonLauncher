@@ -164,6 +164,7 @@ namespace MoonLauncher.Core.Localization
             public static string OperationCancelled { get { return Localizer.Get(_culture, "content.ui.operationCancelled"); } }
             public static string NoCompatibleFile { get { return Localizer.Get(_culture, "content.ui.noCompatibleFile"); } }
             public static string NoCompatibleFileTitle { get { return Localizer.Get(_culture, "content.ui.noCompatibleFileTitle"); } }
+            public static string Incompatible { get { return Localizer.Get(_culture, "content.ui.incompatible"); } }
             public static string NoLocalItems { get { return Localizer.Get(_culture, "content.ui.noLocalItems"); } }
             public static string LocalHint { get { return Localizer.Get(_culture, "content.ui.localHint"); } }
             public static string SourceUnavailableFormat { get { return Localizer.Get(_culture, "content.ui.sourceUnavailableFormat"); } }

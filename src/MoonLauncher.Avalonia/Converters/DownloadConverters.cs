@@ -208,6 +208,48 @@ namespace MoonLauncher.Avalonia.Converters
         }
     }
 
+    public sealed class GameVersionRangeConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            var versions = value as IList<string>;
+            if (versions == null || versions.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            string min = null;
+            string max = null;
+            for (int i = 0; i < versions.Count; i++)
+            {
+                string version = versions[i];
+                if (string.IsNullOrWhiteSpace(version))
+                {
+                    continue;
+                }
+                if (min == null || ViewModels.Content.DetailFileGroup.CompareGameVersions(version, min) < 0)
+                {
+                    min = version;
+                }
+                if (max == null || ViewModels.Content.DetailFileGroup.CompareGameVersions(version, max) > 0)
+                {
+                    max = version;
+                }
+            }
+
+            if (min == null)
+            {
+                return string.Empty;
+            }
+            return string.Equals(min, max, StringComparison.OrdinalIgnoreCase) ? min : min + " ~ " + max;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
     public sealed class DetailByLineConverter : IMultiValueConverter
     {
         public object Convert(IList<object> values, Type targetType, object parameter, CultureInfo culture)

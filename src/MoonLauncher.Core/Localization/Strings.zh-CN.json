@@ -811,6 +811,7 @@
       "detailTitle": "资源详情",
       "detailDownloads": "下载量",
       "detailVersions": "适配版本",
+      "incompatible": "不适配",
       "detailLoader": "加载器",
       "detailUpdated": "最近更新",
       "typeRelease": "正式版",

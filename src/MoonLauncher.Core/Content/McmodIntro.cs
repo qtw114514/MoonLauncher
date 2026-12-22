@@ -38,6 +38,112 @@ namespace MoonLauncher.Core.Content
             return await FetchByClassIdAsync(classId, cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task<string> FetchChineseNameAsync(string name, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return null;
+            }
+
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string html = await _http.GetStringAsync(SearchBase + Uri.EscapeDataString(name.Trim()), cancellationToken).ConfigureAwait(false);
+                string matchedTitle;
+                string classId = FindClassId(html, name, out matchedTitle);
+                if (classId == null)
+                {
+                    return null;
+                }
+                return ExtractChineseTitle(matchedTitle);
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                Log.Warn("mcmod chinese name failed for " + name + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        public static string ExtractChineseTitle(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return null;
+            }
+
+            var stripped = new StringBuilder(title.Length);
+            string parenChinese = null;
+            int i = 0;
+            while (i < title.Length)
+            {
+                char c = title[i];
+                if (c == '(' || c == '（')
+                {
+                    char closeChar = c == '(' ? ')' : '）';
+                    int close = title.IndexOf(closeChar, i + 1);
+                    if (close > i + 1)
+                    {
+                        string inner = title.Substring(i + 1, close - i - 1);
+                        if (HasChinese(inner) && parenChinese == null)
+                        {
+                            parenChinese = inner.Trim();
+                        }
+                        i = close + 1;
+                        continue;
+                    }
+                }
+                stripped.Append(c);
+                i++;
+            }
+
+            string candidate = CleanNameTail(stripped.ToString());
+            if (HasChinese(candidate))
+            {
+                return candidate;
+            }
+            if (parenChinese != null && HasChinese(parenChinese))
+            {
+                return CleanNameTail(parenChinese);
+            }
+            return null;
+        }
+
+        private static string CleanNameTail(string value)
+        {
+            string text = value.Trim();
+            string[] separators = { " - ", " — ", " – ", " / ", " | ", "｜" };
+            foreach (string sep in separators)
+            {
+                int at = text.IndexOf(sep, StringComparison.Ordinal);
+                if (at > 0)
+                {
+                    string head = text.Substring(0, at).Trim();
+                    string tail = text.Substring(at + sep.Length).Trim();
+                    if (HasChinese(head) && !HasChinese(tail))
+                    {
+                        return head.Trim(' ', '-', '—', '–', '·', '|', '/', '（', '(');
+                    }
+                }
+            }
+            return text.Trim(' ', '-', '—', '–', '·', '|', '/', '（', '(', '）', ')');
+        }
+
+        private static bool HasChinese(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+            foreach (char c in value)
+            {
+                if (c >= '一' && c <= '鿿')
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public async Task<string> SearchClassIdAsync(string name, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(name))

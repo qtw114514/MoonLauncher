@@ -30,6 +30,7 @@
     <conv:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
     <conv:SectionIconConverter x:Key="SectionIconConverter" />
     <conv:FirstGameVersionConverter x:Key="FirstGameVersionConverter" />
+    <conv:GameVersionRangeConverter x:Key="GameVersionRangeConverter" />
     <conv:FriendInitialConverter x:Key="FriendInitialConverter" />
     <conv:FriendPresenceConverter x:Key="FriendPresenceConverter" />
     <conv:PlayerKindConverter x:Key="PlayerKindConverter" />
