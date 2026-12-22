@@ -12,6 +12,7 @@ namespace MoonLauncher.Core.Localization
             public static string SectionResourcePack { get { return Localizer.Get(_culture, "content.ui.section.resourcePack"); } }
             public static string SectionShader { get { return Localizer.Get(_culture, "content.ui.section.shader"); } }
             public static string SectionDataPack { get { return Localizer.Get(_culture, "content.ui.section.dataPack"); } }
+            public static string SectionWorld { get { return Localizer.Get(_culture, "content.ui.section.world"); } }
             public static string Search { get { return Localizer.Get(_culture, "content.ui.search"); } }
             public static string SearchHint { get { return Localizer.Get(_culture, "content.ui.searchHint"); } }
             public static string Source { get { return Localizer.Get(_culture, "content.ui.source"); } }
@@ -43,6 +44,9 @@ namespace MoonLauncher.Core.Localization
             public static string Close { get { return Localizer.Get(_culture, "content.ui.close"); } }
             public static string Install { get { return Localizer.Get(_culture, "content.ui.install"); } }
             public static string Loading { get { return Localizer.Get(_culture, "content.ui.loading"); } }
+            public static string LoadMore { get { return Localizer.Get(_culture, "content.ui.loadMore"); } }
+            public static string EndOfResults { get { return Localizer.Get(_culture, "content.ui.endOfResults"); } }
+            public static string OpenSavesFolder { get { return Localizer.Get(_culture, "content.ui.openSavesFolder"); } }
             public static string Retry { get { return Localizer.Get(_culture, "content.ui.retry"); } }
 
             public static string AutoRetrying { get { return Localizer.Get(_culture, "content.ui.autoRetrying"); } }
@@ -63,6 +67,7 @@ namespace MoonLauncher.Core.Localization
             public static string SelectFile { get { return Localizer.Get(_culture, "content.ui.selectFile"); } }
             public static string SelectWorld { get { return Localizer.Get(_culture, "content.ui.selectWorld"); } }
             public static string InstallSucceeded { get { return Localizer.Get(_culture, "content.ui.installSucceeded"); } }
+            public static string WorldInstallSuccess { get { return Localizer.Get(_culture, "content.ui.worldInstallSuccess"); } }
             public static string InstallFailed { get { return Localizer.Get(_culture, "content.ui.installFailed"); } }
             public static string ImportModpack { get { return Localizer.Get(_culture, "content.ui.importModpack"); } }
             public static string Minecraft { get { return Localizer.Get(_culture, "content.ui.minecraft"); } }
@@ -137,6 +142,7 @@ namespace MoonLauncher.Core.Localization
             public static string DescriptionResourcePack { get { return Localizer.Get(_culture, "content.ui.description.resourcePack"); } }
             public static string DescriptionShader { get { return Localizer.Get(_culture, "content.ui.description.shader"); } }
             public static string DescriptionDataPack { get { return Localizer.Get(_culture, "content.ui.description.dataPack"); } }
+            public static string DescriptionWorld { get { return Localizer.Get(_culture, "content.ui.description.world"); } }
             public static string ExportModpack { get { return Localizer.Get(_culture, "content.ui.exportModpack"); } }
             public static string ImportSucceeded { get { return Localizer.Get(_culture, "content.ui.importSucceeded"); } }
             public static string ImportFailed { get { return Localizer.Get(_culture, "content.ui.importFailed"); } }

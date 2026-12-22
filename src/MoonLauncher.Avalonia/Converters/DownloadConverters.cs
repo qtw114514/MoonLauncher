@@ -168,6 +168,10 @@ namespace MoonLauncher.Avalonia.Converters
             {
                 key = "Icon.Data";
             }
+            else if (section == "world")
+            {
+                key = "Icon.Globe";
+            }
 
             Application app = Application.Current;
             object resolved;

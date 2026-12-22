@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Ui;
@@ -71,6 +72,14 @@ namespace MoonLauncher.ViewModels.Content
         private int _searchOffset;
         private bool _isLoadingMore;
         private bool _canLoadMore;
+        private readonly Dictionary<ContentSource, int> _providerNextOffsets = new Dictionary<ContentSource, int>();
+        private readonly Dictionary<ContentSource, bool> _providerHasMore = new Dictionary<ContentSource, bool>();
+        private readonly Dictionary<string, SearchCacheEntry> _searchCache = new Dictionary<string, SearchCacheEntry>(StringComparer.Ordinal);
+        private readonly List<string> _searchCacheOrder = new List<string>();
+        private readonly HashSet<SearchResultRow> _iconInFlight = new HashSet<SearchResultRow>();
+        private readonly object _iconSync = new object();
+        private string _lastAutoSection;
+        private List<ContentFilterOption> _worldSources = new List<ContentFilterOption>();
         private string _sourceErrorText = string.Empty;
         private int _detailsSequence;
         private int _introSequence;
@@ -166,6 +175,7 @@ namespace MoonLauncher.ViewModels.Content
                 new ContentFilterOption(ContentSection.ResourcePack, () => L.ContentUi.SectionResourcePack),
                 new ContentFilterOption(ContentSection.Shader, () => L.ContentUi.SectionShader),
                 new ContentFilterOption(ContentSection.DataPack, () => L.ContentUi.SectionDataPack),
+                new ContentFilterOption(ContentSection.World, () => L.ContentUi.SectionWorld),
             };
             _resourceSections = new List<ContentFilterOption>();
             for (int i = 1; i < _sections.Count; i++)
@@ -180,6 +190,7 @@ namespace MoonLauncher.ViewModels.Content
                 new ContentFilterOption("curseforge", () => L.ContentUi.CurseForge),
             };
             _selectedSource = _sources[0];
+            _worldSources = new List<ContentFilterOption> { _sources[0], _sources[2] };
             _sorts = new List<ContentFilterOption>
             {
                 new ContentFilterOption(ContentSort.Relevance, () => L.ContentUi.SortRelevance),
@@ -238,6 +249,7 @@ namespace MoonLauncher.ViewModels.Content
             ToggleLocalCommand = new AsyncRelayCommand(ToggleLocalAsync, parameter => parameter is LocalModItem);
             DeleteLocalCommand = new AsyncRelayCommand(parameter => DeleteLocalAsync(parameter as LocalModItem), parameter => parameter is LocalModItem);
             OpenLocalDialogCommand = new AsyncRelayCommand(OpenLocalDialogAsync, null);
+            OpenSavesFolderCommand = new AsyncRelayCommand(OpenSavesFolderAsync, null);
             CloseLocalDialogCommand = new RelayCommand(CloseLocalDialog, null);
 
             _ready = true;
@@ -282,6 +294,7 @@ namespace MoonLauncher.ViewModels.Content
         public AsyncRelayCommand SearchCategoryCommand { get; private set; }
         public AsyncRelayCommand RequestMoreCommand { get; private set; }
         public AsyncRelayCommand OpenDetailsCommand { get; private set; }
+        public AsyncRelayCommand OpenSavesFolderCommand { get; private set; }
         public AsyncRelayCommand InstallVersionItemCommand { get; private set; }
         public AsyncRelayCommand RetryDetailsCommand { get; private set; }
 
@@ -539,6 +552,8 @@ namespace MoonLauncher.ViewModels.Content
                         return L.ContentUi.SectionShader;
                     case ContentSection.DataPack:
                         return L.ContentUi.SectionDataPack;
+                    case ContentSection.World:
+                        return L.ContentUi.SectionWorld;
                     default:
                         return L.ContentUi.SectionMod;
                 }
@@ -561,6 +576,8 @@ namespace MoonLauncher.ViewModels.Content
                         return L.ContentUi.DescriptionShader;
                     case ContentSection.DataPack:
                         return L.ContentUi.DescriptionDataPack;
+                    case ContentSection.World:
+                        return L.ContentUi.DescriptionWorld;
                     default:
                         return L.ContentUi.DescriptionMod;
                 }
@@ -573,6 +590,7 @@ namespace MoonLauncher.ViewModels.Content
         public bool IsModpackSection { get { return SelectedSection == ContentSection.Modpack; } }
         public bool ShowTargetPicker { get { return !IsModpackSection; } }
         public bool ShowLoaderFilter { get { return SelectedSection == ContentSection.Mod || SelectedSection == ContentSection.Modpack; } }
+        public bool IsWorldSection { get { return SelectedSection == ContentSection.World; } }
         public bool SupportsLocalContent
         {
             get
@@ -598,6 +616,8 @@ namespace MoonLauncher.ViewModels.Content
                         return ContentProjectType.Shader;
                     case ContentSection.DataPack:
                         return ContentProjectType.DataPack;
+                    case ContentSection.World:
+                        return ContentProjectType.World;
                     default:
                         return ContentProjectType.Mod;
                 }
@@ -611,12 +631,13 @@ namespace MoonLauncher.ViewModels.Content
                 && section != ContentSection.Modpack
                 && section != ContentSection.ResourcePack
                 && section != ContentSection.Shader
-                && section != ContentSection.DataPack)
+                && section != ContentSection.DataPack
+                && section != ContentSection.World)
             {
                 return;
             }
 
-            if (SelectedSection == section)
+            if (SelectedSection == section && string.Equals(_lastAutoSection, section, StringComparison.Ordinal))
             {
                 return;
             }
@@ -635,30 +656,105 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             SelectedSection = section;
+            _lastAutoSection = section;
+            if (section == ContentSection.World && string.Equals(_selectedSource.Value, "modrinth", StringComparison.Ordinal))
+            {
+                _selectedSource = _worldSources[1];
+                RaisePropertyChanged("SelectedSource");
+            }
             for (int i = 0; i < _sections.Count; i++)
             {
                 _sections[i].IsSelected = _sections[i].Value == section;
             }
 
-            _categories = BuildCategoryOptions(ProjectType);
+            _categories = BuildCategoryOptions(ProjectType, _categories);
             _selectedCategory = _categories[0];
             RaisePropertyChanged("Categories");
             RaisePropertyChanged("SelectedCategory");
             RefreshWorlds();
             RefreshLocalContent();
             SearchCommand.RaiseCanExecuteChanged();
-            if (_ready && IsResourceSection)
+            if (_ready && IsResourceSection && !TryRestoreCachedSearch())
             {
                 Task pending = SearchAsync();
             }
         }
 
-        private static List<ContentFilterOption> BuildCategoryOptions(ContentProjectType type)
+        private string BuildSearchKey()
         {
-            var options = new List<ContentFilterOption>
+            string mcVersion = _selectedGameVersion == null ? string.Empty : _selectedGameVersion.Value;
+            string loader = _selectedLoader == null || _selectedLoader.IsAll ? "all" : _selectedLoader.Loader.ToString();
+            string source = _selectedSource == null ? string.Empty : _selectedSource.Value;
+            string sort = _selectedSort == null ? ContentSort.Relevance : _selectedSort.Value;
+            string category = _selectedCategory == null || _selectedCategory.Value == null ? string.Empty : _selectedCategory.Value;
+            return string.Join("\n", SelectedSection, source, mcVersion, loader, sort, category, SearchText);
+        }
+
+        private bool TryRestoreCachedSearch()
+        {
+            SearchCacheEntry entry;
+            if (!_searchCache.TryGetValue(BuildSearchKey(), out entry))
             {
-                new ContentFilterOption(string.Empty, () => L.ContentUi.AllCategories),
+                return false;
+            }
+
+            CancelToken(_searchCts);
+            _searchCts = null;
+            CancelToken(_searchIconCts);
+            _searchIconCts = new CancellationTokenSource();
+            _searchSequence++;
+            CopyProviderState(entry.Offsets, _providerNextOffsets);
+            CopyProviderState(entry.HasMore, _providerHasMore);
+            SourceErrorText = string.Empty;
+            Results = new List<SearchResultRow>(entry.Rows);
+            CanLoadMore = entry.CanLoadMore;
+            SetStatus(entry.Rows.Count > 0 ? StatusKind.Ready : StatusKind.NoResults);
+            QueueRowIcons(entry.Rows, _searchIconCts.Token);
+            return true;
+        }
+
+        private void StoreSearchCache(string key, List<SearchResultRow> rows, bool canLoadMore)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return;
+            }
+
+            if (!_searchCache.ContainsKey(key))
+            {
+                _searchCacheOrder.Add(key);
+                if (_searchCacheOrder.Count > 24)
+                {
+                    string oldest = _searchCacheOrder[0];
+                    _searchCacheOrder.RemoveAt(0);
+                    _searchCache.Remove(oldest);
+                }
+            }
+
+            _searchCache[key] = new SearchCacheEntry
+            {
+                Rows = new List<SearchResultRow>(rows),
+                Offsets = new Dictionary<ContentSource, int>(_providerNextOffsets),
+                HasMore = new Dictionary<ContentSource, bool>(_providerHasMore),
+                CanLoadMore = canLoadMore,
             };
+        }
+
+        private static void CopyProviderState<T>(Dictionary<ContentSource, T> source, Dictionary<ContentSource, T> target)
+        {
+            target.Clear();
+            foreach (KeyValuePair<ContentSource, T> pair in source)
+            {
+                target[pair.Key] = pair.Value;
+            }
+        }
+
+        private static List<ContentFilterOption> BuildCategoryOptions(ContentProjectType type, IList<ContentFilterOption> previous = null)
+        {
+            ContentFilterOption first = previous != null && previous.Count > 0
+                ? previous[0]
+                : new ContentFilterOption(string.Empty, () => L.ContentUi.AllCategories);
+            var options = new List<ContentFilterOption> { first };
             IReadOnlyList<string> keys = ContentCategories.ForType(type);
             for (int i = 0; i < keys.Count; i++)
             {
@@ -722,6 +818,7 @@ namespace MoonLauncher.ViewModels.Content
         public IList<ContentFilterOption> ResourceSections { get { return _resourceSections; } }
         public ContentFilterOption GameSection { get { return _sections[0]; } }
         public IList<ContentFilterOption> Sources { get { return _sources; } }
+        public IList<ContentFilterOption> VisibleSources { get { return IsWorldSection ? _worldSources : _sources; } }
         public IList<ContentFilterOption> Sorts { get { return _sorts; } }
         public IList<ContentLoaderOption> Loaders { get { return _loaders; } }
         public IList<ContentFilterOption> GameVersions { get { return _gameVersions; } }
@@ -737,6 +834,11 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 _selectedSource = value ?? _sources[0];
+                if (IsWorldSection && string.Equals(_selectedSource.Value, "modrinth", StringComparison.Ordinal))
+                {
+                    _selectedSource = _worldSources[1];
+                }
+
                 RaisePropertyChanged("SelectedSource");
                 RequestSearch();
             }
@@ -881,7 +983,9 @@ namespace MoonLauncher.ViewModels.Content
             get { return _results; }
             private set
             {
-                _results = value ?? new List<SearchResultRow>();
+                _results = value is ObservableCollection<SearchResultRow>
+                    ? value
+                    : new ObservableCollection<SearchResultRow>(value ?? new List<SearchResultRow>());
                 RaisePropertyChanged("Results");
                 RaisePropertyChanged("HasResults");
                 RaiseEmptyStateChanged();
@@ -901,6 +1005,8 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("IsResultEmpty");
             RaisePropertyChanged("ShowInitialLoading");
             RaisePropertyChanged("ShowSearchFailure");
+            RaisePropertyChanged("EndOfResultsVisible");
+            RaisePropertyChanged("HasResults");
         }
 
         public SearchResultRow SelectedResult
@@ -1161,6 +1267,10 @@ namespace MoonLauncher.ViewModels.Content
 
                 _isSearching = value;
                 RaisePropertyChanged("IsSearching");
+                if (RequestMoreCommand != null)
+                {
+                    RequestMoreCommand.RaiseCanExecuteChanged();
+                }
                 RaiseEmptyStateChanged();
             }
         }
@@ -1177,6 +1287,57 @@ namespace MoonLauncher.ViewModels.Content
 
                 _canLoadMore = value;
                 RaisePropertyChanged("CanLoadMore");
+                RaisePropertyChanged("EndOfResultsVisible");
+                if (RequestMoreCommand != null)
+                {
+                    RequestMoreCommand.RaiseCanExecuteChanged();
+                }
+            }
+        }
+
+        public bool IsLoadingMore
+        {
+            get { return _isLoadingMore; }
+            private set
+            {
+                if (_isLoadingMore == value)
+                {
+                    return;
+                }
+
+                _isLoadingMore = value;
+                RaisePropertyChanged("IsLoadingMore");
+            }
+        }
+
+        public string LoadMoreLabel { get { return L.ContentUi.LoadMore; } }
+        public string EndOfResultsLabel { get { return L.ContentUi.EndOfResults; } }
+        public string OpenSavesFolderLabel { get { return L.ContentUi.OpenSavesFolder; } }
+        public bool EndOfResultsVisible { get { return IsResourceSection && HasResults && !CanLoadMore && !IsSearching; } }
+
+        public async Task OpenSavesFolderAsync()
+        {
+            if (SelectedTarget == null)
+            {
+                await ShowError(L.ContentUi.SelectTarget).ConfigureAwait(false);
+                return;
+            }
+
+            try
+            {
+                string dir = _targetService.GetLocalDirectory(
+                    ContentProjectType.World,
+                    SelectedTarget.Id,
+                    SelectedTarget.Loader,
+                    null);
+                if (!string.IsNullOrEmpty(dir) && _shell != null)
+                {
+                    _shell.OpenFolder(dir);
+                }
+            }
+            catch (Exception ex)
+            {
+                await ShowError(ex.Message).ConfigureAwait(false);
             }
         }
 
@@ -1268,6 +1429,8 @@ namespace MoonLauncher.ViewModels.Content
                         return L.ContentUi.DetailsFailed;
                     case StatusKind.InstallSucceeded:
                         return string.Format(L.ContentUi.InstallSucceeded, _statusArgument);
+                    case StatusKind.WorldInstallSucceeded:
+                        return _statusArgument as string ?? L.ContentUi.InstallSucceeded;
                     case StatusKind.InstallFailed:
                         return L.ContentUi.InstallFailed;
                     case StatusKind.ImportSucceeded:
@@ -1307,14 +1470,14 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            _isLoadingMore = true;
+            IsLoadingMore = true;
             try
             {
                 await RunSearchAsync(_searchOffset, false).ConfigureAwait(false);
             }
             finally
             {
-                _isLoadingMore = false;
+                IsLoadingMore = false;
             }
         }
 
@@ -1329,6 +1492,7 @@ namespace MoonLauncher.ViewModels.Content
                 Results = new List<SearchResultRow>();
             }
 
+            string cacheKey = BuildSearchKey();
             CancellationToken iconToken = _searchIconCts.Token;
             CancelToken(_searchCts);
             var cts = new CancellationTokenSource();
@@ -1354,43 +1518,61 @@ namespace MoonLauncher.ViewModels.Content
             for (int i = 0; i < _providers.Count; i++)
             {
                 IContentProvider provider = _providers[i];
-                if (provider != null && MatchesSource(provider.Source, source))
+                if (provider != null && MatchesSource(provider.Source, source)
+                    && (type != ContentProjectType.World || provider.Source == ContentSource.CurseForge))
                 {
                     selectedProviders.Add(provider);
                 }
             }
 
-            var baseRows = reset ? null : new List<SearchResultRow>(_results);
+            var baseRows = reset ? new List<SearchResultRow>() : new List<SearchResultRow>(_results);
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
             {
-                tasks.Add(SearchProviderAsync(selectedProviders[i], query, mcVersion, type, loader, sort, category, offset, cts.Token));
+                int providerOffset = 0;
+                if (!reset && _providerNextOffsets.TryGetValue(selectedProviders[i].Source, out int nextOffset))
+                {
+                    providerOffset = nextOffset;
+                }
+
+                tasks.Add(SearchProviderAsync(
+                    selectedProviders[i], query, mcVersion, type, loader, sort, category, providerOffset, cts.Token));
             }
 
-            try
+            void ApplyResponses(List<ProviderSearchResult> responses, bool isFinal)
             {
-                ProviderSearchResult[] responses = await Task.WhenAll(tasks).ConfigureAwait(false);
                 if (sequence != _searchSequence)
                 {
                     return;
                 }
 
-                var rows = new List<SearchResultRow>();
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                if (baseRows != null)
+                if (isFinal)
                 {
-                    rows.AddRange(baseRows);
-                    for (int i = 0; i < baseRows.Count; i++)
+                    for (int i = 0; i < responses.Count; i++)
                     {
-                        SearchHit existing = baseRows[i].Hit;
-                        seen.Add(((int)existing.Source).ToString() + ":" + (existing.ProjectId ?? string.Empty));
+                        ProviderSearchResult r = responses[i];
+                        if (r.Error == null)
+                        {
+                            _providerNextOffsets[r.Source] = r.Offset + SearchPageSize;
+                            _providerHasMore[r.Source] = r.HasMore;
+                        }
                     }
+                }
+
+                var rows = new List<SearchResultRow>();
+                var appended = new List<SearchResultRow>();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < baseRows.Count; i++)
+                {
+                    rows.Add(baseRows[i]);
+                    SearchHit existing = baseRows[i].Hit;
+                    seen.Add(((int)existing.Source).ToString() + ":" + (existing.ProjectId ?? string.Empty));
                 }
 
                 int failures = 0;
                 var failedSources = new List<ContentSource>();
                 bool anyHasMore = false;
-                for (int i = 0; i < responses.Length; i++)
+                for (int i = 0; i < responses.Count; i++)
                 {
                     ProviderSearchResult response = responses[i];
                     if (response.Error != null)
@@ -1416,15 +1598,42 @@ namespace MoonLauncher.ViewModels.Content
                         string key = ((int)hit.Source).ToString() + ":" + (hit.ProjectId ?? string.Empty);
                         if (seen.Add(key))
                         {
-                            rows.Add(new SearchResultRow(hit));
+                            var row = new SearchResultRow(hit);
+                            rows.Add(row);
+                            appended.Add(row);
                         }
                     }
                 }
 
-                var snapshot = new List<SearchResultRow>(rows);
-                IList<SearchResultRow> sorted = SortResults(snapshot);
+                IList<SearchResultRow> sorted = reset ? SortResults(rows) : SortResults(appended);
+                var combined = new List<SearchResultRow>(rows.Count);
+                if (reset)
+                {
+                    combined.AddRange(sorted);
+                }
+                else
+                {
+                    combined.AddRange(baseRows);
+                    combined.AddRange(sorted);
+                }
+
+                bool canLoadMore = anyHasMore;
+                if (isFinal)
+                {
+                    canLoadMore = false;
+                    for (int i = 0; i < selectedProviders.Count; i++)
+                    {
+                        bool hm;
+                        if (_providerHasMore.TryGetValue(selectedProviders[i].Source, out hm) && hm)
+                        {
+                            canLoadMore = true;
+                            break;
+                        }
+                    }
+                }
+
                 string sourceError = null;
-                if (failedSources.Count > 0)
+                if (isFinal && failedSources.Count > 0)
                 {
                     var names = new List<string>(failedSources.Count);
                     for (int i = 0; i < failedSources.Count; i++)
@@ -1436,15 +1645,15 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 StatusKind status;
-                if (failures == responses.Length && responses.Length > 0)
+                if (failures == responses.Count && responses.Count > 0 && isFinal)
                 {
                     status = StatusKind.SearchFailed;
                 }
-                else if (failures > 0)
+                else if (failures > 0 && isFinal)
                 {
                     status = StatusKind.SomeSourcesFailed;
                 }
-                else if (rows.Count == 0)
+                else if (rows.Count == 0 && isFinal)
                 {
                     status = StatusKind.NoResults;
                 }
@@ -1460,24 +1669,64 @@ namespace MoonLauncher.ViewModels.Content
                         return;
                     }
 
-                    Results = sorted;
-                    CanLoadMore = anyHasMore;
-                    if (anyHasMore)
+                    if (reset || !isFinal)
+                    {
+                        Results = combined;
+                    }
+                    else
+                    {
+                        var observable = _results as ObservableCollection<SearchResultRow>;
+                        if (observable != null)
+                        {
+                            for (int i = 0; i < sorted.Count; i++)
+                            {
+                                observable.Add(sorted[i]);
+                            }
+                            RaiseEmptyStateChanged();
+                        }
+                        else
+                        {
+                            Results = combined;
+                        }
+                    }
+
+                    CanLoadMore = canLoadMore;
+                    if (isFinal)
                     {
                         _searchOffset = offset + SearchPageSize;
+                        SourceErrorText = sourceError ?? string.Empty;
+                        SetStatus(status);
                     }
-
-                    if (sourceError != null)
-                    {
-                        SourceErrorText = sourceError;
-                    }
-
-                    SetStatus(status);
                 });
-                for (int i = 0; i < snapshot.Count; i++)
+
+                if (isFinal)
                 {
-                    Task pendingIcon = LoadRowIconAsync(snapshot[i], iconToken);
+                    StoreSearchCache(cacheKey, combined, canLoadMore);
+                    QueueRowIcons(sorted, iconToken);
                 }
+            }
+
+            try
+            {
+                var responses = new List<ProviderSearchResult>(tasks.Count);
+                var pending = new List<Task<ProviderSearchResult>>(tasks);
+                while (pending.Count > 0)
+                {
+                    Task<ProviderSearchResult> done = await Task.WhenAny(pending).ConfigureAwait(false);
+                    pending.Remove(done);
+                    responses.Add(await done.ConfigureAwait(false));
+                    if (sequence != _searchSequence)
+                    {
+                        return;
+                    }
+
+                    if (reset && pending.Count > 0 && responses.Count > 0)
+                    {
+                        ApplyResponses(responses, false);
+                    }
+                }
+
+                ApplyResponses(responses, true);
             }
             catch (OperationCanceledException)
             {
@@ -1506,6 +1755,43 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 cts.Dispose();
+            }
+        }
+
+        private void QueueRowIcons(IList<SearchResultRow> rows, CancellationToken token)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                SearchResultRow row = rows[i];
+                bool queued = false;
+                lock (_iconSync)
+                {
+                    if (!row.HasIcon && !_iconInFlight.Contains(row))
+                    {
+                        _iconInFlight.Add(row);
+                        queued = true;
+                    }
+                }
+
+                if (queued)
+                {
+                    Task pendingIcon = TrackRowIconAsync(row, token);
+                }
+            }
+        }
+
+        private async Task TrackRowIconAsync(SearchResultRow row, CancellationToken token)
+        {
+            try
+            {
+                await LoadRowIconAsync(row, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (_iconSync)
+                {
+                    _iconInFlight.Remove(row);
+                }
             }
         }
 
@@ -1593,7 +1879,7 @@ namespace MoonLauncher.ViewModels.Content
                 : (_selectedLoader == null || _selectedLoader.IsAll
                     ? (ProjectType == ContentProjectType.Mod && SelectedTarget != null ? SelectedTarget.Loader : VersionLoader.Vanilla)
                     : _selectedLoader.Loader);
-            string filterMcVersion = IsModpackSection
+            string filterMcVersion = IsModpackSection || ProjectType == ContentProjectType.World
                 ? string.Empty
                 : (!string.IsNullOrWhiteSpace(_selectedGameVersion == null ? null : _selectedGameVersion.Value)
                     ? _selectedGameVersion.Value
@@ -1774,10 +2060,10 @@ namespace MoonLauncher.ViewModels.Content
             _selectedTarget = selected ?? (targets.Count > 0 ? targets[0] : null);
             RaisePropertyChanged("SelectedTarget");
 
-            var versions = new List<ContentFilterOption>
-            {
-                new ContentFilterOption(string.Empty, () => L.ContentUi.AllVersions),
-            };
+            ContentFilterOption allVersion = _gameVersions != null && _gameVersions.Count > 0
+                ? _gameVersions[0]
+                : new ContentFilterOption(string.Empty, () => L.ContentUi.AllVersions);
+            var versions = new List<ContentFilterOption> { allVersion };
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ContentFilterOption selectedVersion = versions[0];
             for (int i = 0; i < targets.Count; i++)
@@ -1864,6 +2150,10 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Sections");
             RaisePropertyChanged("SectionDescription");
             RaisePropertyChanged("Sources");
+            RaisePropertyChanged("VisibleSources");
+            RaisePropertyChanged("LoadMoreLabel");
+            RaisePropertyChanged("EndOfResultsLabel");
+            RaisePropertyChanged("OpenSavesFolderLabel");
             RaisePropertyChanged("Sorts");
             RaisePropertyChanged("Loaders");
             RaisePropertyChanged("GameVersions");
@@ -1890,6 +2180,7 @@ namespace MoonLauncher.ViewModels.Content
                 ContentSearchPage page = await provider.SearchPageAsync(query, mcVersion, type, loader, sort, category, offset, cancellationToken).ConfigureAwait(false);
                 return new ProviderSearchResult
                 {
+                    Offset = offset,
                     Source = provider.Source,
                     Hits = page == null || page.Hits == null ? new List<SearchHit>() : page.Hits,
                     HasMore = page != null && page.HasMore,
@@ -2119,7 +2410,7 @@ namespace MoonLauncher.ViewModels.Content
 
         private void RequestSearch()
         {
-            if (_ready && IsResourceSection)
+            if (_ready && IsResourceSection && !TryRestoreCachedSearch())
             {
                 Task pending = SearchAsync();
             }
@@ -2137,6 +2428,8 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("TargetHint");
             RaisePropertyChanged("ShowLoaderFilter");
             RaisePropertyChanged("SupportsLocalContent");
+            RaisePropertyChanged("IsWorldSection");
+            RaisePropertyChanged("VisibleSources");
             RaisePropertyChanged("ProjectType");
             RaisePropertyChanged("ShowNoWorldsHint");
             RaiseEmptyStateChanged();
@@ -2172,8 +2465,17 @@ namespace MoonLauncher.ViewModels.Content
             return _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, message ?? L.ContentUi.LocalOperationFailed);
         }
 
+        private sealed class SearchCacheEntry
+        {
+            public List<SearchResultRow> Rows { get; set; }
+            public Dictionary<ContentSource, int> Offsets { get; set; }
+            public Dictionary<ContentSource, bool> HasMore { get; set; }
+            public bool CanLoadMore { get; set; }
+        }
+
         private sealed class ProviderSearchResult
         {
+            public int Offset { get; set; }
             public ContentSource Source { get; set; }
             public List<SearchHit> Hits { get; set; }
             public bool HasMore { get; set; }
@@ -2188,6 +2490,7 @@ namespace MoonLauncher.ViewModels.Content
             SomeSourcesFailed,
             DetailsFailed,
             InstallSucceeded,
+            WorldInstallSucceeded,
             InstallFailed,
             ImportSucceeded,
             ImportFailed,

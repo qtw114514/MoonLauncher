@@ -214,7 +214,7 @@ namespace MoonLauncher.ViewModels.Content
                         RunOnUi(() =>
                         {
                             UpdateInstallTaskProgress(context.TaskId, 100);
-                            SetStatus(StatusKind.InstallSucceeded, displayName);
+                            SetInstallSuccessStatus(request, installedPath, displayName);
                             try
                             {
                                 if (request.Type == ContentProjectType.Modpack)
@@ -561,7 +561,7 @@ namespace MoonLauncher.ViewModels.Content
                 RunOnUi(() =>
                 {
                     InstallPercent = 100;
-                    SetStatus(StatusKind.InstallSucceeded, displayName);
+                    SetInstallSuccessStatus(request, installedPath, displayName);
                     try
                     {
                         if (request.Type == ContentProjectType.Modpack)
@@ -597,6 +597,25 @@ namespace MoonLauncher.ViewModels.Content
 
                 cts.Dispose();
             }
+        }
+
+        private void SetInstallSuccessStatus(ContentInstallRequest request, string installedPath, string displayName)
+        {
+            if (request != null && request.Type == ContentProjectType.World && !string.IsNullOrEmpty(installedPath))
+            {
+                string levelName = _targetService.GetWorldLevelName(installedPath);
+                if (string.IsNullOrEmpty(levelName))
+                {
+                    levelName = displayName;
+                }
+
+                SetStatus(
+                    StatusKind.WorldInstallSucceeded,
+                    string.Format(L.ContentUi.WorldInstallSuccess, levelName, installedPath));
+                return;
+            }
+
+            SetStatus(StatusKind.InstallSucceeded, displayName);
         }
 
         private void HandleModpackInstalled(string versionId)

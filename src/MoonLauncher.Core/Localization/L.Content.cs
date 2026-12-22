@@ -109,6 +109,14 @@ namespace MoonLauncher.Core.Localization
                 }
             }
 
+            public static class World
+            {
+                public static string InvalidArchive
+                {
+                    get { return Localizer.Get(_culture, "content.world.invalidArchive"); }
+                }
+            }
+
             public static class Mod
             {
                 public static string Duplicate

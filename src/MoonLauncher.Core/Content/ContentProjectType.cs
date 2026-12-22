@@ -7,5 +7,6 @@ namespace MoonLauncher.Core.Content
         ResourcePack,
         DataPack,
         Shader,
+        World,
     }
 }

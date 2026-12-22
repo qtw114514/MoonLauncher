@@ -203,7 +203,7 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private const int MaxFilePages = 10;
+        private const int MaxFilePages = 3;
 
         public Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, CancellationToken cancellationToken)
         {
@@ -485,6 +485,8 @@ namespace MoonLauncher.Core.Content
                     return 6945;
                 case ContentProjectType.Shader:
                     return 6552;
+                case ContentProjectType.World:
+                    return 17;
                 default:
                     return 6;
             }

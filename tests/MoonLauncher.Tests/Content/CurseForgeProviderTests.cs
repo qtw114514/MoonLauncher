@@ -87,6 +87,22 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task WorldSearchUsesWorldsClassId()
+        {
+            var fake = new FakeHttpClient();
+            string url = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=17"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            fake.Texts[url] = "{\"data\":[]}";
+            var provider = new CurseForgeProvider(fake, "key-1");
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.World,
+                MoonLauncher.Core.Game.VersionLoader.Vanilla, 0, CancellationToken.None);
+
+            Assert.Empty(hits);
+            Assert.Equal(url, Assert.Single(fake.RequestedUrls));
+        }
+
+        [Fact]
         public async Task SearchPassesSortToSortField()
         {
             var fake = new FakeHttpClient();

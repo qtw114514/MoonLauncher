@@ -576,7 +576,7 @@ namespace MoonLauncher.ViewModels.Game
         public void SelectSection(string section)
         {
             if (section == "game" || section == "mod" || section == "pack" ||
-                section == "resource" || section == "shader" || section == "data")
+                section == "resource" || section == "shader" || section == "data" || section == "world")
             {
                 DownloadSection = section;
                 if (Content != null)
@@ -1585,7 +1585,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private void OnContentPropertyChanged(object sender, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName == "Results")
+            if (args.PropertyName == "Results" || args.PropertyName == "HasResults")
             {
                 RaisePropertyChanged("ResourceCountText");
             }

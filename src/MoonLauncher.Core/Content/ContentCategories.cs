@@ -30,6 +30,12 @@ namespace MoonLauncher.Core.Content
         public const string HighPerformance = "high_performance";
         public const string LowPerformance = "low_performance";
         public const string Other = "other";
+        public const string Creation = "creation";
+        public const string Survival = "survival";
+        public const string Puzzle = "puzzle";
+        public const string Parkour = "parkour";
+        public const string Minigame = "minigame";
+        public const string GameMap = "game-map";
 
         private static readonly string[] ModCategories =
         {
@@ -56,6 +62,11 @@ namespace MoonLauncher.Core.Content
             Adventure, Worldgen, Mobs, Utility, Gameplay, Technology, Magic,
         };
 
+        private static readonly string[] WorldCategories =
+        {
+            Adventure, Survival, Creation, GameMap, Puzzle, Parkour, Minigame,
+        };
+
         public static IReadOnlyList<string> ForType(ContentProjectType type)
         {
             switch (type)
@@ -64,6 +75,7 @@ namespace MoonLauncher.Core.Content
                 case ContentProjectType.Modpack: return PackCategories;
                 case ContentProjectType.ResourcePack: return ResourceCategories;
                 case ContentProjectType.Shader: return ShaderCategories;
+                case ContentProjectType.World: return WorldCategories;
                 default: return DataCategories;
             }
         }
@@ -179,6 +191,12 @@ namespace MoonLauncher.Core.Content
                 case HighPerformance:
                 case LowPerformance:
                 case Other:
+                case Creation:
+                case Survival:
+                case Puzzle:
+                case Parkour:
+                case Minigame:
+                case GameMap:
                     return L.ContentUi.Category(category);
                 default:
                     return category;

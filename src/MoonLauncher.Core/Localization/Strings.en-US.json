@@ -643,6 +643,9 @@
     "datapack": {
       "invalid": "Not a valid data pack: pack.mcmeta is missing at the zip root"
     },
+    "world": {
+      "invalidArchive": "The archive does not contain a valid world (missing level.dat)"
+    },
     "mod": {
       "duplicate": "A file named {0} already exists. Resolve the duplicate mod first",
       "incompatible": "This file is incompatible with the target instance's Minecraft version or mod loader"
@@ -677,6 +680,9 @@
       "importSucceeded": "Imported \"{0}\"",
       "install": "Install",
       "loading": "Loading resources…",
+      "loadMore": "Load more",
+      "endOfResults": "All results loaded",
+      "openSavesFolder": "Open saves folder",
       "retry": "Retry",
       "autoRetrying": "Download failed, retrying automatically ({0}/{1})…",
       "detailBack": "Back",
@@ -685,6 +691,7 @@
       "detailBodyCollapse": "Show less",
       "installFailed": "Install failed",
       "installSucceeded": "Installed",
+      "worldInstallSuccess": "Installed world \"{0}\" to {1}",
       "installing": "Installing",
       "loader": "Loader",
       "loaderFabric": "Fabric",
@@ -712,7 +719,8 @@
         "mod": "Mods",
         "modpack": "Modpacks",
         "resourcePack": "Resource packs",
-        "shader": "Shader packs"
+        "shader": "Shader packs",
+        "world": "Maps"
       },
       "selectFile": "Select file",
       "selectTarget": "Select target",
@@ -746,7 +754,13 @@
         "gui": "GUI",
         "high_performance": "High Performance",
         "low_performance": "Low Performance",
-        "other": "Other"
+        "other": "Other",
+        "creation": "Creation",
+        "survival": "Survival",
+        "puzzle": "Puzzle",
+        "parkour": "Parkour",
+        "minigame": "Minigame",
+        "game-map": "Map"
       },
       "sort": {
         "downloads": "Downloads",
@@ -781,7 +795,8 @@
         "modpack": "Grab a one-click modpack, or import a local .mrpack / .zip file.",
         "resourcePack": "Replace textures and UI visuals; filter files by game version.",
         "shader": "Add shader effects; switch them in-game after installing.",
-        "dataPack": "Extend world generation, advancements and gameplay for vanilla saves."
+        "dataPack": "Extend world generation, advancements and gameplay for vanilla saves.",
+        "world": "Download community map saves; they are unpacked into the chosen instance's saves folder."
       },
       "importDialogTitle": "Import modpack file",
       "importPathLabel": "Modpack path",
@@ -1013,7 +1028,7 @@
     "errorInvalid": "The plugin file is invalid. Check its JSON content.",
     "errorDuplicate": "This plugin is already installed.",
     "errorFailed": "Operation failed. See the log for details.",
-    "pickerFilter": "MoonLauncher widget package (*.mlp, *.json)|*.mlp;*.json",
+    "pickerFilter": "MoonLauncher widget package (*.mlp)|*.mlp|Widget manifest (*.json)|*.json",
     "entryTitle": "Widgets",
     "entryDescription": "Install, enable or uninstall widget plugins.",
     "entryButton": "Manage",
@@ -1030,7 +1045,10 @@
     "resetLayout": "Reset position and size",
     "errorSignature": "The plugin signature is invalid or not from a trusted signer (unsigned compiled L1 packages are blocked by default).",
     "errorHashMismatch": "Package checksum verification failed. The archive may be damaged or modified. Download it again.",
-    "errorVersionInstalled": "This version of the plugin is already installed. Use a package with a higher version number to upgrade."
+    "errorVersionInstalled": "This version of the plugin is already installed. Use a package with a higher version number to upgrade.",
+    "errorRuntimeMissing": "The compiled L1 runtime component (PluginHost) is missing and could not be obtained. Check your network or update source.",
+    "errorPluginDisabled": "This widget is disabled. Enable it before running it.",
+    "errorPluginExec": "The plugin failed to execute. Make sure it supports this action or check the logs."
   },
   "more": {
     "about": {

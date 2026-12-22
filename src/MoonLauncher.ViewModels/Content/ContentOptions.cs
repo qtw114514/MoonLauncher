@@ -13,6 +13,7 @@ namespace MoonLauncher.ViewModels.Content
         public const string ResourcePack = "resource";
         public const string Shader = "shader";
         public const string DataPack = "data";
+        public const string World = "world";
     }
 
     public static class ContentSort

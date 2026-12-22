@@ -643,6 +643,9 @@
     "datapack": {
       "invalid": "不是有效的数据包：zip 根目录下缺少 pack.mcmeta"
     },
+    "world": {
+      "invalidArchive": "压缩包里没有有效存档（缺少 level.dat）"
+    },
     "mod": {
       "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod",
       "incompatible": "该文件与当前目标实例的游戏版本或加载器不兼容"
@@ -677,6 +680,9 @@
       "importSucceeded": "已导入「{0}」",
       "install": "安装",
       "loading": "正在加载资源…",
+      "loadMore": "加载更多",
+      "endOfResults": "已加载全部结果",
+      "openSavesFolder": "打开存档目录",
       "retry": "重试",
       "autoRetrying": "下载失败，正在自动重试（{0}/{1}）…",
       "detailBack": "返回",
@@ -685,6 +691,7 @@
       "detailBodyCollapse": "收起介绍",
       "installFailed": "安装失败",
       "installSucceeded": "已安装",
+      "worldInstallSuccess": "已安装存档「{0}」到 {1}",
       "installing": "正在安装",
       "loader": "加载器",
       "loaderFabric": "Fabric",
@@ -712,7 +719,8 @@
         "mod": "Mod",
         "modpack": "整合包",
         "resourcePack": "资源包",
-        "shader": "光影包"
+        "shader": "光影包",
+        "world": "地图"
       },
       "selectFile": "选择文件",
       "selectTarget": "选择目标版本",
@@ -746,7 +754,13 @@
         "gui": "界面",
         "high_performance": "高负荷",
         "low_performance": "低负荷",
-        "other": "其他"
+        "other": "其他",
+        "creation": "创造",
+        "survival": "生存",
+        "puzzle": "解谜",
+        "parkour": "跑酷",
+        "minigame": "小游戏",
+        "game-map": "地图玩法"
       },
       "sort": {
         "downloads": "下载量",
@@ -781,7 +795,8 @@
         "modpack": "获取一键整合包，或从本地导入 .mrpack / .zip 文件。",
         "resourcePack": "替换材质与界面外观，按游戏版本筛选适配文件。",
         "shader": "为游戏添加光影效果，安装后可在游戏内切换。",
-        "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。"
+        "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。",
+        "world": "下载社区地图存档，解压后安装到所选实例的 saves 目录。"
       },
       "importDialogTitle": "导入整合包文件",
       "importPathLabel": "整合包路径",
@@ -1013,7 +1028,7 @@
     "errorInvalid": "插件文件无效，请检查 JSON 内容。",
     "errorDuplicate": "该插件已安装。",
     "errorFailed": "操作失败，详情请查看日志。",
-    "pickerFilter": "MoonLauncher 小组件包 (*.mlp, *.json)|*.mlp;*.json",
+    "pickerFilter": "MoonLauncher 小组件包 (*.mlp)|*.mlp|小组件描述文件 (*.json)|*.json",
     "entryTitle": "小组件",
     "entryDescription": "安装、启用或卸载小组件插件。",
     "entryButton": "管理",
@@ -1030,7 +1045,10 @@
     "resetLayout": "恢复默认位置与大小",
     "errorSignature": "插件签名校验未通过或签名者不受信任（编译型 L1 包默认拒绝未签名来源）。",
     "errorHashMismatch": "插件包校验值不匹配，文件可能损坏或被修改，请重新获取安装包。",
-    "errorVersionInstalled": "该插件的同一版本已经安装过了，如需升级请使用更高版本号的安装包。"
+    "errorVersionInstalled": "该插件的同一版本已经安装过了，如需升级请使用更高版本号的安装包。",
+    "errorRuntimeMissing": "编译型 L1 运行组件（PluginHost）缺失或无法自动获取，请检查网络更新源或运行组件配置。",
+    "errorPluginDisabled": "该小组件已停用，请先启用后再运行。",
+    "errorPluginExec": "插件执行失败，请确认该小组件支持此操作或查看日志详情。"
   },
   "more": {
     "about": {
