@@ -135,21 +135,28 @@ namespace MoonLauncher.Core.Multiplayer
 
         public async Task<Room> AcceptInviteAsync(MultiplayerInvite invite, CancellationToken cancellationToken)
         {
-            if (invite == null || !_replayGuard.TryAccept(invite, _currentXuid))
+            if (invite == null || _replayGuard.IsReplay(invite.HandleId))
             {
                 throw new MultiplayerException(MultiplayerError.InviteReplayed, L.Multiplayer.InviteUnavailable);
             }
 
+            string endpoint;
             lock (_gate)
             {
                 MultiplayerInvite known;
-                if (!_invites.TryGetValue(invite.HandleId, out known) || known != invite)
+                if (!_invites.TryGetValue(invite.HandleId, out known) ||
+                    !string.Equals(known.InvitedXuid, invite.InvitedXuid, StringComparison.Ordinal) ||
+                    !string.Equals(known.Context, invite.Context, StringComparison.Ordinal) ||
+                    !string.Equals(known.Session.Name, invite.Session == null ? null : invite.Session.Name, StringComparison.Ordinal))
                 {
                     throw new MultiplayerException(MultiplayerError.Unauthorized, L.Multiplayer.InviteUnavailable);
                 }
+
+                endpoint = known.Context;
             }
 
-            IFriendTunnelConnection connection = await _transport.ConnectAsync(invite.Context, cancellationToken).ConfigureAwait(false);
+            Room room;
+            IFriendTunnelConnection connection = await _transport.ConnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
             try
             {
                 await connection.SendAsync(Encoding.UTF8.GetBytes(RoomRequest), cancellationToken).ConfigureAwait(false);
@@ -159,12 +166,19 @@ namespace MoonLauncher.Core.Multiplayer
                     throw new MultiplayerException(MultiplayerError.TransportClosed, L.Multiplayer.TransportClosed);
                 }
 
-                return DecodeRoom(payload);
+                room = DecodeRoom(payload);
             }
             finally
             {
                 await connection.CloseAsync(CancellationToken.None).ConfigureAwait(false);
             }
+
+            if (!_replayGuard.TryAccept(invite, _currentXuid))
+            {
+                throw new MultiplayerException(MultiplayerError.InviteReplayed, L.Multiplayer.InviteUnavailable);
+            }
+
+            return room;
         }
 
         public async Task CloseRoomAsync(SessionReference reference, CancellationToken cancellationToken)

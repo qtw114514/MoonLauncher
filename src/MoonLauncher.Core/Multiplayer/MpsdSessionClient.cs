@@ -162,12 +162,13 @@ namespace MoonLauncher.Core.Multiplayer
                 throw new MultiplayerException(MultiplayerError.InviteWrongUser, L.Multiplayer.InviteUnavailable);
             }
 
+            Room room = await GetRoomAsync(resolved.Session, cancellationToken).ConfigureAwait(false);
             if (!_replayGuard.TryAccept(resolved, _credential.Xuid))
             {
                 throw new MultiplayerException(MultiplayerError.InviteReplayed, L.Multiplayer.InviteUnavailable);
             }
 
-            return await GetRoomAsync(resolved.Session, cancellationToken).ConfigureAwait(false);
+            return room;
         }
 
         public async Task CloseRoomAsync(SessionReference reference, CancellationToken cancellationToken)
@@ -234,7 +235,8 @@ namespace MoonLauncher.Core.Multiplayer
             }
 
             double lastSeen = lastSeenNode.AsNumber();
-            return lastSeen > 0 && nowSeconds - lastSeen <= maxAgeSeconds;
+            double age = nowSeconds - lastSeen;
+            return lastSeen > 0 && age >= -30 && age <= maxAgeSeconds;
         }
 
         internal async Task DeleteSessionAsync(SessionReference reference, CancellationToken cancellationToken)
@@ -345,9 +347,15 @@ namespace MoonLauncher.Core.Multiplayer
             MultiplayerProtocol.ValidateXuid(invite.SenderXuid);
             DateTime expiration;
             string expirationText = MultiplayerProtocol.String(response["expiration"]);
-            if (DateTime.TryParse(expirationText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out expiration))
+            if (!DateTime.TryParse(expirationText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out expiration))
             {
-                invite.ExpiresAtUtc = expiration.ToUniversalTime();
+                throw MultiplayerProtocol.InvalidResponse();
+            }
+
+            invite.ExpiresAtUtc = expiration.ToUniversalTime();
+            if (invite.ExpiresAtUtc == default(DateTime))
+            {
+                throw MultiplayerProtocol.InvalidResponse();
             }
 
             return invite;

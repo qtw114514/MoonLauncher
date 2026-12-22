@@ -87,7 +87,8 @@ namespace MoonLauncher.Core.Multiplayer
                     return false;
                 }
 
-                _seen.Add(key, expires);
+                DateTime cap = now.Add(_defaultLifetime);
+                _seen.Add(key, expires < cap ? expires : cap);
                 return true;
             }
         }
