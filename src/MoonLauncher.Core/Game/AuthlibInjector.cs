@@ -94,9 +94,14 @@ namespace MoonLauncher.Core.Game
             string version = JsonFields.String(latest, "version");
             long buildNumber = JsonFields.Long(latest, "build_number", -1);
             string sha256 = JsonFields.String(JsonFields.Nav(latest, "checksums"), "sha256");
-            if (string.IsNullOrEmpty(version) || buildNumber < 0)
+            if (!IsValidVersion(version) || buildNumber < 0)
             {
-                throw new IOException(string.Format(L.Accounts.Yggdrasil.AuthlibFailed, "latest.json missing version"));
+                throw new IOException(string.Format(L.Accounts.Yggdrasil.AuthlibFailed, "latest.json missing or invalid version"));
+            }
+
+            if (!IsHexSha256(sha256))
+            {
+                throw new IOException(string.Format(L.Accounts.Yggdrasil.AuthlibFailed, "latest.json missing or invalid sha256"));
             }
 
             string path = Path.Combine(_directory, "authlib-injector-" + version + ".jar");
@@ -191,9 +196,9 @@ namespace MoonLauncher.Core.Game
                     return false;
                 }
 
-                if (string.IsNullOrEmpty(sha256))
+                if (!IsHexSha256(sha256))
                 {
-                    return new FileInfo(path).Length > 0;
+                    return false;
                 }
 
                 using (var sha = SHA256.Create())
@@ -213,6 +218,34 @@ namespace MoonLauncher.Core.Game
             {
                 return false;
             }
+        }
+
+        private static bool IsValidVersion(string version)
+        {
+            return !string.IsNullOrEmpty(version)
+                && version.IndexOf('/') < 0
+                && version.IndexOf('\\') < 0
+                && version.IndexOf(':') < 0
+                && version.IndexOf("..", StringComparison.Ordinal) < 0;
+        }
+
+        private static bool IsHexSha256(string sha256)
+        {
+            if (sha256 == null || sha256.Length != 64)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < sha256.Length; i++)
+            {
+                char c = sha256[i];
+                if ((c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F'))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void DeleteOtherVersions(string keepPath)
