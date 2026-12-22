@@ -185,7 +185,9 @@ namespace MoonLauncher.Core.Content
                 throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.TargetMissing, targetVersionId));
             }
 
-            if (!string.IsNullOrEmpty(info.McVersion) && !_repo.IsInstalled(info.McVersion))
+            bool standaloneVanillaTarget = info.Loader == VersionLoader.Vanilla
+                && string.Equals(target.McVersion, info.McVersion, StringComparison.Ordinal);
+            if (!string.IsNullOrEmpty(info.McVersion) && !_repo.IsInstalled(info.McVersion) && !standaloneVanillaTarget)
             {
                 throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, L.Content.Pack.GameMissing, info.McVersion));
             }

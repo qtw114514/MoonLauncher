@@ -495,7 +495,8 @@ namespace MoonLauncher.Core.Content
             }
 
             string targetId = null;
-            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion)
+                && (_repo.IsInstalled(info.McVersion) || Directory.Exists(_repo.VersionDir(info.McVersion)));
             try
             {
                 targetId = await CreateModpackInstanceAsync(
@@ -546,7 +547,8 @@ namespace MoonLauncher.Core.Content
                 : (!string.IsNullOrWhiteSpace(info.Name) ? info.Name : Path.GetFileNameWithoutExtension(packPath));
             string desired = SanitizeInstanceId(rawName);
             string targetId = null;
-            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion)
+                && (_repo.IsInstalled(info.McVersion) || Directory.Exists(_repo.VersionDir(info.McVersion)));
             try
             {
                 targetId = await CreateModpackInstanceAsync(
@@ -587,7 +589,12 @@ namespace MoonLauncher.Core.Content
                 throw new ModpackNameConflictException(desired);
             }
             string targetId = desired;
+            bool targetDirectoryExisted = Directory.Exists(_repo.VersionDir(targetId));
             bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
+            bool baseDirectoryExisted = Directory.Exists(_repo.VersionDir(info.McVersion));
+            var preexistingDirectories = new HashSet<string>(
+                Directory.Exists(_repo.VersionsDir) ? Directory.GetDirectories(_repo.VersionsDir) : new string[0],
+                StringComparer.OrdinalIgnoreCase);
             IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
                 ? null
                 : new ProgressSink<InstallProgressInfo>(p =>
@@ -610,25 +617,54 @@ namespace MoonLauncher.Core.Content
                         });
                     }
                 });
-            string createdId = await _installService.InstallAsync(
-                info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
-            if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+            string createdId = null;
+            try
             {
-                _repo.SetInternalDependency(info.McVersion, true);
-            }
+                createdId = await _installService.InstallAsync(
+                    info.Loader, info.McVersion, info.LoaderVersion, targetId, installProgress, cancellationToken, checkpoint, false).ConfigureAwait(false);
+                if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+                {
+                    _repo.SetInternalDependency(info.McVersion, true);
+                }
 
-            if (!string.Equals(createdId, targetId, StringComparison.Ordinal))
+                if (!string.IsNullOrEmpty(createdId) && !string.Equals(createdId, targetId, StringComparison.Ordinal))
+                {
+                    string createdDir = _repo.VersionDir(createdId);
+                    if (!preexistingDirectories.Contains(createdDir)
+                        && !string.Equals(createdId, info.McVersion, StringComparison.Ordinal)
+                        && Directory.Exists(createdDir)
+                        && !Directory.Exists(_repo.VersionDir(targetId)))
+                    {
+                        RenameInstance(createdId, targetId);
+                    }
+                }
+
+                using (var store = new InstanceSettingsStore(_repo, targetId))
+                {
+                    store.Isolation = "all";
+                    store.SaveNow();
+                }
+
+                return targetId;
+            }
+            catch
             {
-                RenameInstance(createdId, targetId);
-            }
+                if (!targetDirectoryExisted)
+                {
+                    CleanupFailedInstance(targetId, info.McVersion, baseAlreadyInstalled || baseDirectoryExisted);
+                }
 
-            using (var store = new InstanceSettingsStore(_repo, targetId))
-            {
-                store.Isolation = "all";
-                store.SaveNow();
-            }
+                if (!string.IsNullOrEmpty(createdId) && !string.Equals(createdId, targetId, StringComparison.Ordinal))
+                {
+                    string createdDir = _repo.VersionDir(createdId);
+                    if (!preexistingDirectories.Contains(createdDir))
+                    {
+                        TryDeleteDirectory(createdDir);
+                    }
+                }
 
-            return targetId;
+                throw;
+            }
         }
 
         private void CleanupFailedInstance(string instanceId, string mcVersion, bool baseAlreadyInstalled)
