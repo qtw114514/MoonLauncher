@@ -264,7 +264,7 @@ namespace MoonLauncher.Plugins.L0
 
             if (!enabled)
             {
-                StopL1Sessions(pluginId);
+                await StopL1SessionsAsync(pluginId).ConfigureAwait(false);
             }
 
             if (changed)
@@ -336,6 +336,15 @@ namespace MoonLauncher.Plugins.L0
                         }
                     }
 
+                    try
+                    {
+                        await StopL1SessionsAsync(pluginId).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("L1 session stop before uninstall failed for " + pluginId + ": " + ex.Message);
+                    }
+
                     _packages.Uninstall(pluginId);
                 }
                 else
@@ -350,7 +359,6 @@ namespace MoonLauncher.Plugins.L0
                 _gate.Release();
             }
 
-            StopL1Sessions(pluginId);
             DeleteAppContainerProfiles(pluginId, l1Versions);
             RaiseChanged();
         }
@@ -408,11 +416,17 @@ namespace MoonLauncher.Plugins.L0
             await session.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                if (session.Process == null || !session.Process.IsRunning)
+                L1.L1PluginProcess process = session.Process;
+                if (!IsPackageEnabled(pluginId, widgetId))
                 {
-                    session.DisposeResources();
+                    throw new InvalidOperationException(L.Widgets.ErrorPluginDisabled);
+                }
+
+                if (process == null || !process.IsRunning)
+                {
+                    session.DisposeResourcesCore();
                     var proxy = new L1.MainProcessHttpProxy(domains);
-                    var process = new L1.L1PluginProcess(manifest, assemblyPath, options, proxy.HandleAsync);
+                    process = new L1.L1PluginProcess(manifest, assemblyPath, options, proxy.HandleAsync);
                     try
                     {
                         await process.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -432,7 +446,7 @@ namespace MoonLauncher.Plugins.L0
                 payload["widgetId"] = JNode.CreateString(widgetId);
                 payload["method"] = JNode.CreateString(method);
                 payload["argumentsJson"] = JNode.CreateString(argumentsJson);
-                return await session.Process.InvokeAsync("widget.invoke", payload.Serialize(),
+                return await process.InvokeAsync("widget.invoke", payload.Serialize(),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -440,7 +454,7 @@ namespace MoonLauncher.Plugins.L0
                 if (ex is L1.PluginException || session.Process == null || !session.Process.IsRunning)
                 {
                     RemoveL1Session(pluginId, session);
-                    session.DisposeResources();
+                    session.DisposeResourcesCore();
                 }
 
                 throw;
@@ -507,7 +521,7 @@ namespace MoonLauncher.Plugins.L0
 
             if (stale != null)
             {
-                stale.DisposeResources();
+                stale.DisposeResourcesAsync().GetAwaiter().GetResult();
             }
 
             return result;
@@ -525,7 +539,9 @@ namespace MoonLauncher.Plugins.L0
             }
         }
 
-        private void StopL1Sessions(string pluginId)
+        internal Func<string, Task> L1SessionsStopHookForTests { get; set; }
+
+        private async Task StopL1SessionsAsync(string pluginId)
         {
             var removed = new List<L1WidgetSession>();
             lock (_l1SessionsLock)
@@ -543,7 +559,13 @@ namespace MoonLauncher.Plugins.L0
 
             foreach (L1WidgetSession session in removed)
             {
-                session.DisposeResources();
+                await session.DisposeResourcesAsync().ConfigureAwait(false);
+            }
+
+            Func<string, Task> hook = L1SessionsStopHookForTests;
+            if (hook != null)
+            {
+                await hook(pluginId).ConfigureAwait(false);
             }
         }
 
@@ -558,7 +580,7 @@ namespace MoonLauncher.Plugins.L0
 
             foreach (L1WidgetSession session in removed)
             {
-                session.DisposeResources();
+                session.DisposeResourcesAsync().GetAwaiter().GetResult();
             }
         }
 
@@ -589,7 +611,20 @@ namespace MoonLauncher.Plugins.L0
             public L1.L1PluginProcess Process;
             public L1.MainProcessHttpProxy Proxy;
 
-            public void DisposeResources()
+            public async Task DisposeResourcesAsync()
+            {
+                await Gate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    DisposeResourcesCore();
+                }
+                finally
+                {
+                    Gate.Release();
+                }
+            }
+
+            public void DisposeResourcesCore()
             {
                 L1.L1PluginProcess process = Process;
                 Process = null;
