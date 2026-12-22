@@ -147,9 +147,6 @@ namespace MoonLauncher.ViewModels.Settings
                 case "mirrors":
                 case "sec-mirrors":
                     return "sec-mirrors";
-                case "api":
-                case "sec-api":
-                    return "sec-api";
                 case "update-advanced":
                 case "sec-update-advanced":
                     return "sec-update-advanced";
@@ -161,7 +158,7 @@ namespace MoonLauncher.ViewModels.Settings
         private static bool IsAdvancedSection(string section)
         {
             return section == "sec-java" || section == "sec-args" || section == "sec-mirrors"
-                || section == "sec-api" || section == "sec-update-advanced";
+                || section == "sec-update-advanced";
         }
 
         private void RefreshSectionLabels()

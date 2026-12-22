@@ -67,6 +67,23 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public void CurseForgeApiKeyUsesBuiltInValueAndIgnoresOverrides()
+        {
+            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
+            settings.Set("content.curseforgeApiKey", "external-key");
+            var viewModel = CreateViewModel(settings);
+            string builtInKey = MoonLauncher.Core.Content.CurseForgeProvider.BuiltInApiKey;
+
+            Assert.False(string.IsNullOrWhiteSpace(builtInKey));
+            Assert.Equal(builtInKey, viewModel.CurseForgeApiKey);
+
+            viewModel.CurseForgeApiKey = "changed-key";
+
+            Assert.Equal(builtInKey, viewModel.CurseForgeApiKey);
+            Assert.Equal("external-key", settings.GetString("content.curseforgeApiKey", string.Empty));
+        }
+
+        [Fact]
         public void AccountCardRefreshesAfterSwitch()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));

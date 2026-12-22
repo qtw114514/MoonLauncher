@@ -729,7 +729,6 @@ namespace MoonLauncher.ViewModels.Ui
                 new GlobalSearchEntry(PageKeys.Settings, "sec-java", () => L.SettingsUi.JavaSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
                 new GlobalSearchEntry(PageKeys.Settings, "sec-args", () => L.SettingsUi.ArgumentsTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
                 new GlobalSearchEntry(PageKeys.Settings, "sec-mirrors", () => L.SettingsUi.MirrorsTitle, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
-                new GlobalSearchEntry(PageKeys.Settings, "sec-api", () => L.SettingsUi.ApiSection, () => L.Ui.SearchSettingsHint, () => L.Ui.SearchGroupSettings),
             };
         }
 

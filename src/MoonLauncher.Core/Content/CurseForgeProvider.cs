@@ -14,6 +14,7 @@ namespace MoonLauncher.Core.Content
     public sealed class CurseForgeProvider : IContentProvider
     {
         public const string ApiBase = "https://api.curseforge.com/v1";
+        public const string BuiltInApiKey = "$2a$10$YwLreKrZ.cUiIteQH1eNU.kKUidi.1SvE5O9a4nj7oMqua84i/MfK";
 
         public const string MirrorBase = "https://mod.mcimirror.top/curseforge/v1";
 

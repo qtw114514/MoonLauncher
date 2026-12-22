@@ -823,7 +823,7 @@ namespace MoonLauncher.Core.Content
 
         private string GetCurseForgeKey()
         {
-            return _settings == null ? string.Empty : _settings.GetString("content.curseforgeApiKey", string.Empty);
+            return CurseForgeProvider.BuiltInApiKey;
         }
 
         private async Task DownloadToAsync(

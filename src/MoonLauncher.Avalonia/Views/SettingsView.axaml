@@ -82,13 +82,6 @@
                   <TextBlock Text="{Binding MirrorsTitle}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Classes="st-nav-item" Classes.active="{Binding IsApiSection}"
-                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-api" Tag="sec-api">
-                <StackPanel Orientation="Horizontal" Spacing="9">
-                  <Path Classes="st-nav-icon" Data="{DynamicResource Icon.Key}" />
-                  <TextBlock Text="{Binding ApiSectionLabel}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
             </StackPanel>
           </Grid>
         </ScrollViewer>
@@ -609,30 +602,6 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </StackPanel>
-              </Border>
-            </StackPanel>
-          </Border>
-
-          <Border Classes="st-card" Tag="sec-api">
-            <StackPanel>
-              <Border Classes="st-card-head">
-                <TextBlock Classes="card-head-title" Text="{Binding ApiSectionLabel}" />
-              </Border>
-              <Border Classes="st-card-body">
-                <StackPanel>
-                  <StackPanel Classes="st-field" Margin="0,2,0,0">
-                    <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
-                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}"
-                             Watermark="{Binding ApiCurseforgeKeyPlaceholder}" PasswordChar="●" /></Border>
-                    <TextBlock Classes="st-field-hint" Text="{Binding ApiCurseforgeKeyHint}" />
-                  </StackPanel>
-                  <Border Classes="st-note">
-                    <Grid ColumnDefinitions="Auto,*">
-                      <Path Data="{DynamicResource Icon.Info}" />
-                      <TextBlock Grid.Column="1" Classes="st-note-text" Text="{Binding ApiPrivacyNote}" Margin="8,0,0,0" />
-                    </Grid>
-                  </Border>
                 </StackPanel>
               </Border>
             </StackPanel>

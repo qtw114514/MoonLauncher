@@ -180,12 +180,12 @@ namespace MoonLauncher.Tui
                     new List<IContentProvider>
                     {
                         new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
-                        new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)),
+                        new CurseForgeProvider(http, CurseForgeProvider.BuiltInApiKey, () => settings.GetBool("mirrors.mcim", true)),
                     },
                     gameRepo,
                     settings,
                     new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
-                    new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
+                    new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, CurseForgeProvider.BuiltInApiKey, () => settings.GetBool("mirrors.mcim", true)), settings),
                     new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
                     new McmodIntro(http),
                     filePicker,

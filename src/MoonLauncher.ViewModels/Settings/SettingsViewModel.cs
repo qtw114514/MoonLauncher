@@ -93,7 +93,7 @@ namespace MoonLauncher.ViewModels.Settings
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
             _downloadThreads = Math.Max(1, Math.Min(128, settings.GetInt("download.threads", 32)));
-            _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
+            _curseForgeApiKey = CurseForgeProvider.BuiltInApiKey;
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
             _isolation = settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
@@ -277,14 +277,6 @@ namespace MoonLauncher.ViewModels.Settings
             get { return _curseForgeApiKey; }
             set
             {
-                if (_curseForgeApiKey == value)
-                {
-                    return;
-                }
-
-                _curseForgeApiKey = value;
-                RaisePropertyChanged("CurseForgeApiKey");
-                _settings.Set("content.curseforgeApiKey", value);
             }
         }
 

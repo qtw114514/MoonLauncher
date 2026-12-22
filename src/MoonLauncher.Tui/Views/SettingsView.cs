@@ -107,12 +107,6 @@ namespace MoonLauncher.Tui.Views
         private readonly Button _toggleMirrorButton;
         private readonly Button _deleteMirrorButton;
 
-        private readonly FrameView _apiCard;
-        private readonly Label _curseforgeKeyLabel;
-        private readonly TextField _curseforgeKeyInput;
-        private readonly Label _apiHintLabel;
-        private readonly Label _apiPrivacyLabel;
-
         private readonly List<string> _sectionKeys = new List<string>();
         private readonly List<SettingsViewModel.MirrorRow> _displayedMirrors = new List<SettingsViewModel.MirrorRow>();
 
@@ -591,23 +585,6 @@ namespace MoonLauncher.Tui.Views
             _deleteMirrorButton.Y = Pos.AnchorEnd(1);
             _mirrorsCard.Add(_addMirrorButton, _bmclapiCheck, _mcimCheck, _customMirrorsList, _toggleMirrorButton, _deleteMirrorButton);
 
-            _apiCard = BuildSectionCard();
-            _curseforgeKeyLabel = new Label { X = 0, Y = 0, Width = Dim.Fill(), ColorScheme = TuiTheme.Card };
-            _curseforgeKeyInput = TuiComponents.CreateInput(null, true);
-            _curseforgeKeyInput.X = 0;
-            _curseforgeKeyInput.Y = 1;
-            _curseforgeKeyInput.Width = Dim.Fill(2);
-            _curseforgeKeyInput.TextChanged += (sender, args) =>
-            {
-                if (!IsUpdating)
-                {
-                    _viewModel.CurseForgeApiKey = _curseforgeKeyInput.Text ?? string.Empty;
-                }
-            };
-            _apiHintLabel = new Label { X = 0, Y = 3, Width = Dim.Fill(), ColorScheme = TuiTheme.Muted };
-            _apiPrivacyLabel = new Label { X = 0, Y = 5, Width = Dim.Fill(), ColorScheme = TuiTheme.WarningLabel };
-            _apiCard.Add(_curseforgeKeyLabel, _curseforgeKeyInput, _apiHintLabel, _apiPrivacyLabel);
-
             _rightPane.Add(
                 _headTitleLabel,
                 _headSubtitleLabel,
@@ -618,8 +595,7 @@ namespace MoonLauncher.Tui.Views
                 _updateCard,
                 _javaCard,
                 _argsCard,
-                _mirrorsCard,
-                _apiCard);
+                _mirrorsCard);
 
             Add(_leftRail, _rightPane);
             Subscribe(_viewModel, OnViewModelChanged);
@@ -687,7 +663,6 @@ namespace MoonLauncher.Tui.Views
             ApplyCardTreeTheme(_javaCard);
             ApplyCardTreeTheme(_argsCard);
             ApplyCardTreeTheme(_mirrorsCard);
-            ApplyCardTreeTheme(_apiCard);
             _accountNameLabel.ColorScheme = TuiTheme.AccentLabel;
             _accountTypeLabel.ColorScheme = TuiTheme.Muted;
             _accountLeadLabel.ColorScheme = TuiTheme.Muted;
@@ -701,8 +676,6 @@ namespace MoonLauncher.Tui.Views
             _argsWarningLabel.ColorScheme = TuiTheme.WarningLabel;
             _addMirrorButton.ColorScheme = TuiTheme.PrimaryButton;
             _deleteMirrorButton.ColorScheme = TuiTheme.DangerButton;
-            _apiHintLabel.ColorScheme = TuiTheme.Muted;
-            _apiPrivacyLabel.ColorScheme = TuiTheme.WarningLabel;
             RefreshAll();
             SetNeedsDraw();
         }
@@ -736,7 +709,6 @@ namespace MoonLauncher.Tui.Views
                     AddSection("sec-java", _viewModel.JavaSectionLabel, _viewModel.IsJavaSection, sectionLabels, ref selectedSectionIdx);
                     AddSection("sec-args", _viewModel.ArgumentsTitle, _viewModel.IsArgumentsSection, sectionLabels, ref selectedSectionIdx);
                     AddSection("sec-mirrors", _viewModel.MirrorsTitle, _viewModel.IsMirrorsSection, sectionLabels, ref selectedSectionIdx);
-                    AddSection("sec-api", _viewModel.ApiSectionLabel, _viewModel.IsApiSection, sectionLabels, ref selectedSectionIdx);
                 }
 
                 TuiComponents.SetListItems(_sectionList, sectionLabels, selectedSectionIdx);
@@ -752,7 +724,6 @@ namespace MoonLauncher.Tui.Views
                 _javaCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsJavaSection;
                 _argsCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsArgumentsSection;
                 _mirrorsCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsMirrorsSection;
-                _apiCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsApiSection;
 
                 if (_launchCard.Visible) RefreshLaunchCard();
                 if (_downloadCard.Visible) RefreshDownloadCard();
@@ -762,7 +733,6 @@ namespace MoonLauncher.Tui.Views
                 if (_javaCard.Visible) RefreshJavaCard();
                 if (_argsCard.Visible) RefreshArgsCard();
                 if (_mirrorsCard.Visible) RefreshMirrorsCard();
-                if (_apiCard.Visible) RefreshApiCard();
             });
         }
 
@@ -984,16 +954,6 @@ namespace MoonLauncher.Tui.Views
             _deleteMirrorButton.Text = L.ContentUi.Delete;
             _toggleMirrorButton.Enabled = _displayedMirrors.Count > 0;
             _deleteMirrorButton.Enabled = _displayedMirrors.Count > 0;
-        }
-
-        private void RefreshApiCard()
-        {
-            _apiCard.Title = _viewModel.ApiSectionLabel;
-            _curseforgeKeyLabel.Text = _viewModel.CurseforgeKeyLabel;
-            _curseforgeKeyInput.Caption = _viewModel.ApiCurseforgeKeyPlaceholder;
-            TuiComponents.SetFieldText(_curseforgeKeyInput, _viewModel.CurseForgeApiKey);
-            _apiHintLabel.Text = _viewModel.ApiCurseforgeKeyHint;
-            _apiPrivacyLabel.Text = _viewModel.ApiPrivacyNote;
         }
 
         private static void SetSettingOptionCombo(OptionPicker combo, IList<SettingOption> options, string currentValue)
