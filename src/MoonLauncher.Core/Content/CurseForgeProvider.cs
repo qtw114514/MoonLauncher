@@ -567,8 +567,8 @@ namespace MoonLauncher.Core.Content
                 return urls;
             }
 
-            bool officialFirst = _settings != null && string.Equals(
-                _settings.GetString("download.modSource", MirrorRules.ModeMirrorFirst),
+            bool officialFirst = officialAvailable && string.Equals(
+                _settings == null ? MirrorRules.ModeOfficialFirst : _settings.GetString("download.modSource", MirrorRules.ModeOfficialFirst),
                 MirrorRules.ModeOfficialFirst,
                 StringComparison.OrdinalIgnoreCase);
             if (officialFirst && officialAvailable)

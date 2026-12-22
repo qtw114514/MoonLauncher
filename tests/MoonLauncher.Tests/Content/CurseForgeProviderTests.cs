@@ -185,13 +185,30 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task MirrorEnabledUsesMirrorBeforeOfficial()
+        public async Task KeyDefaultsToOfficialBeforeMirror()
+        {
+            string officialUrl = "https://api.curseforge.com/v1/mods/search?gameId=432&classId=6"
+                + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
+            var fake = new FakeHttpClient();
+            fake.Texts[officialUrl] = "{\"data\":[{\"id\":8,\"name\":\"Official\"}]}";
+            var provider = new CurseForgeProvider(fake, "key-1", () => true);
+
+            var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
+
+            Assert.Equal("Official", Assert.Single(hits).Name);
+            Assert.Equal(officialUrl, Assert.Single(fake.RequestedUrls));
+        }
+
+        [Fact]
+        public async Task ExplicitMirrorFirstUsesMirrorBeforeOfficial()
         {
             string mirrorUrl = "https://mod.mcimirror.top/curseforge/v1/mods/search?gameId=432&classId=6"
                 + "&sortField=1&sortOrder=desc&index=0&pageSize=50";
             var fake = new FakeHttpClient();
             fake.Texts[mirrorUrl] = "{\"data\":[{\"id\":7,\"name\":\"Mirrored\",\"downloadCount\":2}]}";
-            var provider = new CurseForgeProvider(fake, "key-1", () => true);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.modSource", "mirrorFirst");
+            var provider = new CurseForgeProvider(fake, "key-1", settings);
 
             var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
 
@@ -209,7 +226,9 @@ namespace MoonLauncher.Tests.Content
             var fake = new FakeHttpClient();
             fake.Texts[mirrorUrl] = "not json";
             fake.Texts[officialUrl] = "{\"data\":[{\"id\":8,\"name\":\"Official\"}]}";
-            var provider = new CurseForgeProvider(fake, "key-1", () => true);
+            var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+            settings.Set("download.modSource", "mirrorFirst");
+            var provider = new CurseForgeProvider(fake, "key-1", settings);
 
             var hits = await provider.SearchAsync(null, null, ContentProjectType.Mod, 0, CancellationToken.None);
 
