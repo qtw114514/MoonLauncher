@@ -562,6 +562,12 @@ namespace MoonLauncher.Core.Http
                 itemProgress.Restart();
                 existing = 0;
             }
+            else if (existing > 0 && string.IsNullOrEmpty(item.Sha1) && string.IsNullOrEmpty(item.Sha512))
+            {
+                TryDelete(tempPath);
+                itemProgress.Restart();
+                existing = 0;
+            }
 
             if (hasSegmentState || (existing == 0 && item.Size >= MinSegmentBytes))
             {

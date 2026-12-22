@@ -1198,6 +1198,7 @@ namespace MoonLauncher.Core.Content
             {
                 LocalPath = path,
                 Sha1 = sha1,
+                Sha512 = sha512,
                 Size = size,
             };
             foreach (string url in urls)
@@ -1214,14 +1215,7 @@ namespace MoonLauncher.Core.Content
                 try
                 {
                     await _downloader.DownloadFileAsync(item, OptionsFor(checkpoint), cancellationToken).ConfigureAwait(false);
-                    if (string.IsNullOrEmpty(sha512)
-                        || string.Equals(FileHash.Sha512File(path), sha512, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-
-                    last = new IOException("checksum mismatch");
-                    TryDelete(path);
+                    return;
                 }
                 catch (OperationCanceledException)
                 {
