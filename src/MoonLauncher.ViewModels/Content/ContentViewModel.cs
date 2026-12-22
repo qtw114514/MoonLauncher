@@ -1551,6 +1551,13 @@ namespace MoonLauncher.ViewModels.Content
             }
 
             var baseRows = reset ? new List<SearchResultRow>() : new List<SearchResultRow>(_results);
+            var accumulated = new List<SearchResultRow>(baseRows);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < baseRows.Count; i++)
+            {
+                SearchHit existingHit = baseRows[i].Hit;
+                seen.Add(((int)existingHit.Source).ToString() + ":" + (existingHit.ProjectId ?? string.Empty));
+            }
             var tasks = new List<Task<ProviderSearchResult>>(selectedProviders.Count);
             for (int i = 0; i < selectedProviders.Count; i++)
             {
@@ -1584,16 +1591,7 @@ namespace MoonLauncher.ViewModels.Content
                     }
                 }
 
-                var rows = new List<SearchResultRow>();
                 var appended = new List<SearchResultRow>();
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                for (int i = 0; i < baseRows.Count; i++)
-                {
-                    rows.Add(baseRows[i]);
-                    SearchHit existing = baseRows[i].Hit;
-                    seen.Add(((int)existing.Source).ToString() + ":" + (existing.ProjectId ?? string.Empty));
-                }
-
                 int failures = 0;
                 var failedSources = new List<ContentSource>();
                 bool anyHasMore = false;
@@ -1624,23 +1622,15 @@ namespace MoonLauncher.ViewModels.Content
                         if (seen.Add(key))
                         {
                             var row = new SearchResultRow(hit);
-                            rows.Add(row);
+                            accumulated.Add(row);
                             appended.Add(row);
                         }
                     }
                 }
 
-                IList<SearchResultRow> sorted = reset ? SortResults(rows) : SortResults(appended);
-                var combined = new List<SearchResultRow>(rows.Count);
-                if (reset)
-                {
-                    combined.AddRange(sorted);
-                }
-                else
-                {
-                    combined.AddRange(baseRows);
-                    combined.AddRange(sorted);
-                }
+                IList<SearchResultRow> sortedNew = SortResults(appended);
+                IList<SearchResultRow> displayOrder = reset ? SortResults(new List<SearchResultRow>(accumulated)) : sortedNew;
+                var combined = reset ? new List<SearchResultRow>(displayOrder) : new List<SearchResultRow>(accumulated);
 
                 bool canLoadMore = anyHasMore;
                 if (isFinal)
@@ -1678,7 +1668,7 @@ namespace MoonLauncher.ViewModels.Content
                 {
                     status = StatusKind.SomeSourcesFailed;
                 }
-                else if (rows.Count == 0 && isFinal)
+                else if (accumulated.Count == 0 && isFinal)
                 {
                     status = StatusKind.NoResults;
                 }
@@ -1694,25 +1684,29 @@ namespace MoonLauncher.ViewModels.Content
                         return;
                     }
 
-                    if (reset || !isFinal)
+                    var observable = _results as ObservableCollection<SearchResultRow>;
+                    if (observable != null)
                     {
-                        Results = combined;
-                    }
-                    else
-                    {
-                        var observable = _results as ObservableCollection<SearchResultRow>;
-                        if (observable != null)
+                        if (reset)
                         {
-                            for (int i = 0; i < sorted.Count; i++)
-                            {
-                                observable.Add(sorted[i]);
-                            }
-                            RaiseEmptyStateChanged();
+                            SyncObservableItems(observable, displayOrder);
                         }
                         else
                         {
-                            Results = combined;
+                            for (int i = 0; i < sortedNew.Count; i++)
+                            {
+                                if (!observable.Contains(sortedNew[i]))
+                                {
+                                    observable.Add(sortedNew[i]);
+                                }
+                            }
                         }
+                        RaisePropertyChanged("HasResults");
+                        RaiseEmptyStateChanged();
+                    }
+                    else
+                    {
+                        Results = reset ? displayOrder : combined;
                     }
 
                     CanLoadMore = canLoadMore;
@@ -1727,9 +1721,9 @@ namespace MoonLauncher.ViewModels.Content
                 if (isFinal)
                 {
                     StoreSearchCache(cacheKey, combined, canLoadMore);
-                    QueueRowIcons(sorted, iconToken);
-                    QueueChineseNames(sorted, sequence);
                 }
+                QueueRowIcons(sortedNew, iconToken);
+                QueueChineseNames(sortedNew, sequence);
             }
 
             try
@@ -1781,6 +1775,36 @@ namespace MoonLauncher.ViewModels.Content
                 }
 
                 cts.Dispose();
+            }
+        }
+
+        private static void SyncObservableItems(ObservableCollection<SearchResultRow> target, IList<SearchResultRow> source)
+        {
+            var wanted = new HashSet<SearchResultRow>(source);
+            for (int i = target.Count - 1; i >= 0; i--)
+            {
+                if (!wanted.Contains(target[i]))
+                {
+                    target.RemoveAt(i);
+                }
+            }
+
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (i < target.Count && ReferenceEquals(target[i], source[i]))
+                {
+                    continue;
+                }
+
+                int existingIndex = target.IndexOf(source[i]);
+                if (existingIndex >= 0)
+                {
+                    target.Move(existingIndex, i);
+                }
+                else
+                {
+                    target.Insert(i, source[i]);
+                }
             }
         }
 
