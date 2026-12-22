@@ -387,13 +387,9 @@
                             Command="{Binding Content.SearchCommand}" HorizontalAlignment="Center" />
                   </StackPanel>
                 </Grid>
-                <Border Grid.Row="1" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0" Padding="0,8">
-                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                    <TextBlock Classes="dl-count" Text="{Binding Content.LoadingLabel}" IsVisible="{Binding Content.IsLoadingMore}" />
-                    <Button Classes="dl-mini" Content="{Binding Content.LoadMoreLabel}"
-                            Command="{Binding Content.RequestMoreCommand}" IsVisible="{Binding Content.CanLoadMore}" />
-                    <TextBlock Classes="dl-count" Text="{Binding Content.EndOfResultsLabel}" IsVisible="{Binding Content.EndOfResultsVisible}" />
-                  </StackPanel>
+                <Border Grid.Row="1" Padding="0,4" Background="{DynamicResource Brush.Transparent}"
+                        IsVisible="{Binding Content.IsLoadingMore}">
+                  <Path Classes="dl-spinner" Width="18" Height="18" Data="M14,2 A12,12 0 1 1 2,14" />
                 </Border>
               </Grid>
             </Border>
