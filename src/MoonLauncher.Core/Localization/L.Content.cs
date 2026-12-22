@@ -47,6 +47,11 @@ namespace MoonLauncher.Core.Localization
                     get { return Localizer.Get(_culture, "content.pack.mcUnknown"); }
                 }
 
+                public static string NameConflict
+                {
+                    get { return Localizer.Get(_culture, "content.pack.nameConflict"); }
+                }
+
                 public static string LoaderMissing
                 {
                     get { return Localizer.Get(_culture, "content.pack.loaderMissing"); }

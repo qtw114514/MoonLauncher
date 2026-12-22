@@ -111,6 +111,18 @@ namespace MoonLauncher.ViewModels.Content
             return bytes.ToString(CultureInfo.InvariantCulture) + " B";
         }
 
+        public string GameVersionText
+        {
+            get
+            {
+                return Entry.GameVersions.Count == 0
+                    ? string.Empty
+                    : L.ContentUi.PackVersionLabel + "：" + string.Join(", ", Entry.GameVersions.ToArray());
+            }
+        }
+
+        public bool HasGameVersionText { get { return Entry.GameVersions.Count > 0; } }
+
         public DetailFileBadgeKind TypeBadgeKind { get; private set; }
 
         public string TypeLabel

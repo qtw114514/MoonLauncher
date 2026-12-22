@@ -367,7 +367,8 @@ namespace MoonLauncher.Avalonia
                 new ContentIconService(http, settings),
                 imageDecoder,
                 ct => versionList.FetchAsync(false, ct),
-                mcmodClient.FetchChineseNameAsync);
+                mcmodClient.FetchChineseNameAsync,
+                ModpackImporter.ReadInfo);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
             versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };

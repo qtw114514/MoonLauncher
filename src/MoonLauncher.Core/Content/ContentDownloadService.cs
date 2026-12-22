@@ -65,7 +65,8 @@ namespace MoonLauncher.Core.Content
             Action checkpoint = null,
             bool createInstanceIfMissing = false,
             IProgress<ContentDownloadProgress> detailedProgress = null,
-            byte[] iconPng = null)
+            byte[] iconPng = null,
+            string instanceName = null)
         {
             if (file == null)
             {
@@ -80,7 +81,7 @@ namespace MoonLauncher.Core.Content
 
             if (type == ContentProjectType.Modpack)
             {
-                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
+                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng, instanceName).ConfigureAwait(false);
             }
 
             if (type == ContentProjectType.World)
@@ -404,7 +405,8 @@ namespace MoonLauncher.Core.Content
             Action checkpoint,
             CancellationToken cancellationToken,
             IProgress<ContentDownloadProgress> detailedProgress,
-            byte[] iconPng)
+            byte[] iconPng,
+            string instanceName = null)
         {
             if (string.IsNullOrEmpty(versionId) && !createInstanceIfMissing)
             {
@@ -430,7 +432,7 @@ namespace MoonLauncher.Core.Content
                     _settings);
                 if (createInstanceIfMissing && _installService != null)
                 {
-                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
+                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress, iconPng, instanceName).ConfigureAwait(false);
                 }
 
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
@@ -473,19 +475,23 @@ namespace MoonLauncher.Core.Content
             Action checkpoint,
             CancellationToken cancellationToken,
             IProgress<ContentDownloadProgress> detailedProgress,
-            byte[] iconPng)
+            byte[] iconPng,
+            string instanceName = null)
         {
             ModpackInfo info = ModpackImporter.ReadInfo(temp);
-            string desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
+            string seedName = !string.IsNullOrWhiteSpace(instanceName)
+                ? instanceName.Trim()
+                : PreferredInstanceName(info, file, fileName, versionId);
+            string desired = SanitizeInstanceId(seedName);
+            if (string.IsNullOrWhiteSpace(desired))
+            {
+                desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
+            }
 
             InstalledVersion existing = FindInstalled(desired);
-            if (existing != null && importer.CanImport(existing, info))
+            if (existing != null || Directory.Exists(_repo.VersionDir(desired)))
             {
-                ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
-                ImportedPack direct = await importer.ImportAsync(temp, desired, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
-                TryWriteRequestIcon(iconPng, direct.VersionId);
-                ReportPhase(progress, detailedProgress, 1.0);
-                return _repo.VersionDir(direct.VersionId);
+                throw new ModpackNameConflictException(desired);
             }
 
             string targetId = null;
@@ -576,7 +582,11 @@ namespace MoonLauncher.Core.Content
                 throw new InvalidOperationException(L.Content.Pack.McUnknown);
             }
 
-            string targetId = Directory.Exists(_repo.VersionDir(desired)) ? UniqueInstanceId(desired) : desired;
+            if (Directory.Exists(_repo.VersionDir(desired)) || _repo.IsInstalled(desired))
+            {
+                throw new ModpackNameConflictException(desired);
+            }
+            string targetId = desired;
             bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
             IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
                 ? null

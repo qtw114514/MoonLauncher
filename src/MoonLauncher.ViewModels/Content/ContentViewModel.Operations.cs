@@ -236,6 +236,15 @@ namespace MoonLauncher.ViewModels.Content
                         RunOnUi(() => SetStatus(StatusKind.Cancelled));
                         throw;
                     }
+                    catch (ModpackNameConflictException conflict)
+                    {
+                        RunOnUi(() =>
+                        {
+                            SetStatus(StatusKind.InstallFailed);
+                            ShowModpackNameConflict(conflict.RequestedName, conflict.Message);
+                        });
+                        throw;
+                    }
                     catch (Exception ex)
                     {
                         RunOnUi(() =>
@@ -459,6 +468,10 @@ namespace MoonLauncher.ViewModels.Content
 
         private static bool IsTransientInstallError(Exception error)
         {
+            if (error is ModpackNameConflictException)
+            {
+                return false;
+            }
             for (Exception current = error; current != null; current = current.InnerException)
             {
                 var status = current as HttpStatusException;
@@ -527,6 +540,7 @@ namespace MoonLauncher.ViewModels.Content
                 VersionId = target != null ? target.Id : null,
                 Loader = target != null ? target.Loader : VersionLoader.Vanilla,
                 WorldDirectory = ProjectType == ContentProjectType.DataPack ? world.DirectoryPath : null,
+                InstanceName = isModpack && !string.IsNullOrWhiteSpace(InstallModpackName) ? InstallModpackName.Trim() : null,
                 CreateInstanceIfMissing = isModpack,
                 IconPng = isModpack ? await ResolveInstallIconPngAsync().ConfigureAwait(false) : null,
             };
@@ -581,6 +595,14 @@ namespace MoonLauncher.ViewModels.Content
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 RunOnUi(() => SetStatus(StatusKind.Cancelled));
+            }
+            catch (ModpackNameConflictException conflict)
+            {
+                RunOnUi(() =>
+                {
+                    SetStatus(StatusKind.InstallFailed);
+                    ShowModpackNameConflict(conflict.RequestedName, conflict.Message);
+                });
             }
             catch (Exception ex)
             {
@@ -661,7 +683,12 @@ namespace MoonLauncher.ViewModels.Content
 
         public void OpenImportDialog()
         {
+            PackMcRefreshLabels();
             ImportPackPath = string.Empty;
+            SetImportNameDefault(string.Empty);
+            ImportDetectedVersionText = string.Empty;
+            HasImportNameConflict = false;
+            ImportNameConflictText = string.Empty;
             HasImportPathError = false;
             ImportIntoSelectedInstance = false;
             RaisePropertyChanged("CanImportIntoSelectedInstance");
@@ -705,10 +732,10 @@ namespace MoonLauncher.ViewModels.Content
                 return;
             }
 
-            await ImportModpackFromPathAsync(packPath).ConfigureAwait(false);
+            await ImportModpackFromPathAsync(packPath, ImportInstanceName == null ? null : ImportInstanceName.Trim()).ConfigureAwait(false);
         }
 
-        private async Task ImportModpackFromPathAsync(string packPath)
+        private async Task ImportModpackFromPathAsync(string packPath, string preferredName = null)
         {
             if (IsImporting)
             {
@@ -733,7 +760,7 @@ namespace MoonLauncher.ViewModels.Content
                         {
                             ImportedPack imported = await _modpacks.ImportAsNewInstanceAsync(
                                 packPath,
-                                null,
+                                preferredName,
                                 new InlineProgress<double>(ratio =>
                                 {
                                     int percent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100);
@@ -752,6 +779,15 @@ namespace MoonLauncher.ViewModels.Content
                         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
                         {
                             RunOnUi(() => SetStatus(StatusKind.Cancelled));
+                            throw;
+                        }
+                        catch (ModpackNameConflictException conflict)
+                        {
+                            RunOnUi(() =>
+                            {
+                                SetStatus(StatusKind.ImportFailed);
+                                ShowImportNameConflict(packPath, conflict.Message);
+                            });
                             throw;
                         }
                         catch (Exception ex)
@@ -798,7 +834,7 @@ namespace MoonLauncher.ViewModels.Content
             {
                 ImportedPack result = await _modpacks.ImportAsNewInstanceAsync(
                     packPath,
-                    null,
+                    preferredName,
                     new InlineProgress<double>(ratio => RunOnUi(() => InstallPercent = (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * 100))),
                     cts.Token).ConfigureAwait(false);
                 SetStatus(StatusKind.ImportSucceeded, string.IsNullOrEmpty(result.Name) ? result.VersionId : result.Name);
@@ -807,6 +843,11 @@ namespace MoonLauncher.ViewModels.Content
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 SetStatus(StatusKind.Cancelled);
+            }
+            catch (ModpackNameConflictException conflict)
+            {
+                SetStatus(StatusKind.ImportFailed);
+                ShowImportNameConflict(packPath, conflict.Message);
             }
             catch (Exception ex)
             {

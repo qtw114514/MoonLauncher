@@ -76,6 +76,8 @@ namespace MoonLauncher.ViewModels.Content
         // 整合包专用：目标实例不存在时按清单自动安装 mc+loader 建新实例
         public bool CreateInstanceIfMissing { get; set; }
 
+        public string InstanceName { get; set; }
+
         public byte[] IconPng { get; set; }
     }
 
@@ -267,7 +269,8 @@ namespace MoonLauncher.ViewModels.Content
                 checkpoint,
                 request.CreateInstanceIfMissing,
                 detailedProgress,
-                request.IconPng);
+                request.IconPng,
+                request.InstanceName);
         }
     }
 

@@ -117,11 +117,15 @@ namespace MoonLauncher.ViewModels.Content
             ContentIconService iconService = null,
             IImageDecoder imageDecoder = null,
             Func<CancellationToken, Task<List<VersionEntry>>> gameVersionProvider = null,
-            Func<string, CancellationToken, Task<string>> chineseNameProvider = null)
+            Func<string, CancellationToken, Task<string>> chineseNameProvider = null,
+            Func<string, ModpackInfo> localPackInfoReader = null)
             : base(dispatcher)
         {
             _gameVersionProvider = gameVersionProvider;
             _chineseNameProvider = chineseNameProvider;
+            _localPackInfoReader = localPackInfoReader;
+            _installModpackName = string.Empty;
+            _importInstanceName = string.Empty;
             if (providers == null)
             {
                 throw new ArgumentNullException("providers");
@@ -281,7 +285,8 @@ namespace MoonLauncher.ViewModels.Content
             ContentIconService iconService = null,
             IImageDecoder imageDecoder = null,
             Func<CancellationToken, Task<List<VersionEntry>>> gameVersionProvider = null,
-            Func<string, CancellationToken, Task<string>> chineseNameProvider = null)
+            Func<string, CancellationToken, Task<string>> chineseNameProvider = null,
+            Func<string, ModpackInfo> localPackInfoReader = null)
             : this(
                 dispatcher,
                 providers,
@@ -298,7 +303,8 @@ namespace MoonLauncher.ViewModels.Content
                 iconService,
                 imageDecoder,
                 gameVersionProvider,
-                chineseNameProvider)
+                chineseNameProvider,
+                localPackInfoReader)
         {
         }
 
@@ -440,7 +446,11 @@ namespace MoonLauncher.ViewModels.Content
 
                 _importPackPath = value ?? string.Empty;
                 HasImportPathError = false;
+                HasImportNameConflict = false;
+                ImportNameConflictText = string.Empty;
+                _importNameEdited = false;
                 RaisePropertyChanged("ImportPackPath");
+                PreviewLocalPackForName(_importPackPath);
             }
         }
 
@@ -1116,6 +1126,8 @@ namespace MoonLauncher.ViewModels.Content
 
                 _selectedFile = value;
                 SyncSelectedFileRows();
+                ResetInstallModpackNameForFile(value);
+                RaisePropertyChanged("PackMcVersionDisplayText");
                 RaisePropertyChanged("SelectedFile");
                 RaisePropertyChanged("ShowNoCompatibleFiles");
                 InstallCommand.RaiseCanExecuteChanged();
@@ -2355,6 +2367,11 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Categories");
             RaisePropertyChanged("DetailCategoryBadges");
             RaisePropertyChanged("DetailFileGroups");
+            RaisePropertyChanged("PackMcVersionDisplayText");
+            RaisePropertyChanged("PackVersionLabelText");
+            RaisePropertyChanged("PackInstanceNameLabel");
+            RaisePropertyChanged("PackInstanceNameHint");
+            PackMcRefreshLabels();
         }
 
         private async Task<ProviderSearchResult> SearchProviderAsync(

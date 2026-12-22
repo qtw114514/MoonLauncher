@@ -386,7 +386,7 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task ModpackReusesCompatibleInstanceWithSameName()
+        public async Task ModpackCollisionWithSameNameIsRejectedInsteadOfReusing()
         {
             ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
             ContentTestFiles.WriteVersion(_repo, "Cool Pack", FabricLibraries);
@@ -398,18 +398,20 @@ namespace MoonLauncher.Tests.Content
             var installer = new FakeInstallService(_repo);
             var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
 
-            string installed = await service.InstallAsync(
+            var error = await Assert.ThrowsAsync<ModpackNameConflictException>(() => service.InstallAsync(
                 Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
                 ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
-                null, true);
+                null, true));
 
+            Assert.Equal("Cool Pack", error.RequestedName);
             Assert.Empty(installer.InstallCalls);
-            Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
-            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack"), "mods", "a.jar")));
+            Assert.False(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack"), "mods", "a.jar")));
+            Assert.False(Directory.Exists(_repo.VersionDir("Cool Pack (1)")));
         }
 
+
         [Fact]
-        public async Task ModpackUniqueifiesNameWhenExistingInstanceIncompatible()
+        public async Task ModpackCollisionDoesNotAutoRename()
         {
             ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
             ContentTestFiles.WriteVersion(_repo, "Cool Pack", string.Empty);
@@ -418,26 +420,21 @@ namespace MoonLauncher.Tests.Content
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
             fake.Blobs["https://cdn.test/a.jar"] = modBytes;
-            var installer = new FakeInstallService(_repo)
-            {
-                CreatedId = "1.20.1-fabric-0.15.0",
-                ExtraJson = FabricLibraries,
-            };
+            var installer = new FakeInstallService(_repo);
             var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
 
-            string installed = await service.InstallAsync(
+            await Assert.ThrowsAsync<ModpackNameConflictException>(() => service.InstallAsync(
                 Entry("pack.mrpack", packBytes, ContentTestFiles.Sha1Hex(packBytes)),
                 ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
-                null, true);
+                null, true));
 
-            Assert.Single(installer.InstallCalls);
-            Assert.Equal(_repo.VersionDir("Cool Pack (1)"), installed);
-            Assert.True(File.Exists(_repo.VersionJsonPath("Cool Pack (1)")));
+            Assert.Empty(installer.InstallCalls);
+            Assert.False(Directory.Exists(_repo.VersionDir("Cool Pack (1)")));
             Assert.DoesNotContain("fabric", File.ReadAllText(_repo.VersionJsonPath("Cool Pack")));
-            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack (1)"), "mods", "a.jar")));
             Assert.False(File.Exists(Path.Combine(_repo.GameDir, "mods", "a.jar")));
-            Assert.Contains(_repo.ListInstalled(), version => version.Id == "1.20.1");
+            Assert.Contains(_repo.ListInstalled(), version => version.Id == "Cool Pack");
         }
+
 
         [Fact]
         public async Task ModpackImportFailureDeletesCreatedInstance()
@@ -465,7 +462,7 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task LocalModpackImportCreatesIsolatedUniqueInstance()
+        public async Task LocalModpackCollisionPromptsRenameAndCustomPreferredNameSucceeds()
         {
             ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
             ContentTestFiles.WriteVersion(_repo, "Cool Pack", string.Empty);
@@ -482,13 +479,20 @@ namespace MoonLauncher.Tests.Content
             };
             var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
 
-            ImportedPack imported = await service.ImportLocalModpackAsync(packPath, null, null, CancellationToken.None);
+            await Assert.ThrowsAsync<ModpackNameConflictException>(() =>
+                service.ImportLocalModpackAsync(packPath, null, null, CancellationToken.None));
 
-            Assert.Equal("Cool Pack (1)", imported.VersionId);
-            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack (1)"), "mods", "a.jar")));
-            Assert.Equal("all", ContentDirResolver.ResolveIsolation(_repo, null, "Cool Pack (1)"));
-            Assert.False(Directory.Exists(_repo.VersionDir("1.20.1-fabric-0.15.0")));
+            Assert.False(Directory.Exists(_repo.VersionDir("Cool Pack (1)")));
+            Assert.Empty(installer.InstallCalls);
+
+            ImportedPack imported = await service.ImportLocalModpackAsync(packPath, "Cool Pack Renamed", null, CancellationToken.None);
+
+            Assert.Equal("Cool Pack Renamed", imported.VersionId);
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack Renamed"), "mods", "a.jar")));
+            Assert.Equal("all", ContentDirResolver.ResolveIsolation(_repo, null, "Cool Pack Renamed"));
+            Assert.Single(installer.InstallCalls);
         }
+
 
         [Fact]
         public async Task ModpackInstallReportsPhasedRatioProgress()
@@ -593,18 +597,23 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
-        public async Task ModpackInstallKeepsExistingInstanceIcon()
+        public async Task ModpackInstallKeepsOtherInstanceIconUntouched()
         {
             ContentTestFiles.WriteVersion(_repo, "1.20.1", string.Empty);
-            ContentTestFiles.WriteVersion(_repo, "Cool Pack", FabricLibraries);
-            string iconPath = Path.Combine(_repo.VersionDir("Cool Pack"), "icon.png");
+            ContentTestFiles.WriteVersion(_repo, "Other Pack", FabricLibraries);
+            string iconPath = Path.Combine(_repo.VersionDir("Other Pack"), "icon.png");
             File.WriteAllBytes(iconPath, UserIconPng);
             byte[] modBytes = Encoding.UTF8.GetBytes("pack mod");
             byte[] packBytes = FabricPackZip(modBytes, PackIconPng);
             var fake = new FakeHttpClient();
             fake.Blobs["https://cdn.test/pack.mrpack"] = packBytes;
             fake.Blobs["https://cdn.test/a.jar"] = modBytes;
-            var installer = new FakeInstallService(_repo);
+            var installer = new FakeInstallService(_repo)
+            {
+                CreatedId = "1.20.1-fabric-0.15.0",
+                ExtraJson = FabricLibraries,
+                InstallVanilla = true,
+            };
             var service = new ContentDownloadService(_repo, fake, new Downloader(fake, null), null, installer);
 
             string installed = await service.InstallAsync(
@@ -612,10 +621,11 @@ namespace MoonLauncher.Tests.Content
                 ContentProjectType.Modpack, null, VersionLoader.Vanilla, null, null, CancellationToken.None,
                 null, true, null, RequestIconPng);
 
-            Assert.Empty(installer.InstallCalls);
             Assert.Equal(_repo.VersionDir("Cool Pack"), installed);
             Assert.Equal(UserIconPng, File.ReadAllBytes(iconPath));
+            Assert.True(File.Exists(Path.Combine(_repo.VersionDir("Cool Pack"), "icon.png")));
         }
+
 
         private byte[] FabricPackZip(byte[] modBytes)
         {

@@ -108,7 +108,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             modrinth.SearchCalls.Clear();
             curseForge.SearchCalls.Clear();
 
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[1];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[0];
+            Assert.Equal(ContentSort.Downloads, harness.ViewModel.Sorts[0].Value);
             modrinth.SearchCalls.Clear();
             curseForge.SearchCalls.Clear();
             await harness.ViewModel.SearchAsync();
@@ -1587,6 +1588,24 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task DefaultSortOrdersByDownloadsDescending()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth)
+            {
+                Results = new List<SearchHit>
+                {
+                    Hit(ContentSource.Modrinth, "low", "Low", 10),
+                    Hit(ContentSource.Modrinth, "high", "High", 500),
+                }
+            };
+            var harness = new Harness(provider);
+            Assert.Equal(ContentSort.Downloads, harness.ViewModel.SelectedSort.Value);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Equal("high", harness.ViewModel.Results[0].ProjectId);
+        }
+        [Fact]
         public async Task StartingNewSearchCancelsInFlightSearch()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
@@ -1611,7 +1630,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             int count = offset >= 100 ? 20 : 50;
             for (int i = offset; i < offset + count; i++)
             {
-                hits.Add(Hit(ContentSource.Modrinth, "p" + i, "P" + i, i));
+                hits.Add(Hit(ContentSource.Modrinth, "p" + i, "P" + i, 1000 - i));
             }
 
             return hits;
@@ -1672,7 +1691,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 DatedHit("mid", new DateTime(2023, 6, 1, 0, 0, 0, DateTimeKind.Utc), null),
             };
             var harness = new Harness(provider);
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[2];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[1];
 
             await harness.ViewModel.SearchAsync();
 
@@ -1690,7 +1709,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 DatedHit("c", null, new DateTime(2023, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             };
             var harness = new Harness(provider);
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[3];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[2];
 
             await harness.ViewModel.SearchAsync();
 

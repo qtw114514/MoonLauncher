@@ -195,6 +195,23 @@
                   </ListBox>
                 </Grid>
 
+                <StackPanel Margin="0,10,0,0" IsVisible="{Binding Content.IsModpackSection}">
+                  <TextBlock Classes="dl-select-label" Text="{Binding Content.PackMcVersionDisplayText}"
+                             IsVisible="{Binding Content.HasPackMcVersionDisplayText}" FontWeight="SemiBold"
+                             TextWrapping="Wrap" Foreground="{DynamicResource Brush.Accent}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" VerticalAlignment="Center">
+                    <TextBlock Classes="dl-target-label" Text="{Binding Content.PackInstanceNameLabel}" VerticalAlignment="Center" />
+                    <Border Classes="input-wrap" Width="240">
+                      <TextBox Classes="dl-input" Text="{Binding Content.InstallModpackName, Mode=TwoWay}"
+                               Watermark="{Binding Content.PackInstanceNameLabel}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Classes="dl-select-label" Text="{Binding Content.PackInstanceNameHint}"
+                             TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}" />
+                  <TextBlock Classes="dl-field-error" Text="{Binding Content.InstallNameConflictText}"
+                             IsVisible="{Binding Content.HasInstallNameConflict}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
                   <Border Classes="input-wrap">
                     <TextBox Classes="dl-input" Text="{Binding Content.SearchText, Mode=TwoWay}"
@@ -558,6 +575,8 @@
                                                      IsVisible="{Binding ShowIncompatibleBadge}" Margin="8,0,0,0"
                                                      VerticalAlignment="Center" Foreground="{DynamicResource Brush.Danger}" />
                                         </Grid>
+                                        <TextBlock Classes="dl-tag-text" Text="{Binding GameVersionText}" IsVisible="{Binding HasGameVersionText}"
+                                                   FontSize="11.5" Foreground="{DynamicResource Brush.Accent}" />
                                         <TextBlock Classes="dl-res-by" Text="{Binding MetaText}" />
                                       </StackPanel>
                                       <Button Grid.Column="2" Classes="dl-get" Margin="12,0,0,0" VerticalAlignment="Center"
