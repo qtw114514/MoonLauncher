@@ -13,7 +13,6 @@ namespace MoonLauncher.Avalonia.Views
 
         private VersionsViewModel _viewModel;
         private ScrollViewer _resultsScroll;
-        private bool _resultsScrollHooked;
 
         public DownloadView()
         {
@@ -30,36 +29,55 @@ namespace MoonLauncher.Avalonia.Views
         private void OnLayoutUpdated(object sender, EventArgs args)
         {
             HookResultsScroll();
+            if (_resultsScroll != null && _resultsScroll.Viewport.Height > 0
+                && _resultsScroll.Extent.Height <= _resultsScroll.Viewport.Height)
+            {
+                RequestMoreIfNeeded();
+            }
         }
 
-        // ScrollViewer 在 ListBox 模板里，等首个布局后再挂事件
         private void HookResultsScroll()
         {
-            if (_resultsScrollHooked)
+            var list = this.FindControl<ListBox>("ResultsList");
+            ScrollViewer current = list == null
+                ? null
+                : list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (ReferenceEquals(_resultsScroll, current))
             {
                 return;
             }
 
-            var list = this.FindControl<ListBox>("ResultsList");
-            _resultsScroll = list == null ? null : list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (_resultsScroll != null)
+            {
+                _resultsScroll.ScrollChanged -= OnResultsScrollChanged;
+            }
+
+            _resultsScroll = current;
             if (_resultsScroll != null)
             {
                 _resultsScroll.ScrollChanged += OnResultsScrollChanged;
-                _resultsScrollHooked = true;
             }
         }
 
-        // AGENTS 5.2 例外：滚动位置是纯视觉状态；接近底部时通知 VM 加载下一页
+        // AGENTS 5.2 例外：滚动位置是纯视觉状态，不进 VM
         private void OnResultsScrollChanged(object sender, ScrollChangedEventArgs args)
         {
-            var content = _viewModel == null ? null : _viewModel.Content;
-            if (content == null || _resultsScroll == null)
+            if (_resultsScroll == null || _resultsScroll.Viewport.Height <= 0)
             {
                 return;
             }
 
             if (_resultsScroll.Offset.Y + _resultsScroll.Viewport.Height
                 >= _resultsScroll.Extent.Height - NearBottomThreshold)
+            {
+                RequestMoreIfNeeded();
+            }
+        }
+
+        private void RequestMoreIfNeeded()
+        {
+            var content = _viewModel == null ? null : _viewModel.Content;
+            if (content != null && content.CanLoadMore && !content.IsSearching && !content.IsLoadingMore)
             {
                 content.RequestMoreCommand.Execute(null);
             }

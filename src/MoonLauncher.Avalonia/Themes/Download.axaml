@@ -305,6 +305,8 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.dl-empty-desc">
     <Setter Property="FontSize" Value="12" />
@@ -983,12 +985,14 @@
   <Style Selector="TextBlock.dl-fact-term">
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.dl-fact-value">
     <Setter Property="FontFamily" Value="{DynamicResource FontFamily.Mono}" />
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="Grid.dl-layer">
@@ -1164,6 +1168,7 @@
     <Setter Property="FontSize" Value="12" />
     <Setter Property="LineHeight" Value="18" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="Border.dl-note">
     <Setter Property="Padding" Value="12,10" />

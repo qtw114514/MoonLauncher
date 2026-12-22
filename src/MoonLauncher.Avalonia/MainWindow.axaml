@@ -161,7 +161,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                               <StackPanel Spacing="1">
                                 <TextBlock Classes="dl-task-title" Text="{Binding Title}" />
-                                <TextBlock Classes="dl-task-detail" Text="{Binding Detail}" />
+                                <TextBlock Classes="dl-task-detail" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
                                 <Button IsVisible="{Binding CanViewError}" Command="{Binding ViewErrorCommand}"
                                         Background="Transparent" BorderThickness="0" Padding="0" Margin="0,2,0,0"
                                         HorizontalAlignment="Left" HorizontalContentAlignment="Left" Cursor="Hand"
@@ -177,7 +177,7 @@
                             <TextBlock Classes="dl-task-meta" Text="{Binding BytesText}" IsVisible="{Binding HasBytes}" />
                             <TextBlock Classes="dl-task-meta" Text="{Binding SourceText}" IsVisible="{Binding HasSource}" TextWrapping="Wrap" />
                             <Grid ColumnDefinitions="*,Auto">
-                              <TextBlock Classes="dl-task-meta" Text="{Binding StatusText}" />
+                              <TextBlock Classes="dl-task-meta" Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}" />
                               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                                 <Button Classes="dl-tact" IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}">
                                   <Path Data="{DynamicResource Icon.Pause}" />
