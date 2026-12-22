@@ -23,40 +23,56 @@ namespace MoonLauncher.ViewModels.Multiplayer
             await LoadFriendsAsync().ConfigureAwait(false);
         }
 
+        private bool _isLoadingFriends;
+
         private async Task LoadFriendsAsync()
         {
-            if (IsBusy)
+            if (_isLoadingFriends)
             {
                 return;
             }
 
-            RunOnUi(() =>
-            {
-                IsBusy = true;
-                SetStatus(StatusKind.LoadingFriends);
-            });
+            _isLoadingFriends = true;
+            IAccount accountSnapshot = CurrentAccount;
+            var microsoft = accountSnapshot as MicrosoftAccount;
+            bool isXboxAccount = microsoft != null && !string.IsNullOrWhiteSpace(microsoft.RefreshToken);
+            RunOnUi(() => SetStatus(StatusKind.LoadingFriends));
             try
             {
-                var microsoft = CurrentAccount as MicrosoftAccount;
                 XboxInviteConfig config = XboxInviteConfig.Load(_settings);
-                await _presence.UpdateAsync(microsoft, config, IsXboxAccount && config.IsValid, CancellationToken.None).ConfigureAwait(false);
-                IList<Friend> loaded = IsXboxAccount
+                await _presence.UpdateAsync(microsoft, config, isXboxAccount && config.IsValid, CancellationToken.None).ConfigureAwait(false);
+                IList<Friend> loaded = isXboxAccount
                     ? await _xboxFriends.GetFriendsAsync(microsoft, config, CancellationToken.None).ConfigureAwait(false)
                     : new List<Friend>();
 
                 RunOnUi(() =>
                 {
+                    if (!ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        return;
+                    }
+
                     Friends = loaded ?? new List<Friend>();
                     SetStatus(StatusKind.Ready);
                 });
             }
             catch (Exception ex)
             {
-                RunOnUi(() => SetError(ex.Message));
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetError(ex.Message);
+                    }
+                });
             }
             finally
             {
-                RunOnUi(() => IsBusy = false);
+                RunOnUi(() =>
+                {
+                    _isLoadingFriends = false;
+                    LoadFriendsCommand.RaiseCanExecuteChanged();
+                });
             }
         }
 

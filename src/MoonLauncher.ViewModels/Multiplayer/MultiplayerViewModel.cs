@@ -10,6 +10,7 @@ using MoonLauncher.Core.Http;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Multiplayer;
 using MoonLauncher.Core.Multiplayer.Scaffolding;
+using MoonLauncher.Core.Servers;
 using MoonLauncher.ViewModels.Ui;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
@@ -169,6 +170,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _launchGame = launchGame;
             _corePathSelected = corePathSelected;
             _gameRepo = gameRepo;
+            _customServerStore = new CustomServerStore();
+            _serverListService = new NetworkServerListService(null, _customServerStore, null);
             _settings = settings;
             _xboxFriends = xboxFriends ?? new XboxLiveFriendService(new NetHttpClient());
             _presence = presence ?? NullXboxLivePresenceRegistrar.Instance;
@@ -942,10 +945,12 @@ namespace MoonLauncher.ViewModels.Multiplayer
             else if (string.Equals(section, MultiplayerSection.Server, StringComparison.OrdinalIgnoreCase))
             {
                 SelectedSection = MultiplayerSection.Server;
+                StopServerListTimer();
             }
             else
             {
                 SelectedSection = MultiplayerSection.Taoware;
+                StopServerListTimer();
             }
         }
 

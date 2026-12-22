@@ -211,7 +211,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool IsP2pSessionActive
         {
-            get { return _p2pState != ScaffoldingSessionState.Waiting; }
+            get { return IsP2pHost || IsP2pGuest; }
         }
 
         public bool IsP2pHost
@@ -295,6 +295,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
                 if (_p2pState == ScaffoldingSessionState.Exception)
                 {
+                    P2pRoomCode = string.Empty;
                     DirectConnectAddress = string.Empty;
                     string failureDetail = MapP2pFailureDetail(snapshot.FailureKind);
                     P2pFailureDetail = failureDetail;

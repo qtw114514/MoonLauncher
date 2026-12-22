@@ -14,8 +14,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private const int ServerListAutoRefreshMilliseconds = 60000;
         private const int ServerListTimerPeriodMilliseconds = 15000;
 
-        private readonly NetworkServerListService _serverListService = new NetworkServerListService();
-        private readonly CustomServerStore _customServerStore = new CustomServerStore();
+        private readonly NetworkServerListService _serverListService;
+        private readonly CustomServerStore _customServerStore;
         private readonly object _serverListGate = new object();
         private Timer _serverListTimer;
         private List<NetworkServerRow> _networkServers = new List<NetworkServerRow>();
@@ -318,30 +318,47 @@ namespace MoonLauncher.ViewModels.Multiplayer
             {
                 InstalledVersion instance = _selectedInstance;
                 string filePath = ResolveServersDatPath(instance);
-                var service = new ServerListService();
-                ServerListDocument document = service.Load(filePath);
-                bool exists = false;
-                for (int i = 0; i < document.Servers.Count; i++)
+                string serverName = row.Name;
+                string address = row.AddressDisplay;
+                await Task.Run(() =>
                 {
-                    if (string.Equals(document.Servers[i].Address, row.AddressDisplay, StringComparison.OrdinalIgnoreCase))
+                    var service = new ServerListService();
+                    ServerListDocument document = service.Load(filePath);
+                    bool exists = false;
+                    for (int i = 0; i < document.Servers.Count; i++)
                     {
-                        exists = true;
-                        break;
+                        if (string.Equals(document.Servers[i].Address, address, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
                     }
-                }
 
-                if (!exists)
-                {
-                    document.Add(ServerEntry.Create(row.Name, row.AddressDisplay));
-                    service.Save(filePath, document);
-                }
+                    if (!exists)
+                    {
+                        document.Add(ServerEntry.Create(serverName, address));
+                        service.Save(filePath, document);
+                    }
+                }).ConfigureAwait(false);
 
-                await _launchGame().ConfigureAwait(false);
                 RunOnUi(() => SetStatus(StatusKind.ServerJoined));
+                _ = ObserveLaunchAsync(_launchGame());
             }
             catch (Exception ex)
             {
                 RunOnUi(() => SetError(ex.Message));
+            }
+        }
+
+        private static async Task ObserveLaunchAsync(Task launchTask)
+        {
+            try
+            {
+                await launchTask.ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                MoonLauncher.Core.Logging.Log.Error("join server launch failed: " + ex);
             }
         }
 
