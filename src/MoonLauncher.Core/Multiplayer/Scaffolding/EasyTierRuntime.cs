@@ -602,6 +602,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
         public Task<IEasyTierInstance> StartHostAsync(EasyTierHostConfig config, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (config == null)
             {
                 throw new ArgumentNullException("config");
@@ -629,6 +630,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
         public Task<IEasyTierInstance> StartGuestAsync(EasyTierGuestConfig config, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (config == null)
             {
                 throw new ArgumentNullException("config");
@@ -961,9 +963,6 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
             {
                 Directory.CreateDirectory(configDirectory);
                 string configPath = Path.Combine(configDirectory, "runtime-" + Guid.NewGuid().ToString("N") + ".toml");
-                File.WriteAllText(configPath, configText, new UTF8Encoding(false));
-                if (PlatformInfo.IsWindows) PrivateFileAcl.RestrictToCurrentUser(configPath);
-                else PlatformInfo.RestrictToCurrentUser(configPath);
                 var arguments = new List<string>
                 {
                     "-c",
@@ -984,18 +983,23 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 Process process;
                 try
                 {
+                    using (new FileStream(configPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                    }
+
+                    if (PlatformInfo.IsWindows) PrivateFileAcl.RestrictToCurrentUser(configPath);
+                    else PlatformInfo.RestrictToCurrentUser(configPath);
+                    File.WriteAllText(configPath, configText, new UTF8Encoding(false));
                     process = Process.Start(startInfo);
+                    if (process == null)
+                    {
+                        throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.RequestFailed);
+                    }
                 }
                 catch
                 {
                     DeleteConfigFile(configPath);
                     throw;
-                }
-
-                if (process == null)
-                {
-                    DeleteConfigFile(configPath);
-                    throw new MultiplayerException(MultiplayerError.RequestFailed, L.Multiplayer.RequestFailed);
                 }
 
                 process.OutputDataReceived += (sender, args) =>
@@ -1012,8 +1016,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         Log.Warn("easytier: " + args.Data);
                     }
                 };
-                process.EnableRaisingEvents = true;
                 process.Exited += (sender, args) => DeleteConfigFile(configPath);
+                process.EnableRaisingEvents = true;
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 return new EasyTierProcessInstance(process, cliPath, configPath, rpcPort);
@@ -1045,14 +1049,25 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
             public async Task<bool> AddPortForwardsAsync(IList<EasyTierPortForward> forwards, CancellationToken cancellationToken)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (forwards == null || forwards.Count == 0)
                 {
                     return true;
                 }
 
+                if (!IsAlive)
+                {
+                    return false;
+                }
+
                 var pending = new List<EasyTierPortForward>(forwards);
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
+                    if (!IsAlive)
+                    {
+                        return false;
+                    }
+
                     for (int i = pending.Count - 1; i >= 0; i--)
                     {
                         EasyTierPortForward forward = pending[i];
@@ -1078,7 +1093,10 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                         return true;
                     }
 
-                    await Task.Delay((attempt * 1000) + 500, cancellationToken).ConfigureAwait(false);
+                    if (attempt < 2)
+                    {
+                        await Task.Delay((attempt * 1000) + 500, cancellationToken).ConfigureAwait(false);
+                    }
                 }
 
                 return false;
@@ -1086,7 +1104,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
             private Task<CliResult> RunCliAsync(IList<string> arguments, CancellationToken cancellationToken)
             {
-                return Task.Run(() =>
+                return Task.Run(async () =>
                 {
                     var startInfo = new ProcessStartInfo
                     {
@@ -1109,10 +1127,35 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
 
                             Task<string> stdoutTask = cli.StandardOutput.ReadToEndAsync();
                             Task<string> stderrTask = cli.StandardError.ReadToEndAsync();
-                            if (!cli.WaitForExit(CliTimeoutMilliseconds))
+                            int elapsed = 0;
+                            try
+                            {
+                                while (!cli.HasExited)
+                                {
+                                    cancellationToken.ThrowIfCancellationRequested();
+                                    if (elapsed >= CliTimeoutMilliseconds)
+                                    {
+                                        PlatformInfo.TerminateProcessTree(cli);
+                                        cli.WaitForExit(3000);
+                                        return new CliResult(false, string.Empty);
+                                    }
+
+                                    await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                                    elapsed += 100;
+                                }
+                            }
+                            catch (OperationCanceledException)
                             {
                                 PlatformInfo.TerminateProcessTree(cli);
-                                return new CliResult(false, string.Empty);
+                                try
+                                {
+                                    cli.WaitForExit(3000);
+                                }
+                                catch (InvalidOperationException)
+                                {
+                                }
+
+                                throw;
                             }
 
                             cancellationToken.ThrowIfCancellationRequested();
