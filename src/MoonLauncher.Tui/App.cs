@@ -296,7 +296,7 @@ namespace MoonLauncher.Tui
                     }
                 };
 
-                using var window = new MainWindow(mainViewModel);
+                using var window = new MainWindow(mainViewModel, accountStore);
                 Application.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
                 {
                     accounts.NotifyRecoveryIfNeeded();
