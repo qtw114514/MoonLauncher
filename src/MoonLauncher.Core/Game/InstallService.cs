@@ -200,13 +200,27 @@ namespace MoonLauncher.Core.Game
                 return Task.CompletedTask;
             }
 
-            if (_recycle != null && _recycle(directory))
+            return Task.Run(() =>
             {
-                return Task.CompletedTask;
-            }
+                if (_recycle != null)
+                {
+                    bool recycled = false;
+                    try
+                    {
+                        recycled = _recycle(directory);
+                    }
+                    catch (Exception)
+                    {
+                    }
 
-            Directory.Delete(directory, true);
-            return Task.CompletedTask;
+                    if (recycled)
+                    {
+                        return;
+                    }
+                }
+
+                Directory.Delete(directory, true);
+            });
         }
 
         public bool IsVersionOrAncestorRunning(string versionId)

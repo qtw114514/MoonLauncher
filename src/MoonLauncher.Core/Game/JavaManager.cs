@@ -69,7 +69,8 @@ namespace MoonLauncher.Core.Game
             Action checkpoint = null,
             bool respectForcedPath = true,
             bool verifyRuntimeContent = false,
-            string forcedJavaPath = null)
+            string forcedJavaPath = null,
+            bool mojangOnly = false)
         {
             if (version == null)
             {
@@ -125,34 +126,37 @@ namespace MoonLauncher.Core.Game
                 return existing;
             }
 
-            if (!_validatesSystemMajor)
+            if (!mojangOnly)
             {
-                string custom = await _systemProbe().ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(custom))
+                if (!_validatesSystemMajor)
                 {
-                    return custom;
+                    string custom = await _systemProbe().ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(custom))
+                    {
+                        return custom;
+                    }
                 }
-            }
-            else
-            {
-                string local = await FindBestLocalJavaAsync(version.JavaMajor, version.JavaMaxMajor).ConfigureAwait(false);
-                if (local != null)
+                else
                 {
-                    return local;
+                    string local = await FindBestLocalJavaAsync(version.JavaMajor, version.JavaMaxMajor).ConfigureAwait(false);
+                    if (local != null)
+                    {
+                        return local;
+                    }
                 }
-            }
 
-            try
-            {
-                return await DownloadZuluExclusiveAsync(version.JavaMajor, version.JavaMaxMajor, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception zuluError)
-            {
-                Log.Warn("download zulu java failed, falling back to mojang runtime: " + zuluError.Message);
+                try
+                {
+                    return await DownloadZuluExclusiveAsync(version.JavaMajor, version.JavaMaxMajor, stageProgress, cancellationToken, downloadProgress, checkpoint).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception zuluError)
+                {
+                    Log.Warn("download zulu java failed, falling back to mojang runtime: " + zuluError.Message);
+                }
             }
 
             try
