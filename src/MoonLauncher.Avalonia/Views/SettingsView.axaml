@@ -214,6 +214,13 @@
                       </ComboBox>
                     </Grid>
                   </Border>
+                  <StackPanel Classes="st-field" Margin="0,4,0,4">
+                    <TextBlock Classes="st-field-label" Text="{Binding CurseforgeKeyLabel}" />
+                    <Border Classes="input-wrap">
+                      <TextBox Classes="dl-input" Text="{Binding CurseForgeApiKey, Mode=TwoWay}" Watermark="{Binding CurseforgeKeyPlaceholder}" />
+                    </Border>
+                    <TextBlock Classes="st-field-hint" Text="{Binding CurseforgeKeyHint}" TextWrapping="Wrap" />
+                  </StackPanel>
                   <Border Classes="st-range-block">
                     <StackPanel Spacing="8">
                       <Grid ColumnDefinitions="*,Auto">
@@ -300,6 +307,31 @@
                     </Grid>
                   </Border>
                   <TextBlock Classes="st-card-lead" Text="{Binding AccountLead}" Margin="0,12,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="st-card">
+            <StackPanel>
+              <Border Classes="st-card-head">
+                <TextBlock Classes="card-head-title" Text="{Binding XboxInviteTitle}" />
+              </Border>
+              <Border Classes="st-card-body">
+                <StackPanel>
+                  <TextBlock Classes="st-card-lead" Text="{Binding XboxInviteHint}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding XboxScidLabel}" />
+                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding XboxScid, Mode=TwoWay}" Watermark="00000000-0000-0000-0000-000000000000" /></Border>
+                  </StackPanel>
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding XboxTemplateNameLabel}" />
+                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding XboxTemplateName, Mode=TwoWay}" /></Border>
+                  </StackPanel>
+                  <StackPanel Classes="st-field">
+                    <TextBlock Classes="st-field-label" Text="{Binding XboxTitleIdLabel}" />
+                    <Border Classes="input-wrap"><TextBox Classes="dl-input" Text="{Binding XboxTitleId, Mode=TwoWay}" /></Border>
+                  </StackPanel>
                 </StackPanel>
               </Border>
             </StackPanel>
@@ -440,6 +472,34 @@
                       <ToggleButton Grid.Column="1" Classes="dl-switch" Margin="18,0,0,0" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
                     </Grid>
                   </Border>
+                  <TextBlock Classes="st-field-hint" Text="{Binding BackgroundUpdateFailureText}" TextWrapping="Wrap"
+                             IsVisible="{Binding HasBackgroundUpdateFailure}" Margin="0,8,0,0" />
+                  <StackPanel Classes="st-field" Margin="0,8,0,0">
+                    <TextBlock Classes="st-field-label" Text="{Binding UpdateSourcesLabel}" />
+                    <TextBlock Classes="st-field-hint" Text="{Binding UpdateSourcesHint}" TextWrapping="Wrap" />
+                    <ListBox ItemsSource="{Binding UpdateSourceItems}" SelectedItem="{Binding SelectedUpdateSource, Mode=TwoWay}" MaxHeight="160">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Classes="dl-btn" Margin="12,0,0,0"
+                                    Content="{Binding $parent[ListBox].DataContext.RemoveUpdateSourceText}"
+                                    Command="{Binding $parent[ListBox].DataContext.RemoveUpdateSourceCommand}"
+                                    CommandParameter="{Binding}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,6,0,0">
+                      <Border Classes="input-wrap">
+                        <TextBox Classes="dl-input" Text="{Binding NewUpdateSource, Mode=TwoWay}" Watermark="https://example.com/feed.json" />
+                      </Border>
+                      <Button Grid.Column="1" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding AddUpdateSourceText}" Command="{Binding AddUpdateSourceCommand}" />
+                      <Button Grid.Column="2" Classes="dl-btn" Margin="8,0,0,0"
+                              Content="{Binding UpdateSourcesResetText}" Command="{Binding ResetUpdateSourcesCommand}" />
+                    </Grid>
+                  </StackPanel>
                 </StackPanel>
               </Border>
             </StackPanel>

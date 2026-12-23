@@ -67,7 +67,7 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void CurseForgeApiKeyUsesBuiltInValueAndIgnoresOverrides()
+        public void CurseForgeApiKeySupportsCustomValueAndFallsBackToBuiltIn()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
             settings.Set("content.curseforgeApiKey", "external-key");
@@ -75,12 +75,20 @@ namespace MoonLauncher.Tests.ViewModels
             string builtInKey = MoonLauncher.Core.Content.CurseForgeProvider.BuiltInApiKey;
 
             Assert.False(string.IsNullOrWhiteSpace(builtInKey));
-            Assert.Equal(builtInKey, viewModel.CurseForgeApiKey);
+            Assert.Equal("external-key", viewModel.CurseForgeApiKey);
 
             viewModel.CurseForgeApiKey = "changed-key";
 
+            Assert.Equal("changed-key", viewModel.CurseForgeApiKey);
+            Assert.Equal("changed-key", settings.GetString("content.curseforgeApiKey", string.Empty));
+
+            viewModel.CurseForgeApiKey = "   ";
+
             Assert.Equal(builtInKey, viewModel.CurseForgeApiKey);
-            Assert.Equal("external-key", settings.GetString("content.curseforgeApiKey", string.Empty));
+            Assert.Equal(string.Empty, settings.GetString("content.curseforgeApiKey", "non-empty"));
+
+            var freshViewModel = CreateViewModel(new CoreSettings(Path.Combine(_dir, "fresh-settings.json")));
+            Assert.Equal(builtInKey, freshViewModel.CurseForgeApiKey);
         }
 
         [Fact]

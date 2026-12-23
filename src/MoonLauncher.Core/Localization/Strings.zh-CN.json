@@ -9,6 +9,14 @@
     "corruptReset": "设置文件已损坏，已备份为 settings.json.bak 并重新开始",
     "saveFailed": "设置保存失败，本次更改可能不会保留",
     "ui": {
+      "xboxInviteTitle": "Xbox 邀请配置",
+      "xboxInviteHint": "填入 Xbox 好友邀请所需的 SCID、模板名与 Title ID；三项都正确填写后才能向好友发送邀请。",
+      "xboxScidLabel": "邀请 SCID",
+      "xboxTemplateNameLabel": "邀请模板名",
+      "xboxTitleIdLabel": "Title ID（十进制数字）",
+      "updateSourcesHint": "自更新源地址（按优先级排列；默认源失效时可在此添加备用源自救）",
+      "updateSourcesResetText": "恢复默认更新源",
+      "backgroundUpdateFailedHint": "上次自动检查更新失败，请检查网络或在下方添加备用更新源。",
       "appearance": {
         "accent": {
           "ender": "强调色·末影",

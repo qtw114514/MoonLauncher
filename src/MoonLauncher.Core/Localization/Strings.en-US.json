@@ -9,6 +9,14 @@
     "corruptReset": "The settings file was corrupted. It was backed up as settings.json.bak and rebuilt from scratch.",
     "saveFailed": "Failed to save settings. Your changes may not persist.",
     "ui": {
+      "xboxInviteTitle": "Xbox invite settings",
+      "xboxInviteHint": "Enter the SCID, template name, and Title ID required for Xbox friend invites. All three must be valid before inviting friends.",
+      "xboxScidLabel": "Invite SCID",
+      "xboxTemplateNameLabel": "Invite template name",
+      "xboxTitleIdLabel": "Title ID (decimal number)",
+      "updateSourcesHint": "Update feed URLs in priority order (add a fallback feed here if the default source fails)",
+      "updateSourcesResetText": "Reset to default source",
+      "backgroundUpdateFailedHint": "The last automatic update check failed. Check your network or add a fallback update source below.",
       "appearance": {
         "accent": {
           "ender": "Accent · Ender",

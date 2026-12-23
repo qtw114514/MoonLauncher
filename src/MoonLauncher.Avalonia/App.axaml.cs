@@ -322,6 +322,7 @@ namespace MoonLauncher.Avalonia
                 widgetManager,
                 pluginUi);
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
+            pluginUi.ActionFailed += message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();
             installService.IsVersionRunning = home.IsVersionRunning;
@@ -352,12 +353,12 @@ namespace MoonLauncher.Avalonia
                 new List<IContentProvider>
                 {
                     new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
-                    new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings),
+                    new CurseForgeProvider(http, () => ResolveCurseForgeApiKey(settings), settings),
                 },
                 gameRepo,
                 settings,
                 new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
-                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings), settings),
+                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => ResolveCurseForgeApiKey(settings), settings), settings),
                 new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
                 mcmodClient,
                 filePicker,
@@ -616,6 +617,7 @@ namespace MoonLauncher.Avalonia
                     catch (Exception ex)
                     {
                         Log.Warn("auto update check failed: " + ex);
+                        settingsViewModel.NotifyBackgroundUpdateCheckFailed();
                     }
                 }, TimeSpan.FromSeconds(3));
             }
@@ -656,6 +658,12 @@ namespace MoonLauncher.Avalonia
                     }
                 }
             }
+        }
+
+        private static string ResolveCurseForgeApiKey(Settings settings)
+        {
+            string key = settings.GetString("content.curseforgeApiKey", string.Empty);
+            return string.IsNullOrWhiteSpace(key) ? CurseForgeProvider.BuiltInApiKey : key.Trim();
         }
 
         private static class SettingsHolder

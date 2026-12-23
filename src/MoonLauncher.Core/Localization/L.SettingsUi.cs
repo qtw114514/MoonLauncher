@@ -167,6 +167,14 @@ namespace MoonLauncher.Core.Localization
             public static string ApiCurseforgeKeyPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyPlaceholder"); } }
             public static string ApiCurseforgeKeyHint { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyHint"); } }
             public static string ApiPrivacyNote { get { return Localizer.Get(_culture, "settings.ui.api.privacyNote"); } }
+            public static string XboxInviteTitle { get { return Localizer.Get(_culture, "settings.ui.xboxInviteTitle"); } }
+            public static string XboxInviteHint { get { return Localizer.Get(_culture, "settings.ui.xboxInviteHint"); } }
+            public static string XboxScidLabel { get { return Localizer.Get(_culture, "settings.ui.xboxScidLabel"); } }
+            public static string XboxTemplateNameLabel { get { return Localizer.Get(_culture, "settings.ui.xboxTemplateNameLabel"); } }
+            public static string XboxTitleIdLabel { get { return Localizer.Get(_culture, "settings.ui.xboxTitleIdLabel"); } }
+            public static string UpdateSourcesHint { get { return Localizer.Get(_culture, "settings.ui.updateSourcesHint"); } }
+            public static string UpdateSourcesResetText { get { return Localizer.Get(_culture, "settings.ui.updateSourcesResetText"); } }
+            public static string BackgroundUpdateFailedHint { get { return Localizer.Get(_culture, "settings.ui.backgroundUpdateFailedHint"); } }
         }
     }
 }
