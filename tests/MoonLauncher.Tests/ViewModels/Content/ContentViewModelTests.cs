@@ -24,9 +24,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var curseForge = new FakeProvider(ContentSource.CurseForge);
             var first = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var second = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var harness = new Harness(modrinth, curseForge);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
+            modrinth.SearchCalls.Clear();
+            curseForge.SearchCalls.Clear();
             modrinth.SearchHandler = (q, v, t, l, offset, ct) => first.Task;
             curseForge.SearchHandler = (q, v, t, l, offset, ct) => second.Task;
-            var harness = new Harness(modrinth, curseForge);
             harness.Translator.Result = "Sodium";
             harness.ViewModel.SearchText = "钠";
 
@@ -102,7 +105,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Hit(ContentSource.Modrinth, "high", "High", 100),
             };
             var harness = new Harness(modrinth, curseForge);
-            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[1];
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "modrinth");
             harness.ViewModel.SelectedGameVersion = harness.ViewModel.GameVersions[1];
             harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
             modrinth.SearchCalls.Clear();
@@ -803,6 +806,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 return Task.FromResult(PagedHits(offset));
             };
             var harness = new Harness(mr, cf);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
+            mr.SearchCalls.Clear();
+            cf.SearchCalls.Clear();
             await harness.ViewModel.SearchAsync();
 
             failFirst = false;
@@ -821,6 +827,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
             slow.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
             var harness = new Harness(fast, slow);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
             try
             {
                 Task search = harness.ViewModel.SearchAsync();
@@ -1657,6 +1664,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             provider.Results = new List<SearchHit> { Hit(ContentSource.CurseForge, "a", "A", 1) };
             provider.HasMore = true;
             var harness = new Harness(provider);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "curseforge");
+            provider.SearchCalls.Clear();
 
             await harness.ViewModel.SearchAsync();
 
@@ -1673,6 +1682,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             provider.SearchHandler = (q, v, t, l, offset, ct) =>
                 Task.FromException<List<SearchHit>>(new InvalidOperationException("down"));
             var harness = new Harness(provider);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "curseforge");
 
             await harness.ViewModel.SearchAsync();
 

@@ -14,6 +14,41 @@ namespace MoonLauncher.Tests.ViewModels.Content
     public sealed class ContentDeduplicateTests
     {
         [Fact]
+        public void SourceOrderFollowsPclAndDefaultSourceIsModrinth()
+        {
+            var mr = new DedupFakeProvider(ContentSource.Modrinth);
+            var cf = new DedupFakeProvider(ContentSource.CurseForge);
+            ContentViewModel vm = CreateViewModel(mr, cf);
+
+            Assert.Equal(new[] { "", "curseforge", "modrinth" }, new[] { vm.Sources[0].Value, vm.Sources[1].Value, vm.Sources[2].Value });
+            Assert.Equal("modrinth", vm.SelectedSource.Value);
+        }
+
+        [Fact]
+        public async Task DefaultSourceSearchesModrinthOnlyUntilAllSourcesSelected()
+        {
+            var mr = new DedupFakeProvider(ContentSource.Modrinth);
+            var cf = new DedupFakeProvider(ContentSource.CurseForge);
+            mr.Pages[0] = Page(0, false, Hit(ContentSource.Modrinth, "mr-only", "Sodium", 10));
+            cf.Pages[0] = Page(0, false, Hit(ContentSource.CurseForge, "cf-only", "Sodium", 20));
+            ContentViewModel vm = CreateViewModel(mr, cf);
+
+            await vm.SearchAsync();
+
+            Assert.NotEmpty(mr.Offsets);
+            Assert.Empty(cf.Offsets);
+
+            mr.Offsets.Clear();
+            vm.SelectedSource = vm.Sources[0];
+            mr.Offsets.Clear();
+            cf.Offsets.Clear();
+            await vm.SearchAsync();
+
+            Assert.NotEmpty(mr.Offsets);
+            Assert.NotEmpty(cf.Offsets);
+        }
+
+        [Fact]
         public async Task CrossSourceSameNameKeepsSingleHigherDownloadsCard()
         {
             var mr = new DedupFakeProvider(ContentSource.Modrinth);
@@ -21,6 +56,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
             mr.Pages[0] = Page(0, false, Hit(ContentSource.Modrinth, "mr-sodium", "Sodium", 100));
             cf.Pages[0] = Page(0, false, Hit(ContentSource.CurseForge, "cf-sodium", "  sodium ", 500));
             ContentViewModel vm = CreateViewModel(mr, cf);
+            vm.SelectedSource = vm.Sources[0];
+            mr.Offsets.Clear();
+            cf.Offsets.Clear();
 
             await vm.SearchAsync();
 
@@ -36,6 +74,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
             mr.Pages[0] = Page(0, false, Hit(ContentSource.Modrinth, "mr", "Sodium", 10));
             cf.Pages[0] = Page(0, false, Hit(ContentSource.CurseForge, "cf", "Sodium CF", 20));
             ContentViewModel vm = CreateViewModel(mr, cf);
+            vm.SelectedSource = vm.Sources[0];
+            mr.Offsets.Clear();
+            cf.Offsets.Clear();
 
             await vm.SearchAsync();
 
@@ -52,6 +93,9 @@ namespace MoonLauncher.Tests.ViewModels.Content
             mr.Pages[50] = Page(50, false, Hit(ContentSource.Modrinth, "mr-iron", "Iron", 50));
             cf.Pages[50] = Page(50, false, Hit(ContentSource.CurseForge, "cf-lithium2", " lithium ", 60));
             ContentViewModel vm = CreateViewModel(mr, cf);
+            vm.SelectedSource = vm.Sources[0];
+            mr.Offsets.Clear();
+            cf.Offsets.Clear();
 
             await vm.SearchAsync();
             Assert.Equal(2, vm.Results.Count);
@@ -168,10 +212,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
             {
                 Source = source;
                 Pages = new Dictionary<int, ContentSearchPage>();
+                Offsets = new List<int>();
             }
 
             public ContentSource Source { get; private set; }
             public Dictionary<int, ContentSearchPage> Pages { get; private set; }
+            public List<int> Offsets { get; private set; }
 
             public Task<List<SearchHit>> SearchAsync(string query, string mcVersion, ContentProjectType type, int offset, CancellationToken cancellationToken)
             {
@@ -196,6 +242,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
 
             public Task<ContentSearchPage> SearchPageAsync(string query, string mcVersion, ContentProjectType type, VersionLoader loader, string sort, string category, int offset, CancellationToken cancellationToken)
             {
+                Offsets.Add(offset);
                 ContentSearchPage page;
                 if (!Pages.TryGetValue(offset, out page))
                 {

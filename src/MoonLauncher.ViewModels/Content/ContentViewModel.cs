@@ -199,11 +199,11 @@ namespace MoonLauncher.ViewModels.Content
             _sources = new List<ContentFilterOption>
             {
                 new ContentFilterOption(string.Empty, () => L.ContentUi.AllSources),
-                new ContentFilterOption("modrinth", () => L.ContentUi.Modrinth),
                 new ContentFilterOption("curseforge", () => L.ContentUi.CurseForge),
+                new ContentFilterOption("modrinth", () => L.ContentUi.Modrinth),
             };
-            _selectedSource = _sources[0];
-            _worldSources = new List<ContentFilterOption> { _sources[0], _sources[2] };
+            _selectedSource = _sources[2];
+            _worldSources = new List<ContentFilterOption> { _sources[0], _sources[1] };
             _sorts = new List<ContentFilterOption>
             {
                 new ContentFilterOption(ContentSort.Downloads, () => L.ContentUi.SortDownloads),
