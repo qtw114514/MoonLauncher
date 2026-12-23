@@ -6,11 +6,6 @@ namespace MoonLauncher.Avalonia.Controls
 {
     public sealed class QuadrantPanel : Panel
     {
-        public QuadrantPanel()
-        {
-            ClipToBounds = true;
-        }
-
         protected override Size MeasureOverride(Size availableSize)
         {
             int count = Children.Count;
@@ -19,8 +14,7 @@ namespace MoonLauncher.Avalonia.Controls
                 return new Size(0, 0);
             }
 
-            double childHeight = double.IsInfinity(availableSize.Height) ? 0 : availableSize.Height / count;
-            var childConstraint = new Size(availableSize.Width, childHeight);
+            var childConstraint = new Size(availableSize.Width, double.PositiveInfinity);
             double maxWidth = 0;
             double totalHeight = 0;
             for (int i = 0; i < count; i++)
@@ -31,7 +25,9 @@ namespace MoonLauncher.Avalonia.Controls
             }
 
             double width = double.IsInfinity(availableSize.Width) ? maxWidth : availableSize.Width;
-            double height = double.IsInfinity(availableSize.Height) ? totalHeight : availableSize.Height;
+            double height = double.IsInfinity(availableSize.Height)
+                ? totalHeight
+                : Math.Max(availableSize.Height, totalHeight);
             return new Size(width, height);
         }
 
@@ -43,12 +39,21 @@ namespace MoonLauncher.Avalonia.Controls
                 return finalSize;
             }
 
-            double slotHeight = finalSize.Height / count;
+            double totalDesiredHeight = 0;
             for (int i = 0; i < count; i++)
             {
-                Children[i].MaxWidth = finalSize.Width;
-                Children[i].MaxHeight = slotHeight;
-                Children[i].Arrange(new Rect(0, i * slotHeight, finalSize.Width, slotHeight));
+                totalDesiredHeight += Children[i].DesiredSize.Height;
+            }
+
+            double extraPerChild = finalSize.Height > totalDesiredHeight
+                ? (finalSize.Height - totalDesiredHeight) / count
+                : 0;
+            double y = 0;
+            for (int i = 0; i < count; i++)
+            {
+                double childHeight = Children[i].DesiredSize.Height + extraPerChild;
+                Children[i].Arrange(new Rect(0, y, finalSize.Width, childHeight));
+                y += childHeight;
             }
 
             return finalSize;

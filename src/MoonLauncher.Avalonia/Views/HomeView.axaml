@@ -238,53 +238,61 @@
                 Background="Transparent"
                 controls:HomeWidgetInteraction.IsDropZone="True"
                 controls:HomeWidgetInteraction.DropPosition="top-left">
-          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopLeft}"
-                        ItemTemplate="{StaticResource HomeCardTemplate}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:QuadrantPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopLeft}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:QuadrantPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
         </Border>
         <Border Grid.Row="0" Grid.Column="1" Margin="7,0,0,7" CornerRadius="10"
                 Background="Transparent"
                 controls:HomeWidgetInteraction.IsDropZone="True"
                 controls:HomeWidgetInteraction.DropPosition="top-right">
-          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopRight}"
-                        ItemTemplate="{StaticResource HomeCardTemplate}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:QuadrantPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsTopRight}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:QuadrantPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
         </Border>
         <Border Grid.Row="1" Grid.Column="0" Margin="0,7,7,0" CornerRadius="10"
                 Background="Transparent"
                 controls:HomeWidgetInteraction.IsDropZone="True"
                 controls:HomeWidgetInteraction.DropPosition="bottom-left">
-          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomLeft}"
-                        ItemTemplate="{StaticResource HomeCardTemplate}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:QuadrantPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomLeft}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:QuadrantPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
         </Border>
         <Border Grid.Row="1" Grid.Column="1" Margin="7,7,0,0" CornerRadius="10"
                 Background="Transparent"
                 controls:HomeWidgetInteraction.IsDropZone="True"
                 controls:HomeWidgetInteraction.DropPosition="bottom-right">
-          <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomRight}"
-                        ItemTemplate="{StaticResource HomeCardTemplate}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:QuadrantPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl VerticalAlignment="Stretch" ItemsSource="{Binding PluginUi.HomeCardsBottomRight}"
+                          ItemTemplate="{StaticResource HomeCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:QuadrantPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
         </Border>
       </Grid>
       <TextBlock Grid.Row="0" Grid.RowSpan="2" Text="{Binding PluginUi.LastActionError}" IsVisible="{Binding PluginUi.HasLastActionError}"
