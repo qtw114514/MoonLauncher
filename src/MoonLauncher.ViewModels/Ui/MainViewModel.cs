@@ -85,6 +85,26 @@ namespace MoonLauncher.ViewModels.Ui
                 new NavigationEntry(PageKeys.Settings, () => L.Ui.NavSettings, NavigateFromEntry),
                 new NavigationEntry(PageKeys.More, () => L.Ui.NavMore, NavigateFromEntry),
             };
+            _builtinPageKeys = new HashSet<string>(new[]
+            {
+                PageKeys.Home,
+                PageKeys.Download,
+                PageKeys.Multiplayer,
+                PageKeys.More,
+                PageKeys.Versions,
+                PageKeys.Install,
+                PageKeys.Accounts,
+                PageKeys.Content,
+                PageKeys.Settings,
+                PageKeys.VersionSettings,
+                PageKeys.Tasks,
+                PageKeys.Widgets,
+            }, StringComparer.Ordinal);
+            _builtinNavKeys = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < NavItems.Count; i++)
+            {
+                _builtinNavKeys.Add(NavItems[i].Key);
+            }
 
             _searchEntries = BuildSearchEntries();
             L.Changed += OnCultureChanged;
@@ -158,6 +178,11 @@ namespace MoonLauncher.ViewModels.Ui
         public string TasksTitle
         {
             get { return L.Ui.TasksTitle; }
+        }
+
+        public string ViewAllTasksText
+        {
+            get { return L.Tasks.FilterAll; }
         }
 
         public string SearchTooltip
@@ -501,6 +526,9 @@ namespace MoonLauncher.ViewModels.Ui
         }
 
         private readonly HashSet<string> _pluginPageKeys = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _pluginNavPageKeys = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _builtinPageKeys;
+        private readonly HashSet<string> _builtinNavKeys;
         private byte[] _pluginBackgroundBytes;
 
         public byte[] PluginBackgroundBytes
@@ -536,18 +564,33 @@ namespace MoonLauncher.ViewModels.Ui
 
             for (int i = NavItems.Count - 1; i >= 0; i--)
             {
-                if (oldKeys.Contains(NavItems[i].Key))
+                string key = NavItems[i].Key;
+                if ((_pluginNavPageKeys.Contains(key) || oldKeys.Contains(key))
+                    && !_builtinNavKeys.Contains(key))
                 {
                     NavItems.RemoveAt(i);
                 }
             }
+            _pluginNavPageKeys.Clear();
 
             if (pages != null)
             {
                 foreach (WidgetPageViewModel page in pages)
                 {
-                    if (page == null || string.IsNullOrEmpty(page.Key) || _pluginPageKeys.Contains(page.Key))
+                    if (page == null || string.IsNullOrEmpty(page.Key))
                     {
+                        continue;
+                    }
+
+                    if (_builtinPageKeys.Contains(page.Key) || _pageFactories.ContainsKey(page.Key))
+                    {
+                        MoonLauncher.Core.Logging.Log.Warn("plugin page key rejected because it is already registered: " + page.Key);
+                        continue;
+                    }
+
+                    if (_pluginPageKeys.Contains(page.Key))
+                    {
+                        MoonLauncher.Core.Logging.Log.Warn("duplicate plugin page key skipped: " + page.Key);
                         continue;
                     }
 
@@ -566,6 +609,12 @@ namespace MoonLauncher.ViewModels.Ui
                         continue;
                     }
 
+                    if (_builtinNavKeys.Contains(item.Key))
+                    {
+                        MoonLauncher.Core.Logging.Log.Warn("plugin navigation key rejected because it is built in: " + item.Key);
+                        continue;
+                    }
+
                     WidgetPageViewModel captured = item;
                     bool exists = false;
                     for (int i = 0; i < NavItems.Count; i++)
@@ -579,7 +628,14 @@ namespace MoonLauncher.ViewModels.Ui
 
                     if (!exists)
                     {
+                        if (_pageFactories.ContainsKey(captured.Key) && !_pluginPageKeys.Contains(captured.Key))
+                        {
+                            MoonLauncher.Core.Logging.Log.Warn("plugin navigation key rejected because it is occupied: " + captured.Key);
+                            continue;
+                        }
+
                         NavItems.Add(new NavigationEntry(captured.Key, () => captured.Title, NavigateFromEntry));
+                        _pluginNavPageKeys.Add(captured.Key);
                     }
                 }
             }
@@ -1111,6 +1167,7 @@ namespace MoonLauncher.ViewModels.Ui
             RaisePropertyChanged("SearchPlaceholder");
             RaisePropertyChanged("SearchEmptyText");
             RaisePropertyChanged("TasksTitle");
+            RaisePropertyChanged("ViewAllTasksText");
             RaisePropertyChanged("SearchTooltip");
             RaisePropertyChanged("TasksTooltip");
             RaisePropertyChanged("ToggleThemeTooltip");

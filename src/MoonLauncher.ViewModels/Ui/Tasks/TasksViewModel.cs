@@ -37,10 +37,15 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             _dialogs = dialogs;
             Tasks = new ObservableCollection<TaskRowViewModel>();
             ActiveTasks = new ObservableCollection<TaskRowViewModel>();
+            DrawerTasks = new ObservableCollection<TaskRowViewModel>();
             ShowAllCommand = new RelayCommand(() => Filter = TaskListFilter.All, null);
             ShowActiveCommand = new RelayCommand(() => Filter = TaskListFilter.Active, null);
             ShowHistoryCommand = new RelayCommand(() => Filter = TaskListFilter.History, null);
-            ClearEndedCommand = new RelayCommand(() => _service.ClearEnded(), () => _service.GetHistory().Count != 0);
+            ClearEndedCommand = new RelayCommand(() =>
+            {
+                _service.ClearEnded();
+                RebuildRows();
+            }, () => _service.GetHistory().Count != 0);
             RebuildRows();
             _service.Changed += OnServiceChanged;
             L.Changed += OnCultureChanged;
@@ -51,6 +56,8 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         public ObservableCollection<TaskRowViewModel> Tasks { get; private set; }
 
         public ObservableCollection<TaskRowViewModel> ActiveTasks { get; private set; }
+
+        public ObservableCollection<TaskRowViewModel> DrawerTasks { get; private set; }
 
         public string Title
         {
@@ -204,6 +211,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
             _rows.Clear();
             Tasks.Clear();
             ActiveTasks.Clear();
+            DrawerTasks.Clear();
         }
 
         private void OnServiceChanged(object sender, EventArgs args)
@@ -250,6 +258,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
         {
             IReadOnlyList<TaskSnapshot> snapshots = _service.GetTasks();
             var visible = new List<TaskRowViewModel>(snapshots.Count);
+            var drawer = new List<TaskRowViewModel>(snapshots.Count);
             var active = new List<TaskRowViewModel>();
             var retained = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < snapshots.Count; i++)
@@ -267,6 +276,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
                 }
 
                 retained.Add(snapshot.Id);
+                drawer.Add(row);
                 if (snapshot.IsActive)
                 {
                     active.Add(row);
@@ -299,6 +309,7 @@ namespace MoonLauncher.ViewModels.Ui.Tasks
 
             Synchronize(Tasks, visible);
             Synchronize(ActiveTasks, active);
+            Synchronize(DrawerTasks, drawer);
             HasActiveTasks = active.Count != 0;
             RaisePropertyChanged("IsEmpty");
             RaisePropertyChanged("IsActiveEmpty");
