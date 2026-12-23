@@ -110,7 +110,10 @@ namespace MoonLauncher.Core.Game
         public const string GcShenandoah = "shenandoahgc";
 
         private const int DefaultMemoryMb = 4096;
+        private const int MinimumZgcJavaMajor = 15;
         private static readonly Regex ExplicitGcPattern = new Regex(@"^-XX:[+-]Use[A-Za-z0-9]+GC$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly HashSet<string> ActiveWorkingDirectories = new HashSet<string>(PlatformInfo.PathComparer);
+        private static readonly object ActiveWorkingDirectoriesLock = new object();
 
         private readonly MoonLauncher.Core.Settings.Settings _settings;
 
@@ -343,16 +346,46 @@ namespace MoonLauncher.Core.Game
             }
         }
 
+        private static void EnsureZgcSupported(VersionInfo info, LaunchOptions options)
+        {
+            if (info == null || info.JavaMajor >= MinimumZgcJavaMajor)
+            {
+                return;
+            }
+
+            List<string> extraJvmArgs = SplitArguments(options == null ? null : options.ExtraJvmArgs);
+            bool selectedZgc = !HasExplicitGc(extraJvmArgs)
+                && string.Equals(NormalizeGc(options == null ? null : options.Gc), GcZ, StringComparison.Ordinal);
+            for (int i = 0; !selectedZgc && i < extraJvmArgs.Count; i++)
+            {
+                selectedZgc = string.Equals(extraJvmArgs[i], "-XX:+UseZGC", StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (selectedZgc)
+            {
+                throw new InvalidOperationException("-XX:+UseZGC: " + L.VersionSettings.GcHintZ);
+            }
+        }
+
         public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options)
         {
+            return Launch(info, session, javaPath, options, CancellationToken.None);
+        }
+
+        public RunningGame Launch(VersionInfo info, IGameSession session, string javaPath, LaunchOptions options, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureZgcSupported(info, options);
             Log.Info("launch: extracting natives");
             NativesExtractor.EnsureCurrentPlatform(new GameRepo(GameDir), info, false);
+            cancellationToken.ThrowIfCancellationRequested();
             Log.Info("launch: natives ready");
             string argFilePath;
             ProcessStartInfo startInfo = BuildStartInfo(info, session, javaPath, options, out argFilePath);
             try
             {
-                return LaunchWithStartInfo(info, session, startInfo, argFilePath, options);
+                cancellationToken.ThrowIfCancellationRequested();
+                return LaunchWithStartInfo(info, session, startInfo, argFilePath, options, cancellationToken);
             }
             catch
             {
@@ -361,7 +394,7 @@ namespace MoonLauncher.Core.Game
             }
         }
 
-        private RunningGame LaunchWithStartInfo(VersionInfo info, IGameSession session, ProcessStartInfo startInfo, string argFilePath, LaunchOptions options)
+        private RunningGame LaunchWithStartInfo(VersionInfo info, IGameSession session, ProcessStartInfo startInfo, string argFilePath, LaunchOptions options, CancellationToken cancellationToken)
         {
             List<string> arguments = BuildArguments(info, session, options);
             string logPath = Path.Combine(startInfo.WorkingDirectory, "logs", "ml-launch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".log");
@@ -386,6 +419,11 @@ namespace MoonLauncher.Core.Game
                 catch (Exception ex)
                 {
                     Log.Warn("read exit code failed: " + ex.Message);
+                }
+
+                lock (ActiveWorkingDirectoriesLock)
+                {
+                    ActiveWorkingDirectories.Remove(startInfo.WorkingDirectory);
                 }
 
                 lock (writer)
@@ -425,7 +463,14 @@ namespace MoonLauncher.Core.Game
 
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 GameLanguage.EnsureSystemLanguage(startInfo.WorkingDirectory, info.ReleaseTime);
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (ActiveWorkingDirectoriesLock)
+                {
+                    ActiveWorkingDirectories.Add(startInfo.WorkingDirectory);
+                }
+
                 if (!process.Start())
                 {
                     throw new InvalidOperationException(L.Launch.StartFailed);
@@ -433,6 +478,11 @@ namespace MoonLauncher.Core.Game
             }
             catch
             {
+                lock (ActiveWorkingDirectoriesLock)
+                {
+                    ActiveWorkingDirectories.Remove(startInfo.WorkingDirectory);
+                }
+
                 TryDeleteArgFile(argFilePath);
                 writer.Dispose();
                 process.Dispose();
@@ -460,7 +510,30 @@ namespace MoonLauncher.Core.Game
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return await Task.Run(() => Launch(info, session, javaPath, options), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(() => Launch(info, session, javaPath, options, cancellationToken), cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static bool IsGameRunningForSavesDirectory(string savesDir)
+        {
+            if (string.IsNullOrEmpty(savesDir))
+            {
+                return false;
+            }
+
+            string fullSavesDir = Path.GetFullPath(savesDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            lock (ActiveWorkingDirectoriesLock)
+            {
+                foreach (string workingDirectory in ActiveWorkingDirectories)
+                {
+                    string candidate = Path.Combine(workingDirectory, "saves").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (string.Equals(candidate, fullSavesDir, PlatformInfo.PathComparison))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public string BuildScriptText(ProcessStartInfo startInfo, bool windowsStyle)
@@ -546,12 +619,13 @@ namespace MoonLauncher.Core.Game
             byte[] content = new UTF8Encoding(false).GetBytes(text);
             using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                if (!PlatformInfo.IsWindows)
-                {
-                    PlatformInfo.RestrictToCurrentUser(path);
-                }
-
                 stream.Write(content, 0, content.Length);
+            }
+
+            if (!PlatformInfo.IsWindows)
+            {
+                PlatformInfo.RestrictToCurrentUser(path);
+                PlatformInfo.SetExecutable(path);
             }
         }
 

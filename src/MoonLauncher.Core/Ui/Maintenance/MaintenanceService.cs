@@ -72,40 +72,67 @@ namespace MoonLauncher.Core.Ui.Maintenance
 
         public IList<string> ListCrashReports()
         {
-            var result = new List<string>();
-            string directory = Path.Combine(_gameDir, "crash-reports");
-            if (!Directory.Exists(directory))
-            {
-                return result;
-            }
-
             var files = new List<FileInfo>();
-            string[] paths;
+            var seen = new HashSet<string>(PlatformInfo.PathComparer);
+            CollectCrashReports(Path.Combine(_gameDir, "crash-reports"), files, seen);
+            string versionsDir = Path.Combine(_gameDir, "versions");
             try
             {
-                paths = Directory.GetFiles(directory, "*.txt");
+                if (Directory.Exists(versionsDir))
+                {
+                    string[] instanceDirs = Directory.GetDirectories(versionsDir);
+                    for (int i = 0; i < instanceDirs.Length; i++)
+                    {
+                        CollectCrashReports(Path.Combine(instanceDirs[i], "crash-reports"), files, seen);
+                    }
+                }
             }
             catch (IOException)
             {
-                return result;
             }
             catch (UnauthorizedAccessException)
             {
-                return result;
-            }
-
-            for (int i = 0; i < paths.Length; i++)
-            {
-                files.Add(new FileInfo(paths[i]));
             }
 
             files.Sort((left, right) => right.LastWriteTimeUtc.CompareTo(left.LastWriteTimeUtc));
+            var result = new List<string>();
             for (int i = 0; i < files.Count && i < 20; i++)
             {
                 result.Add(files[i].FullName);
             }
 
             return result;
+        }
+
+        private static void CollectCrashReports(string directory, List<FileInfo> files, HashSet<string> seen)
+        {
+            try
+            {
+                if (!Directory.Exists(directory))
+                {
+                    return;
+                }
+
+                string[] patterns = { "*.txt", "*.log" };
+                for (int p = 0; p < patterns.Length; p++)
+                {
+                    string[] paths = Directory.GetFiles(directory, patterns[p]);
+                    for (int i = 0; i < paths.Length; i++)
+                    {
+                        string fullPath = Path.GetFullPath(paths[i]);
+                        if (seen.Add(fullPath))
+                        {
+                            files.Add(new FileInfo(fullPath));
+                        }
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         public Task<CrashReport> AnalyzeCrashAsync(string filePath)

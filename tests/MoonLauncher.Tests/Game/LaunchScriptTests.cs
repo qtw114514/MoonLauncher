@@ -87,7 +87,7 @@ namespace MoonLauncher.Tests.Game
 
             launcher.ExportScript(SampleStartInfo(), path, false);
 
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(path));
             Assert.Contains("--accessToken", File.ReadAllText(path));
         }
 

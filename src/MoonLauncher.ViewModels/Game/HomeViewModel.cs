@@ -828,6 +828,11 @@ namespace MoonLauncher.ViewModels.Game
                 DateTime launchedUtc = DateTime.UtcNow;
                 MoonLauncher.Core.Logging.Log.Info("launch: starting game process");
                 RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options, _launchCts.Token).ConfigureAwait(true);
+                if (game == null)
+                {
+                    throw new InvalidOperationException(L.Launch.StartFailed);
+                }
+
                 MoonLauncher.Core.Logging.Log.Info("launch: game process started");
                 _runningGame = game;
                 sessionStarted = true;

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using MoonLauncher.Core.Content;
+using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Nbt;
 using MoonLauncher.Core.Platform;
@@ -49,7 +50,19 @@ namespace MoonLauncher.Core.Worlds
 
         public virtual string Backup(string savesDir, string versionDir, string worldDirectoryName)
         {
+            return Backup(savesDir, versionDir, worldDirectoryName, null);
+        }
+
+        public virtual string Backup(string savesDir, string versionDir, string worldDirectoryName, Func<bool> isRunning)
+        {
             string worldPath = EnsureWorldPath(savesDir, worldDirectoryName);
+            if ((isRunning != null && isRunning())
+                || LaunchService.IsGameRunningForSavesDirectory(savesDir)
+                || IsSessionLockHeld(worldPath))
+            {
+                throw new IOException(L.Launch.AlreadyRunning);
+            }
+
             if (string.IsNullOrWhiteSpace(versionDir))
             {
                 throw new ArgumentException("Version directory is required.", "versionDir");
@@ -248,6 +261,27 @@ namespace MoonLauncher.Core.Worlds
 
             string cleaned = new string(chars).TrimEnd('.', ' ');
             return cleaned.Length == 0 ? "world" : cleaned;
+        }
+
+        private static bool IsSessionLockHeld(string worldPath)
+        {
+            string lockPath = Path.Combine(worldPath, "session.lock");
+            if (!File.Exists(lockPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                using (new FileStream(lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    return false;
+                }
+            }
+            catch (IOException)
+            {
+                return true;
+            }
         }
 
         private static bool IsReparsePoint(string path)
