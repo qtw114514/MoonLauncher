@@ -1028,6 +1028,13 @@
     "replaceFailed": "Could not replace launcher files; ensure the files are not locked and are writable"
   },
   "widgets": {
+    "confirmUnsignedRisk": "This L1 plugin is unsigned or signed by an untrusted key. Installing untrusted plugins may run malicious code. Continue?",
+    "trustedKeysTitle": "Trusted plugin signing keys",
+    "trustedKeyIdHint": "Key ID (optional, auto-generated if empty)",
+    "trustedKeySourceHint": "Public key XML content or path to a public key XML file",
+    "addTrustedKey": "Add trusted key",
+    "trustedKeyAddedFormat": "Trusted key added: {0}",
+    "errorTrustedKeyInvalid": "The public key or key ID is invalid.",
     "title": "Widgets",
     "subtitle": "Install and manage widget plugins",
     "install": "Install widget…",

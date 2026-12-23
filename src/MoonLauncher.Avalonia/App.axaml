@@ -163,7 +163,26 @@
 
     <DataTemplate DataType="plugins:WidgetButtonNodeViewModel">
       <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
-              Classes="btn-ghost" HorizontalAlignment="Left" />
+              Classes="btn-ghost"
+              Classes.primary="{Binding Style, Converter={StaticResource EqualityConverter}, ConverterParameter=primary}"
+              HorizontalAlignment="Left">
+        <Button.Styles>
+          <Style Selector="Button.btn-ghost.primary">
+            <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+          </Style>
+          <Style Selector="Button.btn-ghost.primary:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.AccentHover}" />
+          </Style>
+          <Style Selector="Button.btn-ghost.primary:pressed">
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentPressed}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.AccentForeground}" />
+          </Style>
+        </Button.Styles>
+      </Button>
     </DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>

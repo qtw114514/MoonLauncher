@@ -72,9 +72,26 @@ namespace MoonLauncher.Plugins.L0
                 return null;
             }
 
+            Dictionary<string, string> actionExtract = null;
+            if (source.Action != null && source.Action.Extract != null)
+            {
+                actionExtract = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string> pair in source.Action.Extract)
+                {
+                    actionExtract[pair.Key] = pair.Value;
+                }
+            }
+
             WidgetActionDefinition action = source.Action == null
                 ? null
-                : new WidgetActionDefinition { Type = source.Action.Type, Url = source.Action.Url };
+                : new WidgetActionDefinition
+                {
+                    Type = source.Action.Type,
+                    Url = source.Action.Url,
+                    Method = source.Action.Method,
+                    Args = source.Action.Args,
+                    Extract = actionExtract
+                };
             var children = new List<WidgetLayoutNodeDefinition>();
             if (source.Children != null)
             {

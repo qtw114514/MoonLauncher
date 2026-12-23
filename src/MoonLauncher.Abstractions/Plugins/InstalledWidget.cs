@@ -4,8 +4,9 @@ namespace MoonLauncher.Abstractions.Plugins
 {
     public sealed class InstalledWidget
     {
-        public InstalledWidget(string pluginId, string widgetId, string version, string title, string description, string icon, bool isEnabled, string kind = "l0", IList<string> permissions = null, WidgetContributionDefinition contribution = null)
+        public InstalledWidget(string pluginId, string widgetId, string version, string title, string description, string icon, bool isEnabled, string kind = "l0", IList<string> permissions = null, WidgetContributionDefinition contribution = null, bool hasExecutableEntry = false)
         {
+            HasExecutableEntry = hasExecutableEntry;
             PluginId = pluginId;
             WidgetId = widgetId;
             Version = version;
@@ -19,6 +20,8 @@ namespace MoonLauncher.Abstractions.Plugins
         }
 
         public WidgetContributionDefinition Contribution { get; private set; }
+
+        public bool HasExecutableEntry { get; private set; }
 
         public string PluginId { get; private set; }
 

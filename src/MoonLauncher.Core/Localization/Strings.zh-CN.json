@@ -1028,6 +1028,13 @@
     "replaceFailed": "无法替换启动器文件，请确认文件未被占用且有写入权限"
   },
   "widgets": {
+    "confirmUnsignedRisk": "该 L1 插件未签名或签名密钥不受信任。安装未受信任的插件可能导致恶意代码运行，确定继续吗？",
+    "trustedKeysTitle": "受信任的插件签名公钥",
+    "trustedKeyIdHint": "密钥 ID（可留空自动生成）",
+    "trustedKeySourceHint": "公钥 XML 内容或公钥 XML 文件路径",
+    "addTrustedKey": "添加信任公钥",
+    "trustedKeyAddedFormat": "已添加信任公钥：{0}",
+    "errorTrustedKeyInvalid": "公钥或密钥 ID 无效，添加失败。",
     "title": "小组件",
     "subtitle": "安装并管理小组件插件",
     "install": "安装小组件…",

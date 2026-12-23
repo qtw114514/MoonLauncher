@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Settings;
+using MoonLauncher.Core.Updates;
 using MoonLauncher.Plugins.L1;
 using MoonLauncher.Plugins.Manifests;
 
@@ -45,6 +46,26 @@ namespace MoonLauncher.Plugins.Packaging
             SaveKeyStore(root);
         }
 
+        public string AddTrustedKeySource(string keyId, string source)
+        {
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                throw new ArgumentException("public key source is required", "source");
+            }
+
+            string trimmed = source.Trim();
+            string xml = File.Exists(trimmed) ? File.ReadAllText(trimmed) : trimmed;
+            using (RSA rsa = RSA.Create())
+            {
+                rsa.FromXmlString(xml);
+                string effectiveKeyId = string.IsNullOrWhiteSpace(keyId)
+                    ? "key.k" + FeedSignature.Fingerprint(rsa.ToXmlString(false)).ToLowerInvariant()
+                    : keyId;
+                AddTrustedKey(effectiveKeyId, rsa);
+                return effectiveKeyId;
+            }
+        }
+
         public RSA GetTrustedKey(string keyId)
         {
             JNode node = LoadKeyStore()["keys"][keyId];
@@ -77,11 +98,11 @@ namespace MoonLauncher.Plugins.Packaging
             return MlpPackage.Read(mlpPath, key, unsigned.Kind == "l1");
         }
 
-        public MlpPackage Install(string mlpPath, IEnumerable<string> grantedDomains)
+        public MlpPackage Install(string mlpPath, IEnumerable<string> grantedDomains, bool allowUnsigned = false)
         {
             MlpPackage unsigned = MlpPackage.Read(mlpPath);
             RSA key = unsigned.IsSigned ? GetTrustedKey(unsigned.SignatureKeyId) : null;
-            MlpPackage package = MlpPackage.Read(mlpPath, key, unsigned.Kind == "l1");
+            MlpPackage package = MlpPackage.Read(mlpPath, key, unsigned.Kind == "l1" && !allowUnsigned);
             var granted = new HashSet<string>(grantedDomains ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
             var effective = new List<WidgetPermission>();
             var missing = new List<string>();

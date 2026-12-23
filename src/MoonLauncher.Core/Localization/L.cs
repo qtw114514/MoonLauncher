@@ -30,6 +30,13 @@ namespace MoonLauncher.Core.Localization
             }
 
             _culture = culture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+            }
+            catch (System.Globalization.CultureNotFoundException)
+            {
+            }
             var handler = Changed;
             if (handler != null)
             {

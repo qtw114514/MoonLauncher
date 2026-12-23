@@ -840,6 +840,29 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     card.Root = newRoot;
                 }
 
+                string pageKey = ResolvePageKey(widget);
+                UpdatePageRoots(Pages, pageKey, newRoot);
+                UpdatePageRoots(NavPages, pageKey, newRoot);
+
+                bool settingsUpdated = false;
+                string sectionKey = "sec-plugin-" + widget.WidgetId;
+                for (int i = 0; i < SettingsSections.Count; i++)
+                {
+                    if (string.Equals(SettingsSections[i].Key, sectionKey, StringComparison.Ordinal))
+                    {
+                        SettingsSections[i].Root = newRoot;
+                        settingsUpdated = true;
+                    }
+                }
+
+                RaisePropertyChanged("HomeCards");
+                RaisePropertyChanged("Pages");
+                RaisePropertyChanged("NavPages");
+                if (settingsUpdated)
+                {
+                    RaisePropertyChanged("SettingsSections");
+                }
+
                 LastActionError = null;
             });
         }
@@ -1119,6 +1142,17 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private static string GetCardKey(string pluginId, string widgetId)
         {
             return (pluginId ?? string.Empty) + "|" + (widgetId ?? string.Empty);
+        }
+
+        private static void UpdatePageRoots(IList<WidgetPageViewModel> pages, string pageKey, WidgetNodeViewModel newRoot)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                if (pages[i] != null && string.Equals(pages[i].Key, pageKey, StringComparison.Ordinal))
+                {
+                    pages[i].Root = newRoot;
+                }
+            }
         }
 
         private WidgetCardViewModel FindHomeCard(string pluginId, string widgetId)

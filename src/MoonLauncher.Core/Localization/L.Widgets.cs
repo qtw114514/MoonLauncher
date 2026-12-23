@@ -38,6 +38,13 @@ namespace MoonLauncher.Core.Localization
             public static string ErrorRuntimeMissing { get { return Localizer.Get(_culture, "widgets.errorRuntimeMissing"); } }
             public static string ErrorPluginDisabled { get { return Localizer.Get(_culture, "widgets.errorPluginDisabled"); } }
             public static string ErrorPluginExec { get { return Localizer.Get(_culture, "widgets.errorPluginExec"); } }
+            public static string ConfirmUnsignedRisk { get { return Localizer.Get(_culture, "widgets.confirmUnsignedRisk"); } }
+            public static string TrustedKeysTitle { get { return Localizer.Get(_culture, "widgets.trustedKeysTitle"); } }
+            public static string TrustedKeyIdHint { get { return Localizer.Get(_culture, "widgets.trustedKeyIdHint"); } }
+            public static string TrustedKeySourceHint { get { return Localizer.Get(_culture, "widgets.trustedKeySourceHint"); } }
+            public static string AddTrustedKey { get { return Localizer.Get(_culture, "widgets.addTrustedKey"); } }
+            public static string TrustedKeyAddedFormat { get { return Localizer.Get(_culture, "widgets.trustedKeyAddedFormat"); } }
+            public static string ErrorTrustedKeyInvalid { get { return Localizer.Get(_culture, "widgets.errorTrustedKeyInvalid"); } }
         }
     }
 }

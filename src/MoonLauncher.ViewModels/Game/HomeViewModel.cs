@@ -259,7 +259,7 @@ namespace MoonLauncher.ViewModels.Game
                 {
                     if (widget.IsEnabled && widget.Contribution == null)
                     {
-                        PluginWidgets.Add(new WidgetRowViewModel(widget));
+                        PluginWidgets.Add(new WidgetRowViewModel(widget, widget.HasExecutableEntry));
                     }
                 }
 

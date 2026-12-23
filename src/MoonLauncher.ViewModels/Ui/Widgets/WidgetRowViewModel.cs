@@ -9,7 +9,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
         private string _stateText;
         private bool _isEnabled;
 
-        public WidgetRowViewModel(InstalledWidget widget)
+        public WidgetRowViewModel(InstalledWidget widget, bool hasExecutableEntry = false)
         {
             PluginId = widget.PluginId;
             WidgetId = widget.WidgetId;
@@ -19,6 +19,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             IsEnabled = widget.IsEnabled;
             Kind = widget.Kind;
             Permissions = widget.Permissions;
+            HasExecutableEntry = hasExecutableEntry;
         }
 
         public string PluginId { get; private set; }
@@ -51,9 +52,11 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
         public IList<string> Permissions { get; private set; }
 
+        public bool HasExecutableEntry { get; private set; }
+
         public bool CanRun
         {
-            get { return Kind == "l1" && IsEnabled; }
+            get { return Kind == "l1" && IsEnabled && HasExecutableEntry; }
         }
 
         public string PermissionText

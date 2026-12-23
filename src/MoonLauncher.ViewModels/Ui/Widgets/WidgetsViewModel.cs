@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
@@ -90,6 +92,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             UninstallCommand = new AsyncRelayCommand(parameter => UninstallAsync((WidgetRowViewModel)parameter), null);
             RunCommand = new AsyncRelayCommand(parameter => RunAsync((WidgetRowViewModel)parameter), null);
             BackCommand = new RelayCommand(() => _navigation.Back(), null);
+            AddTrustedKeyCommand = new RelayCommand(AddTrustedKey, null);
             _manager.Changed += OnManagerChanged;
             Task ignored = ReloadAsync();
         }
@@ -107,6 +110,20 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
         public AsyncRelayCommand RunCommand { get; private set; }
 
         public RelayCommand BackCommand { get; private set; }
+
+        public RelayCommand AddTrustedKeyCommand { get; private set; }
+
+        public string TrustedKeyId { get; set; }
+
+        public string TrustedKeySource { get; set; }
+
+        public string TrustedKeysTitle { get { return L.Widgets.TrustedKeysTitle; } }
+
+        public string TrustedKeyIdHint { get { return L.Widgets.TrustedKeyIdHint; } }
+
+        public string TrustedKeySourceHint { get { return L.Widgets.TrustedKeySourceHint; } }
+
+        public string AddTrustedKeyButtonText { get { return L.Widgets.AddTrustedKey; } }
 
         public bool HasWidgets
         {
@@ -187,16 +204,38 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             IWidgetPackageManager packages = _manager as IWidgetPackageManager;
             var granted = new List<string>();
             bool initial = true;
+            bool allowUnsigned = false;
 
             for (int round = 0; round < 5; round++)
             {
                 try
                 {
-                    WidgetInstallResult result = initial
-                        ? await _manager.InstallAsync(path, CancellationToken.None).ConfigureAwait(false)
-                        : await packages.InstallAsync(path, new List<string>(granted), CancellationToken.None).ConfigureAwait(false);
+                    WidgetInstallResult result;
+                    if (allowUnsigned)
+                    {
+                        result = await InstallAllowUnsignedAsync(path, granted).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        result = initial || packages == null
+                            ? await _manager.InstallAsync(path, CancellationToken.None).ConfigureAwait(false)
+                            : await packages.InstallAsync(path, new List<string>(granted), CancellationToken.None).ConfigureAwait(false);
+                    }
+
                     RunOnUi(() => _notifications.Show(L.Widgets.Title, string.Format(L.Widgets.InstallSuccessFormat, result.PluginId)));
                     return;
+                }
+                catch (WidgetPackageException ex) when (ex.Code == "signature" && !allowUnsigned)
+                {
+                    bool confirmed = await _dialogs.ShowConfirmAsync(L.Widgets.ConfirmTitle, L.Widgets.ConfirmUnsignedRisk).ConfigureAwait(false);
+                    if (!confirmed)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorSignature).ConfigureAwait(false);
+                        return;
+                    }
+
+                    allowUnsigned = true;
+                    round--;
                 }
                 catch (WidgetPackageException ex) when (ex.Code == "permission")
                 {
@@ -386,12 +425,57 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
                 Widgets.Clear();
                 foreach (InstalledWidget widget in snapshot)
                 {
-                    Widgets.Add(new WidgetRowViewModel(widget));
+                    Widgets.Add(new WidgetRowViewModel(widget, widget.HasExecutableEntry));
                 }
 
                 RaisePropertyChanged("HasWidgets");
                 RaisePropertyChanged("IsEmpty");
             });
+        }
+
+        private async Task<WidgetInstallResult> InstallAllowUnsignedAsync(string path, List<string> granted)
+        {
+            MethodInfo method = _manager.GetType().GetMethod("InstallAsync", new[]
+            {
+                typeof(string), typeof(IEnumerable<string>), typeof(bool), typeof(CancellationToken)
+            });
+            if (method == null)
+            {
+                throw new InvalidOperationException("widget manager does not support confirmed L1 installation");
+            }
+
+            try
+            {
+                var task = method.Invoke(_manager, new object[]
+                {
+                    path, new List<string>(granted), true, CancellationToken.None
+                }) as Task<WidgetInstallResult>;
+                return task == null ? null : await task.ConfigureAwait(false);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException != null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
+        }
+
+        private void AddTrustedKey()
+        {
+            try
+            {
+                MethodInfo method = _manager.GetType().GetMethod("AddTrustedKeySource", new[] { typeof(string), typeof(string) });
+                if (method == null)
+                {
+                    throw new InvalidOperationException("widget manager does not support trusted keys");
+                }
+
+                string keyId = (string)method.Invoke(_manager, new object[] { TrustedKeyId, TrustedKeySource });
+                RunOnUi(() => _notifications.Show(TrustedKeysTitle, string.Format(L.Widgets.TrustedKeyAddedFormat, keyId)));
+            }
+            catch (Exception)
+            {
+                RunOnUi(() => _notifications.Show(L.Widgets.ErrorTitle, L.Widgets.ErrorTrustedKeyInvalid));
+            }
         }
 
         protected override void RefreshLocalized()
@@ -404,6 +488,10 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             RaisePropertyChanged("UninstallButtonText");
             RaisePropertyChanged("RunButtonText");
             RaisePropertyChanged("PermissionsLabel");
+            RaisePropertyChanged("TrustedKeysTitle");
+            RaisePropertyChanged("TrustedKeyIdHint");
+            RaisePropertyChanged("TrustedKeySourceHint");
+            RaisePropertyChanged("AddTrustedKeyButtonText");
         }
 
         private static bool IsPluginRemoteException(Exception ex)

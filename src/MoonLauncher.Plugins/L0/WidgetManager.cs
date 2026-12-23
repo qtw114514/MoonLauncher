@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -49,6 +48,7 @@ namespace MoonLauncher.Plugins.L0
             _settings = settings ?? throw new ArgumentNullException("settings");
             string parent = Path.GetDirectoryName(_installDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             _packages = new WidgetPackageStore(parent ?? _installDirectory, settings);
+            L.Changed += OnLocalizationChanged;
         }
 
         public WidgetPackageStore Packages
@@ -111,7 +111,8 @@ namespace MoonLauncher.Plugins.L0
                             {
                                 all.Add(new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
                                     widget.Description, widget.Icon, IsPackageEnabled(package.Id, widget.Id), "l1", domains,
-                                    WidgetContributionSnapshot.Copy(widget.Contribution, value => value)));
+                                    WidgetContributionSnapshot.Copy(widget.Contribution, value => value),
+                                    package.L1 != null && !string.IsNullOrEmpty(package.L1.Entry)));
                             }
                         }
                     }
@@ -131,7 +132,17 @@ namespace MoonLauncher.Plugins.L0
             return InstallAsync(sourcePath, null, cancellationToken);
         }
 
-        public async Task<WidgetInstallResult> InstallAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        public Task<WidgetInstallResult> InstallAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        {
+            return InstallAsync(sourcePath, grantedDomains, false, cancellationToken);
+        }
+
+        public string AddTrustedKeySource(string keyId, string source)
+        {
+            return _packages.AddTrustedKeySource(keyId, source);
+        }
+
+        public async Task<WidgetInstallResult> InstallAsync(string sourcePath, IEnumerable<string> grantedDomains, bool allowUnsigned, CancellationToken cancellationToken)
         {
             if (sourcePath == null)
             {
@@ -150,7 +161,7 @@ namespace MoonLauncher.Plugins.L0
                     return await InstallDeclarativeAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
                 }
 
-                return await InstallPackageAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
+                return await InstallPackageAsync(sourcePath, grantedDomains, allowUnsigned, cancellationToken).ConfigureAwait(false);
             }
 
             WidgetInstallResult result;
@@ -476,6 +487,7 @@ namespace MoonLauncher.Plugins.L0
                 }
 
                 _disposed = true;
+                L.Changed -= OnLocalizationChanged;
                 DisposeWatchersLocked();
                 lock (_reloadSync)
                 {
@@ -754,14 +766,14 @@ namespace MoonLauncher.Plugins.L0
             return result;
         }
 
-        private async Task<WidgetInstallResult> InstallPackageAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        private async Task<WidgetInstallResult> InstallPackageAsync(string sourcePath, IEnumerable<string> grantedDomains, bool allowUnsigned, CancellationToken cancellationToken)
         {
             WidgetInstallResult result;
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                MlpPackage package = _packages.Install(sourcePath, grantedDomains);
+                MlpPackage package = _packages.Install(sourcePath, grantedDomains, allowUnsigned);
                 IEnumerable<L0WidgetPrimitive> widgets = package.Kind == "l0"
                     ? WidgetsOf(package.L0)
                     : package.L1.Widgets;
@@ -1076,7 +1088,7 @@ namespace MoonLauncher.Plugins.L0
                 }
             }
 
-            string culture = CultureInfo.CurrentUICulture.Name;
+            string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
             string result;
             if (TryLocaleValue(locales, culture, key, out result))
             {
@@ -1451,6 +1463,14 @@ namespace MoonLauncher.Plugins.L0
             }
             catch (UnauthorizedAccessException)
             {
+            }
+        }
+
+        private void OnLocalizationChanged()
+        {
+            if (!_disposed)
+            {
+                RaiseChanged();
             }
         }
 
