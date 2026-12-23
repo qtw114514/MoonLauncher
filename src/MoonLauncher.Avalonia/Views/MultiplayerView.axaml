@@ -275,7 +275,9 @@
       </Grid>
     </Grid>
 
-    <Grid Classes="mp-page" Classes.leaving="{Binding IsLanSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsLanSection}">
+    <Grid Classes="mp-page" Classes.leaving="{Binding IsLanSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsLanSection}" />
+
+    <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">
       <Grid Margin="24,18,64,20" RowDefinitions="Auto,*,Auto">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <StackPanel VerticalAlignment="Center" Spacing="1">
@@ -370,21 +372,6 @@
                   Command="{Binding AddCustomServerCommand}" />
         </StackPanel>
       </Grid>
-    </Grid>
-
-    <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">
-      <Border Classes="mp-empty-card">
-        <StackPanel Spacing="13">
-          <Border Classes="mp-empty-icon">
-            <Path Classes="mp-empty-icon-path" Data="{DynamicResource Icon.Server}" />
-          </Border>
-          <TextBlock Classes="mp-empty-title" Text="{Binding SectionTitle}" />
-          <TextBlock Classes="mp-empty-desc" Text="{Binding SectionDescription}" />
-          <Border Classes="mp-empty-tag">
-            <TextBlock Classes="mp-empty-tag-text" Text="{Binding PlaceholderTagLabel}" />
-          </Border>
-        </StackPanel>
-      </Border>
     </Grid>
 
     <Border Classes="mp-netbar">

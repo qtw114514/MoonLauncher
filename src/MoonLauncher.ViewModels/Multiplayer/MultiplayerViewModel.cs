@@ -462,7 +462,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool IsXboxInviteConfigMissing
         {
-            get { return false; }
+            get { return !XboxInviteConfig.Load(_settings).IsValid; }
         }
 
         private void OnInviteSettingsChanged(string key)
