@@ -16,6 +16,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using MoonLauncher.Avalonia.Services.Motion;
 using MoonLauncher.Abstractions.Game;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Game;
@@ -239,7 +240,7 @@ namespace MoonLauncher.Avalonia.Services
             dialog.RenderTransform = translate;
             dialog.Opacity = reducedMotion ? 1 : 0;
             layer.Opacity = reducedMotion ? 1 : 0;
-            translate.Y = reducedMotion ? 0 : 6;
+            translate.Y = reducedMotion ? 0 : ThemeTokens.DialogEnterOffsetY;
             var motionState = new DialogMotionState();
             MotionStates.Add(layer, motionState);
             EventHandler<KeyEventArgs> ownerPreviewKeyDown = (sender, args) =>
@@ -329,15 +330,15 @@ namespace MoonLauncher.Avalonia.Services
                 ThemeTokens.EaseControlY1,
                 ThemeTokens.EaseControlX2,
                 ThemeTokens.EaseControlY2);
-            var springEasing = new SplineEasing(
-                ThemeTokens.EaseSpringX1,
-                ThemeTokens.EaseSpringY1,
-                ThemeTokens.EaseSpringX2,
-                ThemeTokens.EaseSpringY2);
-            TimeSpan duration = TimeSpan.FromSeconds(ThemeTokens.DurationDialogSeconds);
-            var scrimFade = BuildDoubleAnimation(Visual.OpacityProperty, duration, controlEasing, 0.0, 1.0);
-            var fade = BuildDoubleAnimation(Visual.OpacityProperty, duration, controlEasing, 0.0, 1.0);
-            var rise = BuildDoubleAnimation(TranslateTransform.YProperty, duration, springEasing, 6.0, 0.0);
+            var springEasing = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponseStandardSeconds,
+                ThemeTokens.SpringDampingStandard);
+            TimeSpan fadeDuration = TimeSpan.FromSeconds(ThemeTokens.DurationControlSeconds);
+            TimeSpan riseDuration = springEasing.Duration;
+            double startY = translate.Y;
+            var scrimFade = BuildDoubleAnimation(Visual.OpacityProperty, fadeDuration, controlEasing, layer.Opacity, 1.0);
+            var fade = BuildDoubleAnimation(Visual.OpacityProperty, fadeDuration, controlEasing, dialog.Opacity, 1.0);
+            var rise = BuildDoubleAnimation(TranslateTransform.YProperty, riseDuration, springEasing, startY, 0.0);
             layer.Opacity = 1;
             dialog.Opacity = 1;
             translate.Y = 0;
@@ -407,7 +408,7 @@ namespace MoonLauncher.Avalonia.Services
             double dialogOpacity = dialog.Opacity;
             double layerOpacity = layer.Opacity;
             TranslateTransform translate = dialog.RenderTransform as TranslateTransform;
-            double offsetY = translate != null ? translate.Y : 6.0;
+            double offsetY = translate != null ? translate.Y : ThemeTokens.DialogExitOffsetY;
             try
             {
                 state.OpenCancellation.Cancel();
@@ -421,6 +422,9 @@ namespace MoonLauncher.Avalonia.Services
                 ThemeTokens.EaseControlY1,
                 ThemeTokens.EaseControlX2,
                 ThemeTokens.EaseControlY2);
+            var exitSpring = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponseExitSeconds,
+                ThemeTokens.SpringDampingExit);
             TimeSpan duration = TimeSpan.FromSeconds(ThemeTokens.DurationDialogExitSeconds);
             dialog.Opacity = 0;
             layer.Opacity = 0;
@@ -431,8 +435,8 @@ namespace MoonLauncher.Avalonia.Services
             };
             if (translate != null)
             {
-                translate.Y = 6;
-                tasks.Add(BuildDoubleAnimation(TranslateTransform.YProperty, duration, easing, offsetY, 6.0).RunAsync(translate));
+                translate.Y = ThemeTokens.DialogExitOffsetY;
+                tasks.Add(BuildDoubleAnimation(TranslateTransform.YProperty, exitSpring.Duration, exitSpring, offsetY, ThemeTokens.DialogExitOffsetY).RunAsync(translate));
             }
 
             try

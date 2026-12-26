@@ -1059,6 +1059,7 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="MaxHeight" Value="0" />
     <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(8px)" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
@@ -1067,6 +1068,7 @@
       <Transitions>
         <DoubleTransition Property="MaxHeight" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Out}" />
         <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Control}" Easing="{DynamicResource Ease.Out}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Feedback}" Easing="{DynamicResource Ease.Spring}" />
       </Transitions>
     </Setter>
   </Style>
@@ -1074,6 +1076,7 @@
     <Setter Property="Margin" Value="0,10,0,0" />
     <Setter Property="MaxHeight" Value="200" />
     <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="none" />
     <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
   <Style Selector="StackPanel.dl-section">

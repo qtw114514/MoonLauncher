@@ -8,13 +8,15 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MoonLauncher.Avalonia.Services.Motion;
+using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Settings;
 
 namespace MoonLauncher.Avalonia.Views
 {
     public partial class SettingsView : UserControl
     {
-        private const double ScrollAnimationMilliseconds = 160;
+        private Stopwatch _scrollWatch;
 
         private SettingsViewModel _viewModel;
         private ScrollViewer _settingsScroll;
@@ -194,26 +196,41 @@ namespace MoonLauncher.Avalonia.Views
             }
 
             _syncingScroll = true;
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
-            var watch = Stopwatch.StartNew();
-            timer.Tick += (sender, args) =>
+            TopLevel topLevel = TopLevel.GetTopLevel(_settingsScroll);
+            if (topLevel == null)
             {
-                if (generation != _scrollAnimation || _settingsScroll == null)
-                {
-                    timer.Stop();
-                    return;
-                }
+                _settingsScroll.Offset = new Vector(0, target);
+                _syncingScroll = false;
+                return;
+            }
 
-                double progress = Math.Min(1, watch.Elapsed.TotalMilliseconds / ScrollAnimationMilliseconds);
-                double eased = 1 - Math.Pow(1 - progress, 3);
-                _settingsScroll.Offset = new Vector(0, start + (target - start) * eased);
-                if (progress >= 1)
-                {
-                    timer.Stop();
-                    _syncingScroll = false;
-                }
-            };
-            timer.Start();
+            var curve = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponseScrollSeconds,
+                ThemeTokens.SpringDampingScroll);
+            double durationSeconds = curve.DurationSeconds;
+            _scrollWatch = Stopwatch.StartNew();
+            topLevel.RequestAnimationFrame(timestamp =>
+                StepScroll(generation, target, start, durationSeconds, _scrollWatch.Elapsed.TotalSeconds, curve, topLevel));
+        }
+
+        private void StepScroll(int generation, double target, double start, double durationSeconds, double elapsedSeconds, PhysicsSpringEasing curve, TopLevel topLevel)
+        {
+            if (generation != _scrollAnimation || _settingsScroll == null)
+            {
+                return;
+            }
+
+            double progress = Math.Min(1, elapsedSeconds / durationSeconds);
+            double eased = curve.Ease(progress);
+            _settingsScroll.Offset = new Vector(0, start + (target - start) * eased);
+            if (progress >= 1)
+            {
+                _syncingScroll = false;
+                return;
+            }
+
+            topLevel.RequestAnimationFrame(timestamp =>
+                StepScroll(generation, target, start, durationSeconds, _scrollWatch.Elapsed.TotalSeconds, curve, topLevel));
         }
 
         private List<Border> FindSectionCards()

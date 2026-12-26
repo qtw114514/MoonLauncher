@@ -11,6 +11,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using MoonLauncher.Avalonia.Services.Motion;
 using MoonLauncher.ViewModels.Content;
 using MoonLauncher.ViewModels.Game;
 using MoonLauncher.ViewModels.Ui;
@@ -21,7 +22,6 @@ namespace MoonLauncher.Avalonia.Views
     {
         private const double NearBottomThreshold = 100;
         private const double EntranceOffsetY = 12;
-        private const int EntranceDurationMs = 220;
         private const int EntranceStaggerMs = 20;
         private const int EntranceMaxStaggerSteps = 10;
         private const double EntranceBatchResetMs = 160;
@@ -149,12 +149,10 @@ namespace MoonLauncher.Avalonia.Views
 
             var animation = new Animation
             {
-                Duration = TimeSpan.FromMilliseconds(EntranceDurationMs),
-                Easing = new SplineEasing(
-                    ThemeTokens.EaseControlX1,
-                    ThemeTokens.EaseControlY1,
-                    ThemeTokens.EaseControlX2,
-                    ThemeTokens.EaseControlY2),
+                Duration = TimeSpan.FromSeconds(ThemeTokens.DurationFeedbackSeconds),
+                Easing = new PhysicsSpringEasing(
+                    ThemeTokens.SpringResponseStandardSeconds,
+                    ThemeTokens.SpringDampingStandard),
                 FillMode = FillMode.None,
                 Children =
                 {

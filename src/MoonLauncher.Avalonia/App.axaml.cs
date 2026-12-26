@@ -9,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Avalonia.Services;
+using MoonLauncher.Avalonia.Services.Motion;
 using MoonLauncher.Avalonia.Views;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Content;
@@ -514,6 +515,7 @@ namespace MoonLauncher.Avalonia
             };
             window.Opened += (sender, args) =>
             {
+                SmoothWheelScroll.Attach(window);
                 accounts.NotifyRecoveryIfNeeded();
                 window.RequestAnimationFrame(timestamp =>
                 {

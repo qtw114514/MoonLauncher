@@ -81,8 +81,8 @@
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Transitions">
         <Transitions>
-          <BrushTransition Property="Background" Duration="0:0:0.14" />
-          <BrushTransition Property="BorderBrush" Duration="0:0:0.14" />
+          <BrushTransition Property="Background" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
+          <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
         </Transitions>
       </Setter>
       <Setter Property="Template">

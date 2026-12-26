@@ -7,7 +7,7 @@
         <BrushTransition Property="BorderBrush" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
         <BrushTransition Property="Foreground" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
         <DoubleTransition Property="Opacity" Duration="{DynamicResource Duration.Micro}" Easing="{DynamicResource Ease.Out}" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Press}" Easing="{DynamicResource Ease.Spring}" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="{DynamicResource Duration.Press}" Easing="{DynamicResource Ease.SpringPress}" />
       </Transitions>
     </Setter>
   </Style>
