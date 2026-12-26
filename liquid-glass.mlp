@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "id": "liquid-glass",
+  "version": "0.1.0",
+  "minHostVersion": "0.1.0",
+  "name": "液态玻璃",
+  "description": "为启动器启用清透半透明的液态玻璃表面，并在设置页提供液态玻璃面板。",
+  "kind": "l1",
+  "primitives": [
+    {
+      "type": "locale",
+      "culture": "zh-CN",
+      "entries": {
+        "meta.name": "液态玻璃",
+        "meta.description": "清透、半透明与柔光边缘的界面质感",
+        "section.title": "液态玻璃",
+        "section.heading": "液态玻璃已开启",
+        "section.body": "半透明质感和冰蓝强调色已由插件主题令牌接管。想关掉或恢复原来的外观，到「插件」页停用或卸载「液态玻璃」即可。",
+        "section.hint": "提示：在「外观」里搭配深色或浅色主题、背景图与背景模糊，玻璃层次会更明显。弹窗保持较高不透明度，避免文字看不清。"
+      }
+    },
+    {
+      "type": "locale",
+      "culture": "en-US",
+      "entries": {
+        "meta.name": "Liquid Glass",
+        "meta.description": "Clear, translucent surfaces with soft glass edges",
+        "section.title": "Liquid Glass",
+        "section.heading": "Liquid Glass is on",
+        "section.body": "Translucent surfaces and icy-blue accents come from this plugin's theme tokens. Disable or uninstall Liquid Glass on the Plugins page to restore the previous look.",
+        "section.hint": "Tip: pair it with a dark or light theme, a background image, and background blur under Appearance for stronger depth. Dialogs stay mostly opaque for readability."
+      }
+    },
+    {
+      "type": "widget",
+      "id": "liquid-glass-theme",
+      "slot": "theme.tokens",
+      "tokens": {
+        "Brush.Canvas": "#D9DCEBFF",
+        "Brush.Background": "#D9DCEBFF",
+        "Brush.Sidebar": "#B8EAF2FF",
+        "Brush.Surface": "#C2FFFFFF",
+        "Brush.Card": "#C2FFFFFF",
+        "Brush.CardSurface": "#C2FFFFFF",
+        "Brush.SurfaceSubtle": "#A8E4F1FF",
+        "Brush.Elevated": "#D6FFFFFF",
+        "Brush.Dialog": "#EDF8FBFF",
+        "Brush.ControlHover": "#B8D6E9FF",
+        "Brush.ControlHoverTransparent": "#52CFE5FF",
+        "Brush.CardHover": "#B8D6E9FF",
+        "Brush.CardSurfaceHover": "#B8D6E9FF",
+        "Brush.Line": "#73B4CCE8",
+        "Brush.LineSoft": "#59B4CCE8",
+        "Brush.LineStrong": "#99A9CBE8",
+        "Brush.Border": "#80B4CCE8",
+        "Brush.CardBorder": "#80B4CCE8",
+        "Brush.Accent": "#2563EB",
+        "Brush.AccentHover": "#1D4ED8",
+        "Brush.AccentSoft": "#4D60A5FA",
+        "Brush.AccentSoft2": "#6660A5FA"
+      }
+    },
+    {
+      "type": "widget",
+      "id": "liquid-glass-settings",
+      "title": "@section.title",
+      "description": "@meta.description",
+      "slot": "settings.section",
+      "layout": {
+        "type": "box",
+        "padding": "md",
+        "child": {
+          "type": "stack",
+          "direction": "vertical",
+          "spacing": "sm",
+          "children": [
+            {
+              "type": "text",
+              "content": "@section.heading",
+              "role": "subtitle",
+              "maxLines": 2
+            },
+            {
+              "type": "text",
+              "content": "@section.body",
+              "role": "body",
+              "maxLines": 4
+            },
+            {
+              "type": "text",
+              "content": "@section.hint",
+              "role": "caption",
+              "maxLines": 4
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
