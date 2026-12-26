@@ -54,7 +54,6 @@ namespace MoonLauncher.ViewModels.Settings
                 RaisePropertyChanged("IsJavaSection");
                 RaisePropertyChanged("IsArgumentsSection");
                 RaisePropertyChanged("IsMirrorsSection");
-                RaisePropertyChanged("IsApiSection");
             }
         }
 
@@ -70,7 +69,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string JavaSectionLabel { get { return L.SettingsUi.JavaSection; } }
         public string ArgumentsSectionLabel { get { return L.SettingsUi.ArgumentsSection; } }
         public string MirrorsSectionLabel { get { return L.SettingsUi.MirrorsSection; } }
-        public string ApiSectionLabel { get { return L.SettingsUi.ApiSection; } }
         public string UpdateAdvancedSectionLabel { get { return L.SettingsUi.UpdateAdvancedSection; } }
 
         public void SelectMode(string mode)
@@ -175,7 +173,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("JavaSectionLabel");
             RaisePropertyChanged("ArgumentsSectionLabel");
             RaisePropertyChanged("MirrorsSectionLabel");
-            RaisePropertyChanged("ApiSectionLabel");
             RaisePropertyChanged("UpdateAdvancedSectionLabel");
         }
     }

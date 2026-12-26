@@ -32,9 +32,6 @@ namespace MoonLauncher.ViewModels.Settings
 
         private string _language;
         private int _downloadThreads;
-        private string _curseForgeApiKey;
-        private string _newUpdateSource;
-        private string _selectedUpdateSource;
         private bool _hasBackgroundUpdateFailure;
         private string _xboxScid;
         private string _xboxTemplateName;
@@ -100,7 +97,6 @@ namespace MoonLauncher.ViewModels.Settings
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
             _downloadThreads = Math.Max(1, Math.Min(128, settings.GetInt("download.threads", 32)));
-            _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
             _xboxScid = settings.GetString(XboxInviteConfig.ScidSettingKey, string.Empty);
             _xboxTemplateName = settings.GetString(XboxInviteConfig.TemplateNameSettingKey, string.Empty);
             _xboxTitleId = settings.GetString(XboxInviteConfig.TitleIdSettingKey, string.Empty);
@@ -128,7 +124,7 @@ namespace MoonLauncher.ViewModels.Settings
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
             DeleteMirrorCommand = new RelayCommand(DeleteMirror, null);
-            InitializeUpdateSourceEditing();
+            InitializeUpdateCheckTracking();
         }
 
         public ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel> PluginSections { get; private set; } = new ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel>();
@@ -187,11 +183,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string AccountsLabel
         {
             get { return L.Ui.SettingsAccounts; }
-        }
-
-        public string CurseforgeKeyLabel
-        {
-            get { return L.Ui.SettingsCurseforgeKey; }
         }
 
         public string LaunchLabel
@@ -283,22 +274,6 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        public string CurseForgeApiKey
-        {
-            get { return string.IsNullOrWhiteSpace(_curseForgeApiKey) ? CurseForgeProvider.BuiltInApiKey : _curseForgeApiKey; }
-            set
-            {
-                string stored = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
-                _curseForgeApiKey = stored;
-                _settings.Set("content.curseforgeApiKey", stored);
-                RaisePropertyChanged("CurseForgeApiKey");
-            }
-        }
-
-        public string CurseforgeKeyPlaceholder { get { return L.SettingsUi.ApiCurseforgeKeyPlaceholder; } }
-
-        public string CurseforgeKeyHint { get { return L.SettingsUi.ApiCurseforgeKeyHint; } }
-
         public string XboxScid
         {
             get { return _xboxScid; }
@@ -338,44 +313,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string XboxTemplateNameLabel { get { return L.SettingsUi.XboxTemplateNameLabel; } }
         public string XboxTitleIdLabel { get { return L.SettingsUi.XboxTitleIdLabel; } }
 
-        public ObservableCollection<string> UpdateSourceItems { get; private set; } = new ObservableCollection<string>();
-        public RelayCommand AddUpdateSourceCommand { get; private set; }
-        public RelayCommand RemoveUpdateSourceCommand { get; private set; }
-        public RelayCommand ResetUpdateSourcesCommand { get; private set; }
-
-        public string UpdateSourcesHint { get { return L.SettingsUi.UpdateSourcesHint; } }
-        public string UpdateSourcesResetText { get { return L.SettingsUi.UpdateSourcesResetText; } }
-        public string AddUpdateSourceText { get { return L.SettingsUi.MirrorsAdd; } }
-        public string RemoveUpdateSourceText { get { return L.ContentUi.Delete; } }
-
-        public string NewUpdateSource
-        {
-            get { return _newUpdateSource; }
-            set
-            {
-                _newUpdateSource = value ?? string.Empty;
-                RaisePropertyChanged("NewUpdateSource");
-                if (AddUpdateSourceCommand != null)
-                {
-                    AddUpdateSourceCommand.RaiseCanExecuteChanged();
-                }
-            }
-        }
-
-        public string SelectedUpdateSource
-        {
-            get { return _selectedUpdateSource; }
-            set
-            {
-                _selectedUpdateSource = value;
-                RaisePropertyChanged("SelectedUpdateSource");
-                if (RemoveUpdateSourceCommand != null)
-                {
-                    RemoveUpdateSourceCommand.RaiseCanExecuteChanged();
-                }
-            }
-        }
-
         public bool HasBackgroundUpdateFailure
         {
             get { return _hasBackgroundUpdateFailure; }
@@ -396,21 +333,8 @@ namespace MoonLauncher.ViewModels.Settings
             });
         }
 
-        private void InitializeUpdateSourceEditing()
+        private void InitializeUpdateCheckTracking()
         {
-            AddUpdateSourceCommand = new RelayCommand(AddUpdateSource, () => !string.IsNullOrWhiteSpace(NewUpdateSource));
-            RemoveUpdateSourceCommand = new RelayCommand(
-                parameter => RemoveUpdateSource(parameter as string ?? SelectedUpdateSource),
-                parameter => !string.IsNullOrWhiteSpace(parameter as string ?? SelectedUpdateSource));
-            ResetUpdateSourcesCommand = new RelayCommand(ResetUpdateSources, null);
-            SyncUpdateSourceItems();
-            PropertyChanged += (sender, args) =>
-            {
-                if (args.PropertyName == "UpdateSources")
-                {
-                    SyncUpdateSourceItems();
-                }
-            };
             if (_updates != null)
             {
                 _updates.CheckCompleted += result =>
@@ -422,61 +346,6 @@ namespace MoonLauncher.ViewModels.Settings
                         RaisePropertyChanged("BackgroundUpdateFailureText");
                     });
                 };
-            }
-        }
-
-        private void AddUpdateSource()
-        {
-            string candidate = (NewUpdateSource ?? string.Empty).Trim();
-            Uri uri;
-            if (!Uri.TryCreate(candidate, UriKind.Absolute, out uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                return;
-            }
-
-            var sources = new List<string>(CoreUpdateFacade.ResolveSources(UpdateSources));
-            if (!sources.Contains(candidate))
-            {
-                sources.Add(candidate);
-                UpdateSources = string.Join(";", sources.ToArray());
-            }
-            NewUpdateSource = string.Empty;
-        }
-
-        private void RemoveUpdateSource(string source)
-        {
-            if (string.IsNullOrWhiteSpace(source))
-            {
-                return;
-            }
-
-            var sources = new List<string>(CoreUpdateFacade.ResolveSources(UpdateSources));
-            sources.Remove(source.Trim());
-            UpdateSources = string.Join(";", sources.ToArray());
-            if (string.IsNullOrEmpty(UpdateSources))
-            {
-                SyncUpdateSourceItems();
-            }
-        }
-
-        private void ResetUpdateSources()
-        {
-            UpdateSources = string.Empty;
-            SyncUpdateSourceItems();
-        }
-
-        private void SyncUpdateSourceItems()
-        {
-            IList<string> sources = CoreUpdateFacade.ResolveSources(UpdateSources);
-            UpdateSourceItems.Clear();
-            for (int i = 0; i < sources.Count; i++)
-            {
-                UpdateSourceItems.Add(sources[i]);
-            }
-            if (_selectedUpdateSource != null && !sources.Contains(_selectedUpdateSource))
-            {
-                SelectedUpdateSource = null;
             }
         }
 
@@ -586,7 +455,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("DownloadLabel");
             RaisePropertyChanged("ThreadsLabel");
             RaisePropertyChanged("AccountsLabel");
-            RaisePropertyChanged("CurseforgeKeyLabel");
             RaisePropertyChanged("LaunchLabel");
             RaisePropertyChanged("MemoryLabel");
             RaisePropertyChanged("JavaPathLabel");
@@ -597,17 +465,11 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("AboutLabel");
             RaisePropertyChanged("VersionLabel");
             RaisePropertyChanged("WebsiteLabel");
-            RaisePropertyChanged("CurseforgeKeyPlaceholder");
-            RaisePropertyChanged("CurseforgeKeyHint");
             RaisePropertyChanged("XboxInviteTitle");
             RaisePropertyChanged("XboxInviteHint");
             RaisePropertyChanged("XboxScidLabel");
             RaisePropertyChanged("XboxTemplateNameLabel");
             RaisePropertyChanged("XboxTitleIdLabel");
-            RaisePropertyChanged("UpdateSourcesHint");
-            RaisePropertyChanged("UpdateSourcesResetText");
-            RaisePropertyChanged("AddUpdateSourceText");
-            RaisePropertyChanged("RemoveUpdateSourceText");
             RaisePropertyChanged("BackgroundUpdateFailureText");
             RefreshExtendedLocalized();
         }

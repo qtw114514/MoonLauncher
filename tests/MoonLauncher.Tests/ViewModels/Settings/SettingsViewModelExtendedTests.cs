@@ -122,7 +122,6 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             viewModel.GameArguments = "--demo";
             viewModel.BmclapiEnabled = false;
             viewModel.McimEnabled = false;
-            viewModel.UpdateSources = "https://example.test/feed.json";
 
             Assert.Equal("hide", settings.GetString("launch.afterLaunch", string.Empty));
             Assert.False(settings.GetBool("launch.memoryAuto", true));
@@ -138,7 +137,6 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("--demo", settings.GetString("launch.gameArgs", string.Empty));
             Assert.False(settings.GetBool("mirrors.bmclapi", true));
             Assert.False(settings.GetBool("mirrors.mcim", true));
-            Assert.Equal("https://example.test/feed.json", settings.GetString("updates.sources", string.Empty));
         }
 
         [Fact]

@@ -14,9 +14,7 @@
       "xboxScidLabel": "邀请 SCID",
       "xboxTemplateNameLabel": "邀请模板名",
       "xboxTitleIdLabel": "Title ID（十进制数字）",
-      "updateSourcesHint": "自更新源地址（按优先级排列；默认源失效时可在此添加备用源自救）",
-      "updateSourcesResetText": "恢复默认更新源",
-      "backgroundUpdateFailedHint": "上次自动检查更新失败，请检查网络或在下方添加备用更新源。",
+      "backgroundUpdateFailedHint": "上次自动检查更新失败，请检查网络连接后重试。",
       "appearance": {
         "accent": {
           "ender": "强调色·末影",
@@ -145,7 +143,6 @@
       "operationFailed": "操作失败",
       "section": {
         "account": "账户",
-        "api": "API",
         "appearance": "外观",
         "arguments": "JVM / 游戏参数",
         "download": "下载",
@@ -173,9 +170,6 @@
         "notChecked": "尚未检查更新",
         "autoCheckHint": "只检查签名清单，不会自动下载。"
       },
-      "updateAdvanced": {
-        "sources": "更新源"
-      },
       "save": {
         "hint": "更改自动保存",
         "done": "已保存"
@@ -183,18 +177,13 @@
       "commonTitle": "常用设置",
       "commonSubtitle": "日常启动、下载与界面偏好。",
       "advancedTitle": "高级设置",
-      "advancedSubtitle": "Java、启动参数、镜像与更新源。",
+      "advancedSubtitle": "Java、启动参数与镜像。",
       "backToMore": "更多工具",
       "account": {
         "title": "账户管理",
         "manage": "管理账户",
         "lead": "添加、切换或移除微软正版、离线及外置登录账户。切换后启动页会同步显示当前账户。",
         "none": "未登录"
-      },
-      "api": {
-        "curseforgeKeyPlaceholder": "留空则通过 MCIM 镜像访问 CurseForge",
-        "curseforgeKeyHint": "在 console.curseforge.com 免费申请。填写后官方源可用，镜像不可用时也能搜索 CurseForge。",
-        "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。"
       },
       "mirror": {
         "dialogTitle": "添加自定义镜像",
@@ -917,7 +906,6 @@
       "download": "下载",
       "threads": "同时下载数",
       "accounts": "账户",
-      "curseforgeKey": "CurseForge API Key",
       "launch": "启动",
       "memory": "游戏内存",
       "javaPath": "Java 路径",
@@ -991,7 +979,7 @@
     "fingerprintMismatch": "公钥指纹与预期不符，已拒绝",
     "invalidTrustStore": "可信钥匙文件格式不正确",
     "invalidRevisionStore": "更新版本记录文件格式不正确",
-    "allSourcesFailed": "所有更新源都不可用",
+    "allSourcesFailed": "更新源暂时不可用，请稍后重试",
     "channelMismatch": "更新清单的渠道与当前设置不一致",
     "revisionRollback": "更新清单的版本低于已接受的版本，已拒绝",
     "downloadValidationFailed": "更新文件下载或校验失败",

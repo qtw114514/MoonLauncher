@@ -14,9 +14,7 @@
       "xboxScidLabel": "Invite SCID",
       "xboxTemplateNameLabel": "Invite template name",
       "xboxTitleIdLabel": "Title ID (decimal number)",
-      "updateSourcesHint": "Update feed URLs in priority order (add a fallback feed here if the default source fails)",
-      "updateSourcesResetText": "Reset to default source",
-      "backgroundUpdateFailedHint": "The last automatic update check failed. Check your network or add a fallback update source below.",
+      "backgroundUpdateFailedHint": "The last automatic update check failed. Check your network connection and try again.",
       "appearance": {
         "accent": {
           "ender": "Accent · Ender",
@@ -145,7 +143,6 @@
       "operationFailed": "Operation failed",
       "section": {
         "account": "Accounts",
-        "api": "API",
         "appearance": "Appearance",
         "arguments": "JVM / game arguments",
         "download": "Download",
@@ -173,9 +170,6 @@
         "notChecked": "Not checked yet",
         "autoCheckHint": "Only the signed feed is checked; nothing is downloaded automatically."
       },
-      "updateAdvanced": {
-        "sources": "Update sources"
-      },
       "save": {
         "hint": "Changes are saved automatically",
         "done": "Saved"
@@ -183,18 +177,13 @@
       "commonTitle": "Common settings",
       "commonSubtitle": "Everyday launch, downloads and UI preferences.",
       "advancedTitle": "Advanced settings",
-      "advancedSubtitle": "Java, launch arguments, mirrors and update sources.",
+      "advancedSubtitle": "Java, launch arguments, and mirrors.",
       "backToMore": "More tools",
       "account": {
         "title": "Account management",
         "manage": "Manage accounts",
         "lead": "Add, switch, or remove Microsoft, offline and third-party accounts. The launch page shows the current account immediately.",
         "none": "Not signed in"
-      },
-      "api": {
-        "curseforgeKeyPlaceholder": "Leave empty to reach CurseForge through the MCIM mirror",
-        "curseforgeKeyHint": "Request one for free at console.curseforge.com. With a key, the official source works and CurseForge search works even when the mirror is down.",
-        "privacyNote": "These values stay in local settings and are never uploaded to a central server."
       },
       "mirror": {
         "dialogTitle": "Add custom mirror",
@@ -917,7 +906,6 @@
       "download": "Downloads",
       "threads": "Concurrent downloads",
       "accounts": "Accounts",
-      "curseforgeKey": "CurseForge API Key",
       "launch": "Launch",
       "memory": "Game memory",
       "javaPath": "Java path",
@@ -991,7 +979,7 @@
     "fingerprintMismatch": "The public key fingerprint does not match and was rejected",
     "invalidTrustStore": "The trusted key file is malformed",
     "invalidRevisionStore": "The update revision record is malformed",
-    "allSourcesFailed": "All update sources are unavailable",
+    "allSourcesFailed": "The update source is unavailable. Try again later.",
     "channelMismatch": "The update feed channel does not match the current setting",
     "revisionRollback": "The update feed revision is older than the accepted one and was rejected",
     "downloadValidationFailed": "Failed to download or verify the update package",

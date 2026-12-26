@@ -353,12 +353,12 @@ namespace MoonLauncher.Avalonia
                 new List<IContentProvider>
                 {
                     new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
-                    new CurseForgeProvider(http, () => ResolveCurseForgeApiKey(settings), settings),
+                    new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings),
                 },
                 gameRepo,
                 settings,
                 new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
-                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => ResolveCurseForgeApiKey(settings), settings), settings),
+                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings), settings),
                 new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
                 mcmodClient,
                 filePicker,
@@ -658,12 +658,6 @@ namespace MoonLauncher.Avalonia
                     }
                 }
             }
-        }
-
-        private static string ResolveCurseForgeApiKey(Settings settings)
-        {
-            string key = settings.GetString("content.curseforgeApiKey", string.Empty);
-            return string.IsNullOrWhiteSpace(key) ? CurseForgeProvider.BuiltInApiKey : key.Trim();
         }
 
         private static class SettingsHolder

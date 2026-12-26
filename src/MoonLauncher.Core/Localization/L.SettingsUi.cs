@@ -16,7 +16,6 @@ namespace MoonLauncher.Core.Localization
             public static string JavaSection { get { return Localizer.Get(_culture, "settings.ui.section.java"); } }
             public static string ArgumentsSection { get { return Localizer.Get(_culture, "settings.ui.section.arguments"); } }
             public static string MirrorsSection { get { return Localizer.Get(_culture, "settings.ui.section.mirrors"); } }
-            public static string ApiSection { get { return Localizer.Get(_culture, "settings.ui.section.api"); } }
             public static string UpdateAdvancedSection { get { return Localizer.Get(_culture, "settings.ui.section.updateAdvanced"); } }
 
             public static string AfterLaunch { get { return Localizer.Get(_culture, "settings.ui.launch.afterLaunch"); } }
@@ -81,7 +80,6 @@ namespace MoonLauncher.Core.Localization
             public static string ResetArguments { get { return Localizer.Get(_culture, "settings.ui.arguments.reset"); } }
             public static string Bmclapi { get { return Localizer.Get(_culture, "settings.ui.mirrors.bmclapi"); } }
             public static string Mcim { get { return Localizer.Get(_culture, "settings.ui.mirrors.mcim"); } }
-            public static string UpdateSources { get { return Localizer.Get(_culture, "settings.ui.updateAdvanced.sources"); } }
             public static string OperationFailed { get { return Localizer.Get(_culture, "settings.ui.operationFailed"); } }
             public static string SaveHint { get { return Localizer.Get(_culture, "settings.ui.save.hint"); } }
             public static string SaveDone { get { return Localizer.Get(_culture, "settings.ui.save.done"); } }
@@ -164,16 +162,11 @@ namespace MoonLauncher.Core.Localization
             public static string MirrorFallbackName { get { return Localizer.Get(_culture, "settings.ui.mirror.fallbackName"); } }
             public static string MirrorConfirm { get { return Localizer.Get(_culture, "settings.ui.mirror.confirmLabel"); } }
             public static string MirrorAddedToast { get { return Localizer.Get(_culture, "settings.ui.mirror.addedToast"); } }
-            public static string ApiCurseforgeKeyPlaceholder { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyPlaceholder"); } }
-            public static string ApiCurseforgeKeyHint { get { return Localizer.Get(_culture, "settings.ui.api.curseforgeKeyHint"); } }
-            public static string ApiPrivacyNote { get { return Localizer.Get(_culture, "settings.ui.api.privacyNote"); } }
             public static string XboxInviteTitle { get { return Localizer.Get(_culture, "settings.ui.xboxInviteTitle"); } }
             public static string XboxInviteHint { get { return Localizer.Get(_culture, "settings.ui.xboxInviteHint"); } }
             public static string XboxScidLabel { get { return Localizer.Get(_culture, "settings.ui.xboxScidLabel"); } }
             public static string XboxTemplateNameLabel { get { return Localizer.Get(_culture, "settings.ui.xboxTemplateNameLabel"); } }
             public static string XboxTitleIdLabel { get { return Localizer.Get(_culture, "settings.ui.xboxTitleIdLabel"); } }
-            public static string UpdateSourcesHint { get { return Localizer.Get(_culture, "settings.ui.updateSourcesHint"); } }
-            public static string UpdateSourcesResetText { get { return Localizer.Get(_culture, "settings.ui.updateSourcesResetText"); } }
             public static string BackgroundUpdateFailedHint { get { return Localizer.Get(_culture, "settings.ui.backgroundUpdateFailedHint"); } }
         }
     }

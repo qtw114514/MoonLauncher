@@ -292,11 +292,6 @@ namespace MoonLauncher.Core.Localization
                 get { return Localizer.Get(_culture, "ui.settings.accounts"); }
             }
 
-            public static string SettingsCurseforgeKey
-            {
-                get { return Localizer.Get(_culture, "ui.settings.curseforgeKey"); }
-            }
-
             public static string SettingsLaunch
             {
                 get { return Localizer.Get(_culture, "ui.settings.launch"); }

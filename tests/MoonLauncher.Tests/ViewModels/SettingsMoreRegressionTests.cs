@@ -32,64 +32,6 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public void CustomCurseForgeKeyPersistsAcrossViewModelsAndEmptyFallsBack()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "settings.json"));
-            var viewModel = CreateViewModel(settings);
-            string builtIn = MoonLauncher.Core.Content.CurseForgeProvider.BuiltInApiKey;
-
-            Assert.Equal(builtIn, viewModel.CurseForgeApiKey);
-
-            viewModel.CurseForgeApiKey = "my-custom-key";
-            settings.SaveNow();
-            var persisted = new CoreSettings(settings.FilePath);
-            var reloaded = CreateViewModel(persisted);
-
-            Assert.Equal("my-custom-key", reloaded.CurseForgeApiKey);
-            reloaded.CurseForgeApiKey = "  ";
-            Assert.Equal(builtIn, reloaded.CurseForgeApiKey);
-            Assert.Equal(string.Empty, persisted.GetString("content.curseforgeApiKey", "fallback"));
-        }
-
-        [Fact]
-        public void UpdateSourceCommandsAddRemoveAndResetPersistedSources()
-        {
-            var settings = new CoreSettings(Path.Combine(_dir, "sources.json"));
-            var viewModel = CreateViewModel(settings);
-            const string custom = "https://mirror.example.test/feed.json";
-
-            Assert.Single(viewModel.UpdateSourceItems);
-            Assert.Equal(MoonLauncher.ViewModels.Ui.More.CoreUpdateFacade.DefaultSource, viewModel.UpdateSourceItems[0]);
-
-            viewModel.NewUpdateSource = custom;
-            viewModel.AddUpdateSourceCommand.Execute(null);
-
-            Assert.Equal(2, viewModel.UpdateSourceItems.Count);
-            Assert.Contains(custom, viewModel.UpdateSources);
-            Assert.Equal(viewModel.UpdateSources, settings.GetString("updates.sources", string.Empty));
-
-            viewModel.NewUpdateSource = custom;
-            viewModel.AddUpdateSourceCommand.Execute(null);
-            Assert.Equal(2, viewModel.UpdateSourceItems.Count);
-
-            viewModel.NewUpdateSource = "not-a-valid-url";
-            viewModel.AddUpdateSourceCommand.Execute(null);
-            Assert.Equal(2, viewModel.UpdateSourceItems.Count);
-
-            viewModel.RemoveUpdateSourceCommand.Execute(custom);
-            Assert.DoesNotContain(custom, viewModel.UpdateSources);
-            Assert.Single(viewModel.UpdateSourceItems);
-
-            viewModel.AddUpdateSourceCommand.Execute(null);
-            viewModel.NewUpdateSource = custom;
-            viewModel.AddUpdateSourceCommand.Execute(null);
-            viewModel.ResetUpdateSourcesCommand.Execute(null);
-
-            Assert.Equal(string.Empty, settings.GetString("updates.sources", "non-empty"));
-            Assert.Single(viewModel.UpdateSourceItems);
-        }
-
-        [Fact]
         public void XboxInvitePropertiesPersistAndLoadAsValidConfig()
         {
             var settings = new CoreSettings(Path.Combine(_dir, "xbox.json"));

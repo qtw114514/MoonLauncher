@@ -94,30 +94,6 @@ namespace MoonLauncher.ViewModels.Ui.More
             return Path.Combine(dataDirectory, "updates", "revisions.json");
         }
 
-        public static IList<string> ResolveSources(string configured)
-        {
-            var sources = new List<string>();
-            if (!string.IsNullOrWhiteSpace(configured))
-            {
-                string[] parts = configured.Split(new[] { ';', ',', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    string source = parts[i].Trim();
-                    if (source.Length != 0 && !sources.Contains(source))
-                    {
-                        sources.Add(source);
-                    }
-                }
-            }
-
-            if (sources.Count == 0)
-            {
-                sources.Add(DefaultSource);
-            }
-
-            return sources;
-        }
-
         public Task<UpdateCheckResult> CheckForUpdateAsync()
         {
             return CheckForUpdateAsync(CancellationToken.None);
@@ -127,7 +103,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         {
             var revisions = new UpdateRevisionStore(RevisionsFile(_dataDirectory));
             UpdateCheckResult result = await CreateChecker(revisions).CheckAsync(
-                ResolveSources(_settings.GetString("updates.sources", string.Empty)),
+                new[] { DefaultSource },
                 StableChannel,
                 _identity,
                 _currentVersion,

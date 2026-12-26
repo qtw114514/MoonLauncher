@@ -18,28 +18,6 @@ namespace MoonLauncher.Tests.ViewModels.More
             Directory.CreateDirectory(_directory);
         }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void EmptySourcesFallBackToDefault(string configured)
-        {
-            var sources = CoreUpdateFacade.ResolveSources(configured);
-
-            Assert.Single(sources);
-            Assert.Equal(CoreUpdateFacade.DefaultSource, sources[0]);
-        }
-
-        [Fact]
-        public void ConfiguredSourcesSplitAndDeduplicate()
-        {
-            var sources = CoreUpdateFacade.ResolveSources(" https://a.example/feed.json ;https://b.example/feed.json\nhttps://a.example/feed.json");
-
-            Assert.Equal(2, sources.Count);
-            Assert.Equal("https://a.example/feed.json", sources[0]);
-            Assert.Equal("https://b.example/feed.json", sources[1]);
-        }
-
         [Fact]
         public async Task CheckUsesDefaultSourceWhenSettingEmpty()
         {
@@ -55,20 +33,20 @@ namespace MoonLauncher.Tests.ViewModels.More
         }
 
         [Fact]
-        public async Task CheckUsesConfiguredSourceWhenSet()
+        public async Task CheckIgnoresLegacyConfiguredSources()
         {
             const string custom = "https://custom.example/feed.json";
             var settings = new CoreSettings(SettingsPath());
             settings.Set("updates.sources", custom);
             var http = new UpdateHttp();
-            http.Texts[custom] = UpdateTestData.Envelope(UpdateTestData.Feed("9.9.9"));
+            http.Texts[CoreUpdateFacade.DefaultSource] = UpdateTestData.Envelope(UpdateTestData.Feed("9.9.9"));
             CoreUpdateFacade facade = CreateFacade(http, settings);
 
             UpdateCheckResult result = await facade.CheckForUpdateAsync();
 
             Assert.True(result.HasUpdate);
-            Assert.Contains(custom, http.Requests);
-            Assert.DoesNotContain(CoreUpdateFacade.DefaultSource, http.Requests);
+            Assert.Contains(CoreUpdateFacade.DefaultSource, http.Requests);
+            Assert.DoesNotContain(custom, http.Requests);
         }
 
         [Fact]

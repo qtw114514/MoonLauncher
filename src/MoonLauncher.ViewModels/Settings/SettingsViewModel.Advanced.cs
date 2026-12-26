@@ -12,7 +12,6 @@ namespace MoonLauncher.ViewModels.Settings
         private string _gameArguments;
         private bool _bmclapiEnabled;
         private bool _mcimEnabled;
-        private string _updateSources;
         private List<SettingOption> _javaDownloadSources;
         private SettingOption _selectedJavaDownloadSource;
         private List<SettingOption> _javaDownloadVersions;
@@ -109,30 +108,6 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        public string UpdateSources
-        {
-            get { return _updateSources; }
-            set
-            {
-                value = value ?? string.Empty;
-                if (_updateSources == value)
-                {
-                    return;
-                }
-
-                _updateSources = value;
-                RaisePropertyChanged("UpdateSources");
-                RaisePropertyChanged("ExtraUpdateSources");
-                _settings.Set("updates.sources", value);
-            }
-        }
-
-        public string ExtraUpdateSources
-        {
-            get { return UpdateSources; }
-            set { UpdateSources = value; }
-        }
-
         public RelayCommand RestoreAutomaticJavaCommand { get; private set; }
 
         public AsyncRelayCommand ScanJavaCommand { get; private set; }
@@ -187,7 +162,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string ResetArgumentsText { get { return L.SettingsUi.ResetArguments; } }
         public string BmclapiLabel { get { return L.SettingsUi.Bmclapi; } }
         public string McimLabel { get { return L.SettingsUi.Mcim; } }
-        public string UpdateSourcesLabel { get { return L.SettingsUi.UpdateSources; } }
 
         public async Task ScanJavaAsync()
         {
@@ -293,7 +267,6 @@ namespace MoonLauncher.ViewModels.Settings
             _gameArguments = _settings.GetString("launch.gameArgs", string.Empty);
             _bmclapiEnabled = _settings.GetBool("mirrors.bmclapi", true);
             _mcimEnabled = _settings.GetBool("mirrors.mcim", true);
-            _updateSources = _settings.GetString("updates.sources", string.Empty);
             _javaDownloadSources = new List<SettingOption>
             {
                 new SettingOption("zulu", () => "Azul Zulu"),
@@ -384,7 +357,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("ResetArgumentsText");
             RaisePropertyChanged("BmclapiLabel");
             RaisePropertyChanged("McimLabel");
-            RaisePropertyChanged("UpdateSourcesLabel");
             ReplaceJavaRuntimes(JavaRuntimes);
         }
     }
