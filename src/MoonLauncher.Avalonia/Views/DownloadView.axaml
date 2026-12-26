@@ -150,6 +150,7 @@
                           Command="{Binding RefreshManifestCommand}" HorizontalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Classes="dl-empty" IsVisible="{Binding IsLoadingManifest}">
+                  <Path Classes="dl-spinner" Data="M14,2 A12,12 0 1 1 2,14" />
                   <TextBlock Classes="dl-empty-desc" Text="{Binding ManifestLoadingLabel}"
                              HorizontalAlignment="Center" TextAlignment="Center" />
                 </StackPanel>
