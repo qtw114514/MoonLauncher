@@ -221,6 +221,11 @@ namespace MoonLauncher.Tests.ViewModels
 
             public int GetFriendsCalls { get; private set; }
 
+            public Task<XboxFriendAddResult> AddFriendByGamertagAsync(MicrosoftAccount account, string gamertag, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new XboxFriendAddResult());
+            }
+
             public Task<IList<Friend>> GetFriendsAsync(MicrosoftAccount account, XboxInviteConfig config, CancellationToken cancellationToken)
             {
                 GetFriendsCalls++;

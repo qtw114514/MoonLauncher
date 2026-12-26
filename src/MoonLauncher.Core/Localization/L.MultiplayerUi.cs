@@ -137,6 +137,8 @@ namespace MoonLauncher.Core.Localization
             public static string AddFriendXuidPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addFriendXuidPlaceholder"); } }
             public static string RemoveFriend { get { return Localizer.Get(_culture, "multiplayer.ui.removeFriend"); } }
             public static string FriendAdded { get { return Localizer.Get(_culture, "multiplayer.ui.friendAdded"); } }
+            public static string FriendRequestSent { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestSent"); } }
+            public static string FriendNotFound { get { return Localizer.Get(_culture, "multiplayer.ui.friendNotFound"); } }
             public static string FriendRemoved { get { return Localizer.Get(_culture, "multiplayer.ui.friendRemoved"); } }
             public static string FriendExists { get { return Localizer.Get(_culture, "multiplayer.ui.friendExists"); } }
             public static string FriendInvalidGamertag { get { return Localizer.Get(_culture, "multiplayer.ui.friendInvalidGamertag"); } }

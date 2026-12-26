@@ -1352,6 +1352,8 @@
       "addFriendXuidPlaceholder": "XUID（可选，用于发送邀请）",
       "removeFriend": "删除好友",
       "friendAdded": "已添加好友",
+      "friendRequestSent": "已发送好友申请，等待对方通过",
+      "friendNotFound": "找不到该玩家代号对应的 Xbox 用户",
       "friendRemoved": "已删除好友",
       "friendExists": "该好友已存在",
       "friendInvalidGamertag": "请输入有效的玩家代号",

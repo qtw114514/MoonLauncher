@@ -353,6 +353,65 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
+        public async Task AddXboxFriendCallsXboxServiceAndRequiresMicrosoftAccount()
+        {
+            var fake = new FakeXboxFriendService();
+            using (MultiplayerViewModel offlineVm = CreateViewModel(
+                new FakeP2pService(), new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                Assert.False(offlineVm.CanAddXboxFriend);
+                Assert.False(offlineVm.AddFriendCommand.CanExecute(null));
+            }
+
+            var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
+            _accounts.SaveInteractiveLogin(ms);
+            _accounts.SelectedAccount = ms;
+            fake.AddFriendResult = new XboxFriendAddResult { IsFriend = false };
+            using (MultiplayerViewModel vm = CreateViewModel(
+                new FakeP2pService(), new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                Assert.True(vm.CanAddXboxFriend);
+                vm.NewFriendGamertag = "NewBuddy";
+                Assert.True(vm.AddFriendCommand.CanExecute(null));
+                vm.AddFriendCommand.Execute(null);
+                for (int i = 0; i < 50 && vm.IsBusy; i++)
+                {
+                    await Task.Delay(20);
+                }
+                await Task.Delay(20);
+
+                Assert.Equal(1, fake.AddFriendCalls);
+                Assert.Equal("NewBuddy", fake.LastAddedGamertag);
+                Assert.Equal(string.Empty, vm.NewFriendGamertag);
+                Assert.Equal(L.MultiplayerUi.FriendRequestSent, vm.StatusText);
+            }
+        }
+
+        [Fact]
+        public async Task AddXboxFriendKeepsRefreshErrorInsteadOfSuccessStatus()
+        {
+            var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
+            _accounts.SaveInteractiveLogin(ms);
+            _accounts.SelectedAccount = ms;
+            var fake = new FakeXboxFriendService { AddFriendResult = new XboxFriendAddResult { IsFriend = false } };
+            using (MultiplayerViewModel vm = CreateViewModel(
+                new FakeP2pService(), new FakeModListExporter(), new FakeFilePicker(), path => { }, xboxFriends: fake))
+            {
+                fake.GetFriendsException = new InvalidOperationException("friend refresh failed");
+                vm.NewFriendGamertag = "NewBuddy";
+                vm.AddFriendCommand.Execute(null);
+                for (int i = 0; i < 50 && vm.IsBusy; i++)
+                {
+                    await Task.Delay(20);
+                }
+                await Task.Delay(20);
+
+                Assert.Equal(1, fake.AddFriendCalls);
+                Assert.Equal("friend refresh failed", vm.StatusText);
+            }
+        }
+
+        [Fact]
         public async Task InviteSendsP2pRoomCodeAndRequiresExplicitConfig()
         {
             var ms = new MicrosoftAccount { UserName = "MsUser", Xuid = "1234", RefreshToken = "rt" };
@@ -439,9 +498,26 @@ namespace MoonLauncher.Tests.ViewModels
             public string InviteHandleId { get; } = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
             public string ResolveRoomCode { get; set; } = "U/YNZE-U61D-2206-HXRG";
 
+            public int AddFriendCalls { get; private set; }
+            public string LastAddedGamertag { get; private set; }
+            public XboxFriendAddResult AddFriendResult { get; set; } = new XboxFriendAddResult { IsFriend = true };
+            public Exception GetFriendsException { get; set; }
+
+            public Task<XboxFriendAddResult> AddFriendByGamertagAsync(MicrosoftAccount account, string gamertag, CancellationToken cancellationToken)
+            {
+                AddFriendCalls++;
+                LastAddedGamertag = gamertag;
+                return Task.FromResult(AddFriendResult);
+            }
+
             public Task<IList<Friend>> GetFriendsAsync(MicrosoftAccount account, XboxInviteConfig config, CancellationToken cancellationToken)
             {
                 GetFriendsCalls++;
+                if (GetFriendsException != null)
+                {
+                    return Task.FromException<IList<Friend>>(GetFriendsException);
+                }
+
                 IList<Friend> result = new List<Friend>(Friends);
                 return Task.FromResult(result);
             }

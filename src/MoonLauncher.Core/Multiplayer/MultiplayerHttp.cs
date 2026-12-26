@@ -53,6 +53,11 @@ namespace MoonLauncher.Core.Multiplayer
             {
                 message.Content = new StringContent(request.Body.Serialize(), Encoding.UTF8, "application/json");
             }
+            else if (string.Equals(request.Method, "PUT", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(request.Method, "POST", StringComparison.OrdinalIgnoreCase))
+            {
+                message.Content = new ByteArrayContent(new byte[0]);
+            }
 
             if (request.Headers != null)
             {

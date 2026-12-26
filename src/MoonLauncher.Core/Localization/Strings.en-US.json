@@ -1353,6 +1353,8 @@
       "addFriendXuidPlaceholder": "XUID (optional, used for invites)",
       "removeFriend": "Remove friend",
       "friendAdded": "Friend added",
+      "friendRequestSent": "Friend request sent, waiting for the player to accept",
+      "friendNotFound": "No Xbox user found with that gamertag",
       "friendRemoved": "Friend removed",
       "friendExists": "Friend already exists",
       "friendInvalidGamertag": "Enter a valid gamertag",

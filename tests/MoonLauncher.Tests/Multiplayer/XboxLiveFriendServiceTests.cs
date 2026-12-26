@@ -192,6 +192,80 @@ namespace MoonLauncher.Tests.Multiplayer
         }
 
         [Fact]
+        public async Task AddFriendByGamertagSearchesExactMatchAndPutsFriendEndpoint()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"9999\",\"gamertag\":\"Other\"},{\"xuid\":\"8888\",\"gamertag\":\"TargetGT\"}]}");
+            transport.Enqueue(200, "{\"isFriend\":false}");
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            XboxFriendAddResult result = await service.AddFriendByGamertagAsync(MicrosoftAccount(), "targetgt", CancellationToken.None);
+
+            Assert.Equal("8888", result.Xuid);
+            Assert.Equal("TargetGT", result.Gamertag);
+            Assert.False(result.IsFriend);
+            Assert.Equal(2, transport.Requests.Count);
+            Assert.StartsWith("https://peoplehub.xboxlive.com/users/me/people/search/", transport.Requests[0].Url);
+            Assert.Equal("3", transport.Requests[0].Headers["x-xbl-contract-version"]);
+            Assert.Equal("PUT", transport.Requests[1].Method);
+            Assert.Equal("http://social.test/users/me/people/friends/v2/xuid(8888)", transport.Requests[1].Url);
+            Assert.Null(transport.Requests[1].Body);
+        }
+
+        [Fact]
+        public async Task AddFriendByGamertagWithoutExactMatchDoesNotSendFriendRequest()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"9999\",\"gamertag\":\"SomeoneElse\"}]}");
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            MultiplayerException error = await Assert.ThrowsAsync<MultiplayerException>(
+                () => service.AddFriendByGamertagAsync(MicrosoftAccount(), "MissingGT", CancellationToken.None));
+
+            Assert.Equal(MultiplayerError.NotFound, error.Error);
+            Assert.Single(transport.Requests);
+        }
+
+        [Fact]
+        public async Task AddFriendPutNotFoundUsesFriendErrorInsteadOfRoomError()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"8888\",\"gamertag\":\"TargetGT\"}]}");
+            transport.Enqueue(404, "{}");
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            MultiplayerException error = await Assert.ThrowsAsync<MultiplayerException>(
+                () => service.AddFriendByGamertagAsync(MicrosoftAccount(), "TargetGT", CancellationToken.None));
+
+            Assert.Equal(MultiplayerError.NotFound, error.Error);
+            Assert.Equal(404, error.HttpStatus);
+            Assert.Equal(L.MultiplayerUi.FriendNotFound, error.Message);
+        }
+
+        [Fact]
+        public async Task AddFriendTransportFailureUsesLocalizedRequestError()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(new System.Net.Http.HttpRequestException("socket closed"));
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            MultiplayerException error = await Assert.ThrowsAsync<MultiplayerException>(
+                () => service.AddFriendByGamertagAsync(MicrosoftAccount(), "TargetGT", CancellationToken.None));
+
+            Assert.Equal(MultiplayerError.RequestFailed, error.Error);
+            Assert.Equal(L.Multiplayer.RequestFailed, error.Message);
+            Assert.NotNull(error.InnerException);
+        }
+
+        [Fact]
         public void ConfigReadsNumericOrStringTitleIdFromSettings()
         {
             string path = Path.Combine(Path.GetTempPath(), "ml-xbox-invite-cfg-" + Guid.NewGuid().ToString("N") + ".json");

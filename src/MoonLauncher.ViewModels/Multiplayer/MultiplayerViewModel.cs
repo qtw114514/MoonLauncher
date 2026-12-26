@@ -261,6 +261,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 RaisePropertyChanged("IsXboxAccount");
                 RaisePropertyChanged("IsXboxInviteConfigMissing");
                 RaisePropertyChanged("EmptyFriendsText");
+                RaisePropertyChanged("CanAddXboxFriend");
+                RaisePropertyChanged("CanAddFriend");
+                RaiseCommandStates();
             }
         }
 
@@ -410,6 +413,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
             get { return false; }
         }
 
+        public bool CanAddXboxFriend
+        {
+            get { return IsXboxAccount; }
+        }
+
         public string InviteHandleId
         {
             get { return _inviteHandleId; }
@@ -538,7 +546,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool CanAddFriend
         {
-            get { return !IsBusy && !string.IsNullOrWhiteSpace(NewFriendGamertag); }
+            get { return !IsBusy && CanAddXboxFriend && !string.IsNullOrWhiteSpace(NewFriendGamertag); }
         }
 
         public Friend SelectedFriend
@@ -888,6 +896,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                         return L.MultiplayerUi.InviteCodeLoaded;
                     case StatusKind.FriendAdded:
                         return L.MultiplayerUi.FriendAdded;
+                    case StatusKind.FriendRequestSent:
+                        return L.MultiplayerUi.FriendRequestSent;
                     case StatusKind.FriendRemoved:
                         return L.MultiplayerUi.FriendRemoved;
                     case StatusKind.RoomClosed:
@@ -1065,6 +1075,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             InviteCodeLoaded,
             RoomClosed,
             FriendAdded,
+            FriendRequestSent,
             FriendRemoved,
             ProtocolRegistered,
             ProtocolUnavailable,
