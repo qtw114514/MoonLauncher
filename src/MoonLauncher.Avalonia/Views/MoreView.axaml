@@ -65,21 +65,6 @@
       <Border Classes="st-card">
         <StackPanel>
           <Border Classes="st-card-head">
-            <TextBlock Classes="card-head-title" Text="{Binding WidgetsEntryTitle}" />
-          </Border>
-          <Border Classes="st-card-body">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="mr-tool-desc" Text="{Binding WidgetsEntryDescription}" VerticalAlignment="Center" Margin="0" />
-              <Button Grid.Column="1" Classes="dl-btn" Content="{Binding WidgetsEntryButtonText}"
-                      Command="{Binding OpenWidgetsCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-            </Grid>
-          </Border>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="st-card">
-        <StackPanel>
-          <Border Classes="st-card-head">
             <TextBlock Classes="card-head-title" Text="{Binding AboutSectionTitle}" />
           </Border>
           <Border Classes="st-card-body">

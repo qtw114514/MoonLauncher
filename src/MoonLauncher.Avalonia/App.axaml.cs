@@ -458,6 +458,8 @@ namespace MoonLauncher.Avalonia
 
             var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
             mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
+            settingsViewModel.WidgetList = widgetsViewModel;
+            ((NavigationService)navigation).WidgetsSectionRedirect = () => settingsViewModel.SelectSection("sec-widgets");
 
             var multiplayerBackends = new MultiplayerBackendSelector(
                 account => null,

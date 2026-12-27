@@ -54,8 +54,11 @@ namespace MoonLauncher.ViewModels.Settings
                 RaisePropertyChanged("IsJavaSection");
                 RaisePropertyChanged("IsArgumentsSection");
                 RaisePropertyChanged("IsMirrorsSection");
+                RaisePropertyChanged("IsWidgetsSection");
             }
         }
+
+        public bool IsWidgetsSection { get { return string.Equals(SelectedSection, "sec-widgets", StringComparison.Ordinal); } }
 
         public string SettingsTitle { get { return L.SettingsUi.Title; } }
         public string SettingsSubtitle { get { return L.SettingsUi.Subtitle; } }
@@ -70,6 +73,7 @@ namespace MoonLauncher.ViewModels.Settings
         public string ArgumentsSectionLabel { get { return L.SettingsUi.ArgumentsSection; } }
         public string MirrorsSectionLabel { get { return L.SettingsUi.MirrorsSection; } }
         public string UpdateAdvancedSectionLabel { get { return L.SettingsUi.UpdateAdvancedSection; } }
+        public string WidgetsSectionLabel { get { return L.Widgets.Title; } }
 
         public void SelectMode(string mode)
         {
@@ -135,6 +139,9 @@ namespace MoonLauncher.ViewModels.Settings
                 case "update":
                 case "sec-update":
                     return "sec-update";
+                case "widgets":
+                case "sec-widgets":
+                    return "sec-widgets";
                 case "java":
                 case "sec-java":
                     return "sec-java";
@@ -174,6 +181,7 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("ArgumentsSectionLabel");
             RaisePropertyChanged("MirrorsSectionLabel");
             RaisePropertyChanged("UpdateAdvancedSectionLabel");
+            RaisePropertyChanged("WidgetsSectionLabel");
         }
     }
 }

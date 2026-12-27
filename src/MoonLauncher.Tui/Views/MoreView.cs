@@ -21,10 +21,6 @@ namespace MoonLauncher.Tui.Views
         private readonly Button _sourcesButton;
         private readonly Label _maintenanceHintLabel;
 
-        private readonly FrameView _widgetsCard;
-        private readonly Label _widgetsDescLabel;
-        private readonly Button _openWidgetsButton;
-
         private readonly FrameView _aboutCard;
         private readonly Label _aboutNameLabel;
         private readonly Label _aboutMetaLabel;
@@ -65,7 +61,7 @@ namespace MoonLauncher.Tui.Views
             _maintenanceCard = TuiComponents.CreateCard(string.Empty);
             _maintenanceCard.X = 0;
             _maintenanceCard.Y = 2;
-            _maintenanceCard.Width = Dim.Percent(50);
+            _maintenanceCard.Width = Dim.Fill();
             _maintenanceCard.Height = 7;
 
             _crashButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
@@ -96,26 +92,6 @@ namespace MoonLauncher.Tui.Views
                 ColorScheme = TuiTheme.Muted,
             };
             _maintenanceCard.Add(_crashButton, _logButton, _cacheButton, _sourcesButton, _maintenanceHintLabel);
-
-            _widgetsCard = TuiComponents.CreateCard(string.Empty);
-            _widgetsCard.X = Pos.Right(_maintenanceCard) + 1;
-            _widgetsCard.Y = 2;
-            _widgetsCard.Width = Dim.Fill();
-            _widgetsCard.Height = 7;
-
-            _widgetsDescLabel = new Label
-            {
-                X = 0,
-                Y = 0,
-                Width = Dim.Fill(),
-                Height = 2,
-                ColorScheme = TuiTheme.Muted,
-            };
-            _openWidgetsButton = TuiComponents.CreatePrimaryButton(string.Empty, () =>
-                TuiComponents.ExecuteCommand(_viewModel.OpenWidgetsCommand));
-            _openWidgetsButton.X = 0;
-            _openWidgetsButton.Y = 3;
-            _widgetsCard.Add(_widgetsDescLabel, _openWidgetsButton);
 
             _aboutCard = TuiComponents.CreateCard(string.Empty);
             _aboutCard.X = 0;
@@ -208,7 +184,7 @@ namespace MoonLauncher.Tui.Views
             };
             _ackCard.Add(_ackTextView);
 
-            Add(_titleLabel, _subtitleLabel, _maintenanceCard, _widgetsCard, _aboutCard, _faqCard, _ackCard);
+            Add(_titleLabel, _subtitleLabel, _maintenanceCard, _aboutCard, _faqCard, _ackCard);
             Subscribe(_viewModel, OnViewModelChanged);
             RefreshAll();
         }
@@ -225,9 +201,6 @@ namespace MoonLauncher.Tui.Views
             _subtitleLabel.ColorScheme = TuiTheme.MutedCanvas;
             ApplyCardTreeTheme(_maintenanceCard);
             _maintenanceHintLabel.ColorScheme = TuiTheme.Muted;
-            ApplyCardTreeTheme(_widgetsCard);
-            _widgetsDescLabel.ColorScheme = TuiTheme.Muted;
-            _openWidgetsButton.ColorScheme = TuiTheme.PrimaryButton;
             ApplyCardTreeTheme(_aboutCard);
             _aboutNameLabel.ColorScheme = TuiTheme.AccentLabel;
             _aboutMetaLabel.ColorScheme = TuiTheme.Muted;
@@ -253,10 +226,6 @@ namespace MoonLauncher.Tui.Views
                 _cacheButton.Text = _viewModel.CleanCacheButtonText;
                 _sourcesButton.Text = _viewModel.TestSourcesButtonText;
                 _maintenanceHintLabel.Text = _viewModel.MaintenanceDescription;
-
-                _widgetsCard.Title = _viewModel.WidgetsEntryTitle;
-                _widgetsDescLabel.Text = _viewModel.WidgetsEntryDescription;
-                _openWidgetsButton.Text = _viewModel.WidgetsEntryButtonText;
 
                 _aboutCard.Title = _viewModel.AboutSectionTitle;
                 _aboutNameLabel.Text = TuiComponents.BrandGlyph + " " + _viewModel.AboutName;

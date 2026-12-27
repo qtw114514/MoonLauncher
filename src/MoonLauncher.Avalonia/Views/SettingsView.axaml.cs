@@ -5,7 +5,9 @@ using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MoonLauncher.Avalonia.Services.Motion;
@@ -247,6 +249,37 @@ namespace MoonLauncher.Avalonia.Views
             }
 
             return cards;
+        }
+
+        private void OnWidgetsCardDragOver(object sender, global::Avalonia.Input.DragEventArgs args)
+        {
+            args.DragEffects = args.Data.Contains(global::Avalonia.Input.DataFormats.Files)
+                ? global::Avalonia.Input.DragDropEffects.Copy
+                : global::Avalonia.Input.DragDropEffects.None;
+            args.Handled = true;
+        }
+
+        private void OnWidgetsCardDrop(object sender, global::Avalonia.Input.DragEventArgs args)
+        {
+            args.Handled = true;
+            var vm = DataContext as MoonLauncher.ViewModels.Settings.SettingsViewModel;
+            var list = vm == null ? null : vm.WidgetList;
+            if (list == null || args.Data.GetFiles() == null)
+            {
+                return;
+            }
+
+            var paths = new List<string>();
+            foreach (var file in args.Data.GetFiles())
+            {
+                paths.Add(file.Path.LocalPath);
+            }
+
+            string preferred = MoonLauncher.ViewModels.Ui.Widgets.WidgetsViewModel.SelectPreferredInstallFile(paths);
+            if (preferred != null)
+            {
+                list.InstallFileCommand.Execute(preferred);
+            }
         }
     }
 }

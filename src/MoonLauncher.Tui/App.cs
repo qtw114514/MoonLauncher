@@ -244,6 +244,8 @@ namespace MoonLauncher.Tui
 
                 var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
                 mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
+                settingsViewModel.WidgetList = widgetsViewModel;
+                ((MoonLauncher.Tui.Services.NavigationService)navigation).WidgetsSectionRedirect = () => settingsViewModel.SelectSection("sec-widgets");
 
                 var multiplayerBackends = new MultiplayerBackendSelector(
                     account => null,

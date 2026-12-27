@@ -107,6 +107,15 @@ namespace MoonLauncher.Tui.Views
         private readonly Button _toggleMirrorButton;
         private readonly Button _deleteMirrorButton;
 
+        private readonly FrameView _widgetsCard;
+        private readonly Button _widgetsInstallButton;
+        private readonly ListView _widgetsList;
+        private readonly Label _widgetsEmptyLabel;
+        private readonly Button _widgetsToggleButton;
+        private readonly Button _widgetsRunButton;
+        private readonly Button _widgetsUninstallButton;
+        private MoonLauncher.ViewModels.Ui.Widgets.WidgetsViewModel _subscribedWidgets;
+
         private readonly List<string> _sectionKeys = new List<string>();
         private readonly List<SettingsViewModel.MirrorRow> _displayedMirrors = new List<SettingsViewModel.MirrorRow>();
 
@@ -585,6 +594,54 @@ namespace MoonLauncher.Tui.Views
             _deleteMirrorButton.Y = Pos.AnchorEnd(1);
             _mirrorsCard.Add(_addMirrorButton, _bmclapiCheck, _mcimCheck, _customMirrorsList, _toggleMirrorButton, _deleteMirrorButton);
 
+            _widgetsCard = BuildSectionCard();
+            _widgetsInstallButton = TuiComponents.CreatePrimaryButton(string.Empty, () =>
+            {
+                if (_viewModel.WidgetList != null)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.WidgetList.InstallCommand);
+                }
+            });
+            _widgetsInstallButton.X = 0;
+            _widgetsInstallButton.Y = 0;
+            _widgetsList = TuiComponents.CreateListView();
+            _widgetsList.X = 0;
+            _widgetsList.Y = 2;
+            _widgetsList.Width = Dim.Fill();
+            _widgetsList.Height = Dim.Fill(2);
+            _widgetsList.OpenSelectedItem += (sender, args) => ToggleSelectedWidget();
+            _widgetsEmptyLabel = new Label
+            {
+                X = 2,
+                Y = 3,
+                Width = Dim.Fill(),
+                ColorScheme = TuiTheme.Muted,
+            };
+            _widgetsToggleButton = TuiComponents.CreateSecondaryButton(string.Empty, ToggleSelectedWidget);
+            _widgetsToggleButton.X = 0;
+            _widgetsToggleButton.Y = Pos.AnchorEnd(1);
+            _widgetsRunButton = TuiComponents.CreateSecondaryButton(string.Empty, () =>
+            {
+                int idx = _widgetsList.SelectedItem;
+                if (_viewModel.WidgetList != null && idx >= 0 && idx < _viewModel.WidgetList.Widgets.Count)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.WidgetList.RunCommand, _viewModel.WidgetList.Widgets[idx]);
+                }
+            });
+            _widgetsRunButton.X = Pos.Right(_widgetsToggleButton) + 1;
+            _widgetsRunButton.Y = Pos.AnchorEnd(1);
+            _widgetsUninstallButton = TuiComponents.CreateDangerButton(string.Empty, () =>
+            {
+                int idx = _widgetsList.SelectedItem;
+                if (_viewModel.WidgetList != null && idx >= 0 && idx < _viewModel.WidgetList.Widgets.Count)
+                {
+                    TuiComponents.ExecuteCommand(_viewModel.WidgetList.UninstallCommand, _viewModel.WidgetList.Widgets[idx]);
+                }
+            });
+            _widgetsUninstallButton.X = Pos.Right(_widgetsRunButton) + 1;
+            _widgetsUninstallButton.Y = Pos.AnchorEnd(1);
+            _widgetsCard.Add(_widgetsInstallButton, _widgetsList, _widgetsEmptyLabel, _widgetsToggleButton, _widgetsRunButton, _widgetsUninstallButton);
+
             _rightPane.Add(
                 _headTitleLabel,
                 _headSubtitleLabel,
@@ -595,7 +652,8 @@ namespace MoonLauncher.Tui.Views
                 _updateCard,
                 _javaCard,
                 _argsCard,
-                _mirrorsCard);
+                _mirrorsCard,
+                _widgetsCard);
 
             Add(_leftRail, _rightPane);
             Subscribe(_viewModel, OnViewModelChanged);
@@ -643,6 +701,7 @@ namespace MoonLauncher.Tui.Views
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs args)
         {
+            SyncWidgetsSubscription();
             RefreshAll();
         }
 
@@ -663,6 +722,7 @@ namespace MoonLauncher.Tui.Views
             ApplyCardTreeTheme(_javaCard);
             ApplyCardTreeTheme(_argsCard);
             ApplyCardTreeTheme(_mirrorsCard);
+            ApplyCardTreeTheme(_widgetsCard);
             _accountNameLabel.ColorScheme = TuiTheme.AccentLabel;
             _accountTypeLabel.ColorScheme = TuiTheme.Muted;
             _accountLeadLabel.ColorScheme = TuiTheme.Muted;
@@ -676,6 +736,8 @@ namespace MoonLauncher.Tui.Views
             _argsWarningLabel.ColorScheme = TuiTheme.WarningLabel;
             _addMirrorButton.ColorScheme = TuiTheme.PrimaryButton;
             _deleteMirrorButton.ColorScheme = TuiTheme.DangerButton;
+            _widgetsInstallButton.ColorScheme = TuiTheme.PrimaryButton;
+            _widgetsUninstallButton.ColorScheme = TuiTheme.DangerButton;
             RefreshAll();
             SetNeedsDraw();
         }
@@ -684,6 +746,7 @@ namespace MoonLauncher.Tui.Views
         {
             RunUpdating(() =>
             {
+                SyncWidgetsSubscription();
                 _leftRail.Title = _viewModel.SettingsTitle;
                 _saveHintLabel.Text = _viewModel.SaveHint;
 
@@ -703,6 +766,7 @@ namespace MoonLauncher.Tui.Views
                     AddSection("sec-account", _viewModel.AccountSectionLabel, _viewModel.IsAccountSection, sectionLabels, ref selectedSectionIdx);
                     AddSection("sec-ui", _viewModel.AppearanceSectionLabel, _viewModel.IsAppearanceSection, sectionLabels, ref selectedSectionIdx);
                     AddSection("sec-update", _viewModel.UpdateSectionLabel, _viewModel.IsUpdateSection, sectionLabels, ref selectedSectionIdx);
+                    AddSection("sec-widgets", _viewModel.WidgetsSectionLabel, _viewModel.IsWidgetsSection, sectionLabels, ref selectedSectionIdx);
                 }
                 else
                 {
@@ -721,6 +785,7 @@ namespace MoonLauncher.Tui.Views
                 _accountCard.Visible = _viewModel.IsCommonMode && _viewModel.IsAccountSection;
                 _appearanceCard.Visible = _viewModel.IsCommonMode && _viewModel.IsAppearanceSection;
                 _updateCard.Visible = _viewModel.IsCommonMode && _viewModel.IsUpdateSection;
+                _widgetsCard.Visible = _viewModel.IsCommonMode && _viewModel.IsWidgetsSection;
                 _javaCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsJavaSection;
                 _argsCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsArgumentsSection;
                 _mirrorsCard.Visible = _viewModel.IsAdvancedMode && _viewModel.IsMirrorsSection;
@@ -730,6 +795,7 @@ namespace MoonLauncher.Tui.Views
                 if (_accountCard.Visible) RefreshAccountCard();
                 if (_appearanceCard.Visible) RefreshAppearanceCard();
                 if (_updateCard.Visible) RefreshUpdateCard();
+                if (_widgetsCard.Visible) RefreshWidgetsCard();
                 if (_javaCard.Visible) RefreshJavaCard();
                 if (_argsCard.Visible) RefreshArgsCard();
                 if (_mirrorsCard.Visible) RefreshMirrorsCard();
@@ -954,6 +1020,96 @@ namespace MoonLauncher.Tui.Views
             _deleteMirrorButton.Text = L.ContentUi.Delete;
             _toggleMirrorButton.Enabled = _displayedMirrors.Count > 0;
             _deleteMirrorButton.Enabled = _displayedMirrors.Count > 0;
+        }
+
+        private void ToggleSelectedWidget()
+        {
+            var widgets = _viewModel.WidgetList;
+            int idx = _widgetsList.SelectedItem;
+            if (widgets != null && idx >= 0 && idx < widgets.Widgets.Count)
+            {
+                TuiComponents.ExecuteCommand(widgets.ToggleCommand, widgets.Widgets[idx]);
+            }
+        }
+
+        private void SyncWidgetsSubscription()
+        {
+            var next = _viewModel.WidgetList;
+            if (ReferenceEquals(_subscribedWidgets, next))
+            {
+                return;
+            }
+
+            if (_subscribedWidgets != null)
+            {
+                _subscribedWidgets.Widgets.CollectionChanged -= OnSubscribedWidgetsCollectionChanged;
+                _subscribedWidgets.PropertyChanged -= OnSubscribedWidgetsPropertyChanged;
+            }
+
+            _subscribedWidgets = next;
+            if (_subscribedWidgets != null)
+            {
+                _subscribedWidgets.Widgets.CollectionChanged += OnSubscribedWidgetsCollectionChanged;
+                _subscribedWidgets.PropertyChanged += OnSubscribedWidgetsPropertyChanged;
+            }
+        }
+
+        private void OnSubscribedWidgetsCollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args)
+        {
+            RefreshAll();
+        }
+
+        private void OnSubscribedWidgetsPropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            RefreshAll();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                var current = _subscribedWidgets;
+                _subscribedWidgets = null;
+                if (current != null)
+                {
+                    current.Widgets.CollectionChanged -= OnSubscribedWidgetsCollectionChanged;
+                    current.PropertyChanged -= OnSubscribedWidgetsPropertyChanged;
+                }
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private void RefreshWidgetsCard()
+        {
+            var widgets = _viewModel.WidgetList;
+            _widgetsCard.Title = widgets == null ? _viewModel.WidgetsSectionLabel : widgets.Title;
+            _widgetsInstallButton.Text = widgets == null ? _viewModel.WidgetsSectionLabel : "+ " + widgets.InstallButtonText;
+            _widgetsUninstallButton.Text = widgets == null ? string.Empty : widgets.UninstallButtonText;
+            _widgetsRunButton.Text = widgets == null ? string.Empty : widgets.RunButtonText;
+            _widgetsToggleButton.Text = L.ContentUi.Enable + "/" + L.ContentUi.Disable;
+            _widgetsEmptyLabel.Text = widgets == null ? string.Empty : widgets.EmptyText;
+
+            var rows = new List<string>();
+            if (widgets != null)
+            {
+                for (int i = 0; i < widgets.Widgets.Count; i++)
+                {
+                    var row = widgets.Widgets[i];
+                    string mark = row.IsEnabled ? TuiComponents.CheckGlyph : TuiComponents.CrossGlyph;
+                    string state = string.IsNullOrEmpty(row.StateText) ? string.Empty : " | " + row.StateText;
+                    rows.Add("[" + mark + "] [" + row.Kind.ToUpperInvariant() + "] " + row.Title + " (" + row.Version + ")"
+                        + TuiComponents.SeparatorDot + row.Description + " | " + row.PermissionText + state);
+                }
+            }
+
+            bool hasRows = rows.Count > 0;
+            _widgetsList.Visible = hasRows;
+            _widgetsEmptyLabel.Visible = !hasRows;
+            _widgetsToggleButton.Enabled = hasRows;
+            _widgetsRunButton.Enabled = hasRows;
+            _widgetsUninstallButton.Enabled = hasRows;
+            TuiComponents.SetListItems(_widgetsList, rows, _widgetsList.SelectedItem);
         }
 
         private static void SetSettingOptionCombo(OptionPicker combo, IList<SettingOption> options, string currentValue)

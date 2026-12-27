@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Services
 {
@@ -10,6 +11,8 @@ namespace MoonLauncher.Avalonia.Services
         private string _current;
 
         public event Action CurrentPageChanged;
+
+        public Action WidgetsSectionRedirect { get; set; }
 
         public string CurrentPageKey
         {
@@ -23,8 +26,18 @@ namespace MoonLauncher.Avalonia.Services
 
         public void NavigateTo(string pageKey)
         {
+            bool fromWidgets = string.Equals(pageKey, PageKeys.Widgets, StringComparison.Ordinal);
+            if (fromWidgets)
+            {
+                pageKey = PageKeys.Settings;
+            }
+
             if (string.Equals(pageKey, _current, StringComparison.Ordinal))
             {
+                if (fromWidgets && WidgetsSectionRedirect != null)
+                {
+                    WidgetsSectionRedirect();
+                }
                 return;
             }
 
@@ -35,6 +48,10 @@ namespace MoonLauncher.Avalonia.Services
 
             _current = pageKey;
             RaiseChanged();
+            if (fromWidgets && WidgetsSectionRedirect != null)
+            {
+                WidgetsSectionRedirect();
+            }
         }
 
         public void Back()
