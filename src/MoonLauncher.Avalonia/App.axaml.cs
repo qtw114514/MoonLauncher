@@ -95,19 +95,27 @@ namespace MoonLauncher.Avalonia
                 {
                     SyncThemeVariant();
                     ThemeResources.Apply(Current.Resources, false);
-                    ApplyPluginThemeOverrides();
+                    ApplyPluginThemeOverrides(false);
                 }
             });
         }
 
         private static void ApplyPluginThemeOverrides()
         {
+            ApplyPluginThemeOverrides(true);
+        }
+
+        private static void ApplyPluginThemeOverrides(bool applyBaseTheme)
+        {
             if (Current == null)
             {
                 return;
             }
 
-            ThemeResources.Apply(Current.Resources, false);
+            if (applyBaseTheme)
+            {
+                ThemeResources.Apply(Current.Resources, false);
+            }
             foreach (KeyValuePair<string, string> pair in _pluginThemeTokens)
             {
                 Color color;

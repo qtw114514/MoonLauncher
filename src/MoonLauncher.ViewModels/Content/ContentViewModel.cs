@@ -83,6 +83,7 @@ namespace MoonLauncher.ViewModels.Content
         private readonly List<string> _searchCacheOrder = new List<string>();
         private readonly HashSet<SearchResultRow> _iconInFlight = new HashSet<SearchResultRow>();
         private readonly object _iconSync = new object();
+        private readonly SemaphoreSlim _rowIconWorkSlots = new SemaphoreSlim(4, 4);
         private string _lastAutoSection;
         private List<ContentFilterOption> _worldSources = new List<ContentFilterOption>();
         private string _sourceErrorText = string.Empty;
@@ -1872,12 +1873,23 @@ namespace MoonLauncher.ViewModels.Content
 
         private async Task TrackRowIconAsync(SearchResultRow row, CancellationToken token)
         {
+            bool entered = false;
             try
             {
+                await _rowIconWorkSlots.WaitAsync(token).ConfigureAwait(false);
+                entered = true;
                 await LoadRowIconAsync(row, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
             }
             finally
             {
+                if (entered)
+                {
+                    _rowIconWorkSlots.Release();
+                }
+
                 lock (_iconSync)
                 {
                     _iconInFlight.Remove(row);
