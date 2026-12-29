@@ -10,20 +10,22 @@ namespace MoonLauncher.Tests.Tui
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "ml-widget-cli-" + Guid.NewGuid().ToString("N"));
 
         [Fact]
-        public void PlainTextMlpVerifyAndGrantAllInstallWork()
+        public void PlainTextMlpVerifyAndGrantHostInstallWork()
         {
             Directory.CreateDirectory(_directory);
             string news = Path.Combine(_directory, "news.mlp");
-            string l1Template = Path.Combine(_directory, "l1.mlp");
+            string fakeL1 = Path.Combine(_directory, "fake-l1.mlp");
             string dataDir = Path.Combine(_directory, "cli-data");
-            File.WriteAllText(news, "{\"schema\":1,\"id\":\"cli-news\",\"version\":\"0.1.0\",\"kind\":\"l0\",\"permissions\":[{\"type\":\"network\",\"domain\":\"a.example.com\"}],\"primitives\":[{\"type\":\"widget\",\"id\":\"w\",\"title\":\"News\",\"slot\":\"home.right\",\"layout\":{\"type\":\"text\",\"content\":\"Hi\"}}]}");
-            File.WriteAllText(l1Template, "{\"schema\":1,\"id\":\"my-l1-decoration\",\"version\":\"0.1.0\",\"kind\":\"l1\",\"primitives\":[{\"type\":\"widget\",\"id\":\"theme\",\"slot\":\"theme.tokens\",\"tokens\":{\"Brush.Accent\":\"#4F8CFF\"}}]}");
+            File.WriteAllText(news, "{\"schema\":1,\"id\":\"cli-news\",\"version\":\"0.1.0\",\"kind\":\"l0\",\"hosts\":[\"a.example.com\"],\"primitives\":[{\"type\":\"widget\",\"id\":\"w\",\"title\":\"News\",\"slot\":\"home.right\",\"layout\":{\"type\":\"text\",\"content\":\"Hi\"}}]}");
+            File.WriteAllText(fakeL1, "{\"schema\":1,\"id\":\"fake-l1\",\"version\":\"0.1.0\",\"kind\":\"l1\",\"primitives\":[{\"type\":\"widget\",\"id\":\"w\",\"title\":\"W\",\"slot\":\"home.right\"}]}");
 
             Assert.True(WidgetCli.TryRun(new[] { "--widget", "verify", news, "--data-dir", dataDir }, out int verifyExit));
             Assert.Equal(0, verifyExit);
-            Assert.True(WidgetCli.TryRun(new[] { "--widget", "install", l1Template, "--grant-all", "--data-dir", dataDir }, out int installExit));
+            Assert.True(WidgetCli.TryRun(new[] { "--widget", "verify", fakeL1, "--data-dir", dataDir }, out int fakeExit));
+            Assert.Equal(1, fakeExit);
+            Assert.True(WidgetCli.TryRun(new[] { "--widget", "install", news, "--grant-host", "a.example.com", "--data-dir", dataDir }, out int installExit));
             Assert.Equal(0, installExit);
-            Assert.True(File.Exists(Path.Combine(dataDir, "Installed", "my-l1-decoration.mlp")));
+            Assert.True(File.Exists(Path.Combine(dataDir, "Installed", "cli-news.mlp")));
         }
 
         public void Dispose()

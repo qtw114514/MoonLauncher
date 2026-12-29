@@ -32,7 +32,7 @@ namespace MoonLauncher.Tests.Plugins
         {
             string source = Path.Combine(_directory, "l0");
             Directory.CreateDirectory(source);
-            File.WriteAllText(Path.Combine(source, "manifest.json"), "{\"schema\":1,\"id\":\"card\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\"}]}");
+            File.WriteAllText(Path.Combine(source, "manifest.json"), "{\"schema\":1,\"id\":\"card\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"slot\":\"home.right\"}]}");
             File.WriteAllText(Path.Combine(source, "card.json"), "{\"text\":\"hello\"}");
             string mlp = Path.Combine(_directory, "card.mlp");
 
@@ -55,7 +55,7 @@ namespace MoonLauncher.Tests.Plugins
 
             string l0Dir = Path.Combine(_directory, "l0-exe");
             Directory.CreateDirectory(l0Dir);
-            File.WriteAllText(Path.Combine(l0Dir, "manifest.json"), "{\"schema\":1,\"id\":\"card\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\"}]}");
+            File.WriteAllText(Path.Combine(l0Dir, "manifest.json"), "{\"schema\":1,\"id\":\"card\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"slot\":\"home.right\"}]}");
             File.WriteAllBytes(Path.Combine(l0Dir, "payload.bin"), new byte[] { 0x4D, 0x5A, 0x90 });
             Assert.Equal("l0-code", Assert.Throws<WidgetPackageException>(() => MlpPackageBuilder.Pack(l0Dir, Path.Combine(_directory, "exe.mlp"))).Code);
         }

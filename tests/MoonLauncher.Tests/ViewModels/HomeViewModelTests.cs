@@ -58,7 +58,7 @@ namespace MoonLauncher.Tests.ViewModels
             string source = Path.Combine(_dir, "widgets-plugin.json");
             File.WriteAllText(source,
                 "{\"schema\":1,\"id\":\"sample\",\"version\":\"1.0.0\",\"kind\":\"l0\",\"primitives\":[" +
-                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\"}]}");
+                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\",\"slot\":\"home.right\"}]}");
             HomeViewModel viewModel = CreateViewModel(new FakeDialogService(), new FakeFilePickerService(), installVersion: false, widgetManager: manager);
 
             await manager.InstallAsync(source, CancellationToken.None);

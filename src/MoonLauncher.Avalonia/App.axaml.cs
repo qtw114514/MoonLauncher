@@ -43,7 +43,6 @@ namespace MoonLauncher.Avalonia
         public static Window MainWindow { get; private set; }
         private static bool _themeUpdateQueued;
         private static int _showingUnhandledError;
-        private static Dictionary<string, string> _pluginThemeTokens = new Dictionary<string, string>();
 
         public override void Initialize()
         {
@@ -94,36 +93,8 @@ namespace MoonLauncher.Avalonia
                 {
                     SyncThemeVariant();
                     ThemeResources.Apply(Current.Resources, false);
-                    ApplyPluginThemeOverrides();
                 }
             });
-        }
-
-        private static void ApplyPluginThemeOverrides()
-        {
-            if (Current == null)
-            {
-                return;
-            }
-
-            ThemeResources.Apply(Current.Resources, false);
-            foreach (KeyValuePair<string, string> pair in _pluginThemeTokens)
-            {
-                Color color;
-                if (!Color.TryParse(pair.Value, out color))
-                {
-                    continue;
-                }
-
-                if (pair.Key.StartsWith("Brush.", StringComparison.Ordinal) && Current.Resources.ContainsKey(pair.Key))
-                {
-                    Current.Resources[pair.Key] = new SolidColorBrush(color);
-                }
-                else if (pair.Key.StartsWith("Color.", StringComparison.Ordinal))
-                {
-                    Current.Resources[pair.Key] = color;
-                }
-            }
         }
 
         public override void OnFrameworkInitializationCompleted()
@@ -301,7 +272,9 @@ namespace MoonLauncher.Avalonia
             var widgetResources = new MoonLauncher.Core.Plugins.WidgetResourceService(
                 fileDownloader,
                 Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
-            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher);
+            var widgetCommands = new MoonLauncher.Plugins.L0.L0CommandDispatcher();
+            var widgetLayoutStore = new MoonLauncher.Core.Plugins.HomeWidgetLayoutStore(settings);
+            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher, imageDecoder, widgetCommands, widgetLayoutStore);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -399,37 +372,6 @@ namespace MoonLauncher.Avalonia
             mainViewModel.AttachSettings(settingsViewModel);
             mainViewModel.RegisterPage(PageKeys.Settings, () => settingsViewModel);
 
-            pluginUi.Changed += (sender, args) =>
-            {
-                Action applyOnUi = () =>
-                {
-                    try
-                    {
-                        mainViewModel.SyncPluginPages(pluginUi.NavPages, pluginUi.Pages);
-                        mainViewModel.SetPluginBackground(pluginUi.HasBackgroundImage ? pluginUi.BackgroundImageBytes : null);
-                        settingsViewModel.PluginSections.Clear();
-                        foreach (var section in pluginUi.SettingsSections)
-                        {
-                            settingsViewModel.PluginSections.Add(section);
-                        }
-
-                        _pluginThemeTokens = new Dictionary<string, string>(pluginUi.ThemeTokens);
-                        ApplyPluginThemeOverrides();
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warn("plugin UI sync failed: " + ex);
-                    }
-                };
-                if (!dispatcher.IsUiThread)
-                {
-                    dispatcher.Post(applyOnUi);
-                }
-                else
-                {
-                    applyOnUi();
-                }
-            };
             _ = pluginUi.ReloadAsync();
 
             mainViewModel.RegisterPage(PageKeys.More, () =>

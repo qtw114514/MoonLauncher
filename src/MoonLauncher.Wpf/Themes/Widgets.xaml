@@ -1,0 +1,92 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:MoonLauncher.Wpf.Converters"
+                    xmlns:plugins="clr-namespace:MoonLauncher.ViewModels.Ui.Plugins;assembly=MoonLauncher.ViewModels">
+    <conv:WidgetPaddingConverter x:Key="WidgetPaddingConverter" />
+    <conv:WidgetOrientationConverter x:Key="WidgetOrientationConverter" />
+    <conv:WidgetFontWeightConverter x:Key="WidgetFontWeightConverter" />
+    <conv:WidgetTextBrushConverter x:Key="WidgetTextBrushConverter" />
+    <conv:WidgetBadgeBackgroundConverter x:Key="WidgetBadgeBackgroundConverter" />
+    <conv:WidgetBadgeForegroundConverter x:Key="WidgetBadgeForegroundConverter" />
+    <conv:WidgetOverlayVerticalAlignmentConverter x:Key="WidgetOverlayVerticalAlignmentConverter" />
+    <conv:WidgetScrimBrushConverter x:Key="WidgetScrimBrushConverter" />
+
+    <DataTemplate DataType="{x:Type plugins:WidgetBoxNodeViewModel}">
+        <Border CornerRadius="{DynamicResource CornerRadius.Widget}" ClipToBounds="True"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Grid>
+                <Image Source="{Binding BackgroundImageBytes, Converter={StaticResource BytesToImageConverter}}"
+                       Visibility="{Binding HasBackgroundImage, Converter={StaticResource BooleanToVisibilityConverter}}"
+                       Stretch="UniformToFill" />
+                <Border Visibility="{Binding ShowOverlay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Background="{Binding ShowOverlay, Converter={StaticResource WidgetScrimBrushConverter}}" />
+                <ContentControl Content="{Binding Child}"
+                                Margin="{Binding Padding, Converter={StaticResource WidgetPaddingConverter}}"
+                                VerticalAlignment="{Binding ShowOverlay, Converter={StaticResource WidgetOverlayVerticalAlignmentConverter}}" />
+            </Grid>
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetStackNodeViewModel}">
+        <ItemsControl ItemsSource="{Binding Children}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="{Binding DataContext.Direction, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource WidgetOrientationConverter}}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerStyle>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="Margin" Value="0,0,8,8" />
+                </Style>
+            </ItemsControl.ItemContainerStyle>
+        </ItemsControl>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetTextNodeViewModel}">
+        <TextBlock Text="{Binding Text}" FontSize="{Binding FontSize}"
+                   FontWeight="{Binding IsBold, Converter={StaticResource WidgetFontWeightConverter}}"
+                   TextWrapping="Wrap"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{Binding UseLightText, Converter={StaticResource WidgetTextBrushConverter}}" />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetImageNodeViewModel}">
+        <Border CornerRadius="{DynamicResource CornerRadius.Control}" ClipToBounds="True"
+                Height="{Binding HeightValue}"
+                Visibility="{Binding HasImage, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Image Source="{Binding ImageBytes, Converter={StaticResource BytesToImageConverter}}"
+                   Stretch="UniformToFill" />
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetButtonNodeViewModel}">
+        <Grid>
+            <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
+                    Style="{DynamicResource PrimaryButton}" HorizontalAlignment="Left"
+                    Visibility="{Binding IsPrimary, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
+                    Style="{DynamicResource GhostButton}" HorizontalAlignment="Left"
+                    Visibility="{Binding IsPrimary, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetBadgeNodeViewModel}">
+        <Border CornerRadius="{DynamicResource CornerRadius.Badge}" Padding="8,2"
+                HorizontalAlignment="Left"
+                Background="{Binding IsAccent, Converter={StaticResource WidgetBadgeBackgroundConverter}}">
+            <TextBlock Text="{Binding Content}" FontSize="{DynamicResource FontSize.Micro}"
+                       FontWeight="SemiBold"
+                       Foreground="{Binding IsAccent, Converter={StaticResource WidgetBadgeForegroundConverter}}" />
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type plugins:WidgetListNodeViewModel}">
+        <ItemsControl ItemsSource="{Binding Items}">
+            <ItemsControl.ItemContainerStyle>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="Margin" Value="0,0,0,8" />
+                </Style>
+            </ItemsControl.ItemContainerStyle>
+        </ItemsControl>
+    </DataTemplate>
+</ResourceDictionary>

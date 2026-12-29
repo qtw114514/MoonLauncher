@@ -251,7 +251,7 @@ namespace MoonLauncher.ViewModels.Game
                 PluginWidgets.Clear();
                 foreach (InstalledWidget widget in snapshot)
                 {
-                    if (widget.IsEnabled && widget.Contribution == null)
+                    if (widget.IsEnabled && (widget.Contribution == null || widget.Contribution.Layout == null))
                     {
                         PluginWidgets.Add(new WidgetRowViewModel(widget));
                     }

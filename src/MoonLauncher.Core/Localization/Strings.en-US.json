@@ -1008,7 +1008,7 @@
     "uninstall": "Uninstall",
     "confirmTitle": "Uninstall plugin",
     "confirmMessageFormat": "Plugin {0} and all of its widgets will be removed. Continue?",
-    "installSuccessFormat": "Plugin {0} installed. Widgets are now enabled.",
+    "installSuccessFormat": "Plugin {0} installed. Enable it from the list.",
     "errorTitle": "Widget operation failed",
     "errorInvalid": "The plugin file is invalid. Check its JSON content.",
     "errorDuplicate": "This plugin is already installed.",
@@ -1023,8 +1023,16 @@
     "noPermissions": "No extra permissions",
     "run": "Run",
     "confirmPermissionsFormat": "Plugin {0} requests network access to: {1}. Grant and install?",
-    "confirmScopePermissions": "The plugin also requests UI display permissions (such as theme, background, or settings sections). Grant them as well?",
-    "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied)."
+    "refresh": "Refresh",
+    "errorNetwork": "Widget network request was blocked by the security policy (only authorized HTTPS/443 domains are allowed; private IPs and unauthorized redirects are denied).",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
+    "resize": "Size",
+    "sizeSmall": "Small (1×1)",
+    "sizeMedium": "Medium (2×1)",
+    "sizeLarge": "Large (2×2)",
+    "hideFromHome": "Hide from home",
+    "resetLayout": "Reset layout"
   },
   "more": {
     "about": {

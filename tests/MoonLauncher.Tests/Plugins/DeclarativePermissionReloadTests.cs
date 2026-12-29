@@ -17,23 +17,23 @@ namespace MoonLauncher.Tests.Plugins
         private string SourcePath => Path.Combine(_directory, "source.mlp");
 
         [Fact]
-        public async Task HotReloadRejectsGlobalSlotsAndKindChange()
+        public async Task HotReloadRejectsUngrantedHostsGlobalSlotsAndKindChange()
         {
             Directory.CreateDirectory(_directory);
-            File.WriteAllText(SourcePath, BuildJson("l0", "1.0.0", "Old", null));
+            File.WriteAllText(SourcePath, BuildJson("l0", "1.0.0", "Old", "home.right", null));
             using (var manager = CreateManager())
             {
                 await manager.InstallAsync(SourcePath, CancellationToken.None);
 
-                File.WriteAllText(SourcePath, BuildJson("l1", "2.0.0", "Nav", "nav.items"));
+                File.WriteAllText(SourcePath, BuildJson("l0", "2.0.0", "NewHost", "home.right", "evil.example.com"));
                 await Task.Delay(1500);
                 AssertSingleOld(await manager.GetWidgetsAsync(CancellationToken.None));
 
-                File.WriteAllText(SourcePath, BuildJson("l1", "2.1.0", "Theme", "theme.tokens"));
+                File.WriteAllText(SourcePath, BuildJson("l0", "2.1.0", "Nav", "nav.items", null));
                 await Task.Delay(1500);
                 AssertSingleOld(await manager.GetWidgetsAsync(CancellationToken.None));
 
-                File.WriteAllText(SourcePath, BuildJson("l1", "3.0.0", "KindOnly", null));
+                File.WriteAllText(SourcePath, BuildJson("l1", "3.0.0", "KindChange", "home.right", null));
                 await Task.Delay(1500);
                 AssertSingleOld(await manager.GetWidgetsAsync(CancellationToken.None));
             }
@@ -48,13 +48,13 @@ namespace MoonLauncher.Tests.Plugins
         public async Task EnsureLoadedFallsBackToInternalCopyOnUngrantedExternalEdit()
         {
             Directory.CreateDirectory(_directory);
-            File.WriteAllText(SourcePath, BuildJson("l0", "1.0.0", "Old", null));
+            File.WriteAllText(SourcePath, BuildJson("l0", "1.0.0", "Old", "home.right", null));
             using (var manager = CreateManager())
             {
                 await manager.InstallAsync(SourcePath, CancellationToken.None);
             }
 
-            File.WriteAllText(SourcePath, BuildJson("l1", "9.0.0", "Escalated", "app.page"));
+            File.WriteAllText(SourcePath, BuildJson("l0", "9.0.0", "Escalated", "home.right", "evil.example.com"));
             using (var restarted = CreateManager())
             {
                 AssertSingleOld(await restarted.GetWidgetsAsync(CancellationToken.None));
@@ -62,14 +62,14 @@ namespace MoonLauncher.Tests.Plugins
         }
 
         [Fact]
-        public async Task GrantedL1UiScopeAllowsHotReloadAndRestart()
+        public async Task GrantedHostsAllowHotReloadAndRestart()
         {
             Directory.CreateDirectory(_directory);
-            File.WriteAllText(SourcePath, BuildJson("l1", "1.0.0", "Old", "nav.items"));
+            File.WriteAllText(SourcePath, BuildJson("l0", "1.0.0", "Old", "home.right", "api.example.com"));
             using (var manager = CreateManager())
             {
-                await manager.InstallAsync(SourcePath, new[] { "ui-scope:l1" }, CancellationToken.None);
-                File.WriteAllText(SourcePath, BuildJson("l1", "1.1.0", "New", "nav.items"));
+                await manager.InstallAsync(SourcePath, new[] { "api.example.com" }, CancellationToken.None);
+                File.WriteAllText(SourcePath, BuildJson("l0", "1.1.0", "New", "home.right", "api.example.com"));
 
                 bool updated = false;
                 DateTime deadline = DateTime.UtcNow.AddSeconds(10);
@@ -93,7 +93,7 @@ namespace MoonLauncher.Tests.Plugins
                 IList<InstalledWidget> widgets = await restarted.GetWidgetsAsync(CancellationToken.None);
                 Assert.Single(widgets);
                 Assert.Equal("1.1.0", widgets[0].Version);
-                Assert.Equal("l1", widgets[0].Kind);
+                Assert.Equal(new[] { "api.example.com" }, widgets[0].Hosts);
             }
         }
 
@@ -105,11 +105,11 @@ namespace MoonLauncher.Tests.Plugins
             Assert.Equal("l0", widgets[0].Kind);
         }
 
-        private static string BuildJson(string kind, string version, string title, string slot)
+        private static string BuildJson(string kind, string version, string title, string slot, string host)
         {
-            string slotField = slot == null ? string.Empty : ",\"slot\":\"" + slot + "\"";
+            string hostsField = host == null ? string.Empty : ",\"hosts\":[\"" + host + "\"]";
             return "{\"schema\":1,\"id\":\"scoped-live\",\"version\":\"" + version + "\",\"kind\":\"" + kind
-                + "\",\"primitives\":[{\"type\":\"widget\",\"id\":\"main\",\"title\":\"" + title + "\"" + slotField + "}]}";
+                + "\"" + hostsField + ",\"primitives\":[{\"type\":\"widget\",\"id\":\"main\",\"title\":\"" + title + "\",\"slot\":\"" + slot + "\"}]}";
         }
 
         private WidgetManager CreateManager()

@@ -117,6 +117,19 @@ namespace MoonLauncher.Wpf
             accounts.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             mainViewModel.AttachTasks(new MoonLauncher.ViewModels.Ui.Tasks.TasksViewModel(dispatcher, taskService, dialogs));
             var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
+            var widgetResources = new MoonLauncher.Core.Plugins.WidgetResourceService(
+                fileDownloader,
+                Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
+            var widgetCommands = new MoonLauncher.Plugins.L0.L0CommandDispatcher();
+            var widgetLayoutStore = new MoonLauncher.Core.Plugins.HomeWidgetLayoutStore(settings);
+            var pluginUi = new MoonLauncher.ViewModels.Ui.Plugins.WidgetUiHostViewModel(
+                widgetManager,
+                widgetResources,
+                shell,
+                dispatcher,
+                imageDecoder,
+                widgetCommands,
+                widgetLayoutStore);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -134,7 +147,9 @@ namespace MoonLauncher.Wpf
                 avatarService,
                 imageDecoder,
                 taskService,
-                widgetManager);
+                widgetManager,
+                pluginUi);
+            _ = pluginUi.ReloadAsync();
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();

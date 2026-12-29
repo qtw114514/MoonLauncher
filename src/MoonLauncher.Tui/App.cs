@@ -131,6 +131,19 @@ namespace MoonLauncher.Tui
                 mainViewModel.AttachTasks(tasks);
 
                 var widgetManager = new WidgetManager(Path.Combine(AppPaths.ConfigDir, "Widgets", "Installed"), settings);
+                var widgetResources = new MoonLauncher.Core.Plugins.WidgetResourceService(
+                    fileDownloader,
+                    Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
+                var widgetCommands = new L0CommandDispatcher();
+                var widgetLayoutStore = new MoonLauncher.Core.Plugins.HomeWidgetLayoutStore(settings);
+                var pluginUi = new MoonLauncher.ViewModels.Ui.Plugins.WidgetUiHostViewModel(
+                    widgetManager,
+                    widgetResources,
+                    shell,
+                    dispatcher,
+                    null,
+                    widgetCommands,
+                    widgetLayoutStore);
                 var home = new HomeViewModel(
                     dispatcher,
                     gameRepo,
@@ -148,7 +161,9 @@ namespace MoonLauncher.Tui
                     avatarService,
                     imageDecoder,
                     taskService,
-                    widgetManager);
+                    widgetManager,
+                    pluginUi);
+                _ = pluginUi.ReloadAsync();
                 home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
                 home.OpenAccountManagerRequested = () => accounts.OpenManager();
                 home.OpenNewAccountRequested = () => accounts.OpenAddDialog();

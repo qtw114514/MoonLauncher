@@ -22,7 +22,8 @@ namespace MoonLauncher.Tests.Plugins
       ""id"": ""clock"",
       ""title"": ""时钟"",
       ""description"": ""显示当前时间的小组件。"",
-      ""icon"": ""clock""
+      ""icon"": ""clock"",
+      ""slot"": ""home.right""
     }
   ]
 }";

@@ -100,8 +100,8 @@ namespace MoonLauncher.Tui.Cli
                     string path = Required(options, "path");
                     if (IsPlainTextFile(path))
                     {
-                        L0PluginManifest declarative = L0ManifestParser.ParseDeclarative(File.ReadAllText(path, Encoding.UTF8));
-                        Console.WriteLine($"{declarative.Id} {declarative.Version} ({declarative.Kind}) declarative schema OK");
+                        L0PluginManifest manifest = L0ManifestParser.Parse(File.ReadAllText(path, Encoding.UTF8));
+                        Console.WriteLine($"{manifest.Id} {manifest.Version} ({manifest.Kind}) schema {manifest.Schema} OK");
                         return 0;
                     }
 
@@ -119,6 +119,11 @@ namespace MoonLauncher.Tui.Cli
                 {
                     string path = Required(options, "path");
                     var grants = new List<string>();
+                    if (options.TryGetValue("grant-host", out string hosts))
+                    {
+                        grants.AddRange(hosts.Split(',', StringSplitOptions.RemoveEmptyEntries));
+                    }
+
                     if (options.TryGetValue("grant-domain", out string domain))
                     {
                         grants.AddRange(domain.Split(',', StringSplitOptions.RemoveEmptyEntries));
@@ -128,19 +133,20 @@ namespace MoonLauncher.Tui.Cli
                     {
                         if (IsPlainTextFile(path))
                         {
-                            L0PluginManifest declarative = L0ManifestParser.ParseDeclarative(File.ReadAllText(path, Encoding.UTF8));
-                            grants.AddRange(declarative.Permissions.Select(p => p.Domain));
-                            if (declarative.Kind == "l1" && declarative.Primitives.OfType<L0WidgetPrimitive>()
-                                .Any(widget => widget.Contribution != null && !widget.Contribution.Slot.StartsWith("home.", StringComparison.Ordinal)))
-                            {
-                                grants.Add("ui-scope:l1");
-                            }
+                            L0PluginManifest manifest = L0ManifestParser.Parse(File.ReadAllText(path, Encoding.UTF8));
+                            grants.AddRange(manifest.Hosts);
                         }
                         else
                         {
                             MlpPackage inspected = MlpPackage.Read(path);
-                            var declared = inspected.Kind == "l0" ? inspected.L0.Permissions : inspected.L1.Permissions;
-                            grants.AddRange(declared.Select(p => p.Domain));
+                            if (inspected.Kind == "l0")
+                            {
+                                grants.AddRange(inspected.L0.Hosts);
+                            }
+                            else
+                            {
+                                grants.AddRange(inspected.L1.Permissions.Select(p => p.Domain));
+                            }
                         }
                     }
 
@@ -367,7 +373,7 @@ namespace MoonLauncher.Tui.Cli
             Console.WriteLine("MoonLauncher widget toolchain:");
             Console.WriteLine("  --widget pack <dir> --output <file.mlp> [--key <xml|pem> --key-id <id>]");
             Console.WriteLine("  --widget verify <file.mlp>");
-            Console.WriteLine("  --widget install <file.mlp> [--grant-domain <domain>] [--grant-all]");
+            Console.WriteLine("  --widget install <file.mlp> [--grant-host <host>] [--grant-domain <domain>] [--grant-all]");
             Console.WriteLine("  --widget list");
             Console.WriteLine("  --widget run <plugin-id> [--widget <widget-id> --rpc <method> --args <json>] [--host <dll>]");
             Console.WriteLine("  --widget keygen --output <private.xml> [--public-output <public.xml>]");

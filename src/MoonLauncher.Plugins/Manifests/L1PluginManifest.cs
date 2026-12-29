@@ -5,7 +5,15 @@ namespace MoonLauncher.Plugins.Manifests
 {
     public sealed class L1PluginManifest
     {
-        internal L1PluginManifest(string id, string version, string entry, string sha256, L1PluginSignature signature, int protocol = 1, IList<WidgetPermission> permissions = null, IList<L0WidgetPrimitive> widgets = null)
+        internal L1PluginManifest(
+            string id,
+            string version,
+            string entry,
+            string sha256,
+            L1PluginSignature signature,
+            int protocol = 1,
+            IList<WidgetPermission> permissions = null,
+            IList<L0WidgetPrimitive> widgets = null)
         {
             Id = id;
             Version = version;
@@ -37,6 +45,19 @@ namespace MoonLauncher.Plugins.Manifests
         {
             return Encoding.UTF8.GetBytes("MoonLauncher-L1-v1\n" + Id + "\n" + Version + "\n" + Sha256 + "\n");
         }
+    }
+
+    public sealed class WidgetPermission
+    {
+        internal WidgetPermission(string type, string domain)
+        {
+            Type = type;
+            Domain = domain;
+        }
+
+        public string Type { get; private set; }
+
+        public string Domain { get; private set; }
     }
 
     public sealed class L1PluginSignature

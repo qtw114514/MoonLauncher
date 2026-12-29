@@ -83,16 +83,46 @@ namespace MoonLauncher.Plugins.Packaging
             RSA key = unsigned.IsSigned ? GetTrustedKey(unsigned.SignatureKeyId) : null;
             MlpPackage package = MlpPackage.Read(mlpPath, key, unsigned.Kind == "l1");
             var granted = new HashSet<string>(grantedDomains ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
-            var effective = new List<WidgetPermission>();
-            var requested = package.Kind == "l0" ? package.L0.Permissions : package.L1.Permissions;
-            foreach (WidgetPermission permission in requested)
+            var effective = new List<string>();
+            if (package.Kind == "l0")
             {
-                if (permission.Type == "network" && !granted.Contains(permission.Domain))
+                var missing = new List<string>();
+                foreach (string host in package.L0.Hosts)
                 {
-                    throw new WidgetPackageException("permission", "network permission was not granted: " + permission.Domain);
+                    if (!granted.Contains(host))
+                    {
+                        missing.Add(host);
+                    }
+                    else
+                    {
+                        effective.Add(host);
+                    }
                 }
 
-                effective.Add(permission);
+                if (missing.Count > 0)
+                {
+                    throw new WidgetPackageException("permission", "network hosts were not granted", missing);
+                }
+            }
+            else
+            {
+                var missing = new List<string>();
+                foreach (WidgetPermission permission in package.L1.Permissions)
+                {
+                    if (permission.Type == "network" && !granted.Contains(permission.Domain))
+                    {
+                        missing.Add(permission.Domain);
+                    }
+                    else
+                    {
+                        effective.Add(permission.Domain);
+                    }
+                }
+
+                if (missing.Count > 0)
+                {
+                    throw new WidgetPackageException("permission", "network permission was not granted", missing);
+                }
             }
 
             string target = Path.Combine(PackagesDirectory, package.Id, package.Version);
@@ -115,7 +145,7 @@ namespace MoonLauncher.Plugins.Packaging
                 throw;
             }
 
-            _settings.Set(GrantedKey(package.Id, package.Version), string.Join(",", effective.Select(p => p.Domain).ToArray()));
+            _settings.Set(GrantedKey(package.Id, package.Version), string.Join(",", effective.ToArray()));
             _settings.Set(ActiveKey(package.Id), package.Version);
             _settings.SaveNow();
             return package;

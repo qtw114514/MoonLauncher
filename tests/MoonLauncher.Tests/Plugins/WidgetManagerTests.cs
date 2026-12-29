@@ -41,8 +41,8 @@ namespace MoonLauncher.Tests.Plugins
             int changes = 0;
             manager.Changed += (s, e) => changes++;
             string source = WritePlugin("sample-widgets", "1.0.0",
-                "{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"description\":\"Minecraft news\",\"icon\":\"news\"}," +
-                "{\"type\":\"widget\",\"id\":\"mods\",\"title\":\"Mods\"}");
+                "{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"description\":\"Minecraft news\",\"icon\":\"news\",\"slot\":\"home.right\"}," +
+                "{\"type\":\"widget\",\"id\":\"mods\",\"title\":\"Mods\",\"slot\":\"home.right\"}");
 
             WidgetInstallResult result = await manager.InstallAsync(source, CancellationToken.None);
 
@@ -67,7 +67,7 @@ namespace MoonLauncher.Tests.Plugins
         public async Task DuplicateInstallIsRejectedWithoutChangingState()
         {
             var manager = CreateManager();
-            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\"}");
+            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"news\",\"title\":\"News\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
             await manager.SetEnabledAsync("sample", "news", true, CancellationToken.None);
             int changes = 0;
@@ -120,7 +120,7 @@ namespace MoonLauncher.Tests.Plugins
         {
             var manager = CreateManager();
             string source = WritePlugin("sample", "1.0.0",
-                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\"}");
+                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
 
             InstalledWidget enabled = await manager.SetEnabledAsync("sample", "a", true, CancellationToken.None);
@@ -140,7 +140,7 @@ namespace MoonLauncher.Tests.Plugins
         public async Task RepeatedSetToSameStateDoesNotNotify()
         {
             var manager = CreateManager();
-            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}");
+            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
             await manager.SetEnabledAsync("sample", "a", true, CancellationToken.None);
             int changes = 0;
@@ -156,7 +156,7 @@ namespace MoonLauncher.Tests.Plugins
         public async Task MissingPluginOrWidgetIsRejected()
         {
             var manager = CreateManager();
-            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}");
+            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
 
             await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.SetEnabledAsync("other", "a", true, CancellationToken.None));
@@ -169,8 +169,8 @@ namespace MoonLauncher.Tests.Plugins
         {
             var manager = CreateManager();
             string first = WritePlugin("first", "1.0.0",
-                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\"}");
-            string second = WritePlugin("second", "1.0.0", "{\"type\":\"widget\",\"id\":\"c\",\"title\":\"C\"}");
+                "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"},{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\",\"slot\":\"home.right\"}");
+            string second = WritePlugin("second", "1.0.0", "{\"type\":\"widget\",\"id\":\"c\",\"title\":\"C\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(first, CancellationToken.None);
             await manager.InstallAsync(second, CancellationToken.None);
             await manager.SetEnabledAsync("first", "a", true, CancellationToken.None);
@@ -197,7 +197,7 @@ namespace MoonLauncher.Tests.Plugins
         public async Task UninstallDisabledWidgetAlsoWorks()
         {
             var manager = CreateManager();
-            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}");
+            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
 
             await manager.UninstallAsync("sample", CancellationToken.None);
@@ -210,7 +210,7 @@ namespace MoonLauncher.Tests.Plugins
         public async Task SnapshotIsDetachedAndReadingDoesNotNotify()
         {
             var manager = CreateManager();
-            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}");
+            string source = WritePlugin("sample", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}");
             await manager.InstallAsync(source, CancellationToken.None);
             int changes = 0;
             manager.Changed += (s, e) => changes++;
@@ -227,9 +227,9 @@ namespace MoonLauncher.Tests.Plugins
         public async Task SnapshotOrderIsStableByPluginAndWidgetId()
         {
             var manager = CreateManager();
-            await manager.InstallAsync(WritePlugin("zeta", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}"), CancellationToken.None);
+            await manager.InstallAsync(WritePlugin("zeta", "1.0.0", "{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}"), CancellationToken.None);
             await manager.InstallAsync(WritePlugin("alpha", "1.0.0",
-                "{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\"},{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\"}"), CancellationToken.None);
+                "{\"type\":\"widget\",\"id\":\"b\",\"title\":\"B\",\"slot\":\"home.right\"},{\"type\":\"widget\",\"id\":\"a\",\"title\":\"A\",\"slot\":\"home.right\"}"), CancellationToken.None);
 
             IList<InstalledWidget> snapshot = await manager.GetWidgetsAsync(CancellationToken.None);
 

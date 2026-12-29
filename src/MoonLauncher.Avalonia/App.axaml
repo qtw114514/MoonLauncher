@@ -7,6 +7,9 @@
     <conv:WidgetPaddingConverter x:Key="WidgetPaddingConverter" />
     <conv:WidgetDirectionConverter x:Key="WidgetDirectionConverter" />
     <conv:WidgetTextBrushConverter x:Key="WidgetTextBrushConverter" />
+    <conv:WidgetBadgeBackgroundConverter x:Key="WidgetBadgeBackgroundConverter" />
+    <conv:WidgetBadgeForegroundConverter x:Key="WidgetBadgeForegroundConverter" />
+    <conv:WidgetOverlayVerticalAlignmentConverter x:Key="WidgetOverlayVerticalAlignmentConverter" />
     <conv:WidgetScrimBrushConverter x:Key="WidgetScrimBrushConverter" />
     <conv:BoolNotConverter x:Key="BoolNotConverter" />
     <conv:EqualityConverter x:Key="EqualityConverter" />
@@ -111,16 +114,17 @@
   </Application.Resources>
   <Application.DataTemplates>
     <DataTemplate DataType="plugins:WidgetBoxNodeViewModel">
-      <Border MinHeight="140" MaxHeight="240"
-              CornerRadius="{DynamicResource CornerRadius.Card}"
-              ClipToBounds="True">
+      <Border CornerRadius="{DynamicResource CornerRadius.Widget}"
+              ClipToBounds="True"
+              VerticalAlignment="Stretch"
+              HorizontalAlignment="Stretch">
         <Grid>
           <Image Source="{Binding BackgroundImageBytes, Converter={StaticResource BytesToBitmapConverter}}"
                  IsVisible="{Binding HasBackgroundImage}" Stretch="UniformToFill" />
           <Border IsVisible="{Binding ShowOverlay}" Background="{Binding ShowOverlay, Converter={StaticResource WidgetScrimBrushConverter}}" />
           <ContentControl Content="{Binding Child}"
                           Margin="{Binding Padding, Converter={StaticResource WidgetPaddingConverter}}"
-                          VerticalAlignment="Top" />
+                          VerticalAlignment="{Binding ShowOverlay, Converter={StaticResource WidgetOverlayVerticalAlignmentConverter}}" />
         </Grid>
       </Border>
     </DataTemplate>
@@ -160,9 +164,43 @@
       </TextBlock>
     </DataTemplate>
 
+    <DataTemplate DataType="plugins:WidgetImageNodeViewModel">
+      <Border CornerRadius="{DynamicResource CornerRadius.Control}" ClipToBounds="True"
+              Height="{Binding HeightValue}" IsVisible="{Binding HasImage}">
+        <Image Source="{Binding ImageBytes, Converter={StaticResource BytesToBitmapConverter}}"
+               Stretch="UniformToFill" />
+      </Border>
+    </DataTemplate>
+
     <DataTemplate DataType="plugins:WidgetButtonNodeViewModel">
-      <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
-              Classes="btn-ghost" HorizontalAlignment="Left" />
+      <Grid>
+        <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
+                Classes="dl-btn dl-btn-primary" HorizontalAlignment="Left"
+                IsVisible="{Binding IsPrimary}" />
+        <Button Content="{Binding Label}" Command="{Binding ClickCommand}"
+                Classes="btn-ghost" HorizontalAlignment="Left"
+                IsVisible="{Binding IsPrimary, Converter={StaticResource BoolNotConverter}}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="plugins:WidgetBadgeNodeViewModel">
+      <Border CornerRadius="{DynamicResource CornerRadius.Badge}" Padding="8,2"
+              HorizontalAlignment="Left"
+              Background="{Binding IsAccent, Converter={StaticResource WidgetBadgeBackgroundConverter}}">
+        <TextBlock Text="{Binding Content}" FontSize="{DynamicResource FontSize.Micro}"
+                   FontWeight="SemiBold"
+                   Foreground="{Binding IsAccent, Converter={StaticResource WidgetBadgeForegroundConverter}}" />
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="plugins:WidgetListNodeViewModel">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Vertical" Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
     </DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>

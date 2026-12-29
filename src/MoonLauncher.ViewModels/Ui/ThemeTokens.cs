@@ -361,6 +361,7 @@ namespace MoonLauncher.ViewModels.Ui
         public const double CornerRadiusControl = 6;
         public const double CornerRadiusCard = 10;
         public const double CornerRadiusModal = 12;
+        public const double CornerRadiusWidget = 16;
 
         public const double CornerRadiusWindow = 10;
         public const double CornerRadiusNested = 8;

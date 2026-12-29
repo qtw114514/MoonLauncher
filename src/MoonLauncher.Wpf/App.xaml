@@ -10,6 +10,7 @@
                 <ResourceDictionary Source="Themes/Overlays.xaml" />
                 <ResourceDictionary Source="Themes/Theme.xaml" />
                 <ResourceDictionary Source="Themes/Multiplayer.xaml" />
+                <ResourceDictionary Source="Themes/Widgets.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

@@ -4,7 +4,19 @@ namespace MoonLauncher.Abstractions.Plugins
 {
     public sealed class InstalledWidget
     {
-        public InstalledWidget(string pluginId, string widgetId, string version, string title, string description, string icon, bool isEnabled, string kind = "l0", IList<string> permissions = null, WidgetContributionDefinition contribution = null)
+        public InstalledWidget(
+            string pluginId,
+            string widgetId,
+            string version,
+            string title,
+            string description,
+            string icon,
+            bool isEnabled,
+            string kind = "l0",
+            IList<string> permissions = null,
+            WidgetContributionDefinition contribution = null,
+            string author = "",
+            string minHostVersion = "")
         {
             PluginId = pluginId;
             WidgetId = widgetId;
@@ -16,6 +28,8 @@ namespace MoonLauncher.Abstractions.Plugins
             Kind = kind;
             Permissions = new List<string>(permissions ?? new string[0]).AsReadOnly();
             Contribution = contribution;
+            Author = author ?? string.Empty;
+            MinHostVersion = minHostVersion ?? string.Empty;
         }
 
         public WidgetContributionDefinition Contribution { get; private set; }
@@ -37,5 +51,14 @@ namespace MoonLauncher.Abstractions.Plugins
         public string Kind { get; private set; }
 
         public IList<string> Permissions { get; private set; }
+
+        public IList<string> Hosts
+        {
+            get { return Permissions; }
+        }
+
+        public string Author { get; private set; }
+
+        public string MinHostVersion { get; private set; }
     }
 }

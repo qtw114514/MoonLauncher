@@ -14,12 +14,22 @@ namespace MoonLauncher.Plugins.L0
             }
 
             Func<string, string> transform = localize ?? (value => value);
-            var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (source.Defaults != null)
+            var slots = new Dictionary<string, WidgetSlotDefinition>(StringComparer.Ordinal);
+            if (source.Slots != null)
             {
-                foreach (var pair in source.Defaults)
+                foreach (KeyValuePair<string, WidgetSlotDefinition> pair in source.Slots)
                 {
-                    defaults[pair.Key] = transform(pair.Value);
+                    if (pair.Value == null)
+                    {
+                        continue;
+                    }
+
+                    slots[pair.Key] = new WidgetSlotDefinition
+                    {
+                        Type = pair.Value.Type,
+                        DefaultValue = pair.Value.Type == "text" ? transform(pair.Value.DefaultValue) : pair.Value.DefaultValue,
+                        MaxItems = pair.Value.MaxItems,
+                    };
                 }
             }
 
@@ -28,37 +38,94 @@ namespace MoonLauncher.Plugins.L0
             {
                 foreach (WidgetFetchActionDefinition action in source.StartupActions)
                 {
+                    if (action == null)
+                    {
+                        continue;
+                    }
+
                     var extract = new Dictionary<string, string>(StringComparer.Ordinal);
                     if (action.Extract != null)
                     {
-                        foreach (var pair in action.Extract)
+                        foreach (KeyValuePair<string, string> pair in action.Extract)
                         {
                             extract[pair.Key] = pair.Value;
                         }
                     }
 
-                    actions.Add(new WidgetFetchActionDefinition { Type = action.Type, Url = action.Url, Extract = extract });
+                    var listExtract = new Dictionary<string, WidgetListExtractDefinition>(StringComparer.Ordinal);
+                    if (action.ListExtract != null)
+                    {
+                        foreach (KeyValuePair<string, WidgetListExtractDefinition> pair in action.ListExtract)
+                        {
+                            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+                            if (pair.Value != null && pair.Value.Fields != null)
+                            {
+                                foreach (KeyValuePair<string, string> field in pair.Value.Fields)
+                                {
+                                    fields[field.Key] = field.Value;
+                                }
+                            }
+
+                            listExtract[pair.Key] = new WidgetListExtractDefinition
+                            {
+                                Path = pair.Value == null ? string.Empty : pair.Value.Path,
+                                MaxItems = pair.Value == null ? 0 : pair.Value.MaxItems,
+                                Fields = fields,
+                            };
+                        }
+                    }
+
+                    var regexExtract = new Dictionary<string, WidgetRegexExtractDefinition>(StringComparer.Ordinal);
+                    if (action.RegexExtract != null)
+                    {
+                        foreach (KeyValuePair<string, WidgetRegexExtractDefinition> pair in action.RegexExtract)
+                        {
+                            regexExtract[pair.Key] = new WidgetRegexExtractDefinition
+                            {
+                                Regex = pair.Value == null ? string.Empty : pair.Value.Regex,
+                                Group = pair.Value == null ? 0 : pair.Value.Group,
+                            };
+                        }
+                    }
+
+                    actions.Add(new WidgetFetchActionDefinition
+                    {
+                        Type = action.Type,
+                        Url = action.Url,
+                        Extract = extract,
+                        ListExtract = listExtract,
+                        RegexExtract = regexExtract,
+                    });
                 }
             }
 
-            var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (source.Tokens != null)
+            var supportedSizes = new List<string>();
+            if (source.SupportedSizes != null)
             {
-                foreach (var pair in source.Tokens)
+                for (int i = 0; i < source.SupportedSizes.Count; i++)
                 {
-                    tokens[pair.Key] = pair.Value;
+                    string candidate = source.SupportedSizes[i];
+                    if (!string.IsNullOrEmpty(candidate) && !supportedSizes.Contains(candidate))
+                    {
+                        supportedSizes.Add(candidate);
+                    }
                 }
+            }
+
+            if (supportedSizes.Count == 0 && !string.IsNullOrEmpty(source.Size))
+            {
+                supportedSizes.Add(source.Size);
             }
 
             return new WidgetContributionDefinition
             {
                 Slot = source.Slot,
+                Size = source.Size,
+                SupportedSizes = supportedSizes,
                 CacheSeconds = source.CacheSeconds,
-                Defaults = defaults,
+                Slots = slots,
                 StartupActions = actions,
                 Layout = CopyNode(source.Layout, transform),
-                Tokens = tokens,
-                PageKey = source.PageKey
             };
         }
 
@@ -71,20 +138,26 @@ namespace MoonLauncher.Plugins.L0
 
             WidgetActionDefinition action = source.Action == null
                 ? null
-                : new WidgetActionDefinition { Type = source.Action.Type, Url = source.Action.Url };
+                : new WidgetActionDefinition
+                {
+                    Type = source.Action.Type,
+                    Url = source.Action.Url,
+                    Id = source.Action.Id,
+                };
+
             var children = new List<WidgetLayoutNodeDefinition>();
             if (source.Children != null)
             {
-                foreach (WidgetLayoutNodeDefinition child in source.Children)
+                for (int i = 0; i < source.Children.Count; i++)
                 {
-                    children.Add(CopyNode(child, localize));
+                    children.Add(CopyNode(source.Children[i], localize));
                 }
             }
 
             return new WidgetLayoutNodeDefinition
             {
                 Type = source.Type,
-                BackgroundImage = localize(source.BackgroundImage),
+                BackgroundImage = source.BackgroundImage,
                 Overlay = source.Overlay,
                 Padding = source.Padding,
                 Direction = source.Direction,
@@ -92,11 +165,18 @@ namespace MoonLauncher.Plugins.L0
                 Content = localize(source.Content),
                 Role = source.Role,
                 MaxLines = source.MaxLines,
+                Source = source.Source,
+                Height = source.Height,
+                Alt = localize(source.Alt),
                 Label = localize(source.Label),
                 Style = source.Style,
+                Tone = source.Tone,
+                MaxItems = source.MaxItems,
+                VisibleWhen = source.VisibleWhen,
                 Action = action,
                 Child = CopyNode(source.Child, localize),
-                Children = children
+                Children = children,
+                ItemTemplate = CopyNode(source.ItemTemplate, localize),
             };
         }
     }

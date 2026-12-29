@@ -1,33 +1,47 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
-using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Abstractions.Ui;
+using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
+using MoonLauncher.Core.Plugins;
 
 namespace MoonLauncher.ViewModels.Ui.Plugins
 {
     public sealed class WidgetUiHostViewModel : ViewModelBase
     {
+        private const int MaxLayoutNodes = 32;
+        private const int MaxLayoutDepth = 6;
+        private const int MaxStartupActions = 4;
+        private const int MaxListItems = 10;
+        private const int MaxDecodedImageWidth = 512;
+        private const double ImageHeightSmall = 80;
+        private const double ImageHeightMedium = 140;
+        private const double ImageHeightLarge = 220;
+
         private readonly IWidgetManager _widgetManager;
         private readonly IWidgetResourceService _resources;
         private readonly IShellService _shell;
         private readonly IUiDispatcher _dispatcher;
+        private readonly IImageDecoder _imageDecoder;
+        private readonly IWidgetCommandDispatcher _commandDispatcher;
+        private readonly IWidgetHomeLayoutStore _layoutStore;
         private readonly object _sync = new object();
         private CancellationTokenSource _loadCts;
         private int _version;
-        private IReadOnlyDictionary<string, string> _themeTokens = new Dictionary<string, string>();
-        private byte[] _backgroundImageBytes;
 
         public WidgetUiHostViewModel(
             IWidgetManager widgetManager,
             IWidgetResourceService resources,
             IShellService shell,
-            IUiDispatcher dispatcher)
+            IUiDispatcher dispatcher,
+            IImageDecoder imageDecoder = null,
+            IWidgetCommandDispatcher commandDispatcher = null,
+            IWidgetHomeLayoutStore layoutStore = null)
         {
             if (widgetManager == null)
             {
@@ -38,39 +52,22 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             _resources = resources;
             _shell = shell;
             _dispatcher = dispatcher;
+            _imageDecoder = imageDecoder;
+            _commandDispatcher = commandDispatcher;
+            _layoutStore = layoutStore;
             HomeCards = new ObservableCollection<WidgetCardViewModel>();
-            Pages = new ObservableCollection<WidgetPageViewModel>();
-            NavPages = new ObservableCollection<WidgetPageViewModel>();
-            SettingsSections = new ObservableCollection<WidgetSettingsSectionViewModel>();
+            ReorderCommand = new RelayCommand(OnReorderCommand, null);
+            ResetLayoutCommand = new RelayCommand(ResetLayout, null);
             LastLoadTask = Task.FromResult(0);
             _widgetManager.Changed += OnWidgetManagerChanged;
+            L.Changed += OnCultureChanged;
         }
 
         public ObservableCollection<WidgetCardViewModel> HomeCards { get; private set; }
 
-        public ObservableCollection<WidgetPageViewModel> Pages { get; private set; }
+        public RelayCommand ReorderCommand { get; private set; }
 
-        public ObservableCollection<WidgetPageViewModel> NavPages { get; private set; }
-
-        public ObservableCollection<WidgetSettingsSectionViewModel> SettingsSections { get; private set; }
-
-        public IReadOnlyDictionary<string, string> ThemeTokens
-        {
-            get { return _themeTokens; }
-            private set { _themeTokens = value; }
-        }
-
-        public byte[] BackgroundImageBytes
-        {
-            get { return _backgroundImageBytes; }
-            private set
-            {
-                _backgroundImageBytes = value;
-                HasBackgroundImage = value != null && value.Length > 0;
-            }
-        }
-
-        public bool HasBackgroundImage { get; private set; }
+        public RelayCommand ResetLayoutCommand { get; private set; }
 
         public Task LastLoadTask { get; private set; }
 
@@ -112,6 +109,402 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             return task;
         }
 
+        public async Task RefreshCardAsync(string pluginId, string widgetId, CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrEmpty(pluginId) || string.IsNullOrEmpty(widgetId))
+            {
+                return;
+            }
+
+            WidgetCardViewModel existing = FindCard(pluginId, widgetId);
+            if (existing != null)
+            {
+                ApplyOnUiImmediate(() => existing.IsRefreshing = true);
+            }
+
+            try
+            {
+                IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(cancellationToken).ConfigureAwait(false);
+                InstalledWidget target = null;
+                if (snapshot != null)
+                {
+                    for (int i = 0; i < snapshot.Count; i++)
+                    {
+                        InstalledWidget candidate = snapshot[i];
+                        if (candidate != null && candidate.IsEnabled
+                            && string.Equals(candidate.PluginId, pluginId, StringComparison.Ordinal)
+                            && string.Equals(candidate.WidgetId, widgetId, StringComparison.Ordinal))
+                        {
+                            target = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                if (target == null || target.Contribution == null || target.Contribution.Layout == null)
+                {
+                    return;
+                }
+
+                HomeWidgetLayoutSnapshot layoutSnapshot = LoadLayoutSnapshot();
+                WidgetCardViewModel rebuilt = await BuildCardAsync(target, layoutSnapshot, true, cancellationToken).ConfigureAwait(false);
+                if (rebuilt == null)
+                {
+                    return;
+                }
+
+                ApplyOnUiImmediate(() =>
+                {
+                    for (int i = 0; i < HomeCards.Count; i++)
+                    {
+                        if (string.Equals(HomeCards[i].PluginId, pluginId, StringComparison.Ordinal)
+                            && string.Equals(HomeCards[i].WidgetId, widgetId, StringComparison.Ordinal))
+                        {
+                            HomeCards[i].Title = rebuilt.Title;
+                            HomeCards[i].Description = rebuilt.Description;
+                            HomeCards[i].SupportedSizes = rebuilt.SupportedSizes;
+                            HomeCards[i].DefaultSize = rebuilt.DefaultSize;
+                            HomeCards[i].ApplySize(rebuilt.Size);
+                            HomeCards[i].Root = rebuilt.Root;
+                            HomeCards[i].IsRefreshing = false;
+                            break;
+                        }
+                    }
+
+                    RaiseHostChanged();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("widget card refresh failed: " + pluginId + "/" + widgetId + " (" + ex.Message + ")");
+            }
+            finally
+            {
+                if (existing != null)
+                {
+                    ApplyOnUiImmediate(() => existing.IsRefreshing = false);
+                }
+            }
+        }
+
+        public void MoveCard(int fromIndex, int toIndex)
+        {
+            ApplyOnUiImmediate(() =>
+            {
+                if (fromIndex < 0 || fromIndex >= HomeCards.Count
+                    || toIndex < 0 || toIndex >= HomeCards.Count
+                    || fromIndex == toIndex)
+                {
+                    return;
+                }
+
+                HomeCards.Move(fromIndex, toIndex);
+                UpdateCardMoveStates();
+                PersistLayout();
+                RaiseHostChanged();
+            });
+        }
+
+        public void MoveCard(string pluginId, string widgetId, int targetIndex)
+        {
+            ApplyOnUiImmediate(() =>
+            {
+                int currentIndex = FindCardIndex(pluginId, widgetId);
+                if (currentIndex < 0)
+                {
+                    return;
+                }
+
+                int clamped = Math.Max(0, Math.Min(HomeCards.Count - 1, targetIndex));
+                if (clamped == currentIndex)
+                {
+                    return;
+                }
+
+                HomeCards.Move(currentIndex, clamped);
+                UpdateCardMoveStates();
+                PersistLayout();
+                RaiseHostChanged();
+            });
+        }
+
+        public void MoveCardByOffset(string pluginId, string widgetId, int delta)
+        {
+            if (delta == 0)
+            {
+                return;
+            }
+
+            ApplyOnUiImmediate(() =>
+            {
+                int currentIndex = FindCardIndex(pluginId, widgetId);
+                if (currentIndex < 0)
+                {
+                    return;
+                }
+
+                int targetIndex = currentIndex + delta;
+                if (targetIndex < 0 || targetIndex >= HomeCards.Count)
+                {
+                    return;
+                }
+
+                HomeCards.Move(currentIndex, targetIndex);
+                UpdateCardMoveStates();
+                PersistLayout();
+                RaiseHostChanged();
+            });
+        }
+
+        public void SetCardSize(string pluginId, string widgetId, string size)
+        {
+            if (!HomeWidgetLayoutStore.IsValidSize(size))
+            {
+                return;
+            }
+
+            ApplyOnUiImmediate(() =>
+            {
+                WidgetCardViewModel card = FindCard(pluginId, widgetId);
+                if (card == null || !card.SupportsSize(size) || string.Equals(card.Size, size, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                card.ApplySize(size);
+                PersistLayout();
+                RaiseHostChanged();
+            });
+        }
+
+        public void CycleCardSize(string pluginId, string widgetId)
+        {
+            ApplyOnUiImmediate(() =>
+            {
+                WidgetCardViewModel card = FindCard(pluginId, widgetId);
+                if (card == null || card.SupportedSizes == null || card.SupportedSizes.Count <= 1)
+                {
+                    return;
+                }
+
+                int currentIndex = 0;
+                for (int i = 0; i < card.SupportedSizes.Count; i++)
+                {
+                    if (string.Equals(card.SupportedSizes[i], card.Size, StringComparison.Ordinal))
+                    {
+                        currentIndex = i;
+                        break;
+                    }
+                }
+
+                string nextSize = card.SupportedSizes[(currentIndex + 1) % card.SupportedSizes.Count];
+                if (!HomeWidgetLayoutStore.IsValidSize(nextSize))
+                {
+                    return;
+                }
+
+                card.ApplySize(nextSize);
+                PersistLayout();
+                RaiseHostChanged();
+            });
+        }
+
+        public async Task HideCardAsync(string pluginId, string widgetId, CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrEmpty(pluginId) || string.IsNullOrEmpty(widgetId))
+            {
+                return;
+            }
+
+            try
+            {
+                await _widgetManager.SetEnabledAsync(pluginId, widgetId, false, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("widget hide failed: " + pluginId + "/" + widgetId + " (" + ex.Message + ")");
+            }
+        }
+
+        public void ResetLayout()
+        {
+            if (_layoutStore != null)
+            {
+                _layoutStore.Reset();
+            }
+
+            Task ignored = ReloadAsync();
+        }
+
+        private void OnReorderCommand(object parameter)
+        {
+            WidgetReorderRequest request = parameter as WidgetReorderRequest;
+            if (request == null)
+            {
+                return;
+            }
+
+            MoveCard(request.FromIndex, request.ToIndex);
+        }
+
+        private void OnCultureChanged()
+        {
+            ApplyOnUiImmediate(() =>
+            {
+                for (int i = 0; i < HomeCards.Count; i++)
+                {
+                    HomeCards[i].NotifyLocalizedLabelsChanged();
+                }
+            });
+        }
+
+        private int FindCardIndex(string pluginId, string widgetId)
+        {
+            for (int i = 0; i < HomeCards.Count; i++)
+            {
+                if (string.Equals(HomeCards[i].PluginId, pluginId, StringComparison.Ordinal)
+                    && string.Equals(HomeCards[i].WidgetId, widgetId, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private WidgetCardViewModel FindCard(string pluginId, string widgetId)
+        {
+            int index = FindCardIndex(pluginId, widgetId);
+            return index >= 0 ? HomeCards[index] : null;
+        }
+
+        private HomeWidgetLayoutSnapshot LoadLayoutSnapshot()
+        {
+            if (_layoutStore == null)
+            {
+                return new HomeWidgetLayoutSnapshot();
+            }
+
+            try
+            {
+                return _layoutStore.Load() ?? new HomeWidgetLayoutSnapshot();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("widget layout load failed: " + ex.Message);
+                return new HomeWidgetLayoutSnapshot();
+            }
+        }
+
+        private void PersistLayout()
+        {
+            if (_layoutStore == null)
+            {
+                return;
+            }
+
+            try
+            {
+                HomeWidgetLayoutSnapshot existing = LoadLayoutSnapshot();
+                var order = new List<string>(HomeCards.Count + existing.Order.Count);
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var sizes = new Dictionary<string, string>(existing.Sizes, StringComparer.Ordinal);
+
+                for (int i = 0; i < HomeCards.Count; i++)
+                {
+                    WidgetCardViewModel card = HomeCards[i];
+                    string key = card.Key;
+                    if (seen.Add(key))
+                    {
+                        order.Add(key);
+                    }
+
+                    if (!string.Equals(card.Size, card.DefaultSize, StringComparison.Ordinal)
+                        && HomeWidgetLayoutStore.IsValidSize(card.Size))
+                    {
+                        sizes[key] = card.Size;
+                    }
+                    else
+                    {
+                        sizes.Remove(key);
+                    }
+                }
+
+                for (int i = 0; i < existing.Order.Count; i++)
+                {
+                    string key = existing.Order[i];
+                    if (seen.Add(key))
+                    {
+                        order.Add(key);
+                    }
+                }
+
+                _layoutStore.Save(new HomeWidgetLayoutSnapshot(order, sizes));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("widget layout save failed: " + ex.Message);
+            }
+        }
+
+        private void UpdateCardMoveStates()
+        {
+            for (int i = 0; i < HomeCards.Count; i++)
+            {
+                HomeCards[i].CanMoveEarlier = i > 0;
+                HomeCards[i].CanMoveLater = i < HomeCards.Count - 1;
+            }
+        }
+
+        private static List<WidgetCardViewModel> ApplySavedOrder(List<WidgetCardViewModel> cards, IList<string> savedOrder)
+        {
+            if (savedOrder == null || savedOrder.Count == 0 || cards.Count <= 1)
+            {
+                return cards;
+            }
+
+            var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < savedOrder.Count; i++)
+            {
+                if (!rank.ContainsKey(savedOrder[i]))
+                {
+                    rank[savedOrder[i]] = i;
+                }
+            }
+
+            var ordered = new List<WidgetCardViewModel>(cards.Count);
+            var untracked = new List<WidgetCardViewModel>();
+            var indexed = new List<KeyValuePair<int, WidgetCardViewModel>>();
+
+            for (int i = 0; i < cards.Count; i++)
+            {
+                int position;
+                if (rank.TryGetValue(cards[i].Key, out position))
+                {
+                    indexed.Add(new KeyValuePair<int, WidgetCardViewModel>(position, cards[i]));
+                }
+                else
+                {
+                    untracked.Add(cards[i]);
+                }
+            }
+
+            indexed.Sort((left, right) => left.Key.CompareTo(right.Key));
+            for (int i = 0; i < indexed.Count; i++)
+            {
+                ordered.Add(indexed[i].Value);
+            }
+
+            ordered.AddRange(untracked);
+            return ordered;
+        }
+
         private void OnWidgetManagerChanged(object sender, EventArgs args)
         {
             if (_dispatcher != null && !_dispatcher.IsUiThread)
@@ -129,129 +522,54 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             try
             {
                 IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(ct).ConfigureAwait(false);
+                HomeWidgetLayoutSnapshot layoutSnapshot = LoadLayoutSnapshot();
                 var homeCards = new List<WidgetCardViewModel>();
-                var explicitPages = new List<WidgetPageViewModel>();
-                var explicitPageKeys = new HashSet<string>(StringComparer.Ordinal);
-                var navPages = new List<WidgetPageViewModel>();
-                var navOnlyPages = new List<WidgetPageViewModel>();
-                var navOnlyKeys = new HashSet<string>(StringComparer.Ordinal);
-                var settingsSections = new List<WidgetSettingsSectionViewModel>();
-                var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
-                byte[] backgroundBytes = null;
-
-                var widgets = new List<InstalledWidget>();
                 if (snapshot != null)
                 {
                     for (int i = 0; i < snapshot.Count; i++)
                     {
                         InstalledWidget widget = snapshot[i];
-                        if (widget != null && widget.IsEnabled && widget.Contribution != null)
-                        {
-                            widgets.Add(widget);
-                        }
-                    }
-                }
-
-                for (int i = 0; i < widgets.Count; i++)
-                {
-                    InstalledWidget widget = widgets[i];
-                    if (!string.Equals(widget.Contribution.Slot, "app.page", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        string pageKey = ResolvePageKey(widget);
-                        if (explicitPageKeys.Contains(pageKey))
+                        if (widget == null || !widget.IsEnabled || widget.Contribution == null)
                         {
                             continue;
                         }
 
-                        WidgetNodeViewModel root = widget.Contribution.Layout != null
-                            ? await BuildNodeAsync(widget, widget.Contribution.Layout, ct).ConfigureAwait(false)
-                            : new WidgetTextNodeViewModel();
-                        explicitPageKeys.Add(pageKey);
-                        explicitPages.Add(new WidgetPageViewModel
+                        if (!string.Equals(widget.Contribution.Slot, "home.right", StringComparison.Ordinal)
+                            || widget.Contribution.Layout == null)
                         {
-                            Key = pageKey,
-                            Title = string.IsNullOrEmpty(widget.Title) ? pageKey : widget.Title,
-                            Root = root,
-                        });
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warn("widget app.page build failed: " + ex.Message);
+                            continue;
+                        }
+
+                        try
+                        {
+                            WidgetCardViewModel card = await BuildCardAsync(widget, layoutSnapshot, false, ct).ConfigureAwait(false);
+                            if (card != null)
+                            {
+                                homeCards.Add(card);
+                            }
+                        }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("widget card build failed: " + widget.PluginId + "/" + widget.WidgetId + " (" + ex.Message + ")");
+                        }
                     }
                 }
 
-                for (int i = 0; i < widgets.Count; i++)
-                {
-                    InstalledWidget widget = widgets[i];
-                    try
-                    {
-                        await ProcessContributionAsync(
-                            widget,
-                            homeCards,
-                            navPages,
-                            navOnlyPages,
-                            navOnlyKeys,
-                            explicitPageKeys,
-                            settingsSections,
-                            tokens,
-                            bytes => backgroundBytes = bytes,
-                            ct).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warn("widget contribution build failed: " + ex.Message);
-                    }
-                }
-
-                var pages = new List<WidgetPageViewModel>(explicitPages);
-                pages.AddRange(navOnlyPages);
+                List<WidgetCardViewModel> orderedCards = ApplySavedOrder(homeCards, layoutSnapshot.Order);
                 ApplyOnUi(version, () =>
                 {
                     HomeCards.Clear();
-                    for (int i = 0; i < homeCards.Count; i++)
+                    for (int i = 0; i < orderedCards.Count; i++)
                     {
-                        HomeCards.Add(homeCards[i]);
+                        HomeCards.Add(orderedCards[i]);
                     }
 
-                    Pages.Clear();
-                    for (int i = 0; i < pages.Count; i++)
-                    {
-                        Pages.Add(pages[i]);
-                    }
-
-                    NavPages.Clear();
-                    for (int i = 0; i < navPages.Count; i++)
-                    {
-                        NavPages.Add(navPages[i]);
-                    }
-
-                    SettingsSections.Clear();
-                    for (int i = 0; i < settingsSections.Count; i++)
-                    {
-                        SettingsSections.Add(settingsSections[i]);
-                    }
-
-                    ThemeTokens = new Dictionary<string, string>(tokens, StringComparer.Ordinal);
-                    BackgroundImageBytes = backgroundBytes;
-                    RaiseHostPropertiesChanged();
-                    EventHandler handler = Changed;
-                    if (handler != null)
-                    {
-                        handler(this, EventArgs.Empty);
-                    }
+                    UpdateCardMoveStates();
+                    RaiseHostChanged();
                 });
             }
             catch (OperationCanceledException)
@@ -263,54 +581,51 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
         }
 
-        private async Task ProcessContributionAsync(
+        private async Task<WidgetCardViewModel> BuildCardAsync(
             InstalledWidget widget,
-            List<WidgetCardViewModel> homeCards,
-            List<WidgetPageViewModel> navPages,
-            List<WidgetPageViewModel> navOnlyPages,
-            HashSet<string> navOnlyKeys,
-            HashSet<string> explicitPageKeys,
-            List<WidgetSettingsSectionViewModel> settingsSections,
-            Dictionary<string, string> tokens,
-            Action<byte[]> setBackground,
+            HomeWidgetLayoutSnapshot layoutSnapshot,
+            bool bypassCache,
             CancellationToken ct)
         {
             WidgetContributionDefinition contribution = widget.Contribution;
-            string slot = contribution.Slot ?? string.Empty;
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (contribution.Defaults != null)
+            var context = new SlotContext(contribution.Slots);
+            if (_resources != null && contribution.StartupActions != null)
             {
-                foreach (KeyValuePair<string, string> pair in contribution.Defaults)
-                {
-                    values[pair.Key] = pair.Value;
-                }
-            }
-
-            if (contribution.StartupActions != null)
-            {
-                for (int i = 0; i < contribution.StartupActions.Count; i++)
+                int actionCount = Math.Min(contribution.StartupActions.Count, MaxStartupActions);
+                for (int i = 0; i < actionCount; i++)
                 {
                     WidgetFetchActionDefinition action = contribution.StartupActions[i];
-                    if (action == null || (!string.IsNullOrEmpty(action.Type) && !string.Equals(action.Type, "fetchJson", StringComparison.OrdinalIgnoreCase)))
+                    if (action == null)
                     {
                         continue;
                     }
 
                     try
                     {
-                        IDictionary<string, string> fields = await _resources.FetchFieldsAsync(
-                            action.Url,
-                            action.Extract,
-                            widget.Permissions,
-                            contribution.CacheSeconds,
-                            ct).ConfigureAwait(false);
-                        if (fields != null)
+                        WidgetFetchResult result = null;
+                        if (string.Equals(action.Type, "fetchJson", StringComparison.Ordinal))
                         {
-                            foreach (KeyValuePair<string, string> pair in fields)
-                            {
-                                values[pair.Key] = pair.Value;
-                            }
+                            result = await _resources.FetchJsonAsync(
+                                action.Url,
+                                action.Extract,
+                                action.ListExtract,
+                                widget.Hosts,
+                                contribution.CacheSeconds,
+                                bypassCache,
+                                ct).ConfigureAwait(false);
                         }
+                        else if (string.Equals(action.Type, "fetchText", StringComparison.Ordinal))
+                        {
+                            result = await _resources.FetchTextAsync(
+                                action.Url,
+                                action.RegexExtract,
+                                widget.Hosts,
+                                contribution.CacheSeconds,
+                                bypassCache,
+                                ct).ConfigureAwait(false);
+                        }
+
+                        context.Apply(result, action.Url);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
@@ -318,213 +633,290 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     }
                     catch (Exception ex)
                     {
-                        Log.Warn("widget startup fetch failed: " + ex.Message);
+                        Log.Warn("widget startup action failed: " + widget.PluginId + "/" + widget.WidgetId + " (" + ex.Message + ")");
                     }
                 }
             }
 
-            if (string.Equals(slot, "home.right", StringComparison.Ordinal) && contribution.Layout != null)
+            int nodeCount = 0;
+            WidgetNodeViewModel root = await BuildNodeAsync(
+                widget,
+                contribution.Layout,
+                context,
+                null,
+                bypassCache,
+                1,
+                false,
+                ct,
+                () => ++nodeCount <= MaxLayoutNodes).ConfigureAwait(false);
+            if (root == null)
             {
-                WidgetNodeViewModel root = await BuildNodeAsync(widget, contribution.Layout, values, ct).ConfigureAwait(false);
-                string title = string.IsNullOrEmpty(widget.Title) ? FindFirstText(contribution.Layout, values) ?? widget.WidgetId : widget.Title;
-                homeCards.Add(new WidgetCardViewModel
-                {
-                    PluginId = widget.PluginId,
-                    WidgetId = widget.WidgetId,
-                    Slot = slot,
-                    Title = title,
-                    Description = widget.Description,
-                    Root = root,
-                });
+                return null;
             }
-            else if (string.Equals(slot, "nav.items", StringComparison.Ordinal))
+
+            string capturedPlugin = widget.PluginId;
+            string capturedWidget = widget.WidgetId;
+            string defaultSize = HomeWidgetLayoutStore.IsValidSize(contribution.Size) ? contribution.Size : "md";
+            List<string> supportedSizes = ResolveSupportedSizes(contribution.SupportedSizes, defaultSize);
+            string key = HomeWidgetLayoutStore.MakeKey(capturedPlugin, capturedWidget);
+            string effectiveSize = defaultSize;
+            string savedSize;
+            if (layoutSnapshot != null
+                && layoutSnapshot.Sizes != null
+                && layoutSnapshot.Sizes.TryGetValue(key, out savedSize)
+                && supportedSizes.Contains(savedSize))
             {
-                string pageKey = ResolvePageKey(widget);
-                WidgetNodeViewModel root = contribution.Layout != null
-                    ? await BuildNodeAsync(widget, contribution.Layout, values, ct).ConfigureAwait(false)
-                    : new WidgetTextNodeViewModel();
-                var page = new WidgetPageViewModel
-                {
-                    Key = pageKey,
-                    Title = string.IsNullOrEmpty(widget.Title) ? pageKey : widget.Title,
-                    Root = root,
-                };
-                navPages.Add(page);
-                if (!explicitPageKeys.Contains(pageKey) && navOnlyKeys.Add(pageKey))
-                {
-                    navOnlyPages.Add(page);
-                }
+                effectiveSize = savedSize;
             }
-            else if (string.Equals(slot, "theme.tokens", StringComparison.Ordinal) && contribution.Tokens != null)
+
+            bool hasRefresh = contribution.StartupActions != null && contribution.StartupActions.Count > 0;
+            var card = new WidgetCardViewModel
             {
-                foreach (KeyValuePair<string, string> pair in contribution.Tokens)
-                {
-                    tokens[pair.Key] = pair.Value;
-                }
-            }
-            else if (string.Equals(slot, "app.background", StringComparison.Ordinal) && contribution.Layout != null)
-            {
-                WidgetNodeViewModel built = await BuildNodeAsync(widget, contribution.Layout, values, ct).ConfigureAwait(false);
-                var box = built as WidgetBoxNodeViewModel;
-                if (box != null && box.HasBackgroundImage)
-                {
-                    setBackground(box.BackgroundImageBytes);
-                }
-                else
-                {
-                    string url = FindBackgroundUrl(contribution.Layout, values);
-                    if (url != null)
-                    {
-                        setBackground(await FetchImageSafeAsync(widget, url, contribution.CacheSeconds, ct).ConfigureAwait(false));
-                    }
-                }
-            }
-            else if (string.Equals(slot, "settings.section", StringComparison.Ordinal) && contribution.Layout != null)
-            {
-                settingsSections.Add(new WidgetSettingsSectionViewModel
-                {
-                    Key = "sec-plugin-" + widget.WidgetId,
-                    Title = widget.Title,
-                    Root = await BuildNodeAsync(widget, contribution.Layout, values, ct).ConfigureAwait(false),
-                });
-            }
+                PluginId = capturedPlugin,
+                WidgetId = capturedWidget,
+                Slot = contribution.Slot,
+                DefaultSize = defaultSize,
+                SupportedSizes = supportedSizes,
+                Title = string.IsNullOrEmpty(widget.Title) ? capturedWidget : widget.Title,
+                Description = widget.Description,
+                HasRefreshAction = hasRefresh,
+                RefreshCommand = new AsyncRelayCommand(() => RefreshCardAsync(capturedPlugin, capturedWidget, CancellationToken.None), null),
+                SetSmallCommand = new RelayCommand(() => SetCardSize(capturedPlugin, capturedWidget, "sm"), () => supportedSizes.Contains("sm")),
+                SetMediumCommand = new RelayCommand(() => SetCardSize(capturedPlugin, capturedWidget, "md"), () => supportedSizes.Contains("md")),
+                SetLargeCommand = new RelayCommand(() => SetCardSize(capturedPlugin, capturedWidget, "lg"), () => supportedSizes.Contains("lg")),
+                CycleSizeCommand = new RelayCommand(() => CycleCardSize(capturedPlugin, capturedWidget), () => supportedSizes.Count > 1),
+                HideCommand = new AsyncRelayCommand(() => HideCardAsync(capturedPlugin, capturedWidget, CancellationToken.None), null),
+                ResetLayoutCommand = ResetLayoutCommand,
+                Root = root,
+            };
+            card.MoveEarlierCommand = new RelayCommand(() => MoveCardByOffset(capturedPlugin, capturedWidget, -1), () => card.CanMoveEarlier);
+            card.MoveLaterCommand = new RelayCommand(() => MoveCardByOffset(capturedPlugin, capturedWidget, 1), () => card.CanMoveLater);
+            card.ApplySize(effectiveSize);
+            return card;
         }
 
-        private async Task<WidgetNodeViewModel> BuildNodeAsync(InstalledWidget widget, WidgetLayoutNodeDefinition definition, CancellationToken ct)
+        private static List<string> ResolveSupportedSizes(IList<string> declared, string defaultSize)
         {
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (widget.Contribution.Defaults != null)
+            var result = new List<string>();
+            if (declared != null)
             {
-                foreach (KeyValuePair<string, string> pair in widget.Contribution.Defaults)
+                for (int i = 0; i < declared.Count; i++)
                 {
-                    values[pair.Key] = pair.Value;
-                }
-            }
-
-            if (widget.Contribution.StartupActions != null)
-            {
-                for (int i = 0; i < widget.Contribution.StartupActions.Count; i++)
-                {
-                    WidgetFetchActionDefinition action = widget.Contribution.StartupActions[i];
-                    if (action == null || (!string.IsNullOrEmpty(action.Type) && !string.Equals(action.Type, "fetchJson", StringComparison.OrdinalIgnoreCase)))
+                    string candidate = declared[i];
+                    if (HomeWidgetLayoutStore.IsValidSize(candidate) && !result.Contains(candidate))
                     {
-                        continue;
-                    }
-
-                    try
-                    {
-                        IDictionary<string, string> fields = await _resources.FetchFieldsAsync(action.Url, action.Extract, widget.Permissions, widget.Contribution.CacheSeconds, ct).ConfigureAwait(false);
-                        if (fields != null)
-                        {
-                            foreach (KeyValuePair<string, string> pair in fields)
-                            {
-                                values[pair.Key] = pair.Value;
-                            }
-                        }
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warn("widget startup fetch failed: " + ex.Message);
+                        result.Add(candidate);
                     }
                 }
             }
 
-            return await BuildNodeAsync(widget, definition, values, ct).ConfigureAwait(false);
+            if (result.Count == 0)
+            {
+                result.Add(defaultSize);
+            }
+
+            return result;
         }
 
         private async Task<WidgetNodeViewModel> BuildNodeAsync(
             InstalledWidget widget,
             WidgetLayoutNodeDefinition definition,
-            IDictionary<string, string> values,
+            SlotContext context,
+            IDictionary<string, string> itemValues,
+            bool bypassCache,
+            int depth,
+            bool onOverlay,
             CancellationToken ct,
-            bool onOverlay = false)
+            Func<bool> consumeNodeBudget)
         {
-            if (definition == null)
+            if (definition == null || depth > MaxLayoutDepth || !consumeNodeBudget())
             {
                 return null;
             }
 
-            string type = (definition.Type ?? "text").ToLowerInvariant();
-            if (type == "box")
+            if (!string.IsNullOrEmpty(definition.VisibleWhen))
             {
-                bool showOverlay = IsOverlayEnabled(definition.Overlay);
-                bool childOnOverlay = onOverlay || showOverlay || !string.IsNullOrEmpty(definition.BackgroundImage);
-                var box = new WidgetBoxNodeViewModel
+                string check = context.ResolveSingle(definition.VisibleWhen, itemValues);
+                if (string.IsNullOrEmpty(check))
                 {
-                    Padding = definition.Padding,
-                    ShowOverlay = showOverlay,
-                    Child = await BuildNodeAsync(widget, definition.Child, values, ct, childOnOverlay).ConfigureAwait(false),
-                };
-                string imageUrl = ReplaceTokens(definition.BackgroundImage, values);
-                if (IsHttpUrl(imageUrl))
-                {
-                    box.BackgroundImageBytes = await FetchImageSafeAsync(widget, imageUrl, widget.Contribution.CacheSeconds, ct).ConfigureAwait(false);
+                    return null;
                 }
-
-                return box;
             }
 
-            if (type == "stack")
+            string type = definition.Type ?? "text";
+            switch (type)
             {
-                var stack = new WidgetStackNodeViewModel
+                case "box":
                 {
-                    Padding = definition.Padding,
-                    Direction = string.IsNullOrEmpty(definition.Direction) ? "vertical" : definition.Direction,
-                    SpacingValue = ParseSpacing(definition.Spacing),
-                };
-                if (definition.Children != null)
-                {
-                    for (int i = 0; i < definition.Children.Count; i++)
+                    bool showOverlay = string.Equals(definition.Overlay, "scrim", StringComparison.Ordinal);
+                    bool childOnOverlay = onOverlay || showOverlay || !string.IsNullOrEmpty(definition.BackgroundImage);
+                    var box = new WidgetBoxNodeViewModel
                     {
-                        WidgetNodeViewModel child = await BuildNodeAsync(widget, definition.Children[i], values, ct, onOverlay).ConfigureAwait(false);
-                        if (child != null)
+                        Padding = string.IsNullOrEmpty(definition.Padding) ? "none" : definition.Padding,
+                        ShowOverlay = showOverlay,
+                    };
+                    if (!string.IsNullOrEmpty(definition.BackgroundImage))
+                    {
+                        string imageUrl = context.ResolveSingle(definition.BackgroundImage, itemValues);
+                        if (IsHttpsUrl(imageUrl))
                         {
-                            stack.Children.Add(child);
+                            box.BackgroundImageBytes = await FetchAndDecodeImageSafeAsync(widget, imageUrl, widget.Contribution.CacheSeconds, bypassCache, ct).ConfigureAwait(false);
                         }
                     }
+
+                    if (definition.Child != null)
+                    {
+                        box.Child = await BuildNodeAsync(widget, definition.Child, context, itemValues, bypassCache, depth + 1, childOnOverlay, ct, consumeNodeBudget).ConfigureAwait(false);
+                    }
+
+                    return box;
                 }
-
-                return stack;
-            }
-
-            if (type == "button")
-            {
-                string url = definition.Action != null && string.Equals(definition.Action.Type, "openUrl", StringComparison.OrdinalIgnoreCase)
-                    ? ReplaceTokens(definition.Action.Url, values)
-                    : null;
-                var button = new WidgetButtonNodeViewModel
+                case "stack":
                 {
-                    Padding = definition.Padding,
-                    Label = ReplaceTokens(definition.Label, values),
-                    Style = definition.Style,
-                };
-                button.ClickCommand = new RelayCommand(() => OpenButtonUrl(url), null);
-                return button;
-            }
+                    string spacing = string.IsNullOrEmpty(definition.Spacing) ? "sm" : definition.Spacing;
+                    var stack = new WidgetStackNodeViewModel
+                    {
+                        Direction = string.IsNullOrEmpty(definition.Direction) ? "vertical" : definition.Direction,
+                        Spacing = spacing,
+                        SpacingValue = MapSpacing(spacing),
+                    };
+                    if (definition.Children != null)
+                    {
+                        for (int i = 0; i < definition.Children.Count; i++)
+                        {
+                            WidgetNodeViewModel child = await BuildNodeAsync(widget, definition.Children[i], context, itemValues, bypassCache, depth + 1, onOverlay, ct, consumeNodeBudget).ConfigureAwait(false);
+                            if (child != null)
+                            {
+                                stack.Children.Add(child);
+                            }
+                        }
+                    }
 
-            string role = definition.Role ?? string.Empty;
-            string normalizedRole = role.ToLowerInvariant();
-            return new WidgetTextNodeViewModel
-            {
-                Padding = definition.Padding,
-                Text = ReplaceTokens(definition.Content, values),
-                Role = role,
-                MaxLines = definition.MaxLines > 0 ? definition.MaxLines : 4,
-                FontSize = normalizedRole == "title" ? 20 : normalizedRole == "subtitle" ? 16 : 14,
-                IsBold = normalizedRole == "title",
-                UseLightText = onOverlay,
-            };
+                    return stack;
+                }
+                case "text":
+                {
+                    string role = string.IsNullOrEmpty(definition.Role) ? "body" : definition.Role;
+                    return new WidgetTextNodeViewModel
+                    {
+                        Text = context.Format(definition.Content, itemValues),
+                        Role = role,
+                        MaxLines = definition.MaxLines > 0 ? Math.Min(definition.MaxLines, 10) : 4,
+                        FontSize = MapFontSize(role),
+                        IsBold = string.Equals(role, "title", StringComparison.Ordinal) || string.Equals(role, "subtitle", StringComparison.Ordinal),
+                        UseLightText = onOverlay,
+                    };
+                }
+                case "image":
+                {
+                    string heightKey = string.IsNullOrEmpty(definition.Height) ? "md" : definition.Height;
+                    var image = new WidgetImageNodeViewModel
+                    {
+                        HeightKey = heightKey,
+                        HeightValue = MapImageHeight(heightKey),
+                        Alt = context.Format(definition.Alt, itemValues),
+                    };
+                    if (!string.IsNullOrEmpty(definition.Source))
+                    {
+                        string imageUrl = context.ResolveSingle(definition.Source, itemValues);
+                        if (IsHttpsUrl(imageUrl))
+                        {
+                            image.ImageBytes = await FetchAndDecodeImageSafeAsync(widget, imageUrl, widget.Contribution.CacheSeconds, bypassCache, ct).ConfigureAwait(false);
+                        }
+                    }
+
+                    return image;
+                }
+                case "button":
+                {
+                    WidgetActionDefinition action = definition.Action;
+                    string url = null;
+                    string commandId = null;
+                    if (action != null)
+                    {
+                        if (string.Equals(action.Type, "openUrl", StringComparison.Ordinal))
+                        {
+                            url = action.Url != null && action.Url.StartsWith("%", StringComparison.Ordinal)
+                                ? context.ResolveSingle(action.Url, itemValues)
+                                : action.Url;
+                        }
+                        else if (string.Equals(action.Type, "runCommand", StringComparison.Ordinal))
+                        {
+                            commandId = action.Id;
+                        }
+                    }
+
+                    string style = string.IsNullOrEmpty(definition.Style) ? "ghost" : definition.Style;
+                    var button = new WidgetButtonNodeViewModel
+                    {
+                        Label = context.Format(definition.Label, itemValues),
+                        Style = style,
+                        ClickCommand = new RelayCommand(() => ExecuteAction(url, commandId), null),
+                    };
+                    return button;
+                }
+                case "badge":
+                {
+                    string tone = string.IsNullOrEmpty(definition.Tone) ? "neutral" : definition.Tone;
+                    return new WidgetBadgeNodeViewModel
+                    {
+                        Content = context.Format(definition.Content, itemValues),
+                        Tone = tone,
+                    };
+                }
+                case "list":
+                {
+                    var listNode = new WidgetListNodeViewModel();
+                    if (string.IsNullOrEmpty(definition.Source) || definition.ItemTemplate == null)
+                    {
+                        return listNode;
+                    }
+
+                    IList<IDictionary<string, string>> rows = context.GetList(definition.Source);
+                    int limit = definition.MaxItems <= 0 ? MaxListItems : Math.Min(definition.MaxItems, MaxListItems);
+                    int count = Math.Min(rows.Count, limit);
+                    for (int i = 0; i < count; i++)
+                    {
+                        WidgetNodeViewModel rendered = await BuildNodeAsync(widget, definition.ItemTemplate, context, rows[i], bypassCache, depth + 1, onOverlay, ct, consumeNodeBudget).ConfigureAwait(false);
+                        if (rendered != null)
+                        {
+                            listNode.Items.Add(rendered);
+                        }
+                    }
+
+                    return listNode;
+                }
+                default:
+                    return null;
+            }
         }
 
-        private async Task<byte[]> FetchImageSafeAsync(InstalledWidget widget, string url, int cacheSeconds, CancellationToken ct)
+        private async Task<byte[]> FetchAndDecodeImageSafeAsync(
+            InstalledWidget widget,
+            string url,
+            int cacheSeconds,
+            bool bypassCache,
+            CancellationToken ct)
         {
+            if (_resources == null)
+            {
+                return null;
+            }
+
             try
             {
-                return await _resources.FetchImageAsync(url, widget.Permissions, cacheSeconds, ct).ConfigureAwait(false);
+                byte[] raw = await _resources.FetchImageAsync(url, widget.Hosts, cacheSeconds, bypassCache, ct).ConfigureAwait(false);
+                if (raw == null || raw.Length == 0)
+                {
+                    return null;
+                }
+
+                if (_imageDecoder != null)
+                {
+                    return await _imageDecoder.DecodeAsync(raw, MaxDecodedImageWidth).ConfigureAwait(false);
+                }
+
+                return raw;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -537,9 +929,34 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
         }
 
-        private void OpenButtonUrl(string url)
+        private void ExecuteAction(string url, string commandId)
         {
-            if (!IsHttpUrl(url) || _shell == null)
+            if (!string.IsNullOrEmpty(commandId))
+            {
+                if (_commandDispatcher == null)
+                {
+                    return;
+                }
+
+                try
+                {
+                    Task task = _commandDispatcher.DispatchAsync(commandId);
+                    if (task != null)
+                    {
+                        task.ContinueWith(
+                            t => Log.Warn("widget runCommand failed: " + t.Exception.GetBaseException().Message),
+                            TaskContinuationOptions.OnlyOnFaulted);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("widget runCommand failed: " + ex.Message);
+                }
+
+                return;
+            }
+
+            if (!IsHttpsUrl(url) || _shell == null)
             {
                 return;
             }
@@ -573,127 +990,256 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
         }
 
-        private static string ResolvePageKey(InstalledWidget widget)
+        private void ApplyOnUiImmediate(Action apply)
         {
-            string pageKey = widget.Contribution.PageKey;
-            return string.IsNullOrEmpty(pageKey) ? "plugin-" + widget.PluginId + "-" + widget.WidgetId : pageKey;
+            if (_dispatcher != null && !_dispatcher.IsUiThread)
+            {
+                _dispatcher.Post(apply);
+            }
+            else
+            {
+                apply();
+            }
         }
 
-        private static bool IsHttpUrl(string url)
+        private void RaiseHostChanged()
+        {
+            RaisePropertyChanged("HomeCards");
+            EventHandler handler = Changed;
+            if (handler != null)
+            {
+                handler(this, EventArgs.Empty);
+            }
+        }
+
+        private static bool IsHttpsUrl(string url)
         {
             Uri uri;
-            return Uri.TryCreate(url, UriKind.Absolute, out uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+            return !string.IsNullOrEmpty(url)
+                && Uri.TryCreate(url, UriKind.Absolute, out uri)
+                && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrEmpty(uri.UserInfo);
         }
 
-        private static bool IsOverlayEnabled(string overlay)
+        private static double MapSpacing(string spacing)
         {
-            return !string.IsNullOrWhiteSpace(overlay)
-                && !string.Equals(overlay, "false", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(overlay, "none", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static double ParseSpacing(string spacing)
-        {
-            switch ((spacing ?? string.Empty).Trim().ToLowerInvariant())
+            switch (spacing)
             {
-                case "xs": return 4;
-                case "sm": return 8;
-                case "md": return 12;
-                case "lg": return 20;
+                case "xs": return ThemeTokens.SpacingCaption;
+                case "sm": return ThemeTokens.SpacingItem;
+                case "md": return ThemeTokens.SpacingNested;
+                case "lg": return ThemeTokens.SpacingPage;
+                default: return ThemeTokens.SpacingItem;
             }
-
-            double value;
-            return double.TryParse(spacing, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value >= 0 ? value : 8;
         }
 
-        private static string ReplaceTokens(string text, IDictionary<string, string> values)
+        private static double MapFontSize(string role)
         {
-            if (string.IsNullOrEmpty(text) || values == null)
+            switch (role)
             {
-                return text;
+                case "title": return ThemeTokens.FontSizeTitle;
+                case "subtitle": return ThemeTokens.FontSizeSectionTitle;
+                case "caption": return ThemeTokens.FontSizeCaption;
+                default: return ThemeTokens.FontSizeBody;
             }
+        }
 
-            foreach (KeyValuePair<string, string> pair in values.OrderByDescending(item => item.Key == null ? 0 : item.Key.Length))
+        private static double MapImageHeight(string height)
+        {
+            switch (height)
             {
-                if (string.IsNullOrEmpty(pair.Key))
+                case "sm": return ImageHeightSmall;
+                case "lg": return ImageHeightLarge;
+                default: return ImageHeightMedium;
+            }
+        }
+
+        private sealed class SlotContext
+        {
+            private readonly IDictionary<string, WidgetSlotDefinition> _definitions;
+            private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, IList<IDictionary<string, string>>> _lists = new Dictionary<string, IList<IDictionary<string, string>>>(StringComparer.Ordinal);
+
+            public SlotContext(IDictionary<string, WidgetSlotDefinition> definitions)
+            {
+                _definitions = definitions ?? new Dictionary<string, WidgetSlotDefinition>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, WidgetSlotDefinition> pair in _definitions)
                 {
-                    continue;
-                }
-
-                string token = pair.Key[0] == '%' ? pair.Key : "%" + pair.Key;
-                text = text.Replace(token, pair.Value ?? string.Empty);
-            }
-
-            return text;
-        }
-
-        private static string FindFirstText(WidgetLayoutNodeDefinition node, IDictionary<string, string> values)
-        {
-            if (node == null)
-            {
-                return null;
-            }
-
-            string text = ReplaceTokens(node.Content, values);
-            if (!string.IsNullOrEmpty(text))
-            {
-                return text;
-            }
-
-            if (node.Children != null)
-            {
-                for (int i = 0; i < node.Children.Count; i++)
-                {
-                    string found = FindFirstText(node.Children[i], values);
-                    if (!string.IsNullOrEmpty(found))
+                    if (pair.Value == null)
                     {
-                        return found;
+                        continue;
+                    }
+
+                    if (pair.Value.Type == "text")
+                    {
+                        _values[pair.Key] = pair.Value.DefaultValue ?? string.Empty;
+                    }
+                    else if (pair.Value.Type == "list")
+                    {
+                        _lists[pair.Key] = new List<IDictionary<string, string>>();
+                    }
+                    else
+                    {
+                        _values[pair.Key] = string.Empty;
                     }
                 }
             }
 
-            return FindFirstText(node.Child, values);
-        }
-
-        private static string FindBackgroundUrl(WidgetLayoutNodeDefinition node, IDictionary<string, string> values)
-        {
-            if (node == null)
+            public void Apply(WidgetFetchResult result, string sourceUrl)
             {
-                return null;
-            }
-
-            string url = ReplaceTokens(node.BackgroundImage, values);
-            if (IsHttpUrl(url))
-            {
-                return url;
-            }
-
-            if (node.Children != null)
-            {
-                for (int i = 0; i < node.Children.Count; i++)
+                if (result == null)
                 {
-                    string found = FindBackgroundUrl(node.Children[i], values);
-                    if (found != null)
+                    return;
+                }
+
+                if (result.Values != null)
+                {
+                    foreach (KeyValuePair<string, string> pair in result.Values)
                     {
-                        return found;
+                        WidgetSlotDefinition definition;
+                        string value = pair.Value ?? string.Empty;
+                        if (_definitions.TryGetValue(pair.Key, out definition)
+                            && (definition.Type == "image" || definition.Type == "url"))
+                        {
+                            value = WidgetResourceService.ResolveRelativeUrl(sourceUrl, value);
+                        }
+
+                        _values[pair.Key] = value;
+                    }
+                }
+
+                if (result.Lists != null)
+                {
+                    foreach (KeyValuePair<string, IList<IDictionary<string, string>>> pair in result.Lists)
+                    {
+                        _lists[pair.Key] = pair.Value ?? new List<IDictionary<string, string>>();
                     }
                 }
             }
 
-            return FindBackgroundUrl(node.Child, values);
-        }
+            public string ResolveSingle(string reference, IDictionary<string, string> itemValues)
+            {
+                if (string.IsNullOrEmpty(reference))
+                {
+                    return string.Empty;
+                }
 
-        private void RaiseHostPropertiesChanged()
-        {
-            RaisePropertyChanged("ThemeTokens");
-            RaisePropertyChanged("BackgroundImageBytes");
-            RaisePropertyChanged("HasBackgroundImage");
-            RaisePropertyChanged("HomeCards");
-            RaisePropertyChanged("Pages");
-            RaisePropertyChanged("NavPages");
-            RaisePropertyChanged("SettingsSections");
+                if (reference[0] != '%')
+                {
+                    return reference;
+                }
+
+                return Lookup(reference.Substring(1), itemValues);
+            }
+
+            public IList<IDictionary<string, string>> GetList(string reference)
+            {
+                if (string.IsNullOrEmpty(reference))
+                {
+                    return new List<IDictionary<string, string>>();
+                }
+
+                string key = reference[0] == '%' ? reference.Substring(1) : reference;
+                IList<IDictionary<string, string>> items;
+                return _lists.TryGetValue(key, out items) ? items : new List<IDictionary<string, string>>();
+            }
+
+            public string Format(string template, IDictionary<string, string> itemValues)
+            {
+                if (string.IsNullOrEmpty(template))
+                {
+                    return string.Empty;
+                }
+
+                var builder = new StringBuilder(template.Length);
+                int i = 0;
+                while (i < template.Length)
+                {
+                    char c = template[i];
+                    if (c == '{')
+                    {
+                        int close = template.IndexOf('}', i + 1);
+                        if (close > i + 1)
+                        {
+                            string candidate = template.Substring(i + 1, close - i - 1);
+                            if (IsSlotToken(candidate))
+                            {
+                                builder.Append(Lookup(candidate, itemValues));
+                                i = close + 1;
+                                continue;
+                            }
+                        }
+                    }
+                    else if (c == '%' && i + 1 < template.Length && IsKeyStart(template[i + 1]))
+                    {
+                        int end = i + 1;
+                        while (end < template.Length && IsKeyChar(template[end]))
+                        {
+                            end++;
+                        }
+
+                        string candidate = template.Substring(i + 1, end - i - 1);
+                        if (IsSlotToken(candidate))
+                        {
+                            builder.Append(Lookup(candidate, itemValues));
+                            i = end;
+                            continue;
+                        }
+                    }
+
+                    builder.Append(c);
+                    i++;
+                }
+
+                return builder.ToString();
+            }
+
+            private string Lookup(string key, IDictionary<string, string> itemValues)
+            {
+                if (itemValues != null && key.StartsWith("item.", StringComparison.Ordinal))
+                {
+                    string field = key.Substring(5);
+                    string itemValue;
+                    return itemValues.TryGetValue(field, out itemValue) ? (itemValue ?? string.Empty) : string.Empty;
+                }
+
+                string value;
+                return _values.TryGetValue(key, out value) ? (value ?? string.Empty) : string.Empty;
+            }
+
+            private static bool IsSlotToken(string token)
+            {
+                if (string.IsNullOrEmpty(token) || !IsKeyStart(token[0]) || token[token.Length - 1] == '.')
+                {
+                    return false;
+                }
+
+                for (int i = 1; i < token.Length; i++)
+                {
+                    char c = token[i];
+                    if (!IsKeyChar(c))
+                    {
+                        return false;
+                    }
+
+                    if (c == '.' && (i + 1 >= token.Length || !IsKeyStart(token[i + 1])))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private static bool IsKeyStart(char c)
+            {
+                return c >= 'a' && c <= 'z';
+            }
+
+            private static bool IsKeyChar(char c)
+            {
+                return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.';
+            }
         }
     }
 }

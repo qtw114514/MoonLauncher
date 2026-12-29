@@ -7,6 +7,7 @@ using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Tui.Themes;
 using MoonLauncher.ViewModels.Game;
+using MoonLauncher.ViewModels.Ui.Plugins;
 using Terminal.Gui;
 
 namespace MoonLauncher.Tui.Views
@@ -34,6 +35,8 @@ namespace MoonLauncher.Tui.Views
         private readonly Button _installVersionButton;
 
         private readonly View _rightPane;
+        private readonly View _pluginCardsContainer;
+        private readonly List<View> _pluginCardViews = new List<View>();
         private readonly FrameView _widgetsCard;
         private readonly TextView _widgetsText;
         private readonly FrameView _preparingCard;
@@ -214,6 +217,16 @@ namespace MoonLauncher.Tui.Views
                 CanFocus = true,
             };
 
+            _pluginCardsContainer = new View
+            {
+                X = 0,
+                Y = 0,
+                Width = Dim.Fill(),
+                Height = 0,
+                Visible = false,
+                ColorScheme = TuiTheme.Canvas,
+            };
+
             _widgetsCard = TuiComponents.CreateCard(L.Widgets.Title);
             _widgetsCard.X = 0;
             _widgetsCard.Y = 0;
@@ -333,11 +346,16 @@ namespace MoonLauncher.Tui.Views
             };
             _welcomeCard.Add(_welcomeBanner, _welcomeSummaryLabel, _statusLabel);
 
-            _rightPane.Add(_widgetsCard, _preparingCard, _runningCard, _welcomeCard);
+            _rightPane.Add(_pluginCardsContainer, _widgetsCard, _preparingCard, _runningCard, _welcomeCard);
             Add(_leftRail, _rightPane);
 
             Subscribe(_viewModel, OnViewModelChanged);
             _viewModel.PluginWidgets.CollectionChanged += OnWidgetsChanged;
+            if (_viewModel.PluginUi != null)
+            {
+                _viewModel.PluginUi.Changed += OnPluginUiChanged;
+                _viewModel.PluginUi.HomeCards.CollectionChanged += OnPluginCardsChanged;
+            }
 
             RefreshAll();
         }
@@ -359,6 +377,19 @@ namespace MoonLauncher.Tui.Views
         private void OnWidgetsChanged(object sender, NotifyCollectionChangedEventArgs args)
         {
             RefreshWidgets();
+            RefreshRightPane();
+        }
+
+        private void OnPluginUiChanged(object sender, EventArgs args)
+        {
+            RefreshWidgets();
+            RefreshRightPane();
+        }
+
+        private void OnPluginCardsChanged(object sender, NotifyCollectionChangedEventArgs args)
+        {
+            RefreshWidgets();
+            RefreshRightPane();
         }
 
         public override void ApplyTheme()
@@ -383,6 +414,7 @@ namespace MoonLauncher.Tui.Views
             _noVersionLabel.ColorScheme = TuiTheme.Muted;
             _installVersionButton.ColorScheme = TuiTheme.SecondaryButton;
             _rightPane.ColorScheme = TuiTheme.Canvas;
+            _pluginCardsContainer.ColorScheme = TuiTheme.Canvas;
             _widgetsCard.ColorScheme = TuiTheme.Card;
             _widgetsText.ColorScheme = TuiTheme.Card;
             _preparingCard.ColorScheme = TuiTheme.Card;
@@ -469,8 +501,10 @@ namespace MoonLauncher.Tui.Views
 
         private void RefreshWidgets()
         {
+            RebuildPluginCards();
             _widgetsCard.Title = L.Widgets.Title;
-            bool hasWidgets = _viewModel.HasPluginWidgets;
+            _widgetsCard.Y = _pluginCardsContainer.Visible ? Pos.Bottom(_pluginCardsContainer) : 0;
+            bool hasWidgets = _viewModel.PluginWidgets.Count > 0;
             _widgetsCard.Visible = hasWidgets;
             if (hasWidgets)
             {
@@ -494,9 +528,250 @@ namespace MoonLauncher.Tui.Views
             }
         }
 
+        private void RebuildPluginCards()
+        {
+            for (int i = 0; i < _pluginCardViews.Count; i++)
+            {
+                _pluginCardsContainer.Remove(_pluginCardViews[i]);
+                _pluginCardViews[i].Dispose();
+            }
+
+            _pluginCardViews.Clear();
+            if (_viewModel.PluginUi == null || _viewModel.PluginUi.HomeCards.Count == 0)
+            {
+                _pluginCardsContainer.Visible = false;
+                _pluginCardsContainer.Height = 0;
+                return;
+            }
+
+            int totalHeight = 0;
+            for (int i = 0; i < _viewModel.PluginUi.HomeCards.Count; i++)
+            {
+                WidgetCardViewModel card = _viewModel.PluginUi.HomeCards[i];
+                var frame = TuiComponents.CreateCard(card.Title ?? card.WidgetId);
+                frame.X = 0;
+                frame.Y = totalHeight;
+                frame.Width = Dim.Fill();
+                frame.ColorScheme = TuiTheme.Card;
+
+                int innerHeight = 0;
+                int rightOffset = 0;
+                if (card.HasRefreshAction && card.RefreshCommand != null)
+                {
+                    WidgetCardViewModel capturedCard = card;
+                    string refreshText = string.IsNullOrEmpty(card.RefreshLabel) ? L.Widgets.Refresh : card.RefreshLabel;
+                    int width = Math.Max(8, refreshText.Length + 4);
+                    rightOffset += width;
+                    var refreshBtn = TuiComponents.CreateSecondaryButton(
+                        refreshText,
+                        () => TuiComponents.ExecuteCommand(capturedCard.RefreshCommand));
+                    refreshBtn.X = Pos.AnchorEnd(rightOffset);
+                    refreshBtn.Y = 0;
+                    frame.Add(refreshBtn);
+                    rightOffset += 1;
+                    innerHeight = 1;
+                }
+
+                if (card.CanResize && card.CycleSizeCommand != null)
+                {
+                    WidgetCardViewModel capturedCard = card;
+                    string sizeText = (card.Size ?? "md").ToUpperInvariant();
+                    int width = Math.Max(6, sizeText.Length + 4);
+                    rightOffset += width;
+                    var sizeBtn = TuiComponents.CreateSecondaryButton(
+                        sizeText,
+                        () => TuiComponents.ExecuteCommand(capturedCard.CycleSizeCommand));
+                    sizeBtn.X = Pos.AnchorEnd(rightOffset);
+                    sizeBtn.Y = 0;
+                    frame.Add(sizeBtn);
+                    rightOffset += 1;
+                    innerHeight = 1;
+                }
+
+                if (card.CanMoveLater && card.MoveLaterCommand != null)
+                {
+                    WidgetCardViewModel capturedCard = card;
+                    string moveLaterText = string.IsNullOrEmpty(card.MoveLaterLabel) ? L.Widgets.MoveLater : card.MoveLaterLabel;
+                    int width = Math.Max(8, moveLaterText.Length + 4);
+                    rightOffset += width;
+                    var downBtn = TuiComponents.CreateSecondaryButton(
+                        moveLaterText,
+                        () => TuiComponents.ExecuteCommand(capturedCard.MoveLaterCommand));
+                    downBtn.X = Pos.AnchorEnd(rightOffset);
+                    downBtn.Y = 0;
+                    frame.Add(downBtn);
+                    rightOffset += 1;
+                    innerHeight = 1;
+                }
+
+                if (card.CanMoveEarlier && card.MoveEarlierCommand != null)
+                {
+                    WidgetCardViewModel capturedCard = card;
+                    string moveEarlierText = string.IsNullOrEmpty(card.MoveEarlierLabel) ? L.Widgets.MoveEarlier : card.MoveEarlierLabel;
+                    int width = Math.Max(8, moveEarlierText.Length + 4);
+                    rightOffset += width;
+                    var upBtn = TuiComponents.CreateSecondaryButton(
+                        moveEarlierText,
+                        () => TuiComponents.ExecuteCommand(capturedCard.MoveEarlierCommand));
+                    upBtn.X = Pos.AnchorEnd(rightOffset);
+                    upBtn.Y = 0;
+                    frame.Add(upBtn);
+                    innerHeight = 1;
+                }
+
+                int bodyHeight;
+                View body = BuildTuiNode(card.Root, out bodyHeight);
+                if (body != null)
+                {
+                    body.X = 0;
+                    body.Y = innerHeight;
+                    body.Width = Dim.Fill();
+                    frame.Add(body);
+                    innerHeight += bodyHeight;
+                }
+
+                int cardHeight = Math.Max(4, innerHeight + 2);
+                frame.Height = cardHeight;
+                _pluginCardsContainer.Add(frame);
+                _pluginCardViews.Add(frame);
+                totalHeight += cardHeight;
+            }
+
+            _pluginCardsContainer.Height = totalHeight;
+            _pluginCardsContainer.Visible = true;
+        }
+
+        private static View BuildTuiNode(WidgetNodeViewModel node, out int height)
+        {
+            height = 0;
+            if (node == null)
+            {
+                return null;
+            }
+
+            if (node is WidgetBoxNodeViewModel box)
+            {
+                return BuildTuiNode(box.Child, out height);
+            }
+
+            if (node is WidgetStackNodeViewModel stack)
+            {
+                var container = new View
+                {
+                    Width = Dim.Fill(),
+                    ColorScheme = TuiTheme.Card,
+                };
+                int cursor = 0;
+                for (int i = 0; i < stack.Children.Count; i++)
+                {
+                    int childHeight;
+                    View child = BuildTuiNode(stack.Children[i], out childHeight);
+                    if (child == null)
+                    {
+                        continue;
+                    }
+
+                    child.X = 0;
+                    child.Y = cursor;
+                    child.Width = Dim.Fill();
+                    container.Add(child);
+                    cursor += childHeight;
+                }
+
+                height = Math.Max(1, cursor);
+                container.Height = height;
+                return container;
+            }
+
+            if (node is WidgetListNodeViewModel list)
+            {
+                var container = new View
+                {
+                    Width = Dim.Fill(),
+                    ColorScheme = TuiTheme.Card,
+                };
+                int cursor = 0;
+                for (int i = 0; i < list.Items.Count; i++)
+                {
+                    int itemHeight;
+                    View itemView = BuildTuiNode(list.Items[i], out itemHeight);
+                    if (itemView == null)
+                    {
+                        continue;
+                    }
+
+                    itemView.X = 0;
+                    itemView.Y = cursor;
+                    itemView.Width = Dim.Fill();
+                    container.Add(itemView);
+                    cursor += itemHeight;
+                }
+
+                height = Math.Max(1, cursor);
+                container.Height = height;
+                return container;
+            }
+
+            if (node is WidgetTextNodeViewModel text)
+            {
+                height = Math.Max(1, Math.Min(text.MaxLines > 0 ? text.MaxLines : 1, 2));
+                return new Label
+                {
+                    Text = text.Text ?? string.Empty,
+                    Height = height,
+                    Width = Dim.Fill(),
+                    ColorScheme = text.IsBold ? TuiTheme.AccentLabel : TuiTheme.Card,
+                };
+            }
+
+            if (node is WidgetBadgeNodeViewModel badge)
+            {
+                height = 1;
+                return new Label
+                {
+                    Text = "[" + (badge.Content ?? string.Empty) + "]",
+                    Height = 1,
+                    Width = Dim.Fill(),
+                    ColorScheme = badge.IsAccent ? TuiTheme.AccentLabel : TuiTheme.Muted,
+                };
+            }
+
+            if (node is WidgetImageNodeViewModel image)
+            {
+                if (!image.HasAlt)
+                {
+                    return null;
+                }
+
+                height = 1;
+                return new Label
+                {
+                    Text = "[" + image.Alt + "]",
+                    Height = 1,
+                    Width = Dim.Fill(),
+                    ColorScheme = TuiTheme.Muted,
+                };
+            }
+
+            if (node is WidgetButtonNodeViewModel button)
+            {
+                height = 1;
+                WidgetButtonNodeViewModel captured = button;
+                Button control = button.IsPrimary
+                    ? TuiComponents.CreatePrimaryButton(button.Label ?? string.Empty, () => TuiComponents.ExecuteCommand(captured.ClickCommand))
+                    : TuiComponents.CreateSecondaryButton(button.Label ?? string.Empty, () => TuiComponents.ExecuteCommand(captured.ClickCommand));
+                control.Height = 1;
+                return control;
+            }
+
+            return null;
+        }
+
         private void RefreshRightPane()
         {
-            Pos contentTop = _widgetsCard.Visible ? Pos.Bottom(_widgetsCard) : 0;
+            Pos contentTop = _widgetsCard.Visible
+                ? Pos.Bottom(_widgetsCard)
+                : (_pluginCardsContainer.Visible ? Pos.Bottom(_pluginCardsContainer) : 0);
 
             bool isPreparing = _viewModel.IsPreparing;
             bool isRunning = _viewModel.IsGameRunning;
@@ -568,6 +843,11 @@ namespace MoonLauncher.Tui.Views
             {
                 UpdatePulseTimer(false);
                 _viewModel.PluginWidgets.CollectionChanged -= OnWidgetsChanged;
+                if (_viewModel.PluginUi != null)
+                {
+                    _viewModel.PluginUi.Changed -= OnPluginUiChanged;
+                    _viewModel.PluginUi.HomeCards.CollectionChanged -= OnPluginCardsChanged;
+                }
             }
 
             base.Dispose(disposing);

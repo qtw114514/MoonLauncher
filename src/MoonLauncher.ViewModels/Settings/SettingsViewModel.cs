@@ -120,8 +120,6 @@ namespace MoonLauncher.ViewModels.Settings
             DeleteMirrorCommand = new RelayCommand(DeleteMirror, null);
         }
 
-        public ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel> PluginSections { get; private set; } = new ObservableCollection<MoonLauncher.ViewModels.Ui.Plugins.WidgetSettingsSectionViewModel>();
-
         public RelayCommand OpenWebsiteCommand { get; private set; }
 
         public RelayCommand ManageAccountsCommand { get; private set; }

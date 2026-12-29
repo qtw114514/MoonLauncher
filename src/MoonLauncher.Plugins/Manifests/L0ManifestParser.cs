@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Core.Json;
 
@@ -7,61 +8,46 @@ namespace MoonLauncher.Plugins.Manifests
 {
     public static class L0ManifestParser
     {
+        public const int SupportedSchema = 1;
+        public const int MaxPrimitives = 256;
+        public const int MaxSlots = 64;
+        public const int MaxStartupActions = 4;
+        public const int MaxLayoutNodes = 32;
+        public const int MaxLayoutDepth = 6;
+        public const int MaxListItems = 10;
+        public const int MinCacheSeconds = 60;
+        public const int MaxCacheSeconds = 86400;
+        public const int DefaultCacheSeconds = 1800;
+        public const int MaxRegexPatternLength = 512;
+        public const int RegexTimeoutMilliseconds = 100;
+
         public static L0PluginManifest Parse(string json)
         {
             JNode root = ManifestJson.Object(ManifestJson.Parse(json), "manifest");
-            ManifestJson.Fields(root, "manifest",
-                new[] { "schema", "id", "version", "kind", "primitives" }, new[] { "permissions" });
-            if (ManifestJson.Integer(root["schema"], "manifest.schema") != 1
+            ManifestJson.Fields(
+                root,
+                "manifest",
+                new[] { "schema", "id", "version", "kind", "primitives" },
+                new[] { "name", "author", "description", "minHostVersion", "hosts" });
+            if (ManifestJson.Integer(root["schema"], "manifest.schema") != SupportedSchema
                 || ManifestJson.String(root["kind"], "manifest.kind", 8) != "l0")
             {
                 throw new PluginManifestException("unsupported L0 manifest schema or kind");
             }
 
-            return ParseBody(root, "l0");
-        }
-
-        public static L0PluginManifest ParseDeclarative(string json)
-        {
-            JNode root = ManifestJson.Object(ManifestJson.Parse(json), "manifest");
-            ManifestJson.Fields(root, "manifest",
-                new[] { "schema", "id", "version", "kind", "primitives" },
-                new[] { "permissions", "minHostVersion", "name", "description" });
-            if (ManifestJson.Integer(root["schema"], "manifest.schema") != 1)
-            {
-                throw new PluginManifestException("unsupported declarative manifest schema");
-            }
-
-            string kind = ManifestJson.String(root["kind"], "manifest.kind", 8);
-            if (kind != "l0" && kind != "l1")
-            {
-                throw new PluginManifestException("manifest.kind must be l0 or l1");
-            }
-
-            if (root["minHostVersion"] != null)
-            {
-                ManifestValidation.Version(ManifestJson.String(root["minHostVersion"], "manifest.minHostVersion", 64), "manifest.minHostVersion");
-            }
-
-            if (root["name"] != null)
-            {
-                ManifestJson.String(root["name"], "manifest.name", 256);
-            }
-
-            if (root["description"] != null)
-            {
-                ManifestJson.String(root["description"], "manifest.description", 1024);
-            }
-
-            return ParseBody(root, kind);
-        }
-
-        private static L0PluginManifest ParseBody(JNode root, string kind)
-        {
             string id = ManifestValidation.Id(ManifestJson.String(root["id"], "manifest.id", 64), "manifest.id");
             string version = ManifestValidation.Version(ManifestJson.String(root["version"], "manifest.version", 64), "manifest.version");
+            string name = root["name"] == null ? string.Empty : ManifestJson.String(root["name"], "manifest.name", 256);
+            string author = root["author"] == null ? string.Empty : ManifestJson.String(root["author"], "manifest.author", 128);
+            string description = root["description"] == null ? string.Empty : ManifestJson.String(root["description"], "manifest.description", 1024);
+            string minHostVersion = root["minHostVersion"] == null
+                ? string.Empty
+                : ManifestValidation.Version(ManifestJson.String(root["minHostVersion"], "manifest.minHostVersion", 64), "manifest.minHostVersion");
+            List<string> hosts = ManifestValidation.Hosts(root["hosts"], "manifest.hosts");
+            var hostSet = new HashSet<string>(hosts, StringComparer.Ordinal);
+
             JNode array = ManifestJson.Array(root["primitives"], "manifest.primitives");
-            if (array.Count > 256)
+            if (array.Count > MaxPrimitives)
             {
                 throw new PluginManifestException("manifest contains too many primitives");
             }
@@ -70,7 +56,7 @@ namespace MoonLauncher.Plugins.Manifests
             var identities = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < array.Count; i++)
             {
-                L0Primitive primitive = ParsePrimitive(array.Get(i), "manifest.primitives[" + i + "]", kind);
+                L0Primitive primitive = ParsePrimitive(array.Get(i), "manifest.primitives[" + i + "]", hostSet);
                 string identity = PrimitiveIdentity(primitive);
                 if (!identities.Add(identity))
                 {
@@ -80,453 +66,19 @@ namespace MoonLauncher.Plugins.Manifests
                 primitives.Add(primitive);
             }
 
-            return new L0PluginManifest(id, version, primitives,
-                ManifestValidation.Permissions(root["permissions"], "manifest.permissions"), kind);
+            return new L0PluginManifest(SupportedSchema, id, version, name, author, description, minHostVersion, hosts, primitives);
         }
 
-        private static L0Primitive ParsePrimitive(JNode node, string path, string kind)
+        private static L0Primitive ParsePrimitive(JNode node, string path, HashSet<string> hosts)
         {
             ManifestJson.Object(node, path);
             string type = ManifestJson.String(node["type"], path + ".type", 16);
             switch (type)
             {
-                case "command": return ParseCommand(node, path);
-                case "setting": return ParseSetting(node, path);
-                case "mirror": return ParseMirror(node, path);
                 case "locale": return ParseLocale(node, path);
-                case "widget": return ParseWidgetDefinition(node, path, kind);
+                case "widget": return ParseWidget(node, path, hosts);
                 default: throw new PluginManifestException(path + " has an unsupported primitive type");
             }
-        }
-
-        private static L0Primitive ParseCommand(JNode node, string path)
-        {
-            ManifestJson.Fields(node, path, new[] { "type", "id", "title", "action" }, new string[0]);
-            string id = ManifestValidation.KeyName(ManifestJson.String(node["id"], path + ".id", 128), path + ".id");
-            string title = ManifestJson.String(node["title"], path + ".title", 256);
-            string action = ManifestValidation.KeyName(ManifestJson.String(node["action"], path + ".action", 128), path + ".action");
-            return new L0CommandPrimitive(id, title, action);
-        }
-
-        private static L0Primitive ParseSetting(JNode node, string path)
-        {
-            ManifestJson.Fields(node, path, new[] { "type", "key", "title", "valueType", "default" }, new string[0]);
-            string key = ManifestValidation.KeyName(ManifestJson.String(node["key"], path + ".key", 128), path + ".key");
-            string title = ManifestJson.String(node["title"], path + ".title", 256);
-            string typeName = ManifestJson.String(node["valueType"], path + ".valueType", 16);
-            L0SettingValueType type;
-            switch (typeName)
-            {
-                case "string": type = L0SettingValueType.String; break;
-                case "boolean": type = L0SettingValueType.Boolean; break;
-                case "number": type = L0SettingValueType.Number; break;
-                case "integer": type = L0SettingValueType.Integer; break;
-                default: throw new PluginManifestException(path + ".valueType is invalid");
-            }
-
-            object value = SettingValue(node["default"], type, path + ".default");
-            return new L0SettingPrimitive(key, title, type, value);
-        }
-
-        private static L0Primitive ParseMirror(JNode node, string path)
-        {
-            ManifestJson.Fields(node, path, new[] { "type", "id", "sourcePrefix", "targetPrefix" }, new string[0]);
-            string id = ManifestValidation.KeyName(ManifestJson.String(node["id"], path + ".id", 128), path + ".id");
-            Uri source = ManifestValidation.MirrorUri(ManifestJson.String(node["sourcePrefix"], path + ".sourcePrefix", 2048), path + ".sourcePrefix");
-            Uri target = ManifestValidation.MirrorUri(ManifestJson.String(node["targetPrefix"], path + ".targetPrefix", 2048), path + ".targetPrefix");
-            return new L0MirrorPrimitive(id, source, target);
-        }
-
-        internal static L0WidgetPrimitive ParseWidgetDefinition(JNode node, string path, string kind)
-        {
-            ManifestJson.Fields(node, path, new[] { "type", "id" },
-                new[] { "title", "description", "icon", "slot", "cacheSeconds", "slots", "actions", "layout", "tokens", "pageKey" });
-            if (ManifestJson.String(node["type"], path + ".type", 16) != "widget")
-            {
-                throw new PluginManifestException(path + ".type must be widget");
-            }
-
-            string id = ManifestValidation.Id(ManifestJson.String(node["id"], path + ".id", 64), path + ".id");
-            string title = node["title"] == null ? string.Empty : ManifestJson.String(node["title"], path + ".title", 256);
-            string description = node["description"] == null
-                ? string.Empty
-                : ManifestJson.String(node["description"], path + ".description", 1024);
-            string icon = node["icon"] == null
-                ? string.Empty
-                : ManifestValidation.KeyName(ManifestJson.String(node["icon"], path + ".icon", 128), path + ".icon");
-            var primitive = new L0WidgetPrimitive(id, title, description, icon);
-            if (node["slot"] != null || node["layout"] != null)
-            {
-                primitive.Contribution = ParseContribution(node, path, kind);
-            }
-
-            return primitive;
-        }
-
-        private static WidgetContributionDefinition ParseContribution(JNode node, string path, string kind)
-        {
-            string slot = node["slot"] == null
-                ? "home.right"
-                : ManifestJson.String(node["slot"], path + ".slot", 64);
-            if (slot != "home.right")
-            {
-                if (slot != "nav.items" && slot != "app.page" && slot != "theme.tokens"
-                    && slot != "app.background" && slot != "settings.section")
-                {
-                    throw new PluginManifestException(path + ".slot is not supported");
-                }
-
-                if (kind != "l1")
-                {
-                    throw new PluginManifestException(path + ".slot requires an L1 manifest");
-                }
-            }
-
-            int cacheSeconds = node["cacheSeconds"] == null ? 1800 : ManifestJson.Integer(node["cacheSeconds"], path + ".cacheSeconds");
-            if (cacheSeconds < 0 || cacheSeconds > 86400)
-            {
-                throw new PluginManifestException(path + ".cacheSeconds is out of range");
-            }
-
-            var contribution = new WidgetContributionDefinition
-            {
-                Slot = slot,
-                CacheSeconds = cacheSeconds,
-                Defaults = ParseDefaults(node["slots"], path + ".slots"),
-                StartupActions = ParseStartupActions(node["actions"], path + ".actions"),
-                Tokens = ParseTokens(node["tokens"], path + ".tokens"),
-                Layout = node["layout"] == null ? null : ParseLayoutNode(node["layout"], path + ".layout", 0),
-                PageKey = node["pageKey"] == null ? null : ManifestJson.String(node["pageKey"], path + ".pageKey", 128)
-            };
-            return contribution;
-        }
-
-        private static IDictionary<string, string> ParseDefaults(JNode node, string path)
-        {
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (node == null)
-            {
-                return result;
-            }
-
-            ManifestJson.Object(node, path);
-            if (node.Count > 256)
-            {
-                throw new PluginManifestException(path + " contains too many entries");
-            }
-
-            foreach (var pair in node.Properties())
-            {
-                string key = ManifestValidation.KeyName(pair.Key, path + " key");
-                string itemPath = path + "." + key;
-                ManifestJson.Fields(pair.Value, itemPath, new[] { "type" }, new[] { "default" });
-                string type = ManifestJson.String(pair.Value["type"], itemPath + ".type", 16);
-                if (type != "text" && type != "image" && type != "url")
-                {
-                    throw new PluginManifestException(itemPath + ".type is invalid");
-                }
-
-                if (pair.Value["default"] != null)
-                {
-                    result[key] = Text(pair.Value["default"], itemPath + ".default", 8192, true);
-                }
-            }
-
-            return result;
-        }
-
-        private static IList<WidgetFetchActionDefinition> ParseStartupActions(JNode node, string path)
-        {
-            var result = new List<WidgetFetchActionDefinition>();
-            if (node == null)
-            {
-                return result;
-            }
-
-            ManifestJson.Fields(node, path, new string[0], new[] { "startup" });
-            if (node["startup"] == null)
-            {
-                return result;
-            }
-
-            JNode array = ManifestJson.Array(node["startup"], path + ".startup");
-            if (array.Count > 32)
-            {
-                throw new PluginManifestException(path + ".startup contains too many actions");
-            }
-
-            for (int i = 0; i < array.Count; i++)
-            {
-                string itemPath = path + ".startup[" + i + "]";
-                JNode item = array.Get(i);
-                ManifestJson.Fields(item, itemPath, new[] { "type", "url", "extract" }, new string[0]);
-                string type = ManifestJson.String(item["type"], itemPath + ".type", 32);
-                if (type != "fetchJson")
-                {
-                    throw new PluginManifestException(itemPath + ".type must be fetchJson");
-                }
-
-                string url = HttpUrl(item["url"], itemPath + ".url");
-                JNode extract = ManifestJson.Object(item["extract"], itemPath + ".extract");
-                if (extract.Count == 0 || extract.Count > 256)
-                {
-                    throw new PluginManifestException(itemPath + ".extract has an invalid size");
-                }
-
-                var paths = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var pair in extract.Properties())
-                {
-                    paths[pair.Key] = Text(pair.Value, itemPath + ".extract." + pair.Key, 512, false);
-                }
-
-                result.Add(new WidgetFetchActionDefinition { Type = type, Url = url, Extract = paths });
-            }
-
-            return result;
-        }
-
-        private static IDictionary<string, string> ParseTokens(JNode node, string path)
-        {
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (node == null)
-            {
-                return result;
-            }
-
-            ManifestJson.Object(node, path);
-            if (node.Count > 256)
-            {
-                throw new PluginManifestException(path + " contains too many entries");
-            }
-
-            foreach (var pair in node.Properties())
-            {
-                if (!ValidTokenName(pair.Key))
-                {
-                    throw new PluginManifestException(path + " has an invalid token name");
-                }
-
-                string value = Text(pair.Value, path + "." + pair.Key, 64, false);
-                if (!ValidColor(value) && !Alphanumeric(value))
-                {
-                    throw new PluginManifestException(path + "." + pair.Key + " must be a color or short alphanumeric value");
-                }
-
-                result[pair.Key] = value;
-            }
-
-            return result;
-        }
-
-        private static WidgetLayoutNodeDefinition ParseLayoutNode(JNode node, string path, int depth)
-        {
-            if (depth > 32)
-            {
-                throw new PluginManifestException(path + " exceeds layout depth limit");
-            }
-
-            ManifestJson.Object(node, path);
-            string type = ManifestJson.String(node["type"], path + ".type", 16);
-            switch (type)
-            {
-                case "box":
-                {
-                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "backgroundImage", "overlay", "padding", "child" });
-                    string background = node["backgroundImage"] == null ? null : Text(node["backgroundImage"], path + ".backgroundImage", 2048, false);
-                    if (node["child"] == null && background == null)
-                    {
-                        throw new PluginManifestException(path + ".child is required without backgroundImage");
-                    }
-
-                    return new WidgetLayoutNodeDefinition
-                    {
-                        Type = type,
-                        BackgroundImage = background,
-                        Overlay = node["overlay"] == null ? null : Text(node["overlay"], path + ".overlay", 128, true),
-                        Padding = node["padding"] == null ? null : Text(node["padding"], path + ".padding", 64, true),
-                        Child = node["child"] == null ? null : ParseLayoutNode(node["child"], path + ".child", depth + 1),
-                        Children = new List<WidgetLayoutNodeDefinition>()
-                    };
-                }
-                case "stack":
-                {
-                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "direction", "spacing", "children" });
-                    string direction = node["direction"] == null ? null : ManifestJson.String(node["direction"], path + ".direction", 16);
-                    if (direction != null && direction != "vertical" && direction != "horizontal")
-                    {
-                        throw new PluginManifestException(path + ".direction is invalid");
-                    }
-
-                    var children = new List<WidgetLayoutNodeDefinition>();
-                    if (node["children"] != null)
-                    {
-                        JNode array = ManifestJson.Array(node["children"], path + ".children");
-                        if (array.Count == 0 || array.Count > 256)
-                        {
-                            throw new PluginManifestException(path + ".children has an invalid size");
-                        }
-
-                        for (int i = 0; i < array.Count; i++)
-                        {
-                            children.Add(ParseLayoutNode(array.Get(i), path + ".children[" + i + "]", depth + 1));
-                        }
-                    }
-
-                    return new WidgetLayoutNodeDefinition
-                    {
-                        Type = type,
-                        Direction = direction,
-                        Spacing = node["spacing"] == null ? null : Text(node["spacing"], path + ".spacing", 64, true),
-                        Children = children
-                    };
-                }
-                case "text":
-                {
-                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "content", "role", "maxLines" });
-                    int maxLines = node["maxLines"] == null ? 0 : ManifestJson.Integer(node["maxLines"], path + ".maxLines");
-                    if (maxLines < 0 || maxLines > 20)
-                    {
-                        throw new PluginManifestException(path + ".maxLines is out of range");
-                    }
-
-                    return new WidgetLayoutNodeDefinition
-                    {
-                        Type = type,
-                        Content = node["content"] == null ? string.Empty : Text(node["content"], path + ".content", 8192, true),
-                        Role = node["role"] == null ? null : Text(node["role"], path + ".role", 64, false),
-                        MaxLines = maxLines,
-                        Children = new List<WidgetLayoutNodeDefinition>()
-                    };
-                }
-                case "button":
-                {
-                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "label", "style", "action" });
-                    WidgetActionDefinition action = null;
-                    if (node["action"] != null)
-                    {
-                        JNode actionNode = node["action"];
-                        ManifestJson.Fields(actionNode, path + ".action", new[] { "type", "url" }, new string[0]);
-                        string actionType = ManifestJson.String(actionNode["type"], path + ".action.type", 32);
-                        string url = Text(actionNode["url"], path + ".action.url", 2048, false);
-                        if (actionType != "openUrl")
-                        {
-                            throw new PluginManifestException(path + ".action.type must be openUrl");
-                        }
-
-                        Uri actionUri;
-                        if (!url.StartsWith("%", StringComparison.Ordinal)
-                            && Uri.TryCreate(url, UriKind.Absolute, out actionUri)
-                            && actionUri.Scheme != Uri.UriSchemeHttp && actionUri.Scheme != Uri.UriSchemeHttps)
-                        {
-                            throw new PluginManifestException(path + ".action.url must use HTTP or HTTPS");
-                        }
-
-                        action = new WidgetActionDefinition { Type = actionType, Url = url };
-                    }
-
-                    return new WidgetLayoutNodeDefinition
-                    {
-                        Type = type,
-                        Label = node["label"] == null ? string.Empty : Text(node["label"], path + ".label", 1024, true),
-                        Style = node["style"] == null ? null : Text(node["style"], path + ".style", 64, true),
-                        Action = action,
-                        Children = new List<WidgetLayoutNodeDefinition>()
-                    };
-                }
-                default:
-                    throw new PluginManifestException(path + ".type is an unsupported layout node");
-            }
-        }
-
-        private static string Text(JNode node, string path, int maximumLength, bool allowEmpty)
-        {
-            if (allowEmpty && node != null && node.Type == JNodeType.String && node.AsString().Length == 0)
-            {
-                return string.Empty;
-            }
-
-            return ManifestJson.String(node, path, maximumLength);
-        }
-
-        private static string HttpUrl(JNode node, string path)
-        {
-            string value = Text(node, path, 2048, false);
-            Uri uri;
-            if (!Uri.TryCreate(value, UriKind.Absolute, out uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new PluginManifestException(path + " must be an absolute HTTP or HTTPS URL");
-            }
-
-            return value;
-        }
-
-        private static bool ValidTokenName(string value)
-        {
-            if (string.IsNullOrEmpty(value) || value.Length > 64)
-            {
-                return false;
-            }
-
-            bool prefixed = value.StartsWith("Brush.", StringComparison.Ordinal) || value.StartsWith("Color.", StringComparison.Ordinal);
-            if (prefixed && value.Length <= 6)
-            {
-                return false;
-            }
-
-            foreach (char c in value)
-            {
-                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                    || c == '.' || c == '-' || c == '_';
-                if (!ok)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool ValidColor(string value)
-        {
-            if (value.Length != 4 && value.Length != 7 && value.Length != 9)
-            {
-                return false;
-            }
-
-            if (value[0] != '#')
-            {
-                return false;
-            }
-
-            for (int i = 1; i < value.Length; i++)
-            {
-                char c = value[i];
-                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool Alphanumeric(string value)
-        {
-            if (value.Length == 0 || value.Length > 32)
-            {
-                return false;
-            }
-
-            foreach (char c in value)
-            {
-                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         private static L0Primitive ParseLocale(JNode node, string path)
@@ -549,51 +101,651 @@ namespace MoonLauncher.Plugins.Manifests
             return new L0LocalePrimitive(culture, values);
         }
 
-        private static object SettingValue(JNode node, L0SettingValueType type, string path)
+        private static L0WidgetPrimitive ParseWidget(JNode node, string path, HashSet<string> hosts)
+        {
+            ManifestJson.Fields(
+                node,
+                path,
+                new[] { "type", "id", "title", "slot" },
+                new[] { "description", "icon", "size", "sizes", "cacheSeconds", "slots", "actions", "layout" });
+
+            string id = ManifestValidation.Id(ManifestJson.String(node["id"], path + ".id", 64), path + ".id");
+            string title = ManifestJson.String(node["title"], path + ".title", 256);
+            string description = node["description"] == null
+                ? string.Empty
+                : ManifestJson.String(node["description"], path + ".description", 1024);
+            string icon = node["icon"] == null
+                ? string.Empty
+                : ManifestValidation.KeyName(ManifestJson.String(node["icon"], path + ".icon", 128), path + ".icon");
+            string slot = ManifestJson.String(node["slot"], path + ".slot", 32);
+            if (slot != "home.right")
+            {
+                throw new PluginManifestException(path + ".slot must be home.right");
+            }
+
+            List<string> supportedSizes = ParseSupportedSizes(node["sizes"], path + ".sizes");
+            string size;
+            if (node["size"] != null)
+            {
+                size = ValidateEnum(ManifestJson.String(node["size"], path + ".size", 8), path + ".size", "sm", "md", "lg");
+                if (supportedSizes != null && !supportedSizes.Contains(size))
+                {
+                    throw new PluginManifestException(path + ".size must be listed in sizes");
+                }
+            }
+            else
+            {
+                size = supportedSizes != null ? supportedSizes[0] : "md";
+            }
+
+            if (supportedSizes == null)
+            {
+                supportedSizes = new List<string> { size };
+            }
+
+            int cacheSeconds = node["cacheSeconds"] == null
+                ? DefaultCacheSeconds
+                : ManifestJson.Integer(node["cacheSeconds"], path + ".cacheSeconds");
+            if (cacheSeconds < MinCacheSeconds || cacheSeconds > MaxCacheSeconds)
+            {
+                throw new PluginManifestException(path + ".cacheSeconds must be between 60 and 86400");
+            }
+
+            Dictionary<string, WidgetSlotDefinition> slots = ParseSlots(node["slots"], path + ".slots");
+            List<WidgetFetchActionDefinition> startupActions = ParseActions(node["actions"], path + ".actions", slots, hosts);
+            int nodeCount = 0;
+            WidgetLayoutNodeDefinition layout = node["layout"] == null
+                ? null
+                : ParseLayoutNode(node["layout"], path + ".layout", 1, false, slots, ref nodeCount);
+
+            var contribution = new WidgetContributionDefinition
+            {
+                Slot = slot,
+                Size = size,
+                SupportedSizes = supportedSizes,
+                CacheSeconds = cacheSeconds,
+                Slots = slots,
+                StartupActions = startupActions,
+                Layout = layout,
+            };
+
+            return new L0WidgetPrimitive(id, title, description, icon, contribution);
+        }
+
+        private static Dictionary<string, WidgetSlotDefinition> ParseSlots(JNode node, string path)
+        {
+            var result = new Dictionary<string, WidgetSlotDefinition>(StringComparer.Ordinal);
+            if (node == null)
+            {
+                return result;
+            }
+
+            ManifestJson.Object(node, path);
+            if (node.Count > MaxSlots)
+            {
+                throw new PluginManifestException(path + " contains too many slots");
+            }
+
+            foreach (var pair in node.Properties())
+            {
+                string key = ManifestValidation.KeyName(pair.Key, path + " key");
+                string itemPath = path + "." + key;
+                ManifestJson.Object(pair.Value, itemPath);
+                string type = ManifestJson.String(pair.Value["type"], itemPath + ".type", 16);
+                switch (type)
+                {
+                    case "text":
+                    {
+                        ManifestJson.Fields(pair.Value, itemPath, new[] { "type" }, new[] { "default" });
+                        string defaultValue = pair.Value["default"] == null
+                            ? string.Empty
+                            : Text(pair.Value["default"], itemPath + ".default", 8192, true);
+                        result[key] = new WidgetSlotDefinition { Type = type, DefaultValue = defaultValue };
+                        break;
+                    }
+                    case "image":
+                    case "url":
+                    {
+                        ManifestJson.Fields(pair.Value, itemPath, new[] { "type" }, new string[0]);
+                        result[key] = new WidgetSlotDefinition { Type = type, DefaultValue = string.Empty };
+                        break;
+                    }
+                    case "list":
+                    {
+                        ManifestJson.Fields(pair.Value, itemPath, new[] { "type" }, new[] { "maxItems" });
+                        int maxItems = pair.Value["maxItems"] == null
+                            ? MaxListItems
+                            : ManifestJson.Integer(pair.Value["maxItems"], itemPath + ".maxItems");
+                        if (maxItems < 1 || maxItems > MaxListItems)
+                        {
+                            throw new PluginManifestException(itemPath + ".maxItems must be between 1 and 10");
+                        }
+
+                        result[key] = new WidgetSlotDefinition { Type = type, MaxItems = maxItems };
+                        break;
+                    }
+                    default:
+                        throw new PluginManifestException(itemPath + ".type is invalid");
+                }
+            }
+
+            return result;
+        }
+
+        private static List<WidgetFetchActionDefinition> ParseActions(
+            JNode node,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots,
+            HashSet<string> hosts)
+        {
+            var result = new List<WidgetFetchActionDefinition>();
+            if (node == null)
+            {
+                return result;
+            }
+
+            ManifestJson.Fields(node, path, new string[0], new[] { "startup" });
+            if (node["startup"] == null)
+            {
+                return result;
+            }
+
+            JNode array = ManifestJson.Array(node["startup"], path + ".startup");
+            if (array.Count > MaxStartupActions)
+            {
+                throw new PluginManifestException(path + ".startup contains too many actions");
+            }
+
+            for (int i = 0; i < array.Count; i++)
+            {
+                string itemPath = path + ".startup[" + i + "]";
+                JNode item = array.Get(i);
+                ManifestJson.Fields(item, itemPath, new[] { "type", "url", "extract" }, new string[0]);
+                string type = ManifestJson.String(item["type"], itemPath + ".type", 32);
+                string url = ManifestJson.String(item["url"], itemPath + ".url", 2048);
+                Uri uri = ManifestValidation.HttpsUrl(url, itemPath + ".url");
+                string host = uri.Host.TrimEnd('.').ToLowerInvariant();
+                if (!hosts.Contains(host))
+                {
+                    throw new PluginManifestException(itemPath + ".url host must be declared in manifest.hosts: " + host);
+                }
+
+                JNode extract = ManifestJson.Object(item["extract"], itemPath + ".extract");
+                if (extract.Count == 0 || extract.Count > MaxSlots)
+                {
+                    throw new PluginManifestException(itemPath + ".extract has an invalid size");
+                }
+
+                if (type == "fetchJson")
+                {
+                    result.Add(ParseFetchJson(url, extract, itemPath + ".extract", slots));
+                }
+                else if (type == "fetchText")
+                {
+                    result.Add(ParseFetchText(url, extract, itemPath + ".extract", slots));
+                }
+                else
+                {
+                    throw new PluginManifestException(itemPath + ".type must be fetchJson or fetchText");
+                }
+            }
+
+            return result;
+        }
+
+        private static WidgetFetchActionDefinition ParseFetchJson(
+            string url,
+            JNode extract,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots)
+        {
+            var scalar = new Dictionary<string, string>(StringComparer.Ordinal);
+            var lists = new Dictionary<string, WidgetListExtractDefinition>(StringComparer.Ordinal);
+            foreach (var pair in extract.Properties())
+            {
+                string key = ManifestValidation.KeyName(pair.Key, path + " key");
+                WidgetSlotDefinition slot;
+                if (!slots.TryGetValue(key, out slot))
+                {
+                    throw new PluginManifestException(path + "." + key + " references an undeclared slot");
+                }
+
+                string itemPath = path + "." + key;
+                if (slot.Type == "list")
+                {
+                    ManifestJson.Fields(pair.Value, itemPath, new[] { "path", "fields" }, new[] { "maxItems" });
+                    string listPath = ManifestJson.String(pair.Value["path"], itemPath + ".path", 512);
+                    int maxItems = pair.Value["maxItems"] == null
+                        ? slot.MaxItems
+                        : ManifestJson.Integer(pair.Value["maxItems"], itemPath + ".maxItems");
+                    if (maxItems < 1 || maxItems > MaxListItems)
+                    {
+                        throw new PluginManifestException(itemPath + ".maxItems must be between 1 and 10");
+                    }
+
+                    JNode fieldsNode = ManifestJson.Object(pair.Value["fields"], itemPath + ".fields");
+                    if (fieldsNode.Count == 0 || fieldsNode.Count > 32)
+                    {
+                        throw new PluginManifestException(itemPath + ".fields has an invalid size");
+                    }
+
+                    var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (var fieldPair in fieldsNode.Properties())
+                    {
+                        string fieldKey = ManifestValidation.KeyName(fieldPair.Key, itemPath + ".fields key");
+                        fields[fieldKey] = ManifestJson.String(fieldPair.Value, itemPath + ".fields." + fieldKey, 512);
+                    }
+
+                    lists[key] = new WidgetListExtractDefinition
+                    {
+                        Path = listPath,
+                        MaxItems = maxItems,
+                        Fields = fields,
+                    };
+                }
+                else
+                {
+                    scalar[key] = ManifestJson.String(pair.Value, itemPath, 512);
+                }
+            }
+
+            return new WidgetFetchActionDefinition
+            {
+                Type = "fetchJson",
+                Url = url,
+                Extract = scalar,
+                ListExtract = lists,
+                RegexExtract = new Dictionary<string, WidgetRegexExtractDefinition>(StringComparer.Ordinal),
+            };
+        }
+
+        private static WidgetFetchActionDefinition ParseFetchText(
+            string url,
+            JNode extract,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots)
+        {
+            var regexRules = new Dictionary<string, WidgetRegexExtractDefinition>(StringComparer.Ordinal);
+            foreach (var pair in extract.Properties())
+            {
+                string key = ManifestValidation.KeyName(pair.Key, path + " key");
+                WidgetSlotDefinition slot;
+                if (!slots.TryGetValue(key, out slot))
+                {
+                    throw new PluginManifestException(path + "." + key + " references an undeclared slot");
+                }
+
+                if (slot.Type == "list")
+                {
+                    throw new PluginManifestException(path + "." + key + " cannot extract a list slot with fetchText");
+                }
+
+                string itemPath = path + "." + key;
+                ManifestJson.Fields(pair.Value, itemPath, new[] { "regex" }, new[] { "group" });
+                string pattern = ManifestJson.String(pair.Value["regex"], itemPath + ".regex", MaxRegexPatternLength);
+                int group = pair.Value["group"] == null ? 0 : ManifestJson.Integer(pair.Value["group"], itemPath + ".group");
+                if (group < 0 || group > 32)
+                {
+                    throw new PluginManifestException(itemPath + ".group must be between 0 and 32");
+                }
+
+                try
+                {
+                    var compiled = new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(RegexTimeoutMilliseconds));
+                    if (group >= compiled.GetGroupNumbers().Length)
+                    {
+                        throw new PluginManifestException(itemPath + ".group exceeds regex capture group count");
+                    }
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new PluginManifestException(itemPath + ".regex is invalid: " + ex.Message, ex);
+                }
+
+                regexRules[key] = new WidgetRegexExtractDefinition
+                {
+                    Regex = pattern,
+                    Group = group,
+                };
+            }
+
+            return new WidgetFetchActionDefinition
+            {
+                Type = "fetchText",
+                Url = url,
+                Extract = new Dictionary<string, string>(StringComparer.Ordinal),
+                ListExtract = new Dictionary<string, WidgetListExtractDefinition>(StringComparer.Ordinal),
+                RegexExtract = regexRules,
+            };
+        }
+
+        private static WidgetLayoutNodeDefinition ParseLayoutNode(
+            JNode node,
+            string path,
+            int depth,
+            bool insideList,
+            Dictionary<string, WidgetSlotDefinition> slots,
+            ref int nodeCount)
+        {
+            if (depth > MaxLayoutDepth)
+            {
+                throw new PluginManifestException(path + " exceeds layout depth limit of 6");
+            }
+
+            nodeCount++;
+            if (nodeCount > MaxLayoutNodes)
+            {
+                throw new PluginManifestException(path + " exceeds layout node limit of 32");
+            }
+
+            ManifestJson.Object(node, path);
+            string type = ManifestJson.String(node["type"], path + ".type", 16);
+            switch (type)
+            {
+                case "box":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "backgroundImage", "overlay", "padding", "child" });
+                    string background = node["backgroundImage"] == null
+                        ? null
+                        : ValidateSlotRef(ManifestJson.String(node["backgroundImage"], path + ".backgroundImage", 128), path + ".backgroundImage", slots, insideList, "image");
+                    if (node["child"] == null && background == null)
+                    {
+                        throw new PluginManifestException(path + ".child is required without backgroundImage");
+                    }
+
+                    string overlay = node["overlay"] == null
+                        ? "none"
+                        : ValidateEnum(ManifestJson.String(node["overlay"], path + ".overlay", 16), path + ".overlay", "none", "scrim");
+                    string padding = node["padding"] == null
+                        ? "none"
+                        : ValidateEnum(ManifestJson.String(node["padding"], path + ".padding", 16), path + ".padding", "none", "sm", "md");
+
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        BackgroundImage = background,
+                        Overlay = overlay,
+                        Padding = padding,
+                        Child = node["child"] == null ? null : ParseLayoutNode(node["child"], path + ".child", depth + 1, insideList, slots, ref nodeCount),
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                case "stack":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type", "children" }, new[] { "direction", "spacing" });
+                    string direction = node["direction"] == null
+                        ? "vertical"
+                        : ValidateEnum(ManifestJson.String(node["direction"], path + ".direction", 16), path + ".direction", "vertical", "horizontal");
+                    string spacing = node["spacing"] == null
+                        ? "sm"
+                        : ValidateEnum(ManifestJson.String(node["spacing"], path + ".spacing", 16), path + ".spacing", "xs", "sm", "md", "lg");
+                    JNode array = ManifestJson.Array(node["children"], path + ".children");
+                    if (array.Count == 0 || array.Count > MaxLayoutNodes)
+                    {
+                        throw new PluginManifestException(path + ".children has an invalid size");
+                    }
+
+                    var children = new List<WidgetLayoutNodeDefinition>();
+                    for (int i = 0; i < array.Count; i++)
+                    {
+                        children.Add(ParseLayoutNode(array.Get(i), path + ".children[" + i + "]", depth + 1, insideList, slots, ref nodeCount));
+                    }
+
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Direction = direction,
+                        Spacing = spacing,
+                        Children = children,
+                    };
+                }
+                case "text":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type", "content" }, new[] { "role", "maxLines", "visibleWhen" });
+                    string content = Text(node["content"], path + ".content", 8192, true);
+                    string role = node["role"] == null
+                        ? "body"
+                        : ValidateEnum(ManifestJson.String(node["role"], path + ".role", 16), path + ".role", "title", "subtitle", "body", "caption");
+                    int maxLines = node["maxLines"] == null ? 4 : ManifestJson.Integer(node["maxLines"], path + ".maxLines");
+                    if (maxLines < 1 || maxLines > 10)
+                    {
+                        throw new PluginManifestException(path + ".maxLines must be between 1 and 10");
+                    }
+
+                    string visibleWhen = ParseVisibleWhen(node["visibleWhen"], path + ".visibleWhen", slots, insideList);
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Content = content,
+                        Role = role,
+                        MaxLines = maxLines,
+                        VisibleWhen = visibleWhen,
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                case "image":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type", "source" }, new[] { "height", "alt", "visibleWhen" });
+                    string source = ValidateSlotRef(ManifestJson.String(node["source"], path + ".source", 128), path + ".source", slots, insideList, "image");
+                    string height = node["height"] == null
+                        ? "md"
+                        : ValidateEnum(ManifestJson.String(node["height"], path + ".height", 16), path + ".height", "sm", "md", "lg");
+                    string alt = node["alt"] == null ? string.Empty : Text(node["alt"], path + ".alt", 512, true);
+                    string visibleWhen = ParseVisibleWhen(node["visibleWhen"], path + ".visibleWhen", slots, insideList);
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Source = source,
+                        Height = height,
+                        Alt = alt,
+                        VisibleWhen = visibleWhen,
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                case "button":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type", "label", "action" }, new[] { "style", "visibleWhen" });
+                    string label = Text(node["label"], path + ".label", 1024, false);
+                    string style = node["style"] == null
+                        ? "ghost"
+                        : ValidateEnum(ManifestJson.String(node["style"], path + ".style", 16), path + ".style", "primary", "ghost");
+                    WidgetActionDefinition action = ParseButtonAction(node["action"], path + ".action", slots, insideList);
+                    string visibleWhen = ParseVisibleWhen(node["visibleWhen"], path + ".visibleWhen", slots, insideList);
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Label = label,
+                        Style = style,
+                        Action = action,
+                        VisibleWhen = visibleWhen,
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                case "badge":
+                {
+                    ManifestJson.Fields(node, path, new[] { "type", "content" }, new[] { "tone", "visibleWhen" });
+                    string content = Text(node["content"], path + ".content", 256, false);
+                    string tone = node["tone"] == null
+                        ? "neutral"
+                        : ValidateEnum(ManifestJson.String(node["tone"], path + ".tone", 16), path + ".tone", "accent", "neutral");
+                    string visibleWhen = ParseVisibleWhen(node["visibleWhen"], path + ".visibleWhen", slots, insideList);
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Content = content,
+                        Tone = tone,
+                        VisibleWhen = visibleWhen,
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                case "list":
+                {
+                    if (insideList)
+                    {
+                        throw new PluginManifestException(path + " cannot nest a list inside another list");
+                    }
+
+                    ManifestJson.Fields(node, path, new[] { "type", "source", "itemTemplate" }, new[] { "maxItems" });
+                    string source = ValidateSlotRef(ManifestJson.String(node["source"], path + ".source", 128), path + ".source", slots, false, "list");
+                    string slotName = source.Substring(1);
+                    int maxItems = node["maxItems"] == null
+                        ? slots[slotName].MaxItems
+                        : ManifestJson.Integer(node["maxItems"], path + ".maxItems");
+                    if (maxItems < 1 || maxItems > MaxListItems)
+                    {
+                        throw new PluginManifestException(path + ".maxItems must be between 1 and 10");
+                    }
+
+                    WidgetLayoutNodeDefinition template = ParseLayoutNode(node["itemTemplate"], path + ".itemTemplate", depth + 1, true, slots, ref nodeCount);
+                    return new WidgetLayoutNodeDefinition
+                    {
+                        Type = type,
+                        Source = source,
+                        MaxItems = maxItems,
+                        ItemTemplate = template,
+                        Children = new List<WidgetLayoutNodeDefinition>(),
+                    };
+                }
+                default:
+                    throw new PluginManifestException(path + ".type is an unsupported layout node");
+            }
+        }
+
+        private static WidgetActionDefinition ParseButtonAction(
+            JNode node,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots,
+            bool insideList)
+        {
+            ManifestJson.Object(node, path);
+            string type = ManifestJson.String(node["type"], path + ".type", 32);
+            if (type == "openUrl")
+            {
+                ManifestJson.Fields(node, path, new[] { "type", "url" }, new string[0]);
+                string url = ManifestJson.String(node["url"], path + ".url", 2048);
+                if (url.StartsWith("%", StringComparison.Ordinal))
+                {
+                    ValidateSlotRef(url, path + ".url", slots, insideList, "url");
+                }
+                else
+                {
+                    ManifestValidation.HttpsUrl(url, path + ".url");
+                }
+
+                return new WidgetActionDefinition { Type = type, Url = url };
+            }
+
+            if (type == "runCommand")
+            {
+                ManifestJson.Fields(node, path, new[] { "type", "id" }, new string[0]);
+                string id = ManifestValidation.KeyName(ManifestJson.String(node["id"], path + ".id", 128), path + ".id");
+                return new WidgetActionDefinition { Type = type, Id = id };
+            }
+
+            throw new PluginManifestException(path + ".type must be openUrl or runCommand");
+        }
+
+        private static string ParseVisibleWhen(
+            JNode node,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots,
+            bool insideList)
         {
             if (node == null)
             {
-                throw new PluginManifestException(path + " is required");
+                return null;
             }
 
-            switch (type)
+            string value = ManifestJson.String(node, path, 128);
+            return ValidateSlotRef(value, path, slots, insideList, null);
+        }
+
+        private static string ValidateSlotRef(
+            string value,
+            string path,
+            Dictionary<string, WidgetSlotDefinition> slots,
+            bool insideList,
+            string expectedType)
+        {
+            if (string.IsNullOrEmpty(value) || value[0] != '%' || value.Length == 1)
             {
-                case L0SettingValueType.String:
-                    return ManifestJson.String(node, path, 8192);
-                case L0SettingValueType.Boolean:
-                    if (node.Type != JNodeType.Bool)
-                    {
-                        break;
-                    }
-
-                    return node.AsBool();
-                case L0SettingValueType.Number:
-                case L0SettingValueType.Integer:
-                    if (node.Type != JNodeType.Number)
-                    {
-                        break;
-                    }
-
-                    double number = node.AsNumber();
-                    if (double.IsNaN(number) || double.IsInfinity(number) || Math.Abs(number) > 9007199254740991d)
-                    {
-                        throw new PluginManifestException(path + " is outside the safe JSON number range");
-                    }
-
-                    if (type == L0SettingValueType.Integer)
-                    {
-                        if (number != Math.Floor(number))
-                        {
-                            throw new PluginManifestException(path + " must be an integer");
-                        }
-
-                        return (long)number;
-                    }
-
-                    return number;
+                throw new PluginManifestException(path + " must be a %slot reference");
             }
 
-            throw new PluginManifestException(path + " does not match valueType");
+            string name = ManifestValidation.KeyName(value.Substring(1), path);
+            if (insideList && name.StartsWith("item.", StringComparison.Ordinal) && name.Length > 5)
+            {
+                return value;
+            }
+
+            WidgetSlotDefinition slot;
+            if (!slots.TryGetValue(name, out slot))
+            {
+                throw new PluginManifestException(path + " references an undeclared slot: " + name);
+            }
+
+            if (expectedType != null && slot.Type != expectedType)
+            {
+                throw new PluginManifestException(path + " must reference a slot of type " + expectedType);
+            }
+
+            return value;
+        }
+
+        private static List<string> ParseSupportedSizes(JNode node, string path)
+        {
+            if (node == null)
+            {
+                return null;
+            }
+
+            JNode array = ManifestJson.Array(node, path);
+            if (array.Count == 0 || array.Count > 3)
+            {
+                throw new PluginManifestException(path + " must contain between 1 and 3 sizes");
+            }
+
+            var result = new List<string>(array.Count);
+            for (int i = 0; i < array.Count; i++)
+            {
+                string value = ValidateEnum(
+                    ManifestJson.String(array.Get(i), path + "[" + i + "]", 8),
+                    path + "[" + i + "]",
+                    "sm",
+                    "md",
+                    "lg");
+                if (result.Contains(value))
+                {
+                    throw new PluginManifestException(path + " contains duplicate size: " + value);
+                }
+
+                result.Add(value);
+            }
+
+            return result;
+        }
+
+        private static string ValidateEnum(string value, string path, params string[] allowed)
+        {
+            for (int i = 0; i < allowed.Length; i++)
+            {
+                if (string.Equals(value, allowed[i], StringComparison.Ordinal))
+                {
+                    return value;
+                }
+            }
+
+            throw new PluginManifestException(path + " has an invalid value: " + value);
+        }
+
+        private static string Text(JNode node, string path, int maximumLength, bool allowEmpty)
+        {
+            if (allowEmpty && node != null && node.Type == JNodeType.String && node.AsString().Length == 0)
+            {
+                return string.Empty;
+            }
+
+            return ManifestJson.String(node, path, maximumLength);
         }
 
         private static string PrimitiveIdentity(L0Primitive primitive)
@@ -604,25 +756,7 @@ namespace MoonLauncher.Plugins.Manifests
                 return "locale:" + locale.Culture;
             }
 
-            L0SettingPrimitive setting = primitive as L0SettingPrimitive;
-            if (setting != null)
-            {
-                return "setting:" + setting.Key;
-            }
-
-            L0CommandPrimitive command = primitive as L0CommandPrimitive;
-            if (command != null)
-            {
-                return "command:" + command.Id;
-            }
-
-            L0WidgetPrimitive widget = primitive as L0WidgetPrimitive;
-            if (widget != null)
-            {
-                return "widget:" + widget.Id;
-            }
-
-            return "mirror:" + ((L0MirrorPrimitive)primitive).Id;
+            return "widget:" + ((L0WidgetPrimitive)primitive).Id;
         }
     }
 }

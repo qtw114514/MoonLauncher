@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +17,6 @@ namespace MoonLauncher.Plugins.L0
 {
     public sealed class WidgetManager : IWidgetManager, IWidgetPackageManager, IDisposable
     {
-        private const string L1UiScopeGrant = "ui-scope:l1";
         private const int ReloadDebounceMilliseconds = 300;
         private const int ReloadRetryCount = 3;
         private const int ReloadRetryDelayMilliseconds = 100;
@@ -24,9 +24,10 @@ namespace MoonLauncher.Plugins.L0
         private readonly string _installDirectory;
         private readonly Settings _settings;
         private readonly WidgetPackageStore _packages;
+        private readonly string _hostVersion;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private readonly Dictionary<string, L0PluginManifest> _plugins = new Dictionary<string, L0PluginManifest>(StringComparer.Ordinal);
-        private readonly Dictionary<string, DeclarativeRegistration> _declarative = new Dictionary<string, DeclarativeRegistration>(StringComparer.Ordinal);
+        private readonly Dictionary<string, PlainTextRegistration> _declarative = new Dictionary<string, PlainTextRegistration>(StringComparer.Ordinal);
         private readonly object _reloadSync = new object();
         private readonly HashSet<string> _watchedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _pendingReloads = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +47,8 @@ namespace MoonLauncher.Plugins.L0
             _settings = settings ?? throw new ArgumentNullException("settings");
             string parent = Path.GetDirectoryName(_installDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             _packages = new WidgetPackageStore(parent ?? _installDirectory, settings);
+            Version assemblyVersion = typeof(WidgetManager).Assembly.GetName().Version;
+            _hostVersion = assemblyVersion == null ? "0.0.0" : assemblyVersion.ToString(3);
         }
 
         public WidgetPackageStore Packages
@@ -62,9 +65,9 @@ namespace MoonLauncher.Plugins.L0
             {
                 EnsureLoaded();
                 List<InstalledWidget> all = Snapshot();
-                foreach (DeclarativeRegistration registration in _declarative.Values)
+                foreach (PlainTextRegistration registration in _declarative.Values)
                 {
-                    all.AddRange(SnapshotsOfDeclarative(registration));
+                    all.AddRange(SnapshotsOfPlainText(registration));
                 }
 
                 if (Directory.Exists(_packages.PackagesDirectory))
@@ -92,23 +95,41 @@ namespace MoonLauncher.Plugins.L0
                             continue;
                         }
 
-                        IList<string> domains = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
+                        IList<string> granted = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
                         if (package.Kind == "l0")
                         {
                             foreach (L0WidgetPrimitive widget in WidgetsOf(package.L0))
                             {
-                                all.Add(new InstalledWidget(package.Id, widget.Id, package.Version, Localize(package.L0, widget.Title),
-                                    Localize(package.L0, widget.Description), widget.Icon, IsPackageEnabled(package.Id, widget.Id), "l0", domains,
-                                    WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(package.L0, value))));
+                                all.Add(new InstalledWidget(
+                                    package.Id,
+                                    widget.Id,
+                                    package.Version,
+                                    Localize(package.L0, widget.Title),
+                                    Localize(package.L0, widget.Description),
+                                    widget.Icon,
+                                    IsEnabled(package.Id, widget.Id, false),
+                                    "l0",
+                                    granted,
+                                    WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(package.L0, value)),
+                                    package.L0.Author,
+                                    package.L0.MinHostVersion));
                             }
                         }
                         else
                         {
                             foreach (L0WidgetPrimitive widget in package.L1.Widgets)
                             {
-                                all.Add(new InstalledWidget(package.Id, widget.Id, package.Version, widget.Title,
-                                    widget.Description, widget.Icon, IsPackageEnabled(package.Id, widget.Id), "l1", domains,
-                                    WidgetContributionSnapshot.Copy(widget.Contribution, value => value)));
+                                all.Add(new InstalledWidget(
+                                    package.Id,
+                                    widget.Id,
+                                    package.Version,
+                                    widget.Title,
+                                    widget.Description,
+                                    widget.Icon,
+                                    IsEnabled(package.Id, widget.Id, false),
+                                    "l1",
+                                    granted,
+                                    null));
                             }
                         }
                     }
@@ -144,56 +165,13 @@ namespace MoonLauncher.Plugins.L0
             {
                 if (IsPlainTextMlp(sourcePath))
                 {
-                    return await InstallDeclarativeAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
+                    return await InstallPlainTextMlpAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
                 }
 
                 return await InstallPackageAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
             }
 
-            WidgetInstallResult result;
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                EnsureLoaded();
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (new FileInfo(sourcePath).Length > ManifestJson.MaximumBytes)
-                {
-                    throw new PluginManifestException("manifest exceeds 1 MiB");
-                }
-
-                string json = File.ReadAllText(sourcePath);
-                L0PluginManifest manifest = L0ManifestParser.Parse(json);
-                List<L0WidgetPrimitive> widgets = WidgetsOf(manifest);
-                if (widgets.Count == 0)
-                {
-                    throw new PluginManifestException("manifest contains no widget primitive");
-                }
-
-                if (_plugins.ContainsKey(manifest.Id) || _declarative.ContainsKey(manifest.Id))
-                {
-                    throw new InvalidOperationException("widget plugin is already installed: " + manifest.Id);
-                }
-
-                Directory.CreateDirectory(_installDirectory);
-                string target = Path.Combine(_installDirectory, manifest.Id + ".json");
-                WriteAtomic(target, json);
-                _plugins.Add(manifest.Id, manifest);
-                foreach (L0WidgetPrimitive widget in widgets)
-                {
-                    _settings.Set(EnabledKey(manifest.Id, widget.Id), false);
-                }
-
-                _settings.SaveNow();
-                result = new WidgetInstallResult(manifest.Id, manifest.Version, SnapshotsOf(manifest));
-            }
-            finally
-            {
-                _gate.Release();
-            }
-
-            RaiseChanged();
-            return result;
+            return await InstallJsonAsync(sourcePath, grantedDomains, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<InstalledWidget> SetEnabledAsync(string pluginId, string widgetId, bool enabled, CancellationToken cancellationToken)
@@ -215,7 +193,7 @@ namespace MoonLauncher.Plugins.L0
             {
                 EnsureLoaded();
                 L0PluginManifest manifest;
-                DeclarativeRegistration registration;
+                PlainTextRegistration registration;
                 if (_plugins.TryGetValue(pluginId, out manifest))
                 {
                     L0WidgetPrimitive widget = FindWidget(manifest, widgetId);
@@ -227,20 +205,20 @@ namespace MoonLauncher.Plugins.L0
                         changed = true;
                     }
 
-                    snapshot = SnapshotOf(manifest, widget);
+                    snapshot = SnapshotOf(manifest, widget, ReadGrantedHosts(pluginId, manifest.Hosts));
                 }
                 else if (_declarative.TryGetValue(pluginId, out registration))
                 {
                     L0WidgetPrimitive widget = FindWidget(registration.Manifest, widgetId);
                     string key = EnabledKey(pluginId, widgetId);
-                    if (_settings.GetBool(key, true) != enabled)
+                    if (_settings.GetBool(key, false) != enabled)
                     {
                         _settings.Set(key, enabled);
                         _settings.SaveNow();
                         changed = true;
                     }
 
-                    snapshot = SnapshotOfDeclarative(registration, widget);
+                    snapshot = SnapshotOfPlainText(registration, widget);
                 }
                 else
                 {
@@ -250,8 +228,10 @@ namespace MoonLauncher.Plugins.L0
                         throw new KeyNotFoundException("widget plugin is not installed: " + pluginId);
                     }
 
+                    string key = EnabledKey(pluginId, widgetId);
+                    bool previous = _settings.GetBool(key, false);
                     snapshot = SetPackageEnabled(package, widgetId, enabled);
-                    changed = true;
+                    changed = previous != enabled;
                 }
             }
             finally
@@ -279,7 +259,7 @@ namespace MoonLauncher.Plugins.L0
             {
                 EnsureLoaded();
                 L0PluginManifest manifest;
-                DeclarativeRegistration registration;
+                PlainTextRegistration registration;
                 if (_plugins.TryGetValue(pluginId, out manifest))
                 {
                     TryDelete(Path.Combine(_installDirectory, manifest.Id + ".json"));
@@ -288,6 +268,7 @@ namespace MoonLauncher.Plugins.L0
                         _settings.Remove(EnabledKey(manifest.Id, widget.Id));
                     }
 
+                    _settings.Remove(HostsSettingKey(pluginId));
                     _plugins.Remove(pluginId);
                 }
                 else if (_declarative.TryGetValue(pluginId, out registration))
@@ -299,8 +280,7 @@ namespace MoonLauncher.Plugins.L0
                         _settings.Remove(EnabledKey(pluginId, widget.Id));
                     }
 
-                    _settings.Remove(DomainsSettingKey(pluginId));
-                    _settings.Remove(UiScopeSettingKey(pluginId));
+                    _settings.Remove(HostsSettingKey(pluginId));
                     _declarative.Remove(pluginId);
                     RebuildWatchersLocked();
                 }
@@ -340,7 +320,7 @@ namespace MoonLauncher.Plugins.L0
                 throw new KeyNotFoundException("installed L1 package was not found: " + pluginId);
             }
 
-            var manifest = _packages.PrepareL1Load(pluginId, out string assemblyPath);
+            L1PluginManifest manifest = _packages.PrepareL1Load(pluginId, out string assemblyPath);
             var options = new L1.PluginHostOptions(L1.PluginHostOptions.ResolveDefaultHostPath());
             using (var process = new L1.L1PluginProcess(manifest, assemblyPath, options))
             {
@@ -349,8 +329,7 @@ namespace MoonLauncher.Plugins.L0
                 payload["widgetId"] = JNode.CreateString(widgetId);
                 payload["method"] = JNode.CreateString(method);
                 payload["argumentsJson"] = JNode.CreateString(argumentsJson);
-                string result = await process.InvokeAsync("widget.invoke", payload.Serialize(),
-                    cancellationToken).ConfigureAwait(false);
+                string result = await process.InvokeAsync("widget.invoke", payload.Serialize(), cancellationToken).ConfigureAwait(false);
                 process.Stop();
                 return result;
             }
@@ -387,7 +366,65 @@ namespace MoonLauncher.Plugins.L0
             _gate.Dispose();
         }
 
-        private async Task<WidgetInstallResult> InstallDeclarativeAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        private async Task<WidgetInstallResult> InstallJsonAsync(
+            string sourcePath,
+            IEnumerable<string> grantedHosts,
+            CancellationToken cancellationToken)
+        {
+            if (new FileInfo(sourcePath).Length > ManifestJson.MaximumBytes)
+            {
+                throw new PluginManifestException("manifest exceeds 1 MiB");
+            }
+
+            string json = File.ReadAllText(sourcePath, Encoding.UTF8);
+            L0PluginManifest manifest = ParseAndValidateHostVersion(json);
+            List<L0WidgetPrimitive> widgets = WidgetsOf(manifest);
+            if (widgets.Count == 0)
+            {
+                throw new PluginManifestException("manifest contains no widget primitive");
+            }
+
+            List<string> authorizedHosts = RequireGrantedHosts(manifest, grantedHosts);
+
+            WidgetInstallResult result;
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                EnsureLoaded();
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_plugins.ContainsKey(manifest.Id) || _declarative.ContainsKey(manifest.Id)
+                    || !string.IsNullOrEmpty(_settings.GetString(ActiveKey(manifest.Id), string.Empty))
+                    || _packages.GetActive(manifest.Id) != null)
+                {
+                    throw new InvalidOperationException("widget plugin is already installed: " + manifest.Id);
+                }
+
+                Directory.CreateDirectory(_installDirectory);
+                string target = Path.Combine(_installDirectory, manifest.Id + ".json");
+                WriteAtomic(target, json);
+                _plugins.Add(manifest.Id, manifest);
+                foreach (L0WidgetPrimitive widget in widgets)
+                {
+                    _settings.Set(EnabledKey(manifest.Id, widget.Id), false);
+                }
+
+                _settings.Set(HostsSettingKey(manifest.Id), string.Join(",", authorizedHosts));
+                _settings.SaveNow();
+                result = new WidgetInstallResult(manifest.Id, manifest.Version, SnapshotsOf(manifest, authorizedHosts));
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            RaiseChanged();
+            return result;
+        }
+
+        private async Task<WidgetInstallResult> InstallPlainTextMlpAsync(
+            string sourcePath,
+            IEnumerable<string> grantedHosts,
+            CancellationToken cancellationToken)
         {
             if (new FileInfo(sourcePath).Length > ManifestJson.MaximumBytes)
             {
@@ -396,53 +433,14 @@ namespace MoonLauncher.Plugins.L0
 
             string fullSourcePath = Path.GetFullPath(sourcePath);
             string json = File.ReadAllText(fullSourcePath, Encoding.UTF8);
-            L0PluginManifest manifest = L0ManifestParser.ParseDeclarative(json);
+            L0PluginManifest manifest = ParseAndValidateHostVersion(json);
             List<L0WidgetPrimitive> widgets = WidgetsOf(manifest);
             if (widgets.Count == 0)
             {
                 throw new PluginManifestException("manifest contains no widget primitive");
             }
 
-            var granted = new HashSet<string>(grantedDomains ?? new string[0], StringComparer.Ordinal);
-            var requiredDomains = new List<string>();
-            foreach (WidgetPermission permission in manifest.Permissions)
-            {
-                if (permission.Type == "network")
-                {
-                    requiredDomains.Add(permission.Domain);
-                }
-            }
-
-            requiredDomains.Sort(StringComparer.Ordinal);
-            var missing = new List<string>();
-            foreach (string domain in requiredDomains)
-            {
-                if (!granted.Contains(domain))
-                {
-                    missing.Add(domain);
-                }
-            }
-
-            bool needsL1Scope = NeedsL1UiScope(manifest);
-
-            if (needsL1Scope && !granted.Contains(L1UiScopeGrant))
-            {
-                missing.Add(L1UiScopeGrant);
-            }
-
-            if (missing.Count > 0)
-            {
-                throw new WidgetPackageException("permission", "declarative permissions were not granted", missing);
-            }
-
-            var grantedNetwork = new List<string>();
-            foreach (string domain in requiredDomains)
-            {
-                if (granted.Contains(domain))
-                {
-                    grantedNetwork.Add(domain);
-                }
-            }
+            List<string> authorizedHosts = RequireGrantedHosts(manifest, grantedHosts);
 
             WidgetInstallResult result;
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -450,7 +448,7 @@ namespace MoonLauncher.Plugins.L0
             {
                 EnsureLoaded();
                 cancellationToken.ThrowIfCancellationRequested();
-                DeclarativeRegistration existing;
+                PlainTextRegistration existing;
                 bool foundExisting = _declarative.TryGetValue(manifest.Id, out existing);
                 bool reimport = foundExisting && string.Equals(existing.SourcePath, fullSourcePath, StringComparison.OrdinalIgnoreCase);
                 if (foundExisting && !reimport)
@@ -472,23 +470,22 @@ namespace MoonLauncher.Plugins.L0
                     string key = EnabledKey(manifest.Id, widget.Id);
                     if (!reimport || _settings.GetNode(key) == null)
                     {
-                        _settings.Set(key, true);
+                        _settings.Set(key, false);
                     }
                 }
 
-                _settings.Set(DomainsSettingKey(manifest.Id), string.Join(",", grantedNetwork));
-                _settings.Set(UiScopeSettingKey(manifest.Id), granted.Contains(L1UiScopeGrant));
+                _settings.Set(HostsSettingKey(manifest.Id), string.Join(",", authorizedHosts));
                 _settings.SaveNow();
-                var registration = new DeclarativeRegistration
+                var registration = new PlainTextRegistration
                 {
                     Manifest = manifest,
-                    GrantedDomains = grantedNetwork,
+                    GrantedHosts = authorizedHosts,
                     SourcePath = fullSourcePath,
                     SourceText = json
                 };
                 _declarative[manifest.Id] = registration;
                 RebuildWatchersLocked();
-                result = new WidgetInstallResult(manifest.Id, manifest.Version, SnapshotsOfDeclarative(registration));
+                result = new WidgetInstallResult(manifest.Id, manifest.Version, SnapshotsOfPlainText(registration));
             }
             finally
             {
@@ -499,7 +496,10 @@ namespace MoonLauncher.Plugins.L0
             return result;
         }
 
-        private async Task<WidgetInstallResult> InstallPackageAsync(string sourcePath, IEnumerable<string> grantedDomains, CancellationToken cancellationToken)
+        private async Task<WidgetInstallResult> InstallPackageAsync(
+            string sourcePath,
+            IEnumerable<string> grantedDomains,
+            CancellationToken cancellationToken)
         {
             WidgetInstallResult result;
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -507,20 +507,34 @@ namespace MoonLauncher.Plugins.L0
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 MlpPackage package = _packages.Install(sourcePath, grantedDomains);
+                if (package.Kind == "l0" && !string.IsNullOrEmpty(package.L0.MinHostVersion)
+                    && ManifestValidation.CompareSemVerCore(package.L0.MinHostVersion, _hostVersion) > 0)
+                {
+                    _packages.Uninstall(package.Id);
+                    throw new PluginManifestException("manifest requires newer host version: " + package.L0.MinHostVersion);
+                }
+
                 IEnumerable<L0WidgetPrimitive> widgets = package.Kind == "l0"
                     ? WidgetsOf(package.L0)
                     : package.L1.Widgets;
-                IList<string> domains = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
+                IList<string> granted = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
                 var snapshots = new List<InstalledWidget>();
                 foreach (L0WidgetPrimitive widget in widgets)
                 {
-                    _settings.Set(EnabledKey(package.Id, widget.Id), true);
-                    snapshots.Add(new InstalledWidget(package.Id, widget.Id, package.Version,
+                    _settings.Set(EnabledKey(package.Id, widget.Id), false);
+                    snapshots.Add(new InstalledWidget(
+                        package.Id,
+                        widget.Id,
+                        package.Version,
                         package.Kind == "l0" ? Localize(package.L0, widget.Title) : widget.Title,
                         package.Kind == "l0" ? Localize(package.L0, widget.Description) : widget.Description,
-                        widget.Icon, true, package.Kind, domains,
-                        WidgetContributionSnapshot.Copy(widget.Contribution,
-                            package.Kind == "l0" ? (Func<string, string>)(value => Localize(package.L0, value)) : (value => value))));
+                        widget.Icon,
+                        false,
+                        package.Kind,
+                        granted,
+                        package.Kind == "l0" ? WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(package.L0, value)) : null,
+                        package.Kind == "l0" ? package.L0.Author : string.Empty,
+                        package.Kind == "l0" ? package.L0.MinHostVersion : string.Empty));
                 }
 
                 _settings.SaveNow();
@@ -535,9 +549,47 @@ namespace MoonLauncher.Plugins.L0
             return result;
         }
 
+        private L0PluginManifest ParseAndValidateHostVersion(string json)
+        {
+            L0PluginManifest manifest = L0ManifestParser.Parse(json);
+            EnsureHostVersion(manifest);
+            return manifest;
+        }
+
+        private void EnsureHostVersion(L0PluginManifest manifest)
+        {
+            if (!string.IsNullOrEmpty(manifest.MinHostVersion)
+                && ManifestValidation.CompareSemVerCore(manifest.MinHostVersion, _hostVersion) > 0)
+            {
+                throw new PluginManifestException("manifest requires newer host version: " + manifest.MinHostVersion);
+            }
+        }
+
+        private static List<string> RequireGrantedHosts(L0PluginManifest manifest, IEnumerable<string> grantedHosts)
+        {
+            var granted = new HashSet<string>(grantedHosts ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            var required = new List<string>(manifest.Hosts);
+            required.Sort(StringComparer.Ordinal);
+            var missing = new List<string>();
+            foreach (string host in required)
+            {
+                if (!granted.Contains(host))
+                {
+                    missing.Add(host);
+                }
+            }
+
+            if (missing.Count > 0)
+            {
+                throw new WidgetPackageException("permission", "network hosts were not granted", missing);
+            }
+
+            return required;
+        }
+
         private InstalledWidget SetPackageEnabled(MlpPackage package, string widgetId, bool enabled)
         {
-            IList<string> domains = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
+            IList<string> granted = new List<string>(_packages.GrantedDomains(package.Id, package.Version));
             foreach (L0WidgetPrimitive widget in package.Kind == "l0" ? WidgetsOf(package.L0) : package.L1.Widgets)
             {
                 if (widget.Id == widgetId)
@@ -545,20 +597,28 @@ namespace MoonLauncher.Plugins.L0
                     _settings.Set(EnabledKey(package.Id, widgetId), enabled);
                     _settings.SaveNow();
                     L0PluginManifest l0 = package.Kind == "l0" ? package.L0 : null;
-                    return new InstalledWidget(package.Id, widget.Id, package.Version,
+                    return new InstalledWidget(
+                        package.Id,
+                        widget.Id,
+                        package.Version,
                         l0 == null ? widget.Title : Localize(l0, widget.Title),
-                        l0 == null ? widget.Description : Localize(l0, widget.Description), widget.Icon,
-                        enabled, package.Kind, domains,
-                        WidgetContributionSnapshot.Copy(widget.Contribution, l0 == null ? (Func<string, string>)(value => value) : (value => Localize(l0, value))));
+                        l0 == null ? widget.Description : Localize(l0, widget.Description),
+                        widget.Icon,
+                        enabled,
+                        package.Kind,
+                        granted,
+                        l0 == null ? null : WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(l0, value)),
+                        l0 == null ? string.Empty : l0.Author,
+                        l0 == null ? string.Empty : l0.MinHostVersion);
                 }
             }
 
             throw new KeyNotFoundException("widget was not found: " + widgetId);
         }
 
-        private bool IsPackageEnabled(string pluginId, string widgetId)
+        private bool IsEnabled(string pluginId, string widgetId, bool fallback)
         {
-            return _settings.GetBool(EnabledKey(pluginId, widgetId), false);
+            return _settings.GetBool(EnabledKey(pluginId, widgetId), fallback);
         }
 
         private static int CompareInstalled(InstalledWidget left, InstalledWidget right)
@@ -584,7 +644,7 @@ namespace MoonLauncher.Plugins.L0
             {
                 try
                 {
-                    L0PluginManifest manifest = L0ManifestParser.Parse(File.ReadAllText(path, Encoding.UTF8));
+                    L0PluginManifest manifest = ParseAndValidateHostVersion(File.ReadAllText(path, Encoding.UTF8));
                     if (WidgetsOf(manifest).Count == 0 || _plugins.ContainsKey(manifest.Id) || _declarative.ContainsKey(manifest.Id))
                     {
                         Log.Warn("widget plugin file skipped: " + path);
@@ -604,71 +664,65 @@ namespace MoonLauncher.Plugins.L0
                 try
                 {
                     string sourcePath = ReadSidecarSource(copyPath);
-                    string readPath = sourcePath != null && File.Exists(sourcePath) ? sourcePath : copyPath;
-                    string json = File.ReadAllText(readPath, Encoding.UTF8);
-                    L0PluginManifest manifest = L0ManifestParser.ParseDeclarative(json);
-                    bool unauthorizedExternal = IsDeclarativeGrantMissing(manifest) || WidgetsOf(manifest).Count == 0;
-                    if (!unauthorizedExternal && File.Exists(copyPath)
-                        && !string.Equals(Path.GetFullPath(readPath), Path.GetFullPath(copyPath), StringComparison.OrdinalIgnoreCase))
+                    string json = null;
+                    L0PluginManifest manifest = null;
+                    if (sourcePath != null && File.Exists(sourcePath))
                     {
-                        L0PluginManifest installedManifest = L0ManifestParser.ParseDeclarative(File.ReadAllText(copyPath, Encoding.UTF8));
-                        unauthorizedExternal = !string.Equals(installedManifest.Kind, manifest.Kind, StringComparison.Ordinal);
+                        try
+                        {
+                            string candidateJson = File.ReadAllText(sourcePath, Encoding.UTF8);
+                            L0PluginManifest candidateManifest = ParseAndValidateHostVersion(candidateJson);
+                            if (!IsHostGrantMissing(candidateManifest) && WidgetsOf(candidateManifest).Count > 0)
+                            {
+                                json = candidateJson;
+                                manifest = candidateManifest;
+                            }
+                            else
+                            {
+                                Log.Warn("L0 widget external source requires ungranted hosts, falling back to internal copy: " + copyPath);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("L0 widget external source failed to load, falling back to internal copy: " + copyPath + " (" + ex.Message + ")");
+                        }
                     }
 
-                    if (unauthorizedExternal)
+                    if (manifest == null)
                     {
-                        Log.Warn("declarative widget external source requires ungranted permissions, falling back to internal copy: " + copyPath);
                         json = File.ReadAllText(copyPath, Encoding.UTF8);
-                        manifest = L0ManifestParser.ParseDeclarative(json);
+                        manifest = ParseAndValidateHostVersion(json);
                     }
 
                     if (WidgetsOf(manifest).Count == 0 || _plugins.ContainsKey(manifest.Id) || _declarative.ContainsKey(manifest.Id))
                     {
-                        Log.Warn("declarative widget plugin skipped: " + copyPath);
+                        Log.Warn("L0 widget plugin skipped: " + copyPath);
                         continue;
                     }
 
-                    _declarative.Add(manifest.Id, new DeclarativeRegistration
+                    _declarative.Add(manifest.Id, new PlainTextRegistration
                     {
                         Manifest = manifest,
-                        GrantedDomains = ReadGrantedDomains(manifest.Id),
+                        GrantedHosts = ReadGrantedHosts(manifest.Id, manifest.Hosts),
                         SourcePath = sourcePath != null ? Path.GetFullPath(sourcePath) : null,
                         SourceText = json
                     });
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn("declarative widget plugin failed to load: " + copyPath + " (" + ex.Message + ")");
+                    Log.Warn("L0 widget plugin failed to load: " + copyPath + " (" + ex.Message + ")");
                 }
             }
 
             RebuildWatchersLocked();
         }
 
-        private bool IsDeclarativeGrantMissing(L0PluginManifest manifest)
+        private bool IsHostGrantMissing(L0PluginManifest manifest)
         {
-            List<string> grantedDomains = ReadGrantedDomains(manifest.Id);
-            foreach (WidgetPermission permission in manifest.Permissions)
+            List<string> granted = ReadGrantedHostsRaw(manifest.Id);
+            foreach (string host in manifest.Hosts)
             {
-                if (!grantedDomains.Contains(permission.Domain))
-                {
-                    return true;
-                }
-            }
-
-            return NeedsL1UiScope(manifest) && !_settings.GetBool(UiScopeSettingKey(manifest.Id), false);
-        }
-
-        private static bool NeedsL1UiScope(L0PluginManifest manifest)
-        {
-            if (manifest.Kind != "l1")
-            {
-                return false;
-            }
-
-            foreach (L0WidgetPrimitive widget in WidgetsOf(manifest))
-            {
-                if (widget.Contribution != null && !widget.Contribution.Slot.StartsWith("home.", StringComparison.Ordinal))
+                if (!granted.Contains(host))
                 {
                     return true;
                 }
@@ -677,16 +731,34 @@ namespace MoonLauncher.Plugins.L0
             return false;
         }
 
-        private List<string> ReadGrantedDomains(string pluginId)
+        private List<string> ReadGrantedHostsRaw(string pluginId)
         {
             var result = new List<string>();
-            string raw = _settings.GetString(DomainsSettingKey(pluginId), string.Empty);
+            string raw = _settings.GetString(HostsSettingKey(pluginId), string.Empty);
             foreach (string part in raw.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 result.Add(part);
             }
 
             return result;
+        }
+
+        private List<string> ReadGrantedHosts(string pluginId, IList<string> declaredHosts)
+        {
+            var granted = new HashSet<string>(ReadGrantedHostsRaw(pluginId), StringComparer.Ordinal);
+            var effective = new List<string>();
+            if (declaredHosts != null)
+            {
+                foreach (string host in declaredHosts)
+                {
+                    if (granted.Contains(host))
+                    {
+                        effective.Add(host);
+                    }
+                }
+            }
+
+            return effective;
         }
 
         private string ReadSidecarSource(string copyPath)
@@ -738,24 +810,25 @@ namespace MoonLauncher.Plugins.L0
             var list = new List<InstalledWidget>();
             foreach (string pluginId in pluginIds)
             {
-                list.AddRange(SnapshotsOf(_plugins[pluginId]));
+                L0PluginManifest manifest = _plugins[pluginId];
+                list.AddRange(SnapshotsOf(manifest, ReadGrantedHosts(manifest.Id, manifest.Hosts)));
             }
 
             return list;
         }
 
-        private List<InstalledWidget> SnapshotsOf(L0PluginManifest manifest)
+        private List<InstalledWidget> SnapshotsOf(L0PluginManifest manifest, IList<string> grantedHosts)
         {
             var list = new List<InstalledWidget>();
             foreach (L0WidgetPrimitive widget in WidgetsOf(manifest))
             {
-                list.Add(SnapshotOf(manifest, widget));
+                list.Add(SnapshotOf(manifest, widget, grantedHosts));
             }
 
             return list;
         }
 
-        private InstalledWidget SnapshotOf(L0PluginManifest manifest, L0WidgetPrimitive widget)
+        private InstalledWidget SnapshotOf(L0PluginManifest manifest, L0WidgetPrimitive widget, IList<string> grantedHosts)
         {
             return new InstalledWidget(
                 manifest.Id,
@@ -764,22 +837,26 @@ namespace MoonLauncher.Plugins.L0
                 Localize(manifest, widget.Title),
                 Localize(manifest, widget.Description),
                 widget.Icon,
-                _settings.GetBool(EnabledKey(manifest.Id, widget.Id), false), "l0", null,
-                WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(manifest, value)));
+                _settings.GetBool(EnabledKey(manifest.Id, widget.Id), false),
+                "l0",
+                grantedHosts,
+                WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(manifest, value)),
+                manifest.Author,
+                manifest.MinHostVersion);
         }
 
-        private List<InstalledWidget> SnapshotsOfDeclarative(DeclarativeRegistration registration)
+        private List<InstalledWidget> SnapshotsOfPlainText(PlainTextRegistration registration)
         {
             var list = new List<InstalledWidget>();
             foreach (L0WidgetPrimitive widget in WidgetsOf(registration.Manifest))
             {
-                list.Add(SnapshotOfDeclarative(registration, widget));
+                list.Add(SnapshotOfPlainText(registration, widget));
             }
 
             return list;
         }
 
-        private InstalledWidget SnapshotOfDeclarative(DeclarativeRegistration registration, L0WidgetPrimitive widget)
+        private InstalledWidget SnapshotOfPlainText(PlainTextRegistration registration, L0WidgetPrimitive widget)
         {
             L0PluginManifest manifest = registration.Manifest;
             return new InstalledWidget(
@@ -789,10 +866,12 @@ namespace MoonLauncher.Plugins.L0
                 Localize(manifest, widget.Title),
                 Localize(manifest, widget.Description),
                 widget.Icon,
-                _settings.GetBool(EnabledKey(manifest.Id, widget.Id), true),
-                manifest.Kind,
-                registration.GrantedDomains,
-                WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(manifest, value)));
+                _settings.GetBool(EnabledKey(manifest.Id, widget.Id), false),
+                "l0",
+                registration.GrantedHosts,
+                WidgetContributionSnapshot.Copy(widget.Contribution, value => Localize(manifest, value)),
+                manifest.Author,
+                manifest.MinHostVersion);
         }
 
         private static string Localize(L0PluginManifest manifest, string value)
@@ -828,6 +907,11 @@ namespace MoonLauncher.Plugins.L0
                 return result;
             }
 
+            if (locales.Count > 0 && !string.Equals(culture, "zh-CN", StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warn("L0 plugin locale key missing in " + culture + ", falling back to zh-CN: " + manifest.Id + ":" + key);
+            }
+
             if (TryLocaleValue(locales, "zh-CN", key, out result))
             {
                 return result;
@@ -841,6 +925,7 @@ namespace MoonLauncher.Plugins.L0
                 }
             }
 
+            Log.Warn("L0 plugin locale key not found: " + manifest.Id + ":" + key);
             return value;
         }
 
@@ -848,7 +933,8 @@ namespace MoonLauncher.Plugins.L0
         {
             foreach (L0LocalePrimitive locale in locales)
             {
-                if (string.Equals(locale.Culture, culture, StringComparison.Ordinal) && locale.Entries.TryGetValue(key, out value))
+                if (string.Equals(locale.Culture, culture, StringComparison.OrdinalIgnoreCase)
+                    && locale.Entries.TryGetValue(key, out value))
                 {
                     return true;
                 }
@@ -920,7 +1006,7 @@ namespace MoonLauncher.Plugins.L0
                 {
                     if (new FileInfo(path).Length > ManifestJson.MaximumBytes)
                     {
-                        Log.Warn("declarative widget hot reload exceeds size limit: " + path);
+                        Log.Warn("L0 widget hot reload exceeds size limit: " + path);
                         return false;
                     }
 
@@ -929,16 +1015,13 @@ namespace MoonLauncher.Plugins.L0
                 }
                 catch (Exception ex)
                 {
-                    if (ex is IOException || ex is UnauthorizedAccessException)
+                    if ((ex is IOException || ex is UnauthorizedAccessException) && attempt + 1 < ReloadRetryCount)
                     {
-                        if (attempt + 1 < ReloadRetryCount)
-                        {
-                            Thread.Sleep(ReloadRetryDelayMilliseconds);
-                            continue;
-                        }
+                        Thread.Sleep(ReloadRetryDelayMilliseconds);
+                        continue;
                     }
 
-                    Log.Warn("declarative widget hot reload read failed: " + path + " (" + ex.Message + ")");
+                    Log.Warn("L0 widget hot reload read failed: " + path + " (" + ex.Message + ")");
                     return false;
                 }
             }
@@ -951,7 +1034,7 @@ namespace MoonLauncher.Plugins.L0
             L0PluginManifest parsed;
             try
             {
-                parsed = L0ManifestParser.ParseDeclarative(json);
+                parsed = ParseAndValidateHostVersion(json);
                 if (WidgetsOf(parsed).Count == 0)
                 {
                     throw new PluginManifestException("manifest contains no widget primitive");
@@ -959,7 +1042,7 @@ namespace MoonLauncher.Plugins.L0
             }
             catch (Exception ex)
             {
-                Log.Warn("declarative widget hot reload rejected: " + path + " (" + ex.Message + ")");
+                Log.Warn("L0 widget hot reload rejected: " + path + " (" + ex.Message + ")");
                 return false;
             }
 
@@ -971,7 +1054,7 @@ namespace MoonLauncher.Plugins.L0
                     return false;
                 }
 
-                foreach (DeclarativeRegistration registration in _declarative.Values)
+                foreach (PlainTextRegistration registration in _declarative.Values)
                 {
                     if (!string.Equals(registration.SourcePath, path, StringComparison.OrdinalIgnoreCase)
                         || registration.Manifest.Id != parsed.Id)
@@ -979,25 +1062,13 @@ namespace MoonLauncher.Plugins.L0
                         continue;
                     }
 
-                    foreach (WidgetPermission permission in parsed.Permissions)
+                    foreach (string host in parsed.Hosts)
                     {
-                        if (!registration.GrantedDomains.Contains(permission.Domain))
+                        if (!registration.GrantedHosts.Contains(host))
                         {
-                            Log.Warn("declarative widget hot reload requests ungranted permission: " + permission.Domain);
+                            Log.Warn("L0 widget hot reload requests ungranted host: " + host);
                             return false;
                         }
-                    }
-
-                    if (!string.Equals(registration.Manifest.Kind, parsed.Kind, StringComparison.Ordinal))
-                    {
-                        Log.Warn("declarative widget hot reload changes kind without reimport: " + path);
-                        return false;
-                    }
-
-                    if (NeedsL1UiScope(parsed) && !_settings.GetBool(UiScopeSettingKey(registration.Manifest.Id), false))
-                    {
-                        Log.Warn("declarative widget hot reload requests ungranted ui scope: " + path);
-                        return false;
                     }
 
                     if (string.Equals(registration.SourceText, json, StringComparison.Ordinal))
@@ -1011,7 +1082,7 @@ namespace MoonLauncher.Plugins.L0
                         string key = EnabledKey(parsed.Id, widget.Id);
                         if (_settings.GetNode(key) == null)
                         {
-                            _settings.Set(key, true);
+                            _settings.Set(key, false);
                         }
                     }
 
@@ -1036,7 +1107,7 @@ namespace MoonLauncher.Plugins.L0
             lock (_reloadSync)
             {
                 _watchedSources.Clear();
-                foreach (DeclarativeRegistration registration in _declarative.Values)
+                foreach (PlainTextRegistration registration in _declarative.Values)
                 {
                     if (string.IsNullOrEmpty(registration.SourcePath))
                     {
@@ -1157,14 +1228,9 @@ namespace MoonLauncher.Plugins.L0
             return Path.Combine(_installDirectory, pluginId + ".source");
         }
 
-        private static string DomainsSettingKey(string pluginId)
+        private static string HostsSettingKey(string pluginId)
         {
-            return "plugins." + pluginId + ".declarativeDomains";
-        }
-
-        private static string UiScopeSettingKey(string pluginId)
-        {
-            return "plugins." + pluginId + ".declarativeUiScope";
+            return "plugins." + pluginId + ".grantedHosts";
         }
 
         private static string ActiveKey(string pluginId)
@@ -1208,10 +1274,10 @@ namespace MoonLauncher.Plugins.L0
             }
         }
 
-        private sealed class DeclarativeRegistration
+        private sealed class PlainTextRegistration
         {
             public L0PluginManifest Manifest;
-            public List<string> GrantedDomains;
+            public List<string> GrantedHosts;
             public string SourcePath;
             public string SourceText;
         }

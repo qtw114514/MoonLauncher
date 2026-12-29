@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Abstractions.Ui;
-using MoonLauncher.ViewModels;
+using MoonLauncher.Core.Plugins;
+using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.Plugins;
 using Xunit;
 
@@ -14,7 +14,7 @@ namespace MoonLauncher.Tests.ViewModels
     public sealed class WidgetUiHostViewModelTests
     {
         [Fact]
-        public async Task HomeCardMergesFetchedFieldsDownloadsBackgroundAndOpensLink()
+        public async Task HomeCardRendersAllSevenNodeTypesDecodesImagesDispatchesCommandsAndRefreshes()
         {
             var manager = new FakeWidgetManager();
             manager.Items.Add(new InstalledWidget(
@@ -26,17 +26,20 @@ namespace MoonLauncher.Tests.ViewModels
                 string.Empty,
                 true,
                 "l0",
-                new[] { "api.example.com" },
+                new[] { "api.example.com", "img.example.com" },
                 new WidgetContributionDefinition
                 {
                     Slot = "home.right",
-                    CacheSeconds = 30,
-                    Defaults = new Dictionary<string, string>
+                    Size = "lg",
+                    CacheSeconds = 1800,
+                    Slots = new Dictionary<string, WidgetSlotDefinition>
                     {
-                        { "title", "Default title" },
-                        { "summary", "Default summary" },
-                        { "cover", "https://img.example.com/default.png" },
-                        { "link", "https://example.com/default" },
+                        { "title", new WidgetSlotDefinition { Type = "text", DefaultValue = "Default title" } },
+                        { "summary", new WidgetSlotDefinition { Type = "text", DefaultValue = "" } },
+                        { "empty", new WidgetSlotDefinition { Type = "text", DefaultValue = "" } },
+                        { "cover", new WidgetSlotDefinition { Type = "image" } },
+                        { "link", new WidgetSlotDefinition { Type = "url" } },
+                        { "items", new WidgetSlotDefinition { Type = "list", MaxItems = 3 } },
                     },
                     StartupActions = new List<WidgetFetchActionDefinition>
                     {
@@ -51,7 +54,7 @@ namespace MoonLauncher.Tests.ViewModels
                     {
                         Type = "box",
                         BackgroundImage = "%cover",
-                        Overlay = "true",
+                        Overlay = "scrim",
                         Padding = "md",
                         Child = new WidgetLayoutNodeDefinition
                         {
@@ -60,59 +63,122 @@ namespace MoonLauncher.Tests.ViewModels
                             Spacing = "lg",
                             Children = new List<WidgetLayoutNodeDefinition>
                             {
-                                new WidgetLayoutNodeDefinition { Type = "text", Content = "%title: %summary", Role = "title" },
+                                new WidgetLayoutNodeDefinition { Type = "badge", Content = "Hot", Tone = "accent" },
+                                new WidgetLayoutNodeDefinition { Type = "text", Content = "Latest: {title}", Role = "title" },
+                                new WidgetLayoutNodeDefinition { Type = "text", Content = "Hidden", Role = "body", VisibleWhen = "%empty" },
+                                new WidgetLayoutNodeDefinition { Type = "image", Source = "%cover", Height = "sm", Alt = "Cover" },
+                                new WidgetLayoutNodeDefinition
+                                {
+                                    Type = "list",
+                                    Source = "%items",
+                                    MaxItems = 2,
+                                    ItemTemplate = new WidgetLayoutNodeDefinition { Type = "text", Content = "{item.label}", Role = "caption" },
+                                },
                                 new WidgetLayoutNodeDefinition
                                 {
                                     Type = "button",
                                     Label = "Read %title",
+                                    Style = "primary",
                                     Action = new WidgetActionDefinition { Type = "openUrl", Url = "%link" },
+                                },
+                                new WidgetLayoutNodeDefinition
+                                {
+                                    Type = "button",
+                                    Label = "Go home",
+                                    Style = "ghost",
+                                    Action = new WidgetActionDefinition { Type = "runCommand", Id = "navigation.home" },
                                 },
                             },
                         },
                     },
                 }));
 
-            var resources = new FakeWidgetResourceService();
-            resources.Fields = new Dictionary<string, string>
+            var resources = new FakeWidgetResourceService
             {
-                { "title", "Fetched title" },
-                { "summary", "Fetched summary" },
-                { "cover", "https://img.example.com/fetched.png" },
-                { "link", "https://example.com/open-me" },
+                Result = new WidgetFetchResult(
+                    new Dictionary<string, string>
+                    {
+                        { "title", "Fetched title" },
+                        { "summary", "Fetched summary" },
+                        { "cover", "https://img.example.com/fetched.png" },
+                        { "link", "https://api.example.com/open-me" },
+                    },
+                    new Dictionary<string, IList<IDictionary<string, string>>>
+                    {
+                        {
+                            "items",
+                            new List<IDictionary<string, string>>
+                            {
+                                new Dictionary<string, string> { { "label", "One" } },
+                                new Dictionary<string, string> { { "label", "Two" } },
+                                new Dictionary<string, string> { { "label", "Three" } },
+                            }
+                        },
+                    }),
+                ImageBytes = new byte[] { 1, 2, 3 },
             };
-            resources.ImageBytes = new byte[] { 1, 2, 3 };
             var shell = new FakeShellService();
-            var host = new WidgetUiHostViewModel(manager, resources, shell, new InlineDispatcher());
+            var decoder = new FakeImageDecoder();
+            var commands = new FakeCommandDispatcher();
+            var host = new WidgetUiHostViewModel(manager, resources, shell, new InlineDispatcher(), decoder, commands);
 
             await host.ReloadAsync();
 
             WidgetCardViewModel card = Assert.Single(host.HomeCards);
             Assert.Equal("News", card.Title);
             Assert.Equal("Headlines", card.Description);
+            Assert.Equal("lg", card.Size);
+            Assert.Equal(2, card.ColumnSpan);
+            Assert.Equal(2, card.RowSpan);
+            Assert.True(card.HasRefreshAction);
             var box = Assert.IsType<WidgetBoxNodeViewModel>(card.Root);
             Assert.Equal("md", box.Padding);
             Assert.True(box.HasBackgroundImage);
             Assert.True(box.ShowOverlay);
-            Assert.Equal(resources.ImageBytes, box.BackgroundImageBytes);
-            Assert.Contains("https://img.example.com/fetched.png", resources.ImageUrls);
+            Assert.Equal(512, decoder.LastMaxWidth);
+
             var stack = Assert.IsType<WidgetStackNodeViewModel>(box.Child);
-            Assert.Equal(20, stack.SpacingValue);
-            var text = Assert.IsType<WidgetTextNodeViewModel>(stack.Children[0]);
-            Assert.Equal("Fetched title: Fetched summary", text.Text);
-            Assert.Equal(20, text.FontSize);
+            Assert.Equal(ThemeTokens.SpacingPage, stack.SpacingValue);
+            Assert.Equal(6, stack.Children.Count);
+
+            var badge = Assert.IsType<WidgetBadgeNodeViewModel>(stack.Children[0]);
+            Assert.True(badge.IsAccent);
+            Assert.Equal("Hot", badge.Content);
+
+            var text = Assert.IsType<WidgetTextNodeViewModel>(stack.Children[1]);
+            Assert.Equal("Latest: Fetched title", text.Text);
+            Assert.Equal(ThemeTokens.FontSizeTitle, text.FontSize);
             Assert.True(text.IsBold);
-            Assert.Equal(4, text.MaxLines);
-            var button = Assert.IsType<WidgetButtonNodeViewModel>(stack.Children[1]);
-            Assert.Equal("Read Fetched title", button.Label);
-            button.ClickCommand.Execute(null);
-            Assert.Equal(new[] { "https://example.com/open-me" }, shell.OpenedUrls);
-            Assert.Equal(new[] { "api.example.com" }, resources.AllowedDomainsCalls[0]);
+
+            var image = Assert.IsType<WidgetImageNodeViewModel>(stack.Children[2]);
+            Assert.True(image.HasImage);
+            Assert.Equal("Cover", image.Alt);
+
+            var list = Assert.IsType<WidgetListNodeViewModel>(stack.Children[3]);
+            Assert.Equal(2, list.Items.Count);
+            Assert.Equal("One", ((WidgetTextNodeViewModel)list.Items[0]).Text);
+            Assert.Equal("Two", ((WidgetTextNodeViewModel)list.Items[1]).Text);
+
+            var openButton = Assert.IsType<WidgetButtonNodeViewModel>(stack.Children[4]);
+            Assert.True(openButton.IsPrimary);
+            Assert.Equal("Read Fetched title", openButton.Label);
+            openButton.ClickCommand.Execute(null);
+            Assert.Equal(new[] { "https://api.example.com/open-me" }, shell.OpenedUrls);
+
+            var cmdButton = Assert.IsType<WidgetButtonNodeViewModel>(stack.Children[5]);
+            Assert.False(cmdButton.IsPrimary);
+            cmdButton.ClickCommand.Execute(null);
+            Assert.Equal(new[] { "navigation.home" }, commands.Dispatched);
+
+            await host.RefreshCardAsync("news", "top", CancellationToken.None);
+            Assert.False(resources.BypassCalls[0]);
+            Assert.True(resources.BypassCalls[1]);
         }
 
         [Fact]
-        public async Task InvalidButtonUrlsNeverCallShellOpenUrl()
+        public async Task InvalidAndHttpButtonUrlsNeverCallShellOpenUrl()
         {
-            string[] urls = { "javascript:alert(1)", "file:///tmp/a", "ftp://example.com/a", "/relative", "" };
+            string[] urls = { "http://example.com/a", "javascript:alert(1)", "file:///tmp/a", "ftp://example.com/a", "/relative", "" };
             var manager = new FakeWidgetManager();
             var children = new List<WidgetLayoutNodeDefinition>();
             foreach (string url in urls)
@@ -125,12 +191,17 @@ namespace MoonLauncher.Tests.ViewModels
                 });
             }
 
-            manager.Items.Add(CreateWidget("home.right", new WidgetLayoutNodeDefinition { Type = "stack", Children = children }));
+            manager.Items.Add(CreateWidget("w1", new WidgetLayoutNodeDefinition { Type = "stack", Children = children }));
             var shell = new FakeShellService();
             var host = new WidgetUiHostViewModel(manager, new FakeWidgetResourceService(), shell, new InlineDispatcher());
 
             await host.ReloadAsync();
-            var stack = Assert.IsType<WidgetStackNodeViewModel>(Assert.Single(host.HomeCards).Root);
+            WidgetCardViewModel card = Assert.Single(host.HomeCards);
+            Assert.Equal("md", card.Size);
+            Assert.Equal(2, card.ColumnSpan);
+            Assert.Equal(1, card.RowSpan);
+            Assert.False(card.HasRefreshAction);
+            var stack = Assert.IsType<WidgetStackNodeViewModel>(card.Root);
             foreach (WidgetNodeViewModel child in stack.Children)
             {
                 ((WidgetButtonNodeViewModel)child).ClickCommand.Execute(null);
@@ -140,67 +211,136 @@ namespace MoonLauncher.Tests.ViewModels
         }
 
         [Fact]
-        public async Task RemovingWidgetClearsHostOutputsAndStaleLoadDoesNotOverwriteNewerLoad()
+        public async Task FailingStartupActionKeepsDefaultAndStaleLoadDoesNotOverwrite()
         {
             var manager = new FakeWidgetManager();
-            var widget = new InstalledWidget(
-                "p",
-                "w",
-                "1",
-                "Styled",
-                string.Empty,
-                string.Empty,
-                true,
-                "l0",
-                null,
-                new WidgetContributionDefinition
-                {
-                    Slot = "theme.tokens",
-                    Tokens = new Dictionary<string, string> { { "accent", "#ff0000" } },
-                });
-            manager.Items.Add(widget);
             manager.Items.Add(new InstalledWidget(
                 "p",
-                "bg",
-                "1",
-                "Bg",
+                "fetch",
+                "1.0.0",
+                "Fetch",
                 string.Empty,
                 string.Empty,
                 true,
                 "l0",
-                null,
+                new[] { "slow.example.com" },
                 new WidgetContributionDefinition
                 {
-                    Slot = "app.background",
-                    Layout = new WidgetLayoutNodeDefinition { Type = "box", BackgroundImage = "https://img.example.com/bg.png" },
+                    Slot = "home.right",
+                    CacheSeconds = 60,
+                    Slots = new Dictionary<string, WidgetSlotDefinition>
+                    {
+                        { "text", new WidgetSlotDefinition { Type = "text", DefaultValue = "default" } },
+                    },
+                    StartupActions = new List<WidgetFetchActionDefinition>
+                    {
+                        new WidgetFetchActionDefinition { Type = "fetchJson", Url = "https://slow.example.com/a" },
+                    },
+                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "%text" },
                 }));
-            manager.Items.Add(CreateWidget("home.right", new WidgetLayoutNodeDefinition { Type = "text", Content = "Card" }));
 
-            var resources = new FakeWidgetResourceService { ImageBytes = new byte[] { 9, 8 } };
+            var resources = new FakeWidgetResourceService { ThrowOnFetch = true };
             var host = new WidgetUiHostViewModel(manager, resources, new FakeShellService(), new InlineDispatcher());
             await host.ReloadAsync();
+            Assert.Equal("default", ((WidgetTextNodeViewModel)Assert.Single(host.HomeCards).Root).Text);
 
-            Assert.NotEmpty(host.HomeCards);
-            Assert.Equal("#ff0000", host.ThemeTokens["accent"]);
-            Assert.True(host.HasBackgroundImage);
+            resources.ThrowOnFetch = false;
+            var gate = new TaskCompletionSource<WidgetFetchResult>();
+            resources.StalledResult = gate;
+            Task oldLoad = host.ReloadAsync();
+            resources.StalledResult = null;
+            await host.ReloadAsync();
+            gate.SetResult(new WidgetFetchResult(new Dictionary<string, string> { { "text", "stale" } }));
+            await oldLoad;
+
+            Assert.Equal("default", ((WidgetTextNodeViewModel)Assert.Single(host.HomeCards).Root).Text);
 
             manager.Items.Clear();
             manager.RaiseChanged();
             await host.LastLoadTask;
-
             Assert.Empty(host.HomeCards);
-            Assert.Empty(host.ThemeTokens);
-            Assert.Empty(host.Pages);
-            Assert.Empty(host.NavPages);
-            Assert.Null(host.BackgroundImageBytes);
-            Assert.False(host.HasBackgroundImage);
+        }
 
-            var gate = new TaskCompletionSource<IDictionary<string, string>>();
-            manager.Items.Add(new InstalledWidget(
-                "p",
-                "fetch",
-                "1",
-                "Fetch",
+        [Fact]
+        public async Task ReordersResizesPersistsHidesAndResetsHomeCards()
+        {
+            var manager = new FakeWidgetManager();
+            manager.Items.Add(CreateSizedWidget("p1", "a", "md", new[] { "sm", "md", "lg" }));
+            manager.Items.Add(CreateSizedWidget("p2", "b", "sm", new[] { "sm" }));
+            manager.Items.Add(CreateSizedWidget("p3", "c", "lg", new[] { "md", "lg" }));
+
+            var layoutStore = new InMemoryLayoutStore();
+            layoutStore.Save(new HomeWidgetLayoutSnapshot(
+                new[] { "p3/c", "p1/a" },
+                new Dictionary<string, string>
+                {
+                    { "p1/a", "sm" },
+                    { "p2/b", "lg" },
+                }));
+
+            var host = new WidgetUiHostViewModel(manager, new FakeWidgetResourceService(), new FakeShellService(), new InlineDispatcher(), null, null, layoutStore);
+            await host.ReloadAsync();
+
+            Assert.Equal(3, host.HomeCards.Count);
+            Assert.Equal("c", host.HomeCards[0].WidgetId);
+            Assert.Equal("a", host.HomeCards[1].WidgetId);
+            Assert.Equal("b", host.HomeCards[2].WidgetId);
+
+            Assert.Equal("sm", host.HomeCards[1].Size);
+            Assert.Equal(1, host.HomeCards[1].ColumnSpan);
+            Assert.Equal(1, host.HomeCards[1].RowSpan);
+            Assert.True(host.HomeCards[1].IsSmall);
+            Assert.True(host.HomeCards[1].CanResize);
+
+            Assert.Equal("sm", host.HomeCards[2].Size);
+            Assert.False(host.HomeCards[2].CanResize);
+
+            Assert.False(host.HomeCards[0].CanMoveEarlier);
+            Assert.True(host.HomeCards[0].CanMoveLater);
+            Assert.True(host.HomeCards[1].CanMoveEarlier);
+            Assert.True(host.HomeCards[1].CanMoveLater);
+            Assert.True(host.HomeCards[2].CanMoveEarlier);
+            Assert.False(host.HomeCards[2].CanMoveLater);
+
+            host.ReorderCommand.Execute(new WidgetReorderRequest(2, 0));
+            Assert.Equal(new[] { "b", "c", "a" }, new[] { host.HomeCards[0].WidgetId, host.HomeCards[1].WidgetId, host.HomeCards[2].WidgetId });
+            Assert.Equal(new[] { "p2/b", "p3/c", "p1/a" }, layoutStore.Load().Order);
+
+            host.HomeCards[2].MoveEarlierCommand.Execute(null);
+            Assert.Equal(new[] { "b", "a", "c" }, new[] { host.HomeCards[0].WidgetId, host.HomeCards[1].WidgetId, host.HomeCards[2].WidgetId });
+
+            host.HomeCards[1].SetLargeCommand.Execute(null);
+            Assert.Equal("lg", host.HomeCards[1].Size);
+            Assert.Equal(2, host.HomeCards[1].ColumnSpan);
+            Assert.Equal(2, host.HomeCards[1].RowSpan);
+            Assert.True(host.HomeCards[1].IsLarge);
+            Assert.Equal("lg", layoutStore.Load().Sizes["p1/a"]);
+
+            host.SetCardSize("p2", "b", "lg");
+            Assert.Equal("sm", host.HomeCards[0].Size);
+
+            host.HomeCards[2].CycleSizeCommand.Execute(null);
+            Assert.Equal("md", host.HomeCards[2].Size);
+
+            await host.HideCardAsync("p2", "b");
+            Assert.Equal(new[] { "p2/b:False" }, manager.EnabledCalls);
+
+            host.ResetLayoutCommand.Execute(null);
+            await host.LastLoadTask;
+            Assert.Empty(layoutStore.Load().Order);
+            Assert.Empty(layoutStore.Load().Sizes);
+            Assert.Equal(new[] { "a", "b", "c" }, new[] { host.HomeCards[0].WidgetId, host.HomeCards[1].WidgetId, host.HomeCards[2].WidgetId });
+            Assert.Equal("md", host.HomeCards[0].Size);
+            Assert.Equal("lg", host.HomeCards[2].Size);
+        }
+
+        private static InstalledWidget CreateSizedWidget(string pluginId, string widgetId, string size, IList<string> supportedSizes)
+        {
+            return new InstalledWidget(
+                pluginId,
+                widgetId,
+                "1.0.0",
+                widgetId,
                 string.Empty,
                 string.Empty,
                 true,
@@ -209,136 +349,25 @@ namespace MoonLauncher.Tests.ViewModels
                 new WidgetContributionDefinition
                 {
                     Slot = "home.right",
-                    Defaults = new Dictionary<string, string> { { "text", "default" } },
-                    StartupActions = new List<WidgetFetchActionDefinition>
-                    {
-                        new WidgetFetchActionDefinition { Type = "fetchJson", Url = "https://slow.example.com" },
-                    },
-                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "%text" },
-                }));
-            resources.StalledFields = gate;
-            Task oldLoad = host.ReloadAsync();
-            resources.StalledFields = null;
-            await host.ReloadAsync();
-            gate.SetResult(new Dictionary<string, string> { { "text", "stale" } });
-            await oldLoad;
-
-            WidgetCardViewModel current = Assert.Single(host.HomeCards);
-            Assert.Equal("default", ((WidgetTextNodeViewModel)current.Root).Text);
+                    Size = size,
+                    SupportedSizes = supportedSizes,
+                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = widgetId },
+                });
         }
 
-        [Fact]
-        public async Task NavPagesExplicitPagesSettingsAndThemeTokensFollowPrecedenceRules()
-        {
-            var manager = new FakeWidgetManager();
-            manager.Items.Add(new InstalledWidget(
-                "l1",
-                "nav1",
-                "1",
-                "Nav One",
-                string.Empty,
-                string.Empty,
-                true,
-                "l1",
-                null,
-                new WidgetContributionDefinition
-                {
-                    Slot = "nav.items",
-                    PageKey = "shared-page",
-                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "Nav layout" },
-                }));
-            manager.Items.Add(new InstalledWidget(
-                "l1",
-                "nav2",
-                "1",
-                "Nav Two",
-                string.Empty,
-                string.Empty,
-                true,
-                "l1",
-                null,
-                new WidgetContributionDefinition
-                {
-                    Slot = "nav.items",
-                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "Second nav layout" },
-                }));
-            manager.Items.Add(new InstalledWidget(
-                "l1",
-                "page",
-                "1",
-                "Explicit",
-                string.Empty,
-                string.Empty,
-                true,
-                "l1",
-                null,
-                new WidgetContributionDefinition
-                {
-                    Slot = "app.page",
-                    PageKey = "shared-page",
-                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "Explicit layout" },
-                }));
-            manager.Items.Add(new InstalledWidget(
-                "l0",
-                "cfg",
-                "1",
-                "Config",
-                string.Empty,
-                string.Empty,
-                true,
-                "l0",
-                null,
-                new WidgetContributionDefinition
-                {
-                    Slot = "settings.section",
-                    Layout = new WidgetLayoutNodeDefinition { Type = "text", Content = "Setting" },
-                }));
-            manager.Items.Add(CreateTokenWidget("t1", new Dictionary<string, string> { { "a", "1" }, { "shared", "first" } }));
-            manager.Items.Add(CreateTokenWidget("t2", new Dictionary<string, string> { { "shared", "second" } }));
-
-            var host = new WidgetUiHostViewModel(manager, new FakeWidgetResourceService(), null, new InlineDispatcher());
-            await host.ReloadAsync();
-
-            Assert.Equal(2, host.NavPages.Count);
-            Assert.Equal(2, host.Pages.Count);
-            WidgetPageViewModel shared = host.Pages.Single(page => page.Key == "shared-page");
-            Assert.Equal("Explicit", shared.Title);
-            Assert.Equal("Explicit layout", ((WidgetTextNodeViewModel)shared.Root).Text);
-            Assert.Contains(host.Pages, page => page.Key == "plugin-l1-nav2");
-            Assert.Single(host.NavPages, page => page.Key == "shared-page");
-            Assert.Equal("sec-plugin-cfg", Assert.Single(host.SettingsSections).Key);
-            Assert.Equal("1", host.ThemeTokens["a"]);
-            Assert.Equal("second", host.ThemeTokens["shared"]);
-        }
-
-        private static InstalledWidget CreateTokenWidget(string id, IDictionary<string, string> tokens)
-        {
-            return new InstalledWidget(
-                "theme",
-                id,
-                "1",
-                id,
-                string.Empty,
-                string.Empty,
-                true,
-                "l0",
-                null,
-                new WidgetContributionDefinition { Slot = "theme.tokens", Tokens = tokens });
-        }
-
-        private static InstalledWidget CreateWidget(string slot, WidgetLayoutNodeDefinition layout)
+        private static InstalledWidget CreateWidget(string id, WidgetLayoutNodeDefinition layout)
         {
             return new InstalledWidget(
                 "p",
-                "w" + slot,
-                "1",
+                id,
+                "1.0.0",
                 "Title",
                 string.Empty,
                 string.Empty,
                 true,
                 "l0",
                 null,
-                new WidgetContributionDefinition { Slot = slot, Layout = layout });
+                new WidgetContributionDefinition { Slot = "home.right", Layout = layout });
         }
 
         private sealed class InlineDispatcher : IUiDispatcher
@@ -357,28 +386,65 @@ namespace MoonLauncher.Tests.ViewModels
             public bool TryMoveToRecycle(string path) { return false; }
         }
 
+        private sealed class FakeImageDecoder : IImageDecoder
+        {
+            public int LastMaxWidth;
+            public Task<byte[]> DecodeAsync(byte[] source, int maxWidth) { LastMaxWidth = maxWidth; return Task.FromResult(source); }
+            public Task<byte[]> DecodeAvatarAsync(byte[] source, bool alex) { return Task.FromResult(source); }
+        }
+
+        private sealed class FakeCommandDispatcher : IWidgetCommandDispatcher
+        {
+            public readonly List<string> Dispatched = new List<string>();
+            public void Register(string id, Func<Task> handler) { }
+            public Task DispatchAsync(string id) { Dispatched.Add(id); return Task.CompletedTask; }
+        }
+
         private sealed class FakeWidgetResourceService : IWidgetResourceService
         {
-            public IDictionary<string, string> Fields = new Dictionary<string, string>();
-            public TaskCompletionSource<IDictionary<string, string>> StalledFields;
+            public WidgetFetchResult Result = new WidgetFetchResult();
+            public TaskCompletionSource<WidgetFetchResult> StalledResult;
+            public bool ThrowOnFetch;
             public byte[] ImageBytes = new byte[] { 1 };
-            public readonly List<string> ImageUrls = new List<string>();
-            public readonly List<IList<string>> AllowedDomainsCalls = new List<IList<string>>();
+            public readonly List<bool> BypassCalls = new List<bool>();
 
-            public Task<IDictionary<string, string>> FetchFieldsAsync(string url, IDictionary<string, string> extract, IList<string> allowedDomains, int cacheSeconds, CancellationToken cancellationToken)
+            public Task<WidgetFetchResult> FetchJsonAsync(
+                string url,
+                IDictionary<string, string> scalarExtract,
+                IDictionary<string, WidgetListExtractDefinition> listExtract,
+                IList<string> allowedHosts,
+                int cacheSeconds,
+                bool bypassCache,
+                CancellationToken cancellationToken)
             {
-                AllowedDomainsCalls.Add(allowedDomains);
-                if (StalledFields != null)
+                BypassCalls.Add(bypassCache);
+                if (ThrowOnFetch)
                 {
-                    return StalledFields.Task;
+                    throw new InvalidOperationException("network error");
                 }
 
-                return Task.FromResult(Fields);
+                if (StalledResult != null)
+                {
+                    return StalledResult.Task;
+                }
+
+                return Task.FromResult(Result);
             }
 
-            public Task<byte[]> FetchImageAsync(string url, IList<string> allowedDomains, int cacheSeconds, CancellationToken cancellationToken)
+            public Task<WidgetFetchResult> FetchTextAsync(
+                string url,
+                IDictionary<string, WidgetRegexExtractDefinition> regexExtract,
+                IList<string> allowedHosts,
+                int cacheSeconds,
+                bool bypassCache,
+                CancellationToken cancellationToken)
             {
-                ImageUrls.Add(url);
+                BypassCalls.Add(bypassCache);
+                return Task.FromResult(Result);
+            }
+
+            public Task<byte[]> FetchImageAsync(string url, IList<string> allowedHosts, int cacheSeconds, bool bypassCache, CancellationToken cancellationToken)
+            {
                 return Task.FromResult(ImageBytes);
             }
         }
@@ -386,7 +452,9 @@ namespace MoonLauncher.Tests.ViewModels
         private sealed class FakeWidgetManager : IWidgetManager
         {
             public readonly List<InstalledWidget> Items = new List<InstalledWidget>();
+            public readonly List<string> EnabledCalls = new List<string>();
             public event EventHandler Changed;
+
             public void RaiseChanged()
             {
                 EventHandler handler = Changed;
@@ -403,17 +471,45 @@ namespace MoonLauncher.Tests.ViewModels
 
             public Task<WidgetInstallResult> InstallAsync(string sourcePath, CancellationToken cancellationToken)
             {
-                return Task.FromResult(new WidgetInstallResult("p", "1", Items));
+                return Task.FromResult(new WidgetInstallResult("p", "1.0.0", Items));
             }
 
             public Task<InstalledWidget> SetEnabledAsync(string pluginId, string widgetId, bool enabled, CancellationToken cancellationToken)
             {
-                return Task.FromResult(InstalledWidgetRef);
+                EnabledCalls.Add(pluginId + "/" + widgetId + ":" + enabled);
+                return Task.FromResult(new InstalledWidget(pluginId, widgetId, "1.0.0", widgetId, "", "", enabled));
             }
 
-            private static readonly InstalledWidget InstalledWidgetRef = new InstalledWidget("p", "w", "1", "w", "", "", true);
+            public Task UninstallAsync(string pluginId, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(0);
+            }
+        }
 
-            public Task UninstallAsync(string pluginId, CancellationToken cancellationToken) { return Task.FromResult(0); }
+        private sealed class InMemoryLayoutStore : IWidgetHomeLayoutStore
+        {
+            private HomeWidgetLayoutSnapshot _snapshot = new HomeWidgetLayoutSnapshot();
+
+            public HomeWidgetLayoutSnapshot Load()
+            {
+                return new HomeWidgetLayoutSnapshot(
+                    new List<string>(_snapshot.Order),
+                    new Dictionary<string, string>(_snapshot.Sizes, StringComparer.Ordinal));
+            }
+
+            public void Save(HomeWidgetLayoutSnapshot snapshot)
+            {
+                _snapshot = snapshot == null
+                    ? new HomeWidgetLayoutSnapshot()
+                    : new HomeWidgetLayoutSnapshot(
+                        new List<string>(snapshot.Order),
+                        new Dictionary<string, string>(snapshot.Sizes, StringComparer.Ordinal));
+            }
+
+            public void Reset()
+            {
+                _snapshot = new HomeWidgetLayoutSnapshot();
+            }
         }
     }
 }

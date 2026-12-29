@@ -125,9 +125,16 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource WidgetTitle}" Text="{Binding Title}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource WidgetTitle}" Text="{Binding Title}" />
+                                        <TextBlock Text="{Binding Kind}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource FontFamily.Mono}" FontSize="11.5"
+                                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    </StackPanel>
                                     <TextBlock Style="{StaticResource WidgetDescription}" Text="{Binding Description}" />
                                     <TextBlock Text="{Binding Version}" Margin="0,3,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
+                                               FontSize="11.5" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    <TextBlock Text="{Binding PermissionText}" Margin="0,2,0,0" FontFamily="{DynamicResource FontFamily.Mono}"
                                                FontSize="11.5" Foreground="{DynamicResource Brush.TextTertiary}" />
                                 </StackPanel>
                                 <ToggleButton Grid.Column="1" Style="{StaticResource WidgetSwitch}" VerticalAlignment="Center" Margin="18,0,0,0"

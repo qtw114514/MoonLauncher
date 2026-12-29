@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:themes="clr-namespace:MoonLauncher.Avalonia.Themes">
   <Style Selector="Border.home-rail">
     <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
@@ -477,5 +478,75 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="18,16" />
     <Setter Property="Margin" Value="0,0,0,14" />
+  </Style>
+
+  <Style Selector="ItemsControl.widget-grid > ContentPresenter">
+    <Setter Property="themes:WidgetGridPanel.ColumnSpan" Value="{Binding ColumnSpan}" />
+    <Setter Property="themes:WidgetGridPanel.RowSpan" Value="{Binding RowSpan}" />
+  </Style>
+  <Style Selector="Grid.apple-widget-host">
+    <Setter Property="Background" Value="{DynamicResource Brush.Transparent}" />
+  </Style>
+  <Style Selector="Border.apple-widget">
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Widget}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="ItemsControl.widget-grid > ContentPresenter.dragging Border.apple-widget">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Popup}" />
+  </Style>
+  <Style Selector="Button.apple-widget-refresh">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Dialog}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.LineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.14" />
+      </Transitions>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.apple-widget-host:pointerover Button.apple-widget-refresh">
+    <Setter Property="Opacity" Value="0.92" />
+  </Style>
+  <Style Selector="Button.apple-widget-refresh:pointerover">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.ControlHover}" />
+  </Style>
+  <Style Selector="Button.apple-widget-refresh Path.apple-widget-refresh-icon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="TextBlock.apple-widget-title">
+    <Setter Property="FontSize" Value="{DynamicResource FontSize.Micro}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="Margin" Value="4,6,4,0" />
+    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
 </Styles>

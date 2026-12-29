@@ -3,13 +3,70 @@
   "id": "sample-l0-card",
   "version": "1.0.0",
   "kind": "l0",
+  "name": "@meta.name",
+  "author": "MoonLauncher Official",
+  "description": "@meta.description",
+  "minHostVersion": "0.2.0",
   "primitives": [
+    {
+      "type": "locale",
+      "culture": "zh-CN",
+      "entries": {
+        "meta.name": "L0 静态卡片",
+        "meta.description": "纯声明式 JSON 小组件，不含任何代码。",
+        "card.badge": "声明式",
+        "card.heading": "欢迎使用 MoonLauncher L0 小组件",
+        "card.body": "仅需声明式 JSON 即可在启动页右侧展示语义化卡片。"
+      }
+    },
+    {
+      "type": "locale",
+      "culture": "en-US",
+      "entries": {
+        "meta.name": "L0 Static Card",
+        "meta.description": "Pure declarative JSON widget with no executable code.",
+        "card.badge": "Declarative",
+        "card.heading": "Welcome to MoonLauncher L0 Widgets",
+        "card.body": "Render semantic cards on the right side of the home view using pure JSON."
+      }
+    },
     {
       "type": "widget",
       "id": "welcome-card",
-      "title": "L0 静态卡片",
-      "description": "纯声明式 JSON 小组件，不含任何代码。",
-      "icon": "widgets"
+      "title": "@meta.name",
+      "description": "@meta.description",
+      "icon": "widgets",
+      "slot": "home.right",
+      "size": "md",
+      "sizes": ["sm", "md", "lg"],
+      "layout": {
+        "type": "box",
+        "padding": "md",
+        "child": {
+          "type": "stack",
+          "direction": "vertical",
+          "spacing": "sm",
+          "children": [
+            {
+              "type": "badge",
+              "content": "@card.badge",
+              "tone": "accent"
+            },
+            {
+              "type": "text",
+              "content": "@card.heading",
+              "role": "title",
+              "maxLines": 2
+            },
+            {
+              "type": "text",
+              "content": "@card.body",
+              "role": "body",
+              "maxLines": 4
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -27,8 +27,16 @@ namespace MoonLauncher.Core.Localization
             public static string NoPermissions { get { return Localizer.Get(_culture, "widgets.noPermissions"); } }
             public static string Run { get { return Localizer.Get(_culture, "widgets.run"); } }
             public static string ConfirmPermissionsFormat { get { return Localizer.Get(_culture, "widgets.confirmPermissionsFormat"); } }
-            public static string ConfirmScopePermissions { get { return Localizer.Get(_culture, "widgets.confirmScopePermissions"); } }
+            public static string Refresh { get { return Localizer.Get(_culture, "widgets.refresh"); } }
             public static string ErrorNetwork { get { return Localizer.Get(_culture, "widgets.errorNetwork"); } }
+            public static string MoveEarlier { get { return Localizer.Get(_culture, "widgets.moveEarlier"); } }
+            public static string MoveLater { get { return Localizer.Get(_culture, "widgets.moveLater"); } }
+            public static string Resize { get { return Localizer.Get(_culture, "widgets.resize"); } }
+            public static string SizeSmall { get { return Localizer.Get(_culture, "widgets.sizeSmall"); } }
+            public static string SizeMedium { get { return Localizer.Get(_culture, "widgets.sizeMedium"); } }
+            public static string SizeLarge { get { return Localizer.Get(_culture, "widgets.sizeLarge"); } }
+            public static string HideFromHome { get { return Localizer.Get(_culture, "widgets.hideFromHome"); } }
+            public static string ResetLayout { get { return Localizer.Get(_culture, "widgets.resetLayout"); } }
         }
     }
 }

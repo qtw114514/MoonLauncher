@@ -437,6 +437,7 @@ namespace MoonLauncher.Avalonia
             r["CornerRadius.Control"] = new CornerRadius(ThemeTokens.CornerRadiusControl);
             r["CornerRadius.Card"] = new CornerRadius(ThemeTokens.CornerRadiusCard);
             r["CornerRadius.Modal"] = new CornerRadius(ThemeTokens.CornerRadiusModal);
+            r["CornerRadius.Widget"] = new CornerRadius(ThemeTokens.CornerRadiusWidget);
             r["CornerRadius.Nested"] = new CornerRadius(ThemeTokens.CornerRadiusNested);
             r["CornerRadius.Button"] = new CornerRadius(ThemeTokens.CornerRadiusButton);
             r["CornerRadius.IconButton"] = new CornerRadius(ThemeTokens.CornerRadiusIconButton);

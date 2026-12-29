@@ -333,6 +333,7 @@
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Control" Token="CornerRadiusControl" />
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Card" Token="CornerRadiusCard" />
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Modal" Token="CornerRadiusModal" />
+    <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Widget" Token="CornerRadiusWidget" />
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Nested" Token="CornerRadiusNested" />
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.Button" Token="CornerRadiusButton" />
     <ml:ThemeCornerRadiusExtension x:Key="CornerRadius.IconButton" Token="CornerRadiusIconButton" />

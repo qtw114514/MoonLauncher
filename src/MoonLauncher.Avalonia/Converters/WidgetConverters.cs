@@ -2,7 +2,9 @@ using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Data.Converters;
+using Avalonia.Layout;
 using Avalonia.Media;
+using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia.Converters
 {
@@ -11,33 +13,12 @@ namespace MoonLauncher.Avalonia.Converters
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             string text = value as string;
-            if (string.IsNullOrWhiteSpace(text))
+            switch (text)
             {
-                return new Thickness(0);
+                case "sm": return new Thickness(ThemeTokens.SpacingItem);
+                case "md": return new Thickness(ThemeTokens.SpacingCard);
+                default: return new Thickness(0);
             }
-
-            switch (text.Trim().ToLowerInvariant())
-            {
-                case "xs": return new Thickness(6);
-                case "sm": return new Thickness(10);
-                case "md": return new Thickness(14);
-                case "lg": return new Thickness(20);
-            }
-
-            string[] parts = text.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            double[] numbers = new double[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]))
-                {
-                    return new Thickness(0);
-                }
-            }
-
-            if (numbers.Length == 1) return new Thickness(numbers[0]);
-            if (numbers.Length == 2) return new Thickness(numbers[0], numbers[1]);
-            if (numbers.Length == 4) return new Thickness(numbers[0], numbers[1], numbers[2], numbers[3]);
-            return new Thickness(0);
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -80,6 +61,59 @@ namespace MoonLauncher.Avalonia.Converters
         }
     }
 
+    public sealed class WidgetBadgeBackgroundConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            string key = value is bool accent && accent ? "Brush.AccentSoft" : "Brush.SurfaceSubtle";
+            object resource;
+            if (Application.Current != null && Application.Current.Resources.TryGetValue(key, out resource))
+            {
+                return resource;
+            }
+
+            return null;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    public sealed class WidgetBadgeForegroundConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            string key = value is bool accent && accent ? "Brush.AccentText" : "Brush.TextSecondary";
+            object resource;
+            if (Application.Current != null && Application.Current.Resources.TryGetValue(key, out resource))
+            {
+                return resource;
+            }
+
+            return null;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    public sealed class WidgetOverlayVerticalAlignmentConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return value is bool overlay && overlay ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
     public sealed class WidgetScrimBrushConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -91,7 +125,15 @@ namespace MoonLauncher.Avalonia.Converters
                 if (brush != null)
                 {
                     Color color = brush.Color;
-                    return new SolidColorBrush(Color.FromArgb(184, color.R, color.G, color.B));
+                    var gradient = new LinearGradientBrush
+                    {
+                        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                    };
+                    gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
+                    gradient.GradientStops.Add(new GradientStop(Color.FromArgb(96, color.R, color.G, color.B), 0.55));
+                    gradient.GradientStops.Add(new GradientStop(Color.FromArgb(204, color.R, color.G, color.B), 1));
+                    return gradient;
                 }
             }
 

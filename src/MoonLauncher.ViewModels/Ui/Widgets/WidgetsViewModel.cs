@@ -124,7 +124,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
 
             try
             {
-                await InstallWithPermissionsAsync(path).ConfigureAwait(false);
+                await InstallWithHostsAsync(path).ConfigureAwait(false);
             }
             catch (WidgetPackageException)
             {
@@ -144,7 +144,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             }
         }
 
-        private async Task InstallWithPermissionsAsync(string path)
+        private async Task InstallWithHostsAsync(string path)
         {
             IWidgetPackageManager packages = _manager as IWidgetPackageManager;
             var granted = new List<string>();
@@ -163,46 +163,19 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
                 catch (WidgetPackageException ex) when (ex.Code == "permission")
                 {
                     initial = false;
-                    if (packages == null || round == 4)
+                    if (packages == null || round == 4 || ex.MissingPermissions == null || ex.MissingPermissions.Count == 0)
                     {
                         await _dialogs.ShowMessageAsync(L.Widgets.ErrorTitle, L.Widgets.ErrorPermission).ConfigureAwait(false);
                         return;
                     }
 
-                    var missing = new List<string>();
-                    if (ex.MissingPermissions != null)
-                    {
-                        for (int i = 0; i < ex.MissingPermissions.Count; i++)
-                        {
-                            string item = ex.MissingPermissions[i];
-                            if (!string.IsNullOrWhiteSpace(item) && !missing.Contains(item))
-                            {
-                                missing.Add(item);
-                            }
-                        }
-                    }
-
-                    if (missing.Count == 0 && !string.IsNullOrEmpty(ex.Message))
-                    {
-                        string fallback = ex.Message;
-                        int colon = fallback.LastIndexOf(':');
-                        if (colon >= 0)
-                        {
-                            fallback = fallback.Substring(colon + 1).Trim();
-                        }
-
-                        if (!string.IsNullOrWhiteSpace(fallback))
-                        {
-                            missing.Add(fallback);
-                        }
-                    }
-
                     var pending = new List<string>();
-                    for (int i = 0; i < missing.Count; i++)
+                    for (int i = 0; i < ex.MissingPermissions.Count; i++)
                     {
-                        if (!granted.Contains(missing[i]) && !pending.Contains(missing[i]))
+                        string host = ex.MissingPermissions[i];
+                        if (!string.IsNullOrWhiteSpace(host) && !granted.Contains(host) && !pending.Contains(host))
                         {
-                            pending.Add(missing[i]);
+                            pending.Add(host);
                         }
                     }
 
@@ -212,34 +185,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
                         return;
                     }
 
-                    var domains = new List<string>();
-                    var scopes = new List<string>();
-                    for (int i = 0; i < pending.Count; i++)
-                    {
-                        if (pending[i].StartsWith("ui-scope:", StringComparison.Ordinal))
-                        {
-                            scopes.Add(pending[i]);
-                        }
-                        else
-                        {
-                            domains.Add(pending[i]);
-                        }
-                    }
-
-                    string message;
-                    if (domains.Count > 0)
-                    {
-                        message = string.Format(L.Widgets.ConfirmPermissionsFormat, Path.GetFileNameWithoutExtension(path), string.Join(", ", domains));
-                        if (scopes.Count > 0)
-                        {
-                            message += "\n" + L.Widgets.ConfirmScopePermissions;
-                        }
-                    }
-                    else
-                    {
-                        message = L.Widgets.ConfirmScopePermissions;
-                    }
-
+                    string message = string.Format(L.Widgets.ConfirmPermissionsFormat, Path.GetFileNameWithoutExtension(path), string.Join(", ", pending));
                     bool confirmed = await _dialogs.ShowConfirmAsync(L.Widgets.ConfirmTitle, message).ConfigureAwait(false);
                     if (!confirmed)
                     {
@@ -247,13 +193,7 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
                         return;
                     }
 
-                    for (int i = 0; i < missing.Count; i++)
-                    {
-                        if (!granted.Contains(missing[i]))
-                        {
-                            granted.Add(missing[i]);
-                        }
-                    }
+                    granted.AddRange(pending);
                 }
             }
 
@@ -358,6 +298,8 @@ namespace MoonLauncher.ViewModels.Ui.Widgets
             RaisePropertyChanged("EmptyText");
             RaisePropertyChanged("BackButtonText");
             RaisePropertyChanged("UninstallButtonText");
+            RaisePropertyChanged("RunButtonText");
+            RaisePropertyChanged("PermissionsLabel");
         }
     }
 }
