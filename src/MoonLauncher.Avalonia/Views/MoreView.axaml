@@ -40,6 +40,16 @@
               <Border Classes="mr-tool">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="mr-tool-title" Text="{Binding GameLogTitleText}" />
+                    <TextBlock Classes="mr-tool-desc" Text="{Binding GameLogDescriptionText}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="dl-btn" Content="{Binding ViewGameLogButtonText}"
+                          Command="{Binding ViewGameLogCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <Border Classes="mr-tool">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Classes="mr-tool-title" Text="{Binding CacheTitle}" />
                     <TextBlock Classes="mr-tool-desc" Text="{Binding CacheDescription}" />
                   </StackPanel>
@@ -58,21 +68,6 @@
                 </Grid>
               </Border>
             </StackPanel>
-          </Border>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="st-card">
-        <StackPanel>
-          <Border Classes="st-card-head">
-            <TextBlock Classes="card-head-title" Text="{Binding WidgetsEntryTitle}" />
-          </Border>
-          <Border Classes="st-card-body">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="mr-tool-desc" Text="{Binding WidgetsEntryDescription}" VerticalAlignment="Center" Margin="0" />
-              <Button Grid.Column="1" Classes="dl-btn" Content="{Binding WidgetsEntryButtonText}"
-                      Command="{Binding OpenWidgetsCommand}" Margin="18,0,0,0" VerticalAlignment="Center" />
-            </Grid>
           </Border>
         </StackPanel>
       </Border>

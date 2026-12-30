@@ -71,6 +71,8 @@ namespace MoonLauncher.ViewModels.Game
         private string _selectedSection = OverviewSection;
         private bool _isLoading;
         private bool _isConfirmingIsolation;
+        private bool _suppressIsolationWrite;
+        private IUiDispatcher _isolationDispatcher;
         private bool _isBusy;
         private string _operationText = string.Empty;
 
@@ -126,6 +128,7 @@ namespace MoonLauncher.ViewModels.Game
                 throw new ArgumentNullException("filePicker");
             }
 
+            _isolationDispatcher = dispatcher;
             _repo = repo;
             _settings = settings;
             _home = home;
@@ -563,7 +566,7 @@ namespace MoonLauncher.ViewModels.Game
             get { return _isolation ?? string.Empty; }
             set
             {
-                if (_isLoading || _isConfirmingIsolation)
+                if (_isLoading || _isConfirmingIsolation || _suppressIsolationWrite)
                 {
                     return;
                 }
@@ -1081,6 +1084,7 @@ namespace MoonLauncher.ViewModels.Game
         private void LoadStore()
         {
             _isLoading = true;
+            _suppressIsolationWrite = true;
             try
             {
                 if (_version == null)
@@ -1113,6 +1117,19 @@ namespace MoonLauncher.ViewModels.Game
             finally
             {
                 _isLoading = false;
+                if (_isolationDispatcher != null)
+                {
+                    IUiDispatcher dispatcher = _isolationDispatcher;
+                    dispatcher.Post(() =>
+                    {
+                        _suppressIsolationWrite = false;
+                        if (_store != null) RaiseIsolationChanged();
+                    });
+                }
+                else
+                {
+                    _suppressIsolationWrite = false;
+                }
             }
         }
 

@@ -53,14 +53,27 @@ namespace MoonLauncher.Core.Game
         }
 
         // BMCLAPI 把整个 Maven 仓库镜像在 /maven 路径下
-        internal static List<string> LibraryArtifactUrls(string absoluteUrl, string mavenRelativePath)
+        internal static List<string> LibraryArtifactUrls(string absoluteUrl, string mavenRelativePath, string sourceMode = null)
         {
             var urls = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            AddDistinct(urls, seen, "https://bmclapi2.bangbang93.com/maven/" + mavenRelativePath);
-            if (!string.IsNullOrEmpty(absoluteUrl))
+            string mirrorUrl = string.IsNullOrWhiteSpace(absoluteUrl) || string.IsNullOrWhiteSpace(mavenRelativePath)
+                ? null
+                : "https://bmclapi2.bangbang93.com/maven/" + mavenRelativePath;
+            bool mirrorFirst = string.Equals(sourceMode, MoonLauncher.Core.Http.MirrorRules.ModeMirrorFirst, StringComparison.OrdinalIgnoreCase);
+            bool officialOnly = string.Equals(sourceMode, MoonLauncher.Core.Http.MirrorRules.ModeOfficialOnly, StringComparison.OrdinalIgnoreCase);
+            if (mirrorFirst && mirrorUrl != null)
+            {
+                AddDistinct(urls, seen, mirrorUrl);
+            }
+
+            if (!string.IsNullOrWhiteSpace(absoluteUrl))
             {
                 AddDistinct(urls, seen, absoluteUrl);
+            }
+            if (!mirrorFirst && !officialOnly && mirrorUrl != null)
+            {
+                AddDistinct(urls, seen, mirrorUrl);
             }
 
             return urls;

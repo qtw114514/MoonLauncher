@@ -138,13 +138,16 @@ namespace MoonLauncher.ViewModels.Settings
             }
             finally
             {
-                if (ReferenceEquals(_updateCheckCts, current))
+                await RunOnUiAsync(() =>
                 {
-                    _updateCheckCts = null;
-                }
+                    if (ReferenceEquals(_updateCheckCts, current))
+                    {
+                        _updateCheckCts = null;
+                    }
 
-                current.Dispose();
-                RaiseUpdateCheckState();
+                    current.Dispose();
+                    RaiseUpdateCheckState();
+                }).ConfigureAwait(false);
             }
         }
 

@@ -31,13 +31,21 @@ namespace MoonLauncher.Avalonia.Views
                 return;
             }
 
-            var item = args.Data.GetFiles() == null ? null : args.Data.GetFiles().FirstOrDefault();
-            if (item == null)
+            var files = args.Data.GetFiles();
+            if (files == null)
             {
                 return;
             }
-
-            viewModel.InstallFileCommand.Execute(item.Path.LocalPath);
+            var paths = new System.Collections.Generic.List<string>();
+            foreach (var file in files)
+            {
+                paths.Add(file.Path.LocalPath);
+            }
+            string preferred = WidgetsViewModel.SelectPreferredInstallFile(paths);
+            if (preferred != null)
+            {
+                viewModel.InstallFileCommand.Execute(preferred);
+            }
         }
     }
 }

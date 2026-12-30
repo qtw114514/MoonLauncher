@@ -70,42 +70,157 @@ namespace MoonLauncher.Core.Ui.Maintenance
             return Task.Run(() => ReadLauncherLog());
         }
 
-        public IList<string> ListCrashReports()
+        public Task<string> ReadLatestGameLogAsync()
         {
-            var result = new List<string>();
-            string directory = Path.Combine(_gameDir, "crash-reports");
-            if (!Directory.Exists(directory))
-            {
-                return result;
-            }
+            return Task.Run(() => ReadLatestGameLog());
+        }
 
-            var files = new List<FileInfo>();
-            string[] paths;
+        private string ReadLatestGameLog()
+        {
+            var candidates = new List<string>();
+            CollectGameLogCandidates(Path.Combine(_gameDir, "logs"), candidates);
+            string versionsDir = Path.Combine(_gameDir, "versions");
             try
             {
-                paths = Directory.GetFiles(directory, "*.txt");
+                if (Directory.Exists(versionsDir))
+                {
+                    string[] instanceDirs = Directory.GetDirectories(versionsDir);
+                    for (int i = 0; i < instanceDirs.Length; i++)
+                    {
+                        CollectGameLogCandidates(Path.Combine(instanceDirs[i], "logs"), candidates);
+                    }
+                }
             }
             catch (IOException)
             {
-                return result;
             }
             catch (UnauthorizedAccessException)
             {
-                return result;
             }
 
-            for (int i = 0; i < paths.Length; i++)
+            candidates.Sort((left, right) => GetLastWriteTimeUtc(right).CompareTo(GetLastWriteTimeUtc(left)));
+            for (int i = 0; i < candidates.Count; i++)
             {
-                files.Add(new FileInfo(paths[i]));
+                try
+                {
+                    string text = CrashLogExporter.ReadTail(candidates[i], MaxLauncherLogTailBytes);
+                    if (text != null)
+                    {
+                        return text;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static void CollectGameLogCandidates(string logsDir, List<string> candidates)
+        {
+            try
+            {
+                if (!Directory.Exists(logsDir))
+                {
+                    return;
+                }
+
+                string[] launchLogs = Directory.GetFiles(logsDir, "ml-launch-*.log");
+                for (int i = 0; i < launchLogs.Length; i++)
+                {
+                    candidates.Add(launchLogs[i]);
+                }
+
+                string latest = Path.Combine(logsDir, "latest.log");
+                if (File.Exists(latest))
+                {
+                    candidates.Add(latest);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private static DateTime GetLastWriteTimeUtc(string path)
+        {
+            try
+            {
+                return File.GetLastWriteTimeUtc(path);
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
+            }
+        }
+
+        public IList<string> ListCrashReports()
+        {
+            var files = new List<FileInfo>();
+            var seen = new HashSet<string>(PlatformInfo.PathComparer);
+            CollectCrashReports(Path.Combine(_gameDir, "crash-reports"), files, seen);
+            string versionsDir = Path.Combine(_gameDir, "versions");
+            try
+            {
+                if (Directory.Exists(versionsDir))
+                {
+                    string[] instanceDirs = Directory.GetDirectories(versionsDir);
+                    for (int i = 0; i < instanceDirs.Length; i++)
+                    {
+                        CollectCrashReports(Path.Combine(instanceDirs[i], "crash-reports"), files, seen);
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
             }
 
             files.Sort((left, right) => right.LastWriteTimeUtc.CompareTo(left.LastWriteTimeUtc));
+            var result = new List<string>();
             for (int i = 0; i < files.Count && i < 20; i++)
             {
                 result.Add(files[i].FullName);
             }
 
             return result;
+        }
+
+        private static void CollectCrashReports(string directory, List<FileInfo> files, HashSet<string> seen)
+        {
+            try
+            {
+                if (!Directory.Exists(directory))
+                {
+                    return;
+                }
+
+                string[] patterns = { "*.txt", "*.log" };
+                for (int p = 0; p < patterns.Length; p++)
+                {
+                    string[] paths = Directory.GetFiles(directory, patterns[p]);
+                    for (int i = 0; i < paths.Length; i++)
+                    {
+                        string fullPath = Path.GetFullPath(paths[i]);
+                        if (seen.Add(fullPath))
+                        {
+                            files.Add(new FileInfo(fullPath));
+                        }
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         public Task<CrashReport> AnalyzeCrashAsync(string filePath)

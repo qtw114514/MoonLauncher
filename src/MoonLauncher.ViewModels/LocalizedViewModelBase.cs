@@ -71,14 +71,7 @@ namespace MoonLauncher.ViewModels
 
         private void OnCultureChanged()
         {
-            if (_dispatcher.IsUiThread)
-            {
-                RefreshLocalized();
-            }
-            else
-            {
-                _dispatcher.Send(RefreshLocalized);
-            }
+            RunOnUi(RefreshLocalized);
         }
     }
 }

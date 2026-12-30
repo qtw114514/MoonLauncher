@@ -40,7 +40,7 @@ namespace MoonLauncher.Core.Servers
             CustomServerStore customStore,
             IMinecraftServerPinger pinger)
         {
-            _leaderboardSource = leaderboardSource ?? new MinecraftMpLeaderboardSource();
+            _leaderboardSource = leaderboardSource ?? new MclistsServerSource();
             _customStore = customStore ?? new CustomServerStore();
             _pinger = pinger ?? new MinecraftServerPinger();
         }
@@ -108,6 +108,13 @@ namespace MoonLauncher.Core.Servers
                 if (item.Seed.Source == NetworkServerSource.Network)
                 {
                     if (item.Status == null || !item.Status.IsOnline || item.Status.OnlinePlayers <= MinOnlinePlayers)
+                    {
+                        continue;
+                    }
+                }
+                else if (item.Seed.Source == NetworkServerSource.Mclists)
+                {
+                    if (item.Status == null || !item.Status.IsOnline)
                     {
                         continue;
                     }

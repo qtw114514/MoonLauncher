@@ -14,6 +14,18 @@
         </StackPanel>
       </Grid>
 
+      <Border Classes="st-card" Padding="20,16">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="mr-tool-title" Text="{Binding TrustedKeysTitle}" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Watermark="{Binding TrustedKeyIdHint}" Text="{Binding TrustedKeyId, Mode=TwoWay}" />
+            <Button Grid.Column="1" Classes="dl-btn" Margin="10,0,0,0"
+                    Content="{Binding AddTrustedKeyButtonText}" Command="{Binding AddTrustedKeyCommand}" />
+          </Grid>
+          <TextBox Watermark="{Binding TrustedKeySourceHint}" Text="{Binding TrustedKeySource, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
+
       <Border Classes="st-card" Padding="24,28" IsVisible="{Binding IsEmpty}">
         <TextBlock Classes="mr-tool-desc" Text="{Binding EmptyText}" TextWrapping="Wrap"
                    HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="460" Margin="0" />

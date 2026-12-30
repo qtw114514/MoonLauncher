@@ -5,7 +5,7 @@
     <Grid Classes="mp-page" Classes.leaving="{Binding IsTaowareSection, Converter={StaticResource BoolNotConverter}}"
           IsVisible="{Binding IsTaowareSection}" ColumnDefinitions="320,*">
       <Border Grid.Column="0" Classes="home-rail">
-        <Grid RowDefinitions="Auto,12,Auto,12,28,10,Auto,6,Auto,8,*,12,34">
+        <Grid RowDefinitions="Auto,12,Auto,12,28,Auto,Auto,4,Auto,8,*,12,34">
         <TextBlock Grid.Row="0" Classes="mp-title" Text="{Binding TaowareSectionLabel}" />
 
         <Border Grid.Row="2" Classes="mp-core-card">
@@ -26,13 +26,86 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto,Auto">
+          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="mp-core-download" ToolTip.Tip="{Binding RefreshFriendsLabel}"
                   Command="{Binding LoadFriendsCommand}">
             <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Refresh}" />
           </Button>
+          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0" ToolTip.Tip="{Binding FriendRequestsButtonLabel}"
+                  IsVisible="{Binding IsXboxAccount}" Command="{Binding LoadFriendsCommand}">
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel Width="270" Spacing="8">
+                  <TextBlock Classes="mp-listhead-title" FontSize="12" Text="{Binding FriendRequestsTitle}" />
+                  <TextBlock Classes="mp-friend-sub" Text="{Binding FriendRequestsEmptyLabel}"
+                             IsVisible="{Binding HasFriendRequests, Converter={StaticResource BoolNotConverter}}"
+                             HorizontalAlignment="Center" Margin="0,14" />
+                  <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding FriendRequests}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="5" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{DynamicResource Brush.ControlHoverTransparent}" CornerRadius="8" Padding="8,6">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                              <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                              <Button Grid.Column="1" Classes="mp-secondary" Height="26" Padding="9,0" Margin="6,0,0,0" FontSize="11"
+                                      Content="{Binding $parent[ItemsControl].DataContext.AcceptFriendRequestLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.AcceptFriendRequestCommand}"
+                                      CommandParameter="{Binding}" />
+                              <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="9,0" Margin="4,0,0,0" FontSize="11"
+                                      Content="{Binding $parent[ItemsControl].DataContext.DeclineFriendRequestLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.DeclineFriendRequestCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <Grid Width="27" Height="27">
+              <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.User}" />
+              <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource Brush.Danger}"
+                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                      IsVisible="{Binding HasFriendRequests}" />
+            </Grid>
+          </Button>
+          <Button Grid.Column="3" Classes="mp-core-download" Margin="4,0,0,0" ToolTip.Tip="{Binding AddFriendLabel}"
+                  IsVisible="{Binding CanAddXboxFriend}">
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel Width="240" Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="mp-friend-sub" Text="{Binding MyFriendCodeLabel}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="mp-friend-name" Margin="8,0" Text="{Binding OwnFriendCode}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="10,0" FontSize="11"
+                            Content="{Binding CopyFriendCodeLabel}" Command="{Binding CopyOwnFriendCodeCommand}" />
+                  </Grid>
+                  <Border Classes="mp-search">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Classes="mp-search-icon" Data="{DynamicResource Icon.User}" />
+                      <TextBox Grid.Column="1" Text="{Binding NewFriendGamertag, Mode=TwoWay}"
+                               Watermark="{Binding AddFriendGamertagPlaceholder}" />
+                    </Grid>
+                  </Border>
+                  <Button Classes="mp-primary" Content="{Binding AddFriendLabel}" HorizontalAlignment="Stretch"
+                          Command="{Binding AddFriendCommand}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Plus}" />
+          </Button>
         </Grid>
+
+        <TextBlock Grid.Row="5" Classes="mp-friend-sub" Margin="2,3,0,5"
+                   Text="{Binding FriendsSummaryText}" IsVisible="{Binding HasFriends}" />
 
         <Border Grid.Row="6" Classes="mp-search">
           <Grid ColumnDefinitions="Auto,*">
@@ -42,9 +115,15 @@
           </Grid>
         </Border>
 
-        <TextBlock Grid.Row="8" Classes="mp-join-hint" TextWrapping="Wrap"
-                   Text="{Binding XboxInviteConfigHintText}"
-                   IsVisible="{Binding IsXboxInviteConfigMissing}" />
+        <Border Grid.Row="8" Background="{DynamicResource Brush.ControlHoverTransparent}" CornerRadius="10"
+                Padding="10,5" IsVisible="{Binding HasOwnFriendCode}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="mp-friend-sub" Text="{Binding MyFriendCodeLabel}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="mp-friend-name" Margin="10,0" Text="{Binding OwnFriendCode}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="10,0" FontSize="11"
+                    Content="{Binding CopyFriendCodeLabel}" Command="{Binding CopyOwnFriendCodeCommand}" />
+          </Grid>
+        </Border>
 
         <Border Grid.Row="10" Classes="mp-friend-list">
           <Grid>
@@ -64,12 +143,12 @@
                           <Grid>
                             <TextBlock Classes="mp-avatar-letter"
                                        Text="{Binding Gamertag, Converter={StaticResource FriendInitialConverter}}" />
-                            <Border Classes="mp-presence" IsVisible="{Binding IsOnline}" />
+                            <Border Classes="mp-presence" Classes.idle="{Binding IsOnline, Converter={StaticResource BoolNotConverter}}" />
                           </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" />
-                          <TextBlock Classes="mp-friend-sub" Text="{Binding IsOnline, Converter={StaticResource FriendPresenceConverter}}" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding ., Converter={StaticResource FriendPresenceConverter}}" />
                         </StackPanel>
                         <Button Grid.Column="2" Classes="mp-friend-gear" VerticalAlignment="Center"
                                 ToolTip.Tip="{Binding InviteFriendLabel}"
@@ -86,7 +165,7 @@
               </ItemsControl>
             </ScrollViewer>
             <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsText}"
-                       IsVisible="{Binding HasFriends, Converter={StaticResource BoolNotConverter}}" />
+                       IsVisible="{Binding ShowEmptyFriendsText}" />
             <TextBlock Classes="mp-friends-empty" Text="{Binding FriendSearchEmptyLabel}"
                        IsVisible="{Binding ShowsFriendSearchEmpty}" />
           </Grid>
@@ -116,6 +195,10 @@
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pStatusText}" />
                   </StackPanel>
                   <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding P2pFailureDetail}" IsVisible="{Binding HasP2pFailureDetail}"
+                             TextWrapping="Wrap" HorizontalAlignment="Center" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding P2pScanHintText}" IsVisible="{Binding IsP2pHost}"
+                             TextWrapping="Wrap" HorizontalAlignment="Center" />
                   <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
                               IsVisible="{Binding HasP2pRoomCode}">
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pRoomCode}" />
@@ -233,7 +316,7 @@
         </Border>
 
         <Border Grid.Row="2" Classes="mp-card"
-                IsVisible="{Binding IsP2pWaiting, Converter={StaticResource BoolNotConverter}}">
+                IsVisible="{Binding IsP2pHost}">
           <Grid RowDefinitions="Auto,*">
             <Border Classes="mp-cardhead">
               <TextBlock Classes="mp-cardhead-title" Text="{Binding PlayersLabel}" />
@@ -271,14 +354,21 @@
       </Grid>
     </Grid>
 
+    <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">
+      <Border Classes="mp-card" Margin="24,18,64,20" Padding="24" VerticalAlignment="Top">
+        <TextBlock Classes="mp-room-note" Text="{Binding SectionDescription}" TextWrapping="Wrap" />
+      </Border>
+    </Grid>
+
     <Grid Classes="mp-page" Classes.leaving="{Binding IsLanSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsLanSection}">
-      <Grid Margin="24,18,64,20" RowDefinitions="Auto,*,Auto">
+      <Grid Margin="24,14,64,16" RowDefinitions="Auto,*,Auto">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <StackPanel VerticalAlignment="Center" Spacing="1">
             <TextBlock Classes="mp-listhead-title" Text="{Binding ServerListHeaderLabel}" />
-            <TextBlock Classes="mp-room-note" Text="{Binding ServerListAttributionLabel}" />
-            <TextBlock Classes="mp-room-note" Text="{Binding ServerListNotice}"
-                       IsVisible="{Binding HasServerListNotice}" />
+            <TextBlock Classes="mp-room-note" LineHeight="16" TextAlignment="Left" HorizontalAlignment="Left"
+                       Text="{Binding ServerListAttributionLabel}" />
+            <TextBlock Classes="mp-room-note" LineHeight="16" TextAlignment="Left" HorizontalAlignment="Left"
+                       Text="{Binding ServerListNotice}" IsVisible="{Binding HasServerListNotice}" />
           </StackPanel>
           <Button Grid.Column="1" Classes="mp-core-download" VerticalAlignment="Center"
                   ToolTip.Tip="{Binding RefreshServersLabel}" Command="{Binding RefreshServersCommand}">
@@ -290,58 +380,107 @@
           </Button>
         </Grid>
 
-        <Border Grid.Row="1" Classes="mp-card" Margin="0,12,0,0">
-          <Grid RowDefinitions="Auto,*">
-            <Border Classes="mp-cardhead">
-              <TextBlock Classes="mp-cardhead-title" Text="{Binding SectionTitle}" />
-            </Border>
-            <Border Grid.Row="1" Classes="mp-card-body-form">
-              <Grid>
-                <ScrollViewer>
-                  <ItemsControl ItemsSource="{Binding NetworkServers}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Spacing="8" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Border Classes="mp-player-row">
-                          <StackPanel Spacing="4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock Classes="mp-player-name" Text="{Binding Name}" MaxWidth="260"
-                                         ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
-                              <Border Classes="mp-player-role">
-                                <TextBlock Classes="mp-player-role-text" VerticalAlignment="Center" Text="{Binding SourceText}" />
+        <Border Grid.Row="1" Classes="mp-card" Margin="0,10,0,0">
+          <Grid>
+            <Border Classes="mp-card-body-form" Padding="16,8,16,12">
+              <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,132" Margin="0,0,0,8">
+                  <Border Classes="mp-search" Height="30">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Search}" />
+                      <TextBox Grid.Column="1" Text="{Binding ServerSearchText, Mode=TwoWay}"
+                               Watermark="{Binding ServerSearchPlaceholderLabel}" />
+                    </Grid>
+                  </Border>
+                  <ComboBox Grid.Column="1" Margin="8,0,0,0" Height="30" MinHeight="30" VerticalAlignment="Center"
+                            ItemsSource="{Binding ServerCategoryOptions}"
+                            SelectedItem="{Binding SelectedServerCategory, Mode=TwoWay}" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                  <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding FilteredNetworkServers}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="6" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Classes="mp-card" Padding="10,7" CornerRadius="8">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                              <Border Classes="mp-avatar" Width="38" Height="38" VerticalAlignment="Center">
+                                <TextBlock Classes="mp-avatar-letter" Text="{Binding InitialText}" />
                               </Border>
-                              <Border Classes="mp-player-role">
-                                <TextBlock Classes="mp-player-role-text" VerticalAlignment="Center" Text="{Binding OnlineModeText}" />
-                              </Border>
-                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center" Text="{Binding VersionText}" />
-                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center" Text="{Binding PlayersText}" />
-                              <TextBlock Classes="mp-player-vendor" VerticalAlignment="Center"
-                                         Text="{Binding LatencyText}" IsVisible="{Binding HasLatency}" />
-                            </StackPanel>
-                            <TextBlock Classes="mp-player-vendor" Text="{Binding GameplayText}"
-                                       ToolTip.Tip="{Binding GameplayText}" IsVisible="{Binding HasGameplayText}" />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <Button Classes="mp-secondary" Content="{Binding $parent[ItemsControl].DataContext.JoinServerLabel}"
-                                      Command="{Binding $parent[ItemsControl].DataContext.JoinServerCommand}"
-                                      CommandParameter="{Binding}" />
-                              <Button Classes="mp-secondary" Content="{Binding $parent[ItemsControl].DataContext.RemoveServerLabel}"
-                                      Command="{Binding $parent[ItemsControl].DataContext.RemoveCustomServerCommand}"
-                                      CommandParameter="{Binding}" IsVisible="{Binding IsCustom}" />
-                            </StackPanel>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
-                <TextBlock Classes="mp-friends-empty" Text="{Binding ServerListLoadingLabel}"
-                           IsVisible="{Binding IsRefreshingServers}" />
-                <TextBlock Classes="mp-friends-empty" Text="{Binding ServerListEmptyLabel}"
-                           IsVisible="{Binding ShowsServerListEmpty}" />
+
+                              <StackPanel Grid.Column="1" Margin="10,0,10,0" Spacing="2" VerticalAlignment="Center">
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Classes="mp-player-name" Text="{Binding Name}" MaxLines="1"
+                                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                  <TextBlock Grid.Column="1" Classes="mp-player-vendor" Margin="8,0,0,0" MaxWidth="200"
+                                             Text="{Binding VersionText}" ToolTip.Tip="{Binding VersionText}"
+                                             VerticalAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                                <TextBlock Classes="mp-player-vendor" Text="{Binding GameplayText}" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GameplayText}"
+                                           IsVisible="{Binding HasGameplayText}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <Border Classes="mp-player-role" Padding="7,0" IsVisible="{Binding HasCategoryText}">
+                                    <TextBlock Classes="mp-player-role-text" Text="{Binding CategoryText}" />
+                                  </Border>
+                                  <Border Classes="mp-player-role" Padding="7,0">
+                                    <TextBlock Classes="mp-player-role-text" Text="{Binding SourceText}" />
+                                  </Border>
+                                  <TextBlock Classes="mp-player-vendor" Text="{Binding AddressDisplay}" VerticalAlignment="Center" />
+                                  <TextBlock Classes="mp-player-vendor" Text="{Binding LatencyText}" VerticalAlignment="Center"
+                                             IsVisible="{Binding HasLatency}" />
+                                </StackPanel>
+                              </StackPanel>
+
+                              <StackPanel Grid.Column="2" MinWidth="236" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                  <ProgressBar Width="56" Height="4" Minimum="0" VerticalAlignment="Center"
+                                               Maximum="{Binding PlayerProgressMaximum}" Value="{Binding PlayerProgressValue}" />
+                                  <TextBlock Classes="mp-player-vendor" Text="{Binding PlayersText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0" Spacing="5" HorizontalAlignment="Right">
+                                  <Button Classes="mp-primary" Height="28" MinHeight="28" Padding="12,0" VerticalAlignment="Center"
+                                          Content="{Binding $parent[ItemsControl].DataContext.JoinServerLabel}"
+                                          Command="{Binding $parent[ItemsControl].DataContext.JoinServerCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="mp-secondary" Height="28" MinHeight="28" Padding="10,0" VerticalAlignment="Center"
+                                          Content="{Binding $parent[ItemsControl].DataContext.CopyServerAddressLabel}"
+                                          Command="{Binding $parent[ItemsControl].DataContext.CopyServerAddressCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="mp-secondary" Height="28" MinHeight="28" Padding="10,0" VerticalAlignment="Center"
+                                          Content="{Binding $parent[ItemsControl].DataContext.OpenServerDetailLabel}"
+                                          Command="{Binding $parent[ItemsControl].DataContext.OpenServerDetailCommand}"
+                                          CommandParameter="{Binding}" IsVisible="{Binding HasSourceUrl}" />
+                                  <Button Classes="mp-secondary" Height="28" MinHeight="28" Padding="10,0" VerticalAlignment="Center"
+                                          Content="{Binding $parent[ItemsControl].DataContext.RemoveServerLabel}"
+                                          Command="{Binding $parent[ItemsControl].DataContext.RemoveCustomServerCommand}"
+                                          CommandParameter="{Binding}" IsVisible="{Binding IsCustom}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+
+                  <Border Background="{DynamicResource Brush.MpCard}" CornerRadius="6" Padding="12,6"
+                          VerticalAlignment="Center" HorizontalAlignment="Center"
+                          IsVisible="{Binding IsRefreshingServers}">
+                    <TextBlock Classes="mp-friends-empty" Padding="0" Text="{Binding ServerListLoadingLabel}" />
+                  </Border>
+                  <TextBlock Classes="mp-friends-empty" Text="{Binding ServerListEmptyLabel}"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"
+                             IsVisible="{Binding ShowsServerListEmpty}" />
+                  <TextBlock Classes="mp-friends-empty" Text="{Binding FriendSearchEmptyLabel}"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"
+                             IsVisible="{Binding ShowsFilteredServerEmpty}" />
+                </Grid>
               </Grid>
             </Border>
           </Grid>
@@ -366,21 +505,6 @@
                   Command="{Binding AddCustomServerCommand}" />
         </StackPanel>
       </Grid>
-    </Grid>
-
-    <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">
-      <Border Classes="mp-empty-card">
-        <StackPanel Spacing="13">
-          <Border Classes="mp-empty-icon">
-            <Path Classes="mp-empty-icon-path" Data="{DynamicResource Icon.Server}" />
-          </Border>
-          <TextBlock Classes="mp-empty-title" Text="{Binding SectionTitle}" />
-          <TextBlock Classes="mp-empty-desc" Text="{Binding SectionDescription}" />
-          <Border Classes="mp-empty-tag">
-            <TextBlock Classes="mp-empty-tag-text" Text="{Binding PlaceholderTagLabel}" />
-          </Border>
-        </StackPanel>
-      </Border>
     </Grid>
 
     <Border Classes="mp-netbar">

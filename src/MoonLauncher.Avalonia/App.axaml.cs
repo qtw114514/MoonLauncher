@@ -9,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Avalonia.Services;
+using MoonLauncher.Avalonia.Services.Motion;
 using MoonLauncher.Avalonia.Views;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Content;
@@ -319,25 +320,29 @@ namespace MoonLauncher.Avalonia
             mainViewModel.RegisterPage(PageKeys.VersionSettings, () => versionSettings);
 
             var versions = new VersionsViewModel(dispatcher, gameRepo, versionList, installService, shell, dialogs, taskService);
+            var mcmodClient = new McmodIntro(http);
             var content = new ContentViewModel(
                 dispatcher,
                 new List<IContentProvider>
                 {
                     new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)),
-                    new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)),
+                    new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings),
                 },
                 gameRepo,
                 settings,
                 new ContentDownloadService(gameRepo, http, fileDownloader, settings, installService),
-                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => settings.GetString("content.curseforgeApiKey", string.Empty), () => settings.GetBool("mirrors.mcim", true)), settings),
+                new ModpackImporter(gameRepo, fileDownloader, new CurseForgeProvider(http, () => CurseForgeProvider.BuiltInApiKey, settings), settings),
                 new ModpackExporter(gameRepo, new ModrinthProvider(http, () => settings.GetBool("mirrors.mcim", true)), settings),
-                new McmodIntro(http),
+                mcmodClient,
                 filePicker,
                 dialogs,
                 shell,
                 taskService,
                 new ContentIconService(http, settings),
-                imageDecoder);
+                imageDecoder,
+                ct => versionList.FetchAsync(false, ct),
+                mcmodClient.FetchChineseNameAsync,
+                ModpackImporter.ReadInfo);
             home.IsInstallInProgress = () => versions.IsInstalling;
             versions.AttachContent(content);
             versions.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
@@ -394,13 +399,15 @@ namespace MoonLauncher.Avalonia
 
             var widgetsViewModel = new WidgetsViewModel(dispatcher, widgetManager, filePicker, dialogs, notifications, navigation);
             mainViewModel.RegisterPage(PageKeys.Widgets, () => widgetsViewModel);
+            settingsViewModel.WidgetList = widgetsViewModel;
+            ((NavigationService)navigation).WidgetsSectionRedirect = () => settingsViewModel.SelectSection("sec-widgets");
 
             var multiplayerBackends = new MultiplayerBackendSelector(
                 account => null,
                 account => null);
             var easyTierRuntime = new EasyTierProcessRuntime(settings, fileDownloader);
             var scaffoldingP2p = new ScaffoldingP2pService(easyTierRuntime);
-            var xboxTokenProvider = new XboxLiveTokenProvider(http);
+            var xboxTokenProvider = new XboxLiveTokenProvider(http, account => accountService.Store.Save());
             var xboxFriends = new XboxLiveFriendService(http, tokenProvider: xboxTokenProvider);
             var xboxPresence = new XboxLivePresenceRegistrar(http, tokenProvider: xboxTokenProvider);
             var multiplayer = new MultiplayerViewModel(
@@ -423,6 +430,11 @@ namespace MoonLauncher.Avalonia
                 xboxFriends,
                 xboxPresence);
             multiplayer.SelectSection(MultiplayerSection.Taoware);
+            multiplayer.OpenMultiplayerSettingsRequested = () =>
+            {
+                settingsViewModel.SelectSection("sec-xbox");
+                navigation.NavigateTo(PageKeys.Settings);
+            };
             mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
 
             navigation.CurrentPageChanged += () =>
@@ -434,12 +446,17 @@ namespace MoonLauncher.Avalonia
                 else if (navigation.CurrentPageKey == PageKeys.Multiplayer)
                 {
                     multiplayer.RefreshInstance();
+                    multiplayer.RefreshFriendsNow();
                 }
             };
             navigation.NavigateTo(PageKeys.Home);
             var window = new MainWindow { DataContext = mainViewModel };
+            bool windowClosed = false;
+            bool hiddenForGame = false;
             window.Closed += (sender, args) =>
             {
+                windowClosed = true;
+                hiddenForGame = false;
                 if (ReferenceEquals(MainWindow, window))
                 {
                     MainWindow = null;
@@ -447,6 +464,7 @@ namespace MoonLauncher.Avalonia
             };
             window.Opened += (sender, args) =>
             {
+                SmoothWheelScroll.Attach(window);
                 accounts.NotifyRecoveryIfNeeded();
                 window.RequestAnimationFrame(timestamp =>
                 {
@@ -464,15 +482,42 @@ namespace MoonLauncher.Avalonia
             {
                 if (string.Equals(action, "close", StringComparison.Ordinal))
                 {
+                    hiddenForGame = false;
                     window.Close();
                 }
-                else if (!string.Equals(action, "none", StringComparison.Ordinal))
+                else if (string.Equals(action, "hide", StringComparison.Ordinal))
                 {
-                    window.WindowState = WindowState.Minimized;
+                    hiddenForGame = true;
+                    window.Hide();
                 }
+                else
+                {
+                    hiddenForGame = false;
+                    if (string.Equals(action, "minimize", StringComparison.Ordinal))
+                    {
+                        window.WindowState = WindowState.Minimized;
+                    }
+                }
+            });
+            home.GameExited += (sender, args) => Dispatcher.UIThread.Post(() =>
+            {
+                if (!hiddenForGame || windowClosed)
+                {
+                    return;
+                }
+
+                hiddenForGame = false;
+                if (!window.IsVisible)
+                {
+                    window.Show();
+                }
+
+                window.WindowState = WindowState.Normal;
+                window.Activate();
             });
             window.Closed += (sender, args) =>
             {
+                mainViewModel.Dispose();
                 multiplayer.Dispose();
                 versionSettings.Dispose();
                 settings.SaveNow();
@@ -523,6 +568,7 @@ namespace MoonLauncher.Avalonia
                     catch (Exception ex)
                     {
                         Log.Warn("auto update check failed: " + ex);
+                        settingsViewModel.NotifyBackgroundUpdateCheckFailed();
                     }
                 }, TimeSpan.FromSeconds(3));
             }

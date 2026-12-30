@@ -12,7 +12,6 @@ namespace MoonLauncher.ViewModels.Settings
         private string _gameArguments;
         private bool _bmclapiEnabled;
         private bool _mcimEnabled;
-        private string _updateSources;
         private List<SettingOption> _javaDownloadSources;
         private SettingOption _selectedJavaDownloadSource;
         private List<SettingOption> _javaDownloadVersions;
@@ -109,30 +108,6 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        public string UpdateSources
-        {
-            get { return _updateSources; }
-            set
-            {
-                value = value ?? string.Empty;
-                if (_updateSources == value)
-                {
-                    return;
-                }
-
-                _updateSources = value;
-                RaisePropertyChanged("UpdateSources");
-                RaisePropertyChanged("ExtraUpdateSources");
-                _settings.Set("updates.sources", value);
-            }
-        }
-
-        public string ExtraUpdateSources
-        {
-            get { return UpdateSources; }
-            set { UpdateSources = value; }
-        }
-
         public RelayCommand RestoreAutomaticJavaCommand { get; private set; }
 
         public AsyncRelayCommand ScanJavaCommand { get; private set; }
@@ -187,7 +162,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string ResetArgumentsText { get { return L.SettingsUi.ResetArguments; } }
         public string BmclapiLabel { get { return L.SettingsUi.Bmclapi; } }
         public string McimLabel { get { return L.SettingsUi.Mcim; } }
-        public string UpdateSourcesLabel { get { return L.SettingsUi.UpdateSources; } }
 
         public async Task ScanJavaAsync()
         {
@@ -199,12 +173,15 @@ namespace MoonLauncher.ViewModels.Settings
             try
             {
                 IList<JavaRuntimeOption> runtimes = await _java.ScanJavaAsync().ConfigureAwait(false);
-                ReplaceJavaRuntimes(runtimes);
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    ReplaceJavaRuntimes(runtimes);
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
-                SetOperationFailed(true);
+                await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
             }
         }
 
@@ -226,7 +203,7 @@ namespace MoonLauncher.ViewModels.Settings
                 MoonLauncher.Core.Game.JavaRuntimeOption runtime = await MoonLauncher.Core.Game.JavaManager.ResolveInstallDirectoryAsync(directory).ConfigureAwait(false);
                 if (runtime == null)
                 {
-                    SetOperationFailed(true);
+                    await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
                     if (_dialogs != null)
                     {
                         await _dialogs.ShowMessageAsync(L.Ui.ErrorTitle, string.Format(L.Game.JavaInstallInvalid, directory)).ConfigureAwait(false);
@@ -235,13 +212,16 @@ namespace MoonLauncher.ViewModels.Settings
                     return;
                 }
 
-                AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
-                JavaPath = runtime.Path;
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    AddJavaRuntime(new JavaRuntimeOption(runtime.Name, runtime.Path));
+                    JavaPath = runtime.Path;
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
-                SetOperationFailed(true);
+                await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
             }
         }
 
@@ -264,13 +244,16 @@ namespace MoonLauncher.ViewModels.Settings
                 JavaRuntimeOption runtime = await _java.DownloadJavaAsync(vendor, major).ConfigureAwait(false);
                 if (runtime == null || string.IsNullOrEmpty(runtime.Path))
                 {
-                    SetOperationFailed(true);
+                    await RunOnUiAsync(() => SetOperationFailed(true)).ConfigureAwait(false);
                     return;
                 }
 
-                AddJavaRuntime(runtime);
-                JavaPath = runtime.Path;
-                SetOperationFailed(false);
+                await RunOnUiAsync(() =>
+                {
+                    AddJavaRuntime(runtime);
+                    JavaPath = runtime.Path;
+                    SetOperationFailed(false);
+                }).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -284,7 +267,6 @@ namespace MoonLauncher.ViewModels.Settings
             _gameArguments = _settings.GetString("launch.gameArgs", string.Empty);
             _bmclapiEnabled = _settings.GetBool("mirrors.bmclapi", true);
             _mcimEnabled = _settings.GetBool("mirrors.mcim", true);
-            _updateSources = _settings.GetString("updates.sources", string.Empty);
             _javaDownloadSources = new List<SettingOption>
             {
                 new SettingOption("zulu", () => "Azul Zulu"),
@@ -339,6 +321,7 @@ namespace MoonLauncher.ViewModels.Settings
             }
 
             JavaRuntimes = options;
+            RaisePropertyChanged("SelectedJavaRuntime");
         }
 
         private void AddJavaRuntime(JavaRuntimeOption runtime)
@@ -374,7 +357,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("ResetArgumentsText");
             RaisePropertyChanged("BmclapiLabel");
             RaisePropertyChanged("McimLabel");
-            RaisePropertyChanged("UpdateSourcesLabel");
             ReplaceJavaRuntimes(JavaRuntimes);
         }
     }

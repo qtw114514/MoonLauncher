@@ -98,6 +98,21 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "multiplayer.subscriptionTimeout"); }
             }
+
+            public static string EasyTierHashMissing
+            {
+                get { return Localizer.Get(_culture, "multiplayer.easyTierHashMissing"); }
+            }
+
+            public static string EasyTierHashMismatch
+            {
+                get { return Localizer.Get(_culture, "multiplayer.easyTierHashMismatch"); }
+            }
+
+            public static string CoreBinaryInvalid
+            {
+                get { return Localizer.Get(_culture, "multiplayer.coreBinaryInvalid"); }
+            }
         }
     }
 }

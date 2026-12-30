@@ -202,6 +202,7 @@
     <Setter Property="LineHeight" Value="19" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.st-row-hint">
     <Setter Property="FontSize" Value="12" />

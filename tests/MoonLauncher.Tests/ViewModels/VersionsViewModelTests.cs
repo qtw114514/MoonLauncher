@@ -1310,6 +1310,19 @@ namespace MoonLauncher.Tests.ViewModels
             Assert.Equal(1, requests);
         }
 
+        [Fact]
+        public void SelectWorldDownloadSectionSwitchesOuterSection()
+        {
+            var dialogs = new FakeDialogService();
+            var viewModel = CreateViewModel(dialogs, new FakeInstallService(), loadManifest: false);
+
+            viewModel.SelectSection("world");
+
+            Assert.Equal("world", viewModel.DownloadSection);
+            Assert.True(viewModel.IsResourceDownload);
+            Assert.False(viewModel.IsGameDownload);
+        }
+
         private VersionsViewModel CreateViewModel(FakeDialogService dialogs, FakeInstallService installService,
             FakeShellService shell = null, ITaskService tasks = null, FakeHttpClient http = null, bool loadManifest = true)
         {

@@ -5,6 +5,7 @@ using MoonLauncher.Abstractions.Ui;
 using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Multiplayer;
 using MoonLauncher.Core.Ui.Tasks;
 using MoonLauncher.ViewModels.Ui;
 using MoonLauncher.ViewModels.Ui.More;
@@ -31,7 +32,10 @@ namespace MoonLauncher.ViewModels.Settings
 
         private string _language;
         private int _downloadThreads;
-        private string _curseForgeApiKey;
+        private bool _hasBackgroundUpdateFailure;
+        private string _xboxScid;
+        private string _xboxTemplateName;
+        private string _xboxTitleId;
         private int _memoryMb;
         private string _javaPath;
         private string _isolation;
@@ -93,7 +97,9 @@ namespace MoonLauncher.ViewModels.Settings
 
             _language = settings.GetString("ui.language", L.FallbackCulture);
             _downloadThreads = Math.Max(1, Math.Min(128, settings.GetInt("download.threads", 32)));
-            _curseForgeApiKey = settings.GetString("content.curseforgeApiKey", string.Empty);
+            _xboxScid = settings.GetString(XboxInviteConfig.ScidSettingKey, string.Empty);
+            _xboxTemplateName = settings.GetString(XboxInviteConfig.TemplateNameSettingKey, string.Empty);
+            _xboxTitleId = settings.GetString(XboxInviteConfig.TitleIdSettingKey, string.Empty);
             _memoryMb = settings.GetInt("launch.memoryMb", 4096);
             _javaPath = settings.GetString("launch.javaPath", string.Empty);
             _isolation = settings.GetString("launch.isolation", ContentDirs.DefaultIsolation);
@@ -118,6 +124,7 @@ namespace MoonLauncher.ViewModels.Settings
             CloseMirrorDialogCommand = new RelayCommand(CloseMirrorDialog, null);
             ConfirmMirrorCommand = new RelayCommand(ConfirmMirror, null);
             DeleteMirrorCommand = new RelayCommand(DeleteMirror, null);
+            InitializeUpdateCheckTracking();
         }
 
         public RelayCommand OpenWebsiteCommand { get; private set; }
@@ -174,11 +181,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string AccountsLabel
         {
             get { return L.Ui.SettingsAccounts; }
-        }
-
-        public string CurseforgeKeyLabel
-        {
-            get { return L.Ui.SettingsCurseforgeKey; }
         }
 
         public string LaunchLabel
@@ -270,19 +272,78 @@ namespace MoonLauncher.ViewModels.Settings
             }
         }
 
-        public string CurseForgeApiKey
+        public string XboxScid
         {
-            get { return _curseForgeApiKey; }
+            get { return _xboxScid; }
             set
             {
-                if (_curseForgeApiKey == value)
-                {
-                    return;
-                }
+                _xboxScid = value ?? string.Empty;
+                _settings.Set(XboxInviteConfig.ScidSettingKey, _xboxScid);
+                RaisePropertyChanged("XboxScid");
+            }
+        }
 
-                _curseForgeApiKey = value;
-                RaisePropertyChanged("CurseForgeApiKey");
-                _settings.Set("content.curseforgeApiKey", value);
+        public string XboxTemplateName
+        {
+            get { return _xboxTemplateName; }
+            set
+            {
+                _xboxTemplateName = value ?? string.Empty;
+                _settings.Set(XboxInviteConfig.TemplateNameSettingKey, _xboxTemplateName);
+                RaisePropertyChanged("XboxTemplateName");
+            }
+        }
+
+        public string XboxTitleId
+        {
+            get { return _xboxTitleId; }
+            set
+            {
+                _xboxTitleId = value ?? string.Empty;
+                _settings.Set(XboxInviteConfig.TitleIdSettingKey, _xboxTitleId);
+                RaisePropertyChanged("XboxTitleId");
+            }
+        }
+
+        public string XboxInviteTitle { get { return L.SettingsUi.XboxInviteTitle; } }
+        public string XboxInviteHint { get { return L.SettingsUi.XboxInviteHint; } }
+        public string XboxScidLabel { get { return L.SettingsUi.XboxScidLabel; } }
+        public string XboxTemplateNameLabel { get { return L.SettingsUi.XboxTemplateNameLabel; } }
+        public string XboxTitleIdLabel { get { return L.SettingsUi.XboxTitleIdLabel; } }
+
+        public bool HasBackgroundUpdateFailure
+        {
+            get { return _hasBackgroundUpdateFailure; }
+        }
+
+        public string BackgroundUpdateFailureText
+        {
+            get { return HasBackgroundUpdateFailure ? L.SettingsUi.BackgroundUpdateFailedHint : string.Empty; }
+        }
+
+        public void NotifyBackgroundUpdateCheckFailed()
+        {
+            RunOnUi(() =>
+            {
+                _hasBackgroundUpdateFailure = true;
+                RaisePropertyChanged("HasBackgroundUpdateFailure");
+                RaisePropertyChanged("BackgroundUpdateFailureText");
+            });
+        }
+
+        private void InitializeUpdateCheckTracking()
+        {
+            if (_updates != null)
+            {
+                _updates.CheckCompleted += result =>
+                {
+                    RunOnUi(() =>
+                    {
+                        _hasBackgroundUpdateFailure = false;
+                        RaisePropertyChanged("HasBackgroundUpdateFailure");
+                        RaisePropertyChanged("BackgroundUpdateFailureText");
+                    });
+                };
             }
         }
 
@@ -392,7 +453,6 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("DownloadLabel");
             RaisePropertyChanged("ThreadsLabel");
             RaisePropertyChanged("AccountsLabel");
-            RaisePropertyChanged("CurseforgeKeyLabel");
             RaisePropertyChanged("LaunchLabel");
             RaisePropertyChanged("MemoryLabel");
             RaisePropertyChanged("JavaPathLabel");
@@ -403,6 +463,12 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("AboutLabel");
             RaisePropertyChanged("VersionLabel");
             RaisePropertyChanged("WebsiteLabel");
+            RaisePropertyChanged("XboxInviteTitle");
+            RaisePropertyChanged("XboxInviteHint");
+            RaisePropertyChanged("XboxScidLabel");
+            RaisePropertyChanged("XboxTemplateNameLabel");
+            RaisePropertyChanged("XboxTitleIdLabel");
+            RaisePropertyChanged("BackgroundUpdateFailureText");
             RefreshExtendedLocalized();
         }
 

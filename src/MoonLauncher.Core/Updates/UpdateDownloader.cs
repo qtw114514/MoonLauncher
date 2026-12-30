@@ -53,6 +53,8 @@ namespace MoonLauncher.Core.Updates
                 {
                     lastError = ex;
                     TryDelete(temp);
+                    TryDelete(temp + ".mltmp");
+                    TryDelete(temp + ".mltmp.seg");
                     if (cancellationToken.IsCancellationRequested) throw;
                 }
             }

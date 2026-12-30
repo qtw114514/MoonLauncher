@@ -596,6 +596,240 @@ namespace MoonLauncher.Core.Game
                 L.Crash.SuggestDedicatedGpu));
         }
 
+        public CrashReport AnalyzeLaunchFile(string logPath)
+        {
+            string text = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(logPath) && File.Exists(logPath))
+                {
+                    text = CrashLogExporter.ReadTail(logPath, LatestLogTailBytes);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            CrashReport result = Analyze(text ?? string.Empty);
+            result.LogText = text ?? string.Empty;
+            if (result.SourceLogName == null && !string.IsNullOrEmpty(logPath))
+            {
+                result.SourceLogName = Path.GetFileName(logPath);
+            }
+
+            return result;
+        }
+
+        public string BuildConciseReason(CrashReport report, int exitCode = 0, string launchLogText = null)
+        {
+            if (report == null)
+            {
+                return TrimTo50(L.Crash.ConciseUnknown);
+            }
+
+            CrashCause cause = null;
+            if (report.Causes != null)
+            {
+                for (int i = 0; i < report.Causes.Count; i++)
+                {
+                    if (report.Causes[i] != null && report.Causes[i].Kind != CrashCauseKind.Unknown)
+                    {
+                        cause = report.Causes[i];
+                        break;
+                    }
+                }
+            }
+
+            if (cause == null)
+            {
+                return BuildUnknownConcise(report, exitCode, launchLogText);
+            }
+
+            string details = cause.Details ?? string.Empty;
+            string message = cause.Message ?? string.Empty;
+            string combined = message + "\n" + details + "\n" + (launchLogText ?? string.Empty) + "\n" + (report.LogText ?? string.Empty);
+            switch (cause.Kind)
+            {
+                case CrashCauseKind.Memory:
+                    if (combined.IndexOf("Metaspace", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return TrimTo50(L.Crash.ConciseMemoryMetaspace);
+                    }
+
+                    if (combined.IndexOf("Could not reserve enough space", StringComparison.OrdinalIgnoreCase) >= 0
+                        || string.Equals(message, L.Crash.MessageMemoryReserve, StringComparison.Ordinal))
+                    {
+                        return TrimTo50(L.Crash.ConciseMemoryReserve);
+                    }
+
+                    return TrimTo50(L.Crash.ConciseMemoryHeap);
+                case CrashCauseKind.JavaVersion:
+                    Match java = SafeMatch(new Regex(@"Java\s*(\d{1,2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout), combined);
+                    string required = java.Success ? "Java " + java.Groups[1].Value : "Java";
+                    return TrimTo50(string.Format(L.Crash.ConciseJavaVersion, required));
+                case CrashCauseKind.MissingDependency:
+                    string dependency = ExtractConciseToken(combined, true);
+                    return TrimTo50(dependency.Length > 0
+                        ? string.Format(L.Crash.ConciseMissingDependency, dependency)
+                        : L.Crash.ConciseMissingDependencyUnknown);
+                case CrashCauseKind.ModConflict:
+                    string mod = ExtractConflictName(message, details);
+                    return TrimTo50(string.Format(L.Crash.ConciseModConflict, mod.Length > 0 ? mod : "Mixin"));
+                case CrashCauseKind.GraphicsDriver:
+                    return TrimTo50(L.Crash.ConciseGraphicsDriver);
+                default:
+                    return BuildUnknownConcise(report, exitCode, launchLogText);
+            }
+        }
+
+        private static string BuildUnknownConcise(CrashReport report, int exitCode, string launchLogText)
+        {
+            string primary = launchLogText ?? string.Empty;
+            if (report.Causes != null && report.Causes.Count > 0 && !string.IsNullOrEmpty(report.Causes[0].Details))
+            {
+                primary = report.Causes[0].Details;
+            }
+            else if (string.IsNullOrEmpty(primary))
+            {
+                primary = report.LogText ?? string.Empty;
+            }
+
+            MatchCollection matches = SafeMatches(
+                new Regex(@"([\w.$]*(?:Exception|Error))\b(?:\s*:\s*([^\r\n]+))?", RegexOptions.CultureInvariant, RegexTimeout),
+                primary);
+            for (int i = matches.Count - 1; i >= 0; i--)
+            {
+                string fullType = matches[i].Groups[1].Value;
+                int dot = fullType.LastIndexOf('.');
+                string simple = CleanConciseFragment(dot >= 0 ? fullType.Substring(dot + 1) : fullType, 24);
+                string detail = CleanConciseFragment(matches[i].Groups[2].Success ? matches[i].Groups[2].Value : string.Empty, 16);
+                if (simple.Length > 0)
+                {
+                    return TrimTo50(string.Format(L.Crash.ConciseException, simple, detail));
+                }
+            }
+
+            if (exitCode != 0)
+            {
+                return TrimTo50(string.Format(L.Crash.ConciseExitCode, exitCode));
+            }
+
+            return TrimTo50(L.Crash.ConciseUnknown);
+        }
+
+        private static string ExtractConciseToken(string text, bool dependency)
+        {
+            string[] patterns = dependency
+                ? new[]
+                {
+                    "缺少前置 Mod「([^」]+)」",
+                    "required mod \"([^\"]+)\"",
+                    "of mod '([^']+)', which is missing",
+                    "Mod ID: '([^']+)'",
+                    "requires \\{(\\S+) @",
+                }
+                : new string[0];
+            for (int i = 0; i < patterns.Length; i++)
+            {
+                Match match = SafeMatch(new Regex(patterns[i], RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout), text);
+                if (match.Success)
+                {
+                    string value = CleanConciseFragment(match.Groups[1].Value, 18);
+                    if (value.Length > 0)
+                    {
+                        return value;
+                    }
+                }
+            }
+
+            MatchCollection tokens = SafeMatches(new Regex(@"[A-Za-z0-9][A-Za-z0-9_.-]{2,17}", RegexOptions.CultureInvariant, RegexTimeout), text);
+            string[] stopWords = { "mod", "the", "and", "for", "with", "version", "requires", "required", "missing", "java" };
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string token = tokens[i].Value;
+                bool stop = false;
+                for (int s = 0; s < stopWords.Length; s++)
+                {
+                    if (string.Equals(token, stopWords[s], StringComparison.OrdinalIgnoreCase))
+                    {
+                        stop = true;
+                        break;
+                    }
+                }
+
+                if (!stop)
+                {
+                    return token;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static string ExtractConflictName(string message, string details)
+        {
+            Match jar = SafeMatch(new Regex(@"([A-Za-z0-9_.+-]{3,40})\.jar\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout), details);
+            if (jar.Success)
+            {
+                return CleanConciseFragment(jar.Groups[1].Value, 18);
+            }
+
+            Match caused = SafeMatch(new Regex(@"Caused by:\s*[\w.]*?(\w+(?:Exception|Error))", RegexOptions.CultureInvariant, RegexTimeout), details);
+            if (caused.Success)
+            {
+                return CleanConciseFragment(caused.Groups[1].Value, 24);
+            }
+
+            Match bracket = SafeMatch(new Regex(@"「([^」\r\n]{1,18})」", RegexOptions.CultureInvariant, RegexTimeout), message);
+            if (bracket.Success)
+            {
+                return CleanConciseFragment(bracket.Groups[1].Value, 18);
+            }
+
+            Match quote = SafeMatch(new Regex("\"([^\"\r\n]{1,18})\"", RegexOptions.CultureInvariant, RegexTimeout), message);
+            if (quote.Success)
+            {
+                return CleanConciseFragment(quote.Groups[1].Value, 18);
+            }
+
+            return CleanConciseFragment(message, 16);
+        }
+
+        private static string CleanConciseFragment(string text, int maxLength)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var builder = new StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (char.IsControl(ch))
+                {
+                    builder.Append(' ');
+                }
+                else
+                {
+                    builder.Append(ch);
+                }
+            }
+
+            string value = Regex.Replace(builder.ToString(), @"\s+", " ").Trim();
+            return value.Length > maxLength ? value.Substring(0, maxLength) : value;
+        }
+
+        private static string TrimTo50(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            return text.Length <= 50 ? text : text.Substring(0, 50);
+        }
+
         private void AddUnknown(string text, CrashReport report)
         {
             string details = null;

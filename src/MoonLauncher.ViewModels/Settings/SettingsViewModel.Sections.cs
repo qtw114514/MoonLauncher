@@ -54,9 +54,14 @@ namespace MoonLauncher.ViewModels.Settings
                 RaisePropertyChanged("IsJavaSection");
                 RaisePropertyChanged("IsArgumentsSection");
                 RaisePropertyChanged("IsMirrorsSection");
-                RaisePropertyChanged("IsApiSection");
+                RaisePropertyChanged("IsWidgetsSection");
+                RaisePropertyChanged("IsXboxSection");
             }
         }
+
+        public bool IsWidgetsSection { get { return string.Equals(SelectedSection, "sec-widgets", StringComparison.Ordinal); } }
+        public bool IsXboxSection { get { return string.Equals(SelectedSection, "sec-xbox", StringComparison.Ordinal); } }
+        public string XboxSectionLabel { get { return L.MultiplayerUi.MultiplayerSettings; } }
 
         public string SettingsTitle { get { return L.SettingsUi.Title; } }
         public string SettingsSubtitle { get { return L.SettingsUi.Subtitle; } }
@@ -70,8 +75,8 @@ namespace MoonLauncher.ViewModels.Settings
         public string JavaSectionLabel { get { return L.SettingsUi.JavaSection; } }
         public string ArgumentsSectionLabel { get { return L.SettingsUi.ArgumentsSection; } }
         public string MirrorsSectionLabel { get { return L.SettingsUi.MirrorsSection; } }
-        public string ApiSectionLabel { get { return L.SettingsUi.ApiSection; } }
         public string UpdateAdvancedSectionLabel { get { return L.SettingsUi.UpdateAdvancedSection; } }
+        public string WidgetsSectionLabel { get { return L.Widgets.Title; } }
 
         public void SelectMode(string mode)
         {
@@ -137,6 +142,13 @@ namespace MoonLauncher.ViewModels.Settings
                 case "update":
                 case "sec-update":
                     return "sec-update";
+                case "widgets":
+                case "sec-widgets":
+                    return "sec-widgets";
+                case "xbox":
+                case "multiplayer":
+                case "sec-xbox":
+                    return "sec-xbox";
                 case "java":
                 case "sec-java":
                     return "sec-java";
@@ -147,9 +159,6 @@ namespace MoonLauncher.ViewModels.Settings
                 case "mirrors":
                 case "sec-mirrors":
                     return "sec-mirrors";
-                case "api":
-                case "sec-api":
-                    return "sec-api";
                 case "update-advanced":
                 case "sec-update-advanced":
                     return "sec-update-advanced";
@@ -161,7 +170,7 @@ namespace MoonLauncher.ViewModels.Settings
         private static bool IsAdvancedSection(string section)
         {
             return section == "sec-java" || section == "sec-args" || section == "sec-mirrors"
-                || section == "sec-api" || section == "sec-update-advanced";
+                || section == "sec-update-advanced";
         }
 
         private void RefreshSectionLabels()
@@ -178,8 +187,9 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("JavaSectionLabel");
             RaisePropertyChanged("ArgumentsSectionLabel");
             RaisePropertyChanged("MirrorsSectionLabel");
-            RaisePropertyChanged("ApiSectionLabel");
             RaisePropertyChanged("UpdateAdvancedSectionLabel");
+            RaisePropertyChanged("WidgetsSectionLabel");
+            RaisePropertyChanged("XboxSectionLabel");
         }
     }
 }

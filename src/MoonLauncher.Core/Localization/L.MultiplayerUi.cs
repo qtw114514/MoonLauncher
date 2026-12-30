@@ -11,6 +11,11 @@ namespace MoonLauncher.Core.Localization
             public static string LanDescription { get { return Localizer.Get(_culture, "multiplayer.ui.lanDescription"); } }
             public static string LanUnavailable { get { return Localizer.Get(_culture, "multiplayer.ui.lanUnavailable"); } }
             public static string ServerListHeader { get { return Localizer.Get(_culture, "multiplayer.ui.serverListHeader"); } }
+            public static string ServerListSearchPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.serverListSearchPlaceholder"); } }
+            public static string ServerCategoryAll { get { return Localizer.Get(_culture, "multiplayer.ui.serverCategoryAll"); } }
+            public static string ServerCopyAddress { get { return Localizer.Get(_culture, "multiplayer.ui.serverCopyAddress"); } }
+            public static string ServerAddressCopied { get { return Localizer.Get(_culture, "multiplayer.ui.serverAddressCopied"); } }
+            public static string ServerOpenDetail { get { return Localizer.Get(_culture, "multiplayer.ui.serverOpenDetail"); } }
             public static string ServerListAttribution { get { return Localizer.Get(_culture, "multiplayer.ui.serverListAttribution"); } }
             public static string ServerListLoading { get { return Localizer.Get(_culture, "multiplayer.ui.serverListLoading"); } }
             public static string ServerListEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.serverListEmpty"); } }
@@ -131,12 +136,25 @@ namespace MoonLauncher.Core.Localization
             public static string FriendSearchPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchPlaceholder"); } }
             public static string FriendSearchEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.friendSearchEmpty"); } }
             public static string FriendOnline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOnline"); } }
+            public static string FriendXboxOnline { get { return Localizer.Get(_culture, "multiplayer.ui.friendXboxOnline"); } }
             public static string FriendOffline { get { return Localizer.Get(_culture, "multiplayer.ui.friendOffline"); } }
+            public static string FriendsSummary { get { return Localizer.Get(_culture, "multiplayer.ui.friendsSummary"); } }
             public static string AddFriend { get { return Localizer.Get(_culture, "multiplayer.ui.addFriend"); } }
+            public static string MyFriendCode { get { return Localizer.Get(_culture, "multiplayer.ui.myFriendCode"); } }
+            public static string CopyFriendCode { get { return Localizer.Get(_culture, "multiplayer.ui.copyFriendCode"); } }
+            public static string FriendCodeCopied { get { return Localizer.Get(_culture, "multiplayer.ui.friendCodeCopied"); } }
             public static string AddFriendGamertagPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addFriendGamertagPlaceholder"); } }
             public static string AddFriendXuidPlaceholder { get { return Localizer.Get(_culture, "multiplayer.ui.addFriendXuidPlaceholder"); } }
             public static string RemoveFriend { get { return Localizer.Get(_culture, "multiplayer.ui.removeFriend"); } }
             public static string FriendAdded { get { return Localizer.Get(_culture, "multiplayer.ui.friendAdded"); } }
+            public static string FriendRequestSent { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestSent"); } }
+            public static string FriendRequestsTitle { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestsTitle"); } }
+            public static string FriendRequestsLabel { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestsLabel"); } }
+            public static string FriendRequestsEmpty { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestsEmpty"); } }
+            public static string AcceptFriendRequest { get { return Localizer.Get(_culture, "multiplayer.ui.acceptFriendRequest"); } }
+            public static string DeclineFriendRequest { get { return Localizer.Get(_culture, "multiplayer.ui.declineFriendRequest"); } }
+            public static string FriendRequestDeclined { get { return Localizer.Get(_culture, "multiplayer.ui.friendRequestDeclined"); } }
+            public static string FriendNotFound { get { return Localizer.Get(_culture, "multiplayer.ui.friendNotFound"); } }
             public static string FriendRemoved { get { return Localizer.Get(_culture, "multiplayer.ui.friendRemoved"); } }
             public static string FriendExists { get { return Localizer.Get(_culture, "multiplayer.ui.friendExists"); } }
             public static string FriendInvalidGamertag { get { return Localizer.Get(_culture, "multiplayer.ui.friendInvalidGamertag"); } }
@@ -158,6 +176,10 @@ namespace MoonLauncher.Core.Localization
             public static string InviteCodeLoaded { get { return Localizer.Get(_culture, "multiplayer.ui.inviteCodeLoaded"); } }
             public static string CopyInviteHandle { get { return Localizer.Get(_culture, "multiplayer.ui.copyInviteHandle"); } }
             public static string InviteHandleCopied { get { return Localizer.Get(_culture, "multiplayer.ui.inviteHandleCopied"); } }
+            public static string P2pScanHint { get { return Localizer.Get(_culture, "multiplayer.ui.p2pScanHint"); } }
+            public static string P2pFailureWorldClosed { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureWorldClosed"); } }
+            public static string P2pFailureHostUnreachable { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureHostUnreachable"); } }
+            public static string P2pFailureNetwork { get { return Localizer.Get(_culture, "multiplayer.ui.p2pFailureNetwork"); } }
         }
     }
 }

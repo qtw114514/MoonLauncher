@@ -116,9 +116,6 @@ namespace MoonLauncher.ViewModels.Settings
         public string MirrorsBmclapiDesc { get { return L.SettingsUi.MirrorsBmclapiDesc; } }
         public string MirrorsMcimDesc { get { return L.SettingsUi.MirrorsMcimDesc; } }
         public string MirrorsCustomTag { get { return L.SettingsUi.MirrorsCustomTag; } }
-        public string ApiCurseforgeKeyPlaceholder { get { return L.SettingsUi.ApiCurseforgeKeyPlaceholder; } }
-        public string ApiCurseforgeKeyHint { get { return L.SettingsUi.ApiCurseforgeKeyHint; } }
-        public string ApiPrivacyNote { get { return L.SettingsUi.ApiPrivacyNote; } }
 
         public string MotionMode { get { return _motionMode; } }
         public bool IsMotionFull { get { return _motionMode == MotionFullValue; } }
@@ -494,7 +491,6 @@ namespace MoonLauncher.ViewModels.Settings
         public bool IsJavaSection { get { return SelectedSection == "sec-java"; } }
         public bool IsArgumentsSection { get { return SelectedSection == "sec-args"; } }
         public bool IsMirrorsSection { get { return SelectedSection == "sec-mirrors"; } }
-        public bool IsApiSection { get { return SelectedSection == "sec-api"; } }
 
         private void InitializeUiSettings(AccountService accounts, IAvatarService avatarService, IImageDecoder imageDecoder)
         {
@@ -731,8 +727,7 @@ namespace MoonLauncher.ViewModels.Settings
                 "UpdateAutoCheckHint", "JavaLead", "JavaGlobalHint", "JavaBits64", "JavaSourceScan",
                 "ArgumentsTitle", "ArgumentsLead", "JvmPlaceholder", "GamePlaceholder", "ArgumentsWarning",
                 "MirrorsTitle", "MirrorsLead", "MirrorsHint", "MirrorsAdd", "MirrorsBmclapiDesc",
-                "MirrorsMcimDesc", "MirrorsCustomTag", "ApiCurseforgeKeyPlaceholder",
-                "ApiCurseforgeKeyHint", "ApiPrivacyNote"
+                "MirrorsMcimDesc", "MirrorsCustomTag"
             };
             for (int i = 0; i < names.Length; i++)
             {

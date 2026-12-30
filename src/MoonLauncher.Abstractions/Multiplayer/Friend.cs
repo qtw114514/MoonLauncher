@@ -8,6 +8,8 @@ namespace MoonLauncher.Abstractions.Multiplayer
 
         public bool IsOnline { get; set; }
 
+        public bool IsMlOnline { get; set; }
+
         public bool CanInvite { get; set; }
     }
 }

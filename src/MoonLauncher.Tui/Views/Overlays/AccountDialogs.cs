@@ -14,6 +14,8 @@ namespace MoonLauncher.Tui.Views.Overlays
         private readonly Label _noteLabel;
         private readonly Button _selectButton;
         private readonly Button _deleteButton;
+        private readonly Button _reloginButton;
+        private readonly Button _skinButton;
         private readonly List<AccountsViewModel.AccountRow> _displayed = new List<AccountsViewModel.AccountRow>();
 
         public AccountManagerDialog(AccountsViewModel viewModel)
@@ -29,8 +31,9 @@ namespace MoonLauncher.Tui.Views.Overlays
             _accountsList.X = 1;
             _accountsList.Y = 1;
             _accountsList.Width = Dim.Fill(1);
-            _accountsList.Height = Dim.Fill(5);
+            _accountsList.Height = Dim.Fill(8);
             _accountsList.OpenSelectedItem += (sender, args) => SelectCurrent();
+            _accountsList.SelectedItemChanged += (sender, args) => UpdateActionButtons();
 
             _noteLabel = new Label
             {
@@ -55,7 +58,15 @@ namespace MoonLauncher.Tui.Views.Overlays
             _deleteButton.X = Pos.Right(_selectButton) + 1;
             _deleteButton.Y = Pos.AnchorEnd(2);
 
-            Add(_accountsList, _noteLabel, _selectButton, _deleteButton);
+            _reloginButton = TuiComponents.CreateSecondaryButton(viewModel.ReloginLabel, ReloginSelected);
+            _reloginButton.X = 1;
+            _reloginButton.Y = Pos.AnchorEnd(7);
+
+            _skinButton = TuiComponents.CreateSecondaryButton(viewModel.ManageSkinLabel, OpenSkinSelected);
+            _skinButton.X = Pos.Right(_reloginButton) + 1;
+            _skinButton.Y = Pos.AnchorEnd(7);
+
+            Add(_accountsList, _noteLabel, _selectButton, _deleteButton, _reloginButton, _skinButton);
 
             Button addBtn = TuiComponents.CreateSecondaryButton("+ " + viewModel.AddAccountLabel, () =>
             {
@@ -81,6 +92,45 @@ namespace MoonLauncher.Tui.Views.Overlays
             {
                 TuiComponents.ExecuteCommand(_viewModel.SelectAccountCommand, _displayed[idx]);
             }
+        }
+
+        private AccountsViewModel.AccountRow SelectedRow()
+        {
+            int idx = _accountsList.SelectedItem;
+            return idx >= 0 && idx < _displayed.Count ? _displayed[idx] : null;
+        }
+
+        private void UpdateActionButtons()
+        {
+            AccountsViewModel.AccountRow row = SelectedRow();
+            _reloginButton.Enabled = row != null && !row.IsOffline;
+            _skinButton.Enabled = row != null;
+        }
+
+        private void ReloginSelected()
+        {
+            AccountsViewModel.AccountRow row = SelectedRow();
+            if (row == null || row.IsOffline)
+            {
+                return;
+            }
+
+            _ = _viewModel.ReloginAccountAsync(row);
+            TuiComponents.ExecuteCommand(_viewModel.CloseManagerCommand);
+            Application.RequestStop(this);
+        }
+
+        private void OpenSkinSelected()
+        {
+            AccountsViewModel.AccountRow row = SelectedRow();
+            if (row == null)
+            {
+                return;
+            }
+
+            TuiComponents.ExecuteCommand(_viewModel.OpenSkinCommand, row);
+            TuiComponents.ExecuteCommand(_viewModel.CloseManagerCommand);
+            Application.RequestStop(this);
         }
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs args)
@@ -119,6 +169,7 @@ namespace MoonLauncher.Tui.Views.Overlays
             _selectButton.Enabled = rows.Count > 0;
             _deleteButton.Enabled = rows.Count > 0;
             TuiComponents.SetListItems(_accountsList, rows, selectedIdx);
+            UpdateActionButtons();
         }
 
         protected override void Dispose(bool disposing)

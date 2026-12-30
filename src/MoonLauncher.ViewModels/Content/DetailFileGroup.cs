@@ -10,14 +10,21 @@ namespace MoonLauncher.ViewModels.Content
     {
         private bool _isExpanded;
 
-        private DetailFileGroup(string groupKey)
+        private DetailFileGroup(string groupKey, bool isCompatible)
         {
             GroupKey = groupKey;
+            IsCompatible = isCompatible;
             Items = new List<DetailFileRow>();
             ToggleCommand = new RelayCommand(Toggle, null);
         }
 
         public string GroupKey { get; private set; }
+
+        public bool IsCompatible { get; private set; }
+
+        public bool ShowIncompatibleBadge { get { return !IsCompatible; } }
+
+        public string IncompatibleBadgeText { get { return L.ContentUi.Incompatible; } }
 
         public string Title
         {
@@ -74,7 +81,7 @@ namespace MoonLauncher.ViewModels.Content
 
                 if (file.GameVersions.Count == 0)
                 {
-                    AddToGroup(byVersion, groups, string.Empty, file, onSelected);
+                    AddToGroup(byVersion, groups, string.Empty, file, onSelected, targetMcVersion);
                     continue;
                 }
 
@@ -84,7 +91,7 @@ namespace MoonLauncher.ViewModels.Content
                     string version = file.GameVersions[v] ?? string.Empty;
                     if (addedVersions.Add(version))
                     {
-                        AddToGroup(byVersion, groups, version, file, onSelected);
+                        AddToGroup(byVersion, groups, version, file, onSelected, targetMcVersion);
                     }
                 }
             }
@@ -128,17 +135,20 @@ namespace MoonLauncher.ViewModels.Content
             List<DetailFileGroup> groups,
             string version,
             ProjectFileEntry file,
-            Action<ProjectFileEntry> onSelected)
+            Action<ProjectFileEntry> onSelected,
+            string targetMcVersion)
         {
+            bool compatible = string.IsNullOrWhiteSpace(targetMcVersion)
+                || (version.Length > 0 && string.Equals(version, targetMcVersion, StringComparison.OrdinalIgnoreCase));
             DetailFileGroup group;
             if (!byVersion.TryGetValue(version, out group))
             {
-                group = new DetailFileGroup(version);
+                group = new DetailFileGroup(version, compatible);
                 byVersion.Add(version, group);
                 groups.Add(group);
             }
 
-            group.Items.Add(new DetailFileRow(file, onSelected));
+            group.Items.Add(new DetailFileRow(file, onSelected, compatible));
         }
 
         private static int CompareRows(DetailFileRow left, DetailFileRow right)
@@ -171,10 +181,10 @@ namespace MoonLauncher.ViewModels.Content
             return CompareGameVersions(right.GroupKey, left.GroupKey);
         }
 
-        private static int CompareGameVersions(string left, string right)
+        public static int CompareGameVersions(string left, string right)
         {
-            string[] leftParts = left.Split('.');
-            string[] rightParts = right.Split('.');
+            string[] leftParts = (left ?? string.Empty).Split('.');
+            string[] rightParts = (right ?? string.Empty).Split('.');
             int count = Math.Max(leftParts.Length, rightParts.Length);
             for (int i = 0; i < count; i++)
             {

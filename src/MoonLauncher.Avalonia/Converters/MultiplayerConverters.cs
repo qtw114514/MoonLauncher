@@ -31,6 +31,17 @@ namespace MoonLauncher.Avalonia.Converters
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
+            var friend = value as MoonLauncher.Abstractions.Multiplayer.Friend;
+            if (friend != null)
+            {
+                if (friend.IsMlOnline)
+                {
+                    return L.MultiplayerUi.FriendOnline;
+                }
+
+                return friend.IsOnline ? L.MultiplayerUi.FriendXboxOnline : L.MultiplayerUi.FriendOffline;
+            }
+
             return value is bool && (bool)value ? L.MultiplayerUi.FriendOnline : L.MultiplayerUi.FriendOffline;
         }
 

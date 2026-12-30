@@ -23,36 +23,167 @@ namespace MoonLauncher.ViewModels.Multiplayer
             await LoadFriendsAsync().ConfigureAwait(false);
         }
 
-        private async Task LoadFriendsAsync()
+        private const int FriendsAutoRefreshMilliseconds = 45000;
+        private bool _isLoadingFriends;
+        private int _friendsLoadVersion;
+        private Timer _friendsTimer;
+
+        public void RefreshFriendsNow()
         {
-            if (IsBusy)
+            if (IsXboxAccount && !_isLoadingFriends)
+            {
+                _ = LoadFriendsAsync();
+            }
+        }
+
+        private void OnFriendsTimerTick(object state)
+        {
+            if (!IsXboxAccount || _isLoadingFriends || IsBusy)
             {
                 return;
             }
 
-            RunOnUi(() =>
+            _ = LoadFriendsSilentlyAsync();
+        }
+
+        private async Task LoadFriendsSilentlyAsync()
+        {
+            if (_isLoadingFriends)
             {
-                IsBusy = true;
-                SetStatus(StatusKind.LoadingFriends);
-            });
+                return;
+            }
+
+            _isLoadingFriends = true;
             try
             {
-                var microsoft = CurrentAccount as MicrosoftAccount;
-                XboxInviteConfig config = XboxInviteConfig.Load(_settings);
-                await _presence.UpdateAsync(microsoft, config, IsXboxAccount && config.IsValid, CancellationToken.None).ConfigureAwait(false);
-                IList<Friend> loaded = IsXboxAccount
-                    ? await _xboxFriends.GetFriendsAsync(microsoft, config, CancellationToken.None).ConfigureAwait(false)
-                    : new List<Friend>();
+                await LoadFriendsCoreAsync(CurrentAccount, false).ConfigureAwait(false);
+            }
+            finally
+            {
+                RunOnUi(() => { _isLoadingFriends = false; });
+            }
+        }
 
+        private async Task LoadFriendsAsync()
+        {
+            if (_isLoadingFriends)
+            {
+                return;
+            }
+
+            _isLoadingFriends = true;
+            try
+            {
+                await LoadFriendsCoreAsync(CurrentAccount, true).ConfigureAwait(false);
+            }
+            finally
+            {
                 RunOnUi(() =>
                 {
-                    Friends = loaded ?? new List<Friend>();
-                    SetStatus(StatusKind.Ready);
+                    _isLoadingFriends = false;
+                    LoadFriendsCommand.RaiseCanExecuteChanged();
+                });
+            }
+        }
+
+        private async Task<bool> LoadFriendsCoreAsync(IAccount accountSnapshot, bool reportStatus)
+        {
+            int version = ++_friendsLoadVersion;
+            var microsoft = accountSnapshot as MicrosoftAccount;
+            bool isXboxAccount = microsoft != null && !string.IsNullOrWhiteSpace(microsoft.RefreshToken);
+            if (reportStatus)
+            {
+                RunOnUi(() => SetStatus(StatusKind.LoadingFriends));
+            }
+
+            try
+            {
+                XboxInviteConfig config = XboxInviteConfig.Load(_settings);
+                await _presence.UpdateAsync(microsoft, config, isXboxAccount && config.IsValid, CancellationToken.None).ConfigureAwait(false);
+                IList<Friend> loaded = isXboxAccount
+                    ? await _xboxFriends.GetFriendsAsync(microsoft, config, CancellationToken.None).ConfigureAwait(false)
+                    : new List<Friend>();
+                IList<FriendRequest> requests = new List<FriendRequest>();
+                if (isXboxAccount)
+                {
+                    try
+                    {
+                        requests = await _xboxFriends.GetFriendRequestsAsync(microsoft, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                bool applied = false;
+                RunOnUi(() =>
+                {
+                    if (version == _friendsLoadVersion && ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        Friends = loaded ?? new List<Friend>();
+                        FriendRequests = requests ?? new List<FriendRequest>();
+                        SetStatus(StatusKind.Ready);
+                        applied = true;
+                    }
+                });
+                return applied;
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() =>
+                {
+                    if (version == _friendsLoadVersion && ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetError(ex.Message);
+                    }
+                });
+                return false;
+            }
+        }
+
+        private Task OpenMultiplayerSettingsAsync()
+        {
+            RunOnUi(() =>
+            {
+                if (OpenMultiplayerSettingsRequested != null)
+                {
+                    OpenMultiplayerSettingsRequested();
+                }
+            });
+            return Task.CompletedTask;
+        }
+
+        private async Task RespondFriendRequestAsync(FriendRequest request, bool accept)
+        {
+            IAccount accountSnapshot = CurrentAccount;
+            var microsoft = accountSnapshot as MicrosoftAccount;
+            if (IsBusy || request == null || microsoft == null)
+            {
+                return;
+            }
+
+            RunOnUi(() => IsBusy = true);
+            try
+            {
+                await _xboxFriends.RespondFriendRequestAsync(microsoft, request.Xuid, accept, CancellationToken.None).ConfigureAwait(false);
+                await LoadFriendsCoreAsync(accountSnapshot, false).ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetStatus(accept ? StatusKind.FriendAdded : StatusKind.Ready);
+                    }
                 });
             }
             catch (Exception ex)
             {
-                RunOnUi(() => SetError(ex.Message));
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetError(ex.Message);
+                    }
+                });
             }
             finally
             {
@@ -62,40 +193,60 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         private async Task AddFriendAsync()
         {
-            if (IsBusy || !CanManageFriends)
+            IAccount accountSnapshot = CurrentAccount;
+            var microsoft = accountSnapshot as MicrosoftAccount;
+            if (IsBusy || !CanAddXboxFriend || microsoft == null)
             {
                 return;
             }
 
             string gamertag = (NewFriendGamertag ?? string.Empty).Trim();
-            string xuid = (NewFriendXuid ?? string.Empty).Trim();
             if (gamertag.Length == 0)
             {
                 SetError(L.MultiplayerUi.FriendInvalidGamertag);
                 return;
             }
 
-            if (xuid.Length > 0 && !FriendStore.IsValidXuid(xuid))
-            {
-                SetError(L.MultiplayerUi.FriendInvalidXuid);
-                return;
-            }
-
+            RunOnUi(() => IsBusy = true);
             try
             {
-                _friendStore.Add(gamertag, xuid);
-                NewFriendGamertag = string.Empty;
-                NewFriendXuid = string.Empty;
-                await LoadFriendsAsync().ConfigureAwait(false);
-                SetStatus(StatusKind.FriendAdded);
-            }
-            catch (InvalidOperationException)
-            {
-                SetError(L.MultiplayerUi.FriendExists);
+                XboxFriendAddResult result = await _xboxFriends.AddFriendByGamertagAsync(microsoft, gamertag, CancellationToken.None).ConfigureAwait(false);
+                bool refreshed = false;
+                bool stillCurrent = ReferenceEquals(CurrentAccount, accountSnapshot);
+                RunOnUi(() =>
+                {
+                    stillCurrent = ReferenceEquals(CurrentAccount, accountSnapshot);
+                    if (stillCurrent)
+                    {
+                        NewFriendGamertag = string.Empty;
+                        NewFriendXuid = string.Empty;
+                    }
+                });
+                if (stillCurrent)
+                {
+                    refreshed = await LoadFriendsCoreAsync(accountSnapshot, false).ConfigureAwait(false);
+                    RunOnUi(() =>
+                    {
+                        if (refreshed && ReferenceEquals(CurrentAccount, accountSnapshot))
+                        {
+                            SetStatus(result != null && result.IsFriend ? StatusKind.FriendAdded : StatusKind.FriendRequestSent);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
-                SetError(ex.Message);
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetError(ex.Message);
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -389,6 +540,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             if (HasInviteUri)
             {
                 CopyText(InviteUri, L.MultiplayerUi.CopyInvite, L.MultiplayerUi.InviteCopied);
+            }
+        }
+
+        private void CopyOwnFriendCode()
+        {
+            if (HasOwnFriendCode)
+            {
+                CopyText(OwnFriendCode, L.MultiplayerUi.MyFriendCode, L.MultiplayerUi.FriendCodeCopied);
             }
         }
 

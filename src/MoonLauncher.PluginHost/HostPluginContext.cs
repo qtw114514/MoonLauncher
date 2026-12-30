@@ -9,15 +9,21 @@ namespace MoonLauncher.PluginHost;
 
 internal sealed class HostPluginContext : IPluginContext
 {
-    private readonly HostHttpProxy _httpProxy;
     private readonly CancellationToken _cancellationToken;
+    private readonly Func<string, string, CancellationToken, Task<string>>? _httpHandler;
 
     public HostPluginContext(string pluginId, string pluginDirectory, HostHttpProxy httpProxy, CancellationToken cancellationToken)
+        : this(pluginId, pluginDirectory, httpProxy, cancellationToken, null)
+    {
+    }
+
+    public HostPluginContext(string pluginId, string pluginDirectory, HostHttpProxy? httpProxy,
+        CancellationToken cancellationToken, Func<string, string, CancellationToken, Task<string>>? httpHandler)
     {
         PluginId = pluginId;
         PluginDirectory = pluginDirectory;
-        _httpProxy = httpProxy;
         _cancellationToken = cancellationToken;
+        _httpHandler = httpHandler;
     }
 
     public string PluginId { get; }
@@ -37,7 +43,12 @@ internal sealed class HostPluginContext : IPluginContext
             throw new ArgumentException("host.http arguments must be a JSON object", "argumentsJson");
         }
 
-        JsonObject result = await _httpProxy.SendAsync(parameters, _cancellationToken).ConfigureAwait(false);
-        return result.ToJsonString();
+        if (_httpHandler == null)
+        {
+            throw new InvalidOperationException("host.http reverse channel is not available");
+        }
+
+        return await _httpHandler(method, argumentsJson, _cancellationToken).ConfigureAwait(false);
     }
 }
+

@@ -24,9 +24,12 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var curseForge = new FakeProvider(ContentSource.CurseForge);
             var first = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var second = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var harness = new Harness(modrinth, curseForge);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
+            modrinth.SearchCalls.Clear();
+            curseForge.SearchCalls.Clear();
             modrinth.SearchHandler = (q, v, t, l, offset, ct) => first.Task;
             curseForge.SearchHandler = (q, v, t, l, offset, ct) => second.Task;
-            var harness = new Harness(modrinth, curseForge);
             harness.Translator.Result = "Sodium";
             harness.ViewModel.SearchText = "钠";
 
@@ -102,13 +105,14 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 Hit(ContentSource.Modrinth, "high", "High", 100),
             };
             var harness = new Harness(modrinth, curseForge);
-            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[1];
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "modrinth");
             harness.ViewModel.SelectedGameVersion = harness.ViewModel.GameVersions[1];
             harness.ViewModel.SelectedLoader = harness.ViewModel.Loaders[3];
             modrinth.SearchCalls.Clear();
             curseForge.SearchCalls.Clear();
 
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[1];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[0];
+            Assert.Equal(ContentSort.Downloads, harness.ViewModel.Sorts[0].Value);
             modrinth.SearchCalls.Clear();
             curseForge.SearchCalls.Clear();
             await harness.ViewModel.SearchAsync();
@@ -704,6 +708,143 @@ namespace MoonLauncher.Tests.ViewModels.Content
             Assert.Equal(VersionLoader.OptiFine, Assert.Single(groups).Loader);
         }
 
+        [Fact]
+        public async Task FirstSelectModSectionTriggersSearch()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit> { Hit(ContentSource.Modrinth, "m1", "M1", 1) };
+            var harness = new Harness(provider);
+
+            harness.ViewModel.SelectSection(ContentSection.Mod);
+
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching && harness.ViewModel.Results.Count == 1);
+            Assert.NotEmpty(provider.SearchCalls);
+        }
+
+        [Fact]
+        public void WorldSectionFiltersModrinthSource()
+        {
+            var mr = new FakeProvider(ContentSource.Modrinth);
+            var cf = new FakeProvider(ContentSource.CurseForge);
+            var harness = new Harness(mr, cf);
+
+            harness.ViewModel.SelectSection(ContentSection.World);
+
+            Assert.True(harness.ViewModel.IsWorldSection);
+            Assert.Equal(2, harness.ViewModel.VisibleSources.Count);
+            Assert.DoesNotContain(harness.ViewModel.VisibleSources, o => o.Value == "modrinth");
+
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "modrinth");
+            Assert.Equal("curseforge", harness.ViewModel.SelectedSource.Value);
+        }
+
+        [Fact]
+        public async Task WorldDetailsDoNotFilterFilesByGameVersion()
+        {
+            var cf = new FakeProvider(ContentSource.CurseForge);
+            cf.Results = new List<SearchHit> { Hit(ContentSource.CurseForge, "w1", "Map", 10) };
+            cf.Files = new List<ProjectFileEntry>
+            {
+                new ProjectFileEntry { FileName = "map.zip" },
+            };
+            var harness = new Harness(cf);
+            harness.ViewModel.SelectSection(ContentSection.World);
+            await harness.ViewModel.SearchAsync();
+            var versionOption = harness.ViewModel.GameVersions.First(o => !string.IsNullOrEmpty(o.Value));
+            harness.ViewModel.SelectedGameVersion = versionOption;
+
+            await harness.ViewModel.OpenDetailsAsync(harness.ViewModel.Results[0].Hit);
+
+            Assert.Equal(string.Empty, cf.FilesMcVersion);
+            Assert.Single(harness.ViewModel.Files);
+        }
+
+        [Fact]
+        public async Task OpenSavesFolderOpensTargetSavesDirectory()
+        {
+            var harness = new Harness(new FakeProvider(ContentSource.CurseForge));
+            harness.ViewModel.SelectSection(ContentSection.World);
+
+            await harness.ViewModel.OpenSavesFolderAsync();
+
+            string folder = Assert.Single(harness.Shell.OpenedFolders);
+            Assert.Contains("target-1", folder);
+        }
+
+        [Fact]
+        public async Task SwitchingBackToCachedSectionRestoresWithoutNetwork()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth);
+            provider.Results = new List<SearchHit> { Hit(ContentSource.Modrinth, "m1", "M1", 1) };
+            var harness = new Harness(provider);
+            await harness.ViewModel.SearchAsync();
+            Assert.Single(harness.ViewModel.Results);
+
+            harness.ViewModel.SelectSection(ContentSection.Shader);
+            await WaitUntilAsync(() => !harness.ViewModel.IsSearching);
+            int callsAfterShader = provider.SearchCalls.Count;
+
+            harness.ViewModel.SelectSection(ContentSection.Mod);
+
+            Assert.Single(harness.ViewModel.Results);
+            Assert.Equal(callsAfterShader, provider.SearchCalls.Count);
+        }
+
+        [Fact]
+        public async Task LoadMoreUsesIndependentOffsetForRecoveredSource()
+        {
+            var mr = new FakeProvider(ContentSource.Modrinth);
+            mr.SearchHandler = (q, v, t, l, offset, ct) => Task.FromResult(PagedHits(offset));
+            var cf = new FakeProvider(ContentSource.CurseForge);
+            bool failFirst = true;
+            cf.SearchHandler = (q, v, t, l, offset, ct) =>
+            {
+                if (failFirst)
+                {
+                    return Task.FromException<List<SearchHit>>(new InvalidOperationException("down"));
+                }
+                return Task.FromResult(PagedHits(offset));
+            };
+            var harness = new Harness(mr, cf);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
+            mr.SearchCalls.Clear();
+            cf.SearchCalls.Clear();
+            await harness.ViewModel.SearchAsync();
+
+            failFirst = false;
+            await harness.ViewModel.RequestMoreAsync();
+
+            Assert.Equal(new[] { 0, 0 }, new[] { cf.SearchCalls[0].Offset, cf.SearchCalls[1].Offset });
+            Assert.Equal(new[] { 0, 50 }, new[] { mr.SearchCalls[0].Offset, mr.SearchCalls[1].Offset });
+        }
+
+        [Fact]
+        public async Task FastSourceResultsAppearBeforeSlowSourceCompletes()
+        {
+            var fast = new FakeProvider(ContentSource.Modrinth);
+            fast.Results = new List<SearchHit> { Hit(ContentSource.Modrinth, "fast", "Fast", 1) };
+            var slow = new FakeProvider(ContentSource.CurseForge);
+            var gate = new TaskCompletionSource<List<SearchHit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            slow.SearchHandler = (q, v, t, l, offset, ct) => gate.Task;
+            var harness = new Harness(fast, slow);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources[0];
+            try
+            {
+                Task search = harness.ViewModel.SearchAsync();
+                await WaitUntilAsync(() => harness.ViewModel.Results.Count == 1);
+                Assert.True(harness.ViewModel.IsSearching);
+                Assert.Equal("fast", harness.ViewModel.Results[0].ProjectId);
+                gate.SetResult(new List<SearchHit> { Hit(ContentSource.CurseForge, "slow", "Slow", 2) });
+                await search;
+                Assert.Equal(2, harness.ViewModel.Results.Count);
+                Assert.False(harness.ViewModel.IsSearching);
+            }
+            finally
+            {
+                gate.TrySetResult(new List<SearchHit>());
+            }
+        }
+
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
             for (int i = 0; i < 300 && !condition(); i++)
@@ -1111,7 +1252,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             var provider = new FakeProvider(ContentSource.Modrinth);
             var harness = new Harness(provider);
 
-            Assert.Equal(6, harness.ViewModel.Sections.Count);
+            Assert.Equal(7, harness.ViewModel.Sections.Count);
             harness.ViewModel.SelectSectionCommand.Execute(ContentSection.Game);
             await harness.ViewModel.SearchAsync();
 
@@ -1121,6 +1262,10 @@ namespace MoonLauncher.Tests.ViewModels.Content
             harness.ViewModel.SelectSection(ContentSection.ResourcePack);
             Assert.Equal(ContentProjectType.ResourcePack, harness.ViewModel.ProjectType);
             Assert.False(harness.ViewModel.ShowLoaderFilter);
+            harness.ViewModel.SelectSection(ContentSection.World);
+            Assert.Equal(ContentProjectType.World, harness.ViewModel.ProjectType);
+            Assert.False(harness.ViewModel.ShowLoaderFilter);
+            Assert.False(harness.ViewModel.SupportsLocalContent);
         }
 
         private static SearchHit Hit(ContentSource source, string id, string name, long downloads)
@@ -1450,6 +1595,24 @@ namespace MoonLauncher.Tests.ViewModels.Content
         }
 
         [Fact]
+        public async Task DefaultSortOrdersByDownloadsDescending()
+        {
+            var provider = new FakeProvider(ContentSource.Modrinth)
+            {
+                Results = new List<SearchHit>
+                {
+                    Hit(ContentSource.Modrinth, "low", "Low", 10),
+                    Hit(ContentSource.Modrinth, "high", "High", 500),
+                }
+            };
+            var harness = new Harness(provider);
+            Assert.Equal(ContentSort.Downloads, harness.ViewModel.SelectedSort.Value);
+
+            await harness.ViewModel.SearchAsync();
+
+            Assert.Equal("high", harness.ViewModel.Results[0].ProjectId);
+        }
+        [Fact]
         public async Task StartingNewSearchCancelsInFlightSearch()
         {
             var provider = new FakeProvider(ContentSource.Modrinth);
@@ -1474,7 +1637,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             int count = offset >= 100 ? 20 : 50;
             for (int i = offset; i < offset + count; i++)
             {
-                hits.Add(Hit(ContentSource.Modrinth, "p" + i, "P" + i, i));
+                hits.Add(Hit(ContentSource.Modrinth, "p" + i, "P" + i, 1000 - i));
             }
 
             return hits;
@@ -1501,6 +1664,8 @@ namespace MoonLauncher.Tests.ViewModels.Content
             provider.Results = new List<SearchHit> { Hit(ContentSource.CurseForge, "a", "A", 1) };
             provider.HasMore = true;
             var harness = new Harness(provider);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "curseforge");
+            provider.SearchCalls.Clear();
 
             await harness.ViewModel.SearchAsync();
 
@@ -1517,6 +1682,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
             provider.SearchHandler = (q, v, t, l, offset, ct) =>
                 Task.FromException<List<SearchHit>>(new InvalidOperationException("down"));
             var harness = new Harness(provider);
+            harness.ViewModel.SelectedSource = harness.ViewModel.Sources.Single(o => o.Value == "curseforge");
 
             await harness.ViewModel.SearchAsync();
 
@@ -1535,7 +1701,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 DatedHit("mid", new DateTime(2023, 6, 1, 0, 0, 0, DateTimeKind.Utc), null),
             };
             var harness = new Harness(provider);
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[2];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[1];
 
             await harness.ViewModel.SearchAsync();
 
@@ -1553,7 +1719,7 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 DatedHit("c", null, new DateTime(2023, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             };
             var harness = new Harness(provider);
-            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[3];
+            harness.ViewModel.SelectedSort = harness.ViewModel.Sorts[2];
 
             await harness.ViewModel.SearchAsync();
 
@@ -1671,6 +1837,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
             public string GetLocalDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDirectory)
             {
                 return type == ContentProjectType.DataPack ? worldDirectory : Path.Combine("mods", versionId);
+            }
+
+            public string GetWorldLevelName(string worldDirectoryPath)
+            {
+                return Path.GetFileName(worldDirectoryPath);
             }
         }
 
@@ -1899,8 +2070,11 @@ namespace MoonLauncher.Tests.ViewModels.Content
                 OpenedUrls.Add(url);
             }
 
+            public List<string> OpenedFolders { get; } = new List<string>();
+
             public void OpenFolder(string path)
             {
+                OpenedFolders.Add(path);
             }
 
             public Task<bool> RegisterProtocolAsync(string scheme)

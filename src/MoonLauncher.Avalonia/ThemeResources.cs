@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
+using MoonLauncher.Avalonia.Services.Motion;
 using MoonLauncher.ViewModels.Ui;
 
 namespace MoonLauncher.Avalonia
@@ -393,11 +394,30 @@ namespace MoonLauncher.Avalonia
                 ThemeTokens.EaseControlY1,
                 ThemeTokens.EaseControlX2,
                 ThemeTokens.EaseControlY2);
-            r["Ease.Spring"] = new SplineEasing(
-                ThemeTokens.EaseSpringX1,
-                ThemeTokens.EaseSpringY1,
-                ThemeTokens.EaseSpringX2,
-                ThemeTokens.EaseSpringY2);
+            r["Ease.Spring"] = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponseStandardSeconds,
+                ThemeTokens.SpringDampingStandard);
+            r["Ease.SpringPress"] = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponsePressSeconds,
+                ThemeTokens.SpringDampingPress);
+            r["Ease.SpringPage"] = new PhysicsSpringEasing(
+                ThemeTokens.SpringResponsePageSeconds,
+                ThemeTokens.SpringDampingPage);
+            r["Duration.Micro"] = TimeSpan.FromSeconds(ThemeTokens.DurationMicroSeconds);
+            r["Duration.Color"] = TimeSpan.FromSeconds(ThemeTokens.DurationColorSeconds);
+            r["Duration.Press"] = TimeSpan.FromSeconds(ThemeTokens.DurationPressSeconds);
+            r["Duration.Control"] = TimeSpan.FromSeconds(ThemeTokens.DurationControlSeconds);
+            r["Duration.Feedback"] = TimeSpan.FromSeconds(ThemeTokens.DurationFeedbackSeconds);
+            r["Duration.Dialog"] = TimeSpan.FromSeconds(ThemeTokens.DurationDialogSeconds);
+            r["Duration.DialogExit"] = TimeSpan.FromSeconds(ThemeTokens.DurationDialogExitSeconds);
+            r["Duration.Drawer"] = TimeSpan.FromSeconds(ThemeTokens.DurationDrawerSeconds);
+            r["Duration.PageExit"] = TimeSpan.FromSeconds(ThemeTokens.DurationPageExitSeconds);
+            r["Duration.PageEnter"] = TimeSpan.FromSeconds(ThemeTokens.DurationTransitionSeconds);
+            r["Duration.TabPill"] = TimeSpan.FromSeconds(ThemeTokens.DurationTabPillSeconds);
+            r["Duration.Sidebar"] = TimeSpan.FromSeconds(ThemeTokens.DurationSearchWidthSeconds);
+            r["Duration.Menu"] = TimeSpan.FromSeconds(ThemeTokens.DurationMenuSeconds);
+            r["Duration.Gear"] = TimeSpan.FromSeconds(ThemeTokens.DurationGearSeconds);
+            r["Duration.Panel"] = TimeSpan.FromSeconds(ThemeTokens.DurationPanelSeconds);
 
             r["FontFamily.Default"] = new FontFamily("PingFang SC, Microsoft YaHei UI, Segoe UI, Helvetica Neue, sans-serif");
             r["FontFamily.Mono"] = new FontFamily("SF Mono, Menlo, Consolas, monospace");

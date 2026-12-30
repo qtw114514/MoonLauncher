@@ -238,9 +238,15 @@ namespace MoonLauncher.ViewModels.Game
             });
         }
 
+        public bool HasLegacyPluginWidgets
+        {
+            get { return PluginWidgets.Count > 0; }
+        }
+
         private void UpdateHasPluginWidgets()
         {
             HasPluginWidgets = PluginWidgets.Count > 0 || (_pluginUi != null && _pluginUi.HomeCards.Count > 0);
+            RaisePropertyChanged("HasLegacyPluginWidgets");
         }
 
         private async Task ReloadPluginWidgetsAsync()
@@ -253,7 +259,7 @@ namespace MoonLauncher.ViewModels.Game
                 {
                     if (widget.IsEnabled && (widget.Contribution == null || widget.Contribution.Layout == null))
                     {
-                        PluginWidgets.Add(new WidgetRowViewModel(widget));
+                        PluginWidgets.Add(new WidgetRowViewModel(widget, widget.HasExecutableEntry));
                     }
                 }
 
@@ -274,6 +280,8 @@ namespace MoonLauncher.ViewModels.Game
         public RelayCommand ManageAccountsCommand { get; private set; }
 
         public Action<string> AfterLaunchRequested { get; set; }
+
+        public event EventHandler GameExited;
 
         public Func<bool> IsInstallInProgress { get; set; }
 
@@ -811,6 +819,7 @@ namespace MoonLauncher.ViewModels.Game
             IsPreparing = true;
             ClearGameLog();
             _launchCts = new CancellationTokenSource();
+            bool sessionStarted = false;
             try
             {
                 LaunchPlan plan = await PrepareLaunchAsync(_launchCts.Token).ConfigureAwait(true);
@@ -819,8 +828,14 @@ namespace MoonLauncher.ViewModels.Game
                 DateTime launchedUtc = DateTime.UtcNow;
                 MoonLauncher.Core.Logging.Log.Info("launch: starting game process");
                 RunningGame game = await _launcher.LaunchAsync(plan.Info, plan.Session, plan.Java, plan.Options, _launchCts.Token).ConfigureAwait(true);
+                if (game == null)
+                {
+                    throw new InvalidOperationException(L.Launch.StartFailed);
+                }
+
                 MoonLauncher.Core.Logging.Log.Info("launch: game process started");
                 _runningGame = game;
+                sessionStarted = true;
                 _runningVersionId = plan.Info.Id;
                 game.OutputLine += AppendGameLog;
                 IsPreparing = false;
@@ -837,7 +852,25 @@ namespace MoonLauncher.ViewModels.Game
                 if (code != 0 && !game.UserKilled)
                 {
                     CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.ResolveGameDirectory(plan.Info), launchedUtc);
-                    await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
+                    if (!string.IsNullOrEmpty(game.LogPath))
+                    {
+                        CrashReport launchReport = _crashAnalyzer.AnalyzeLaunchFile(game.LogPath);
+                        bool reportUnknown = report.Causes == null || report.Causes.Count == 0 || report.Causes[0].Kind == CrashCauseKind.Unknown;
+                        bool launchKnown = launchReport.Causes != null && launchReport.Causes.Count > 0 && launchReport.Causes[0].Kind != CrashCauseKind.Unknown;
+                        if (reportUnknown && launchKnown)
+                        {
+                            report = launchReport;
+                        }
+                    }
+
+                    string concise = _crashAnalyzer.BuildConciseReason(report, code);
+                    StatusText = concise;
+                    MoonLauncher.Core.Logging.Log.Warn("game crashed: " + concise);
+                    Notify(concise);
+                    if (_dialogs != null)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Crash.ConciseDialogTitle, concise).ConfigureAwait(true);
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -865,6 +898,10 @@ namespace MoonLauncher.ViewModels.Game
                     IsPreparing = false;
                     IsGameRunning = false;
                     IsLaunching = false;
+                    if (sessionStarted && GameExited != null)
+                    {
+                        GameExited(this, EventArgs.Empty);
+                    }
                 });
             }
         }
@@ -1005,8 +1042,11 @@ namespace MoonLauncher.ViewModels.Game
                     _iconStore.SetIcon(version.Id, png);
                 }
 
-                RefreshInstalledVersions();
-                Notify(L.Versions.IconUpdated);
+                RunOnUi(() =>
+                {
+                    RefreshInstalledVersions();
+                    Notify(L.Versions.IconUpdated);
+                });
             }
             catch (System.IO.InvalidDataException)
             {

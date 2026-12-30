@@ -98,8 +98,13 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("sec-download", viewModel.SelectedSection);
             Assert.True(viewModel.IsCommonMode);
 
+            viewModel.SelectSection("sec-xbox");
+            Assert.Equal("sec-xbox", viewModel.SelectedSection);
+            Assert.True(viewModel.IsXboxSection);
+            Assert.True(viewModel.IsCommonMode);
+
             viewModel.SelectSection("not-a-section");
-            Assert.Equal("sec-download", viewModel.SelectedSection);
+            Assert.Equal("sec-xbox", viewModel.SelectedSection);
         }
 
         [Fact]
@@ -122,7 +127,6 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             viewModel.GameArguments = "--demo";
             viewModel.BmclapiEnabled = false;
             viewModel.McimEnabled = false;
-            viewModel.UpdateSources = "https://example.test/feed.json";
 
             Assert.Equal("hide", settings.GetString("launch.afterLaunch", string.Empty));
             Assert.False(settings.GetBool("launch.memoryAuto", true));
@@ -138,7 +142,6 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("--demo", settings.GetString("launch.gameArgs", string.Empty));
             Assert.False(settings.GetBool("mirrors.bmclapi", true));
             Assert.False(settings.GetBool("mirrors.mcim", true));
-            Assert.Equal("https://example.test/feed.json", settings.GetString("updates.sources", string.Empty));
         }
 
         [Fact]

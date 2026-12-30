@@ -20,7 +20,8 @@ namespace MoonLauncher.Core.Content
         private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cache =
             new Dictionary<string, LinkedListNode<CacheEntry>>(StringComparer.Ordinal);
         private readonly LinkedList<CacheEntry> _cacheOrder = new LinkedList<CacheEntry>();
-        private readonly HashSet<string> _failed = new HashSet<string>(StringComparer.Ordinal);
+        internal static TimeSpan FailureCooldown = TimeSpan.FromSeconds(60);
+        private readonly Dictionary<string, DateTime> _failed = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         private readonly LinkedList<string> _failedOrder = new LinkedList<string>();
         private readonly Dictionary<string, IconRequest> _inflight =
             new Dictionary<string, IconRequest>(StringComparer.Ordinal);
@@ -62,9 +63,12 @@ namespace MoonLauncher.Core.Content
                     return cached.Value.Bytes;
                 }
 
-                if (_failed.Contains(url))
+                DateTime failedUntil;
+                if (_failed.TryGetValue(url, out failedUntil))
                 {
-                    return null;
+                    if (failedUntil > DateTime.UtcNow) return null;
+                    _failed.Remove(url);
+                    _failedOrder.Remove(url);
                 }
 
                 if (!_inflight.TryGetValue(url, out request) || request.Cancellation.IsCancellationRequested)
@@ -263,20 +267,20 @@ namespace MoonLauncher.Core.Content
         {
             lock (_sync)
             {
-                if (!_failed.Add(url))
-                {
-                    return;
-                }
-
+                if (_failed.ContainsKey(url)) return;
+                _failed[url] = DateTime.UtcNow.Add(FailureCooldown);
                 _failedOrder.AddLast(url);
                 if (_failedOrder.Count <= FailedUrlCapacity)
                 {
                     return;
                 }
 
-                string oldest = _failedOrder.First.Value;
-                _failedOrder.RemoveFirst();
-                _failed.Remove(oldest);
+                while (_failedOrder.Count > 0)
+                {
+                    string oldest = _failedOrder.First.Value;
+                    _failedOrder.RemoveFirst();
+                    if (_failed.Remove(oldest)) break;
+                }
             }
         }
 

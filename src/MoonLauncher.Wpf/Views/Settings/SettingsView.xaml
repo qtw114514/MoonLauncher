@@ -581,13 +581,6 @@
                                         <TextBlock Text="{Binding MirrorsTitle}" Margin="9,0,0,0" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </ToggleButton>
-                                <ToggleButton Style="{StaticResource SettingsNavButton}" Command="{Binding SelectSectionCommand}"
-                                              CommandParameter="sec-api" Tag="sec-api" IsChecked="{Binding IsApiSection, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Style="{DynamicResource Icon.Key}" Width="16" Height="16" Stroke="{DynamicResource Brush.TextSecondary}" />
-                                        <TextBlock Text="{Binding ApiSectionLabel}" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </ToggleButton>
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>
@@ -1118,35 +1111,6 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}" Tag="sec-api">
-                            <StackPanel>
-                                <Border Style="{StaticResource SettingsCardHeader}">
-                                    <TextBlock Style="{StaticResource SettingsSectionTitle}" Text="{Binding ApiSectionLabel}" />
-                                </Border>
-                                <Border Style="{StaticResource SettingsCardBody}">
-                                    <StackPanel Margin="0,2,0,0">
-                                        <TextBlock Style="{StaticResource SettingsRowLabel}" Text="{Binding CurseforgeKeyLabel}" />
-                                        <Grid Margin="0,6,0,0">
-                                            <PasswordBox PasswordChar="●"
-                                                         markup:PasswordBoxBinding.Password="{Binding CurseForgeApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                            <TextBlock Text="{Binding ApiCurseforgeKeyPlaceholder}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                                                       FontSize="12.5" Foreground="{DynamicResource Brush.TextTertiary}"
-                                                       Visibility="{Binding CurseForgeApiKey, Converter={StaticResource StringEmptyToVisibilityConverter}}" />
-                                        </Grid>
-                                        <TextBlock Style="{StaticResource SettingsRowHint}" Margin="0,6,0,0" Text="{Binding ApiCurseforgeKeyHint}" />
-                                        <Border Style="{StaticResource SettingsNote}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                <Path Style="{DynamicResource Icon.Info}" Width="14" Height="14" Margin="0,2,0,0"
-                                                      Stroke="{DynamicResource Brush.AccentText}" VerticalAlignment="Top" />
-                                                <TextBlock Grid.Column="1" Text="{Binding ApiPrivacyNote}" Margin="8,0,0,0" FontSize="12" LineHeight="19"
-                                                           TextWrapping="Wrap" Foreground="{DynamicResource Brush.NoteText}" />
-                                            </Grid>
-                                        </Border>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

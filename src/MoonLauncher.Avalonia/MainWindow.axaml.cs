@@ -176,6 +176,10 @@ namespace MoonLauncher.Avalonia
             double scaling = screen.Scaling;
             int width = Math.Min((int)Math.Round(Width * scaling), area.Width);
             int height = Math.Min((int)Math.Round(Height * scaling), area.Height);
+            MinWidth = Math.Min(MinWidth, area.Width / scaling);
+            MinHeight = Math.Min(MinHeight, area.Height / scaling);
+            Width = width / scaling;
+            Height = height / scaling;
             Position = new PixelPoint(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2);
             SchedulePagePrewarm();
         }
@@ -643,6 +647,13 @@ namespace MoonLauncher.Avalonia
                     if (viewModel.Accounts != null)
                     {
                         viewModel.Accounts.CloseAddDialog();
+                    }
+
+                    break;
+                case "SkinLayer":
+                    if (viewModel.Accounts != null)
+                    {
+                        viewModel.Accounts.CloseSkinCommand.Execute(null);
                     }
 
                     break;

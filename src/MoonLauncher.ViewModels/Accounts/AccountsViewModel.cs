@@ -210,20 +210,23 @@ namespace MoonLauncher.ViewModels.Accounts
 
         private void SetSkinBusy(bool value)
         {
-            if (_isSkinBusy == value)
+            RunOnUi(() =>
             {
-                return;
-            }
+                if (_isSkinBusy == value)
+                {
+                    return;
+                }
 
-            _isSkinBusy = value;
-            RaisePropertyChanged("CanEditSkin");
-            RaisePropertyChanged("CanRefreshSkin");
-            UploadGameSkinCommand.RaiseCanExecuteChanged();
-            ApplyCapeCommand.RaiseCanExecuteChanged();
-            RefreshSkinCommand.RaiseCanExecuteChanged();
-            RaisePropertyChanged("CanEditOfflineSkin");
-            PickOfflineSkinCommand.RaiseCanExecuteChanged();
-            ClearOfflineSkinCommand.RaiseCanExecuteChanged();
+                _isSkinBusy = value;
+                RaisePropertyChanged("CanEditSkin");
+                RaisePropertyChanged("CanRefreshSkin");
+                UploadGameSkinCommand.RaiseCanExecuteChanged();
+                ApplyCapeCommand.RaiseCanExecuteChanged();
+                RefreshSkinCommand.RaiseCanExecuteChanged();
+                RaisePropertyChanged("CanEditOfflineSkin");
+                PickOfflineSkinCommand.RaiseCanExecuteChanged();
+                ClearOfflineSkinCommand.RaiseCanExecuteChanged();
+            });
         }
 
         public IList<SettingOption> OfflineSkinModelOptions { get { return _offlineSkinModelOptions; } }
@@ -308,6 +311,10 @@ namespace MoonLauncher.ViewModels.Accounts
         {
             get { return L.AccountsUi.Relogin; }
         }
+
+        public string ReloginButtonLabel { get { return L.AccountsUi.Relogin; } }
+
+        public string SkinModelLabel { get { return L.AccountsUi.SkinModelLabel; } }
 
         public string ExpiredBadgeLabel
         {
@@ -702,6 +709,16 @@ namespace MoonLauncher.ViewModels.Accounts
 
         public void CloseAddDialog()
         {
+            CloseAddDialogCore(true);
+        }
+
+        internal void CloseAddDialogFromOverlay()
+        {
+            CloseAddDialogCore(false);
+        }
+
+        private void CloseAddDialogCore(bool returnToManager)
+        {
             if (_isWaitingDeviceCode)
             {
                 CancelMicrosoftLogin();
@@ -709,7 +726,7 @@ namespace MoonLauncher.ViewModels.Accounts
 
             CancelYggdrasilLogin();
             IsAddDialogOpen = false;
-            if (_returnToManager)
+            if (returnToManager && _returnToManager)
             {
                 IsManagerDialogOpen = true;
             }
@@ -936,6 +953,12 @@ namespace MoonLauncher.ViewModels.Accounts
 
             if (row.Account.Kind == AccountKind.Microsoft)
             {
+                if (!IsAddDialogOpen)
+                {
+                    OpenAddDialog();
+                }
+
+                AddKind = AddKindMicrosoft;
                 return AddMicrosoftAsync();
             }
 
@@ -986,10 +1009,20 @@ namespace MoonLauncher.ViewModels.Accounts
 
         private void Notify(string message)
         {
-            var handler = ToastRequested;
-            if (handler != null && !string.IsNullOrEmpty(message))
+            try
             {
-                handler(message);
+                RunOnUi(() =>
+                {
+                    var handler = ToastRequested;
+                    if (handler != null && !string.IsNullOrEmpty(message))
+                    {
+                        handler(message);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("toast notification failed: " + ex);
             }
         }
 
@@ -1035,6 +1068,8 @@ namespace MoonLauncher.ViewModels.Accounts
             RaisePropertyChanged("EmptyHintLabel");
             RaisePropertyChanged("DeleteLabel");
             RaisePropertyChanged("ReloginLabel");
+            RaisePropertyChanged("ReloginButtonLabel");
+            RaisePropertyChanged("SkinModelLabel");
             RaisePropertyChanged("ExpiredBadgeLabel");
             RaisePropertyChanged("OfflineSectionLabel");
             RaisePropertyChanged("OfflineNameLabel");

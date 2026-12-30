@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MoonLauncher.Core.Content;
 using MoonLauncher.Core.Game;
 using MoonLauncher.Core.Localization;
+using MoonLauncher.Core.Worlds;
 using CoreSettings = MoonLauncher.Core.Settings.Settings;
 
 namespace MoonLauncher.ViewModels.Content
@@ -75,6 +76,8 @@ namespace MoonLauncher.ViewModels.Content
         // 整合包专用：目标实例不存在时按清单自动安装 mc+loader 建新实例
         public bool CreateInstanceIfMissing { get; set; }
 
+        public string InstanceName { get; set; }
+
         public byte[] IconPng { get; set; }
     }
 
@@ -90,6 +93,8 @@ namespace MoonLauncher.ViewModels.Content
         List<ContentWorld> ListWorlds(string versionId);
 
         string GetLocalDirectory(ContentProjectType type, string versionId, VersionLoader loader, string worldDirectory);
+
+        string GetWorldLevelName(string worldDirectoryPath);
     }
 
     public interface IContentInstaller
@@ -196,9 +201,39 @@ namespace MoonLauncher.ViewModels.Content
                     return ContentDirResolver.GetShaderPacksDir(_repo, _settings, versionId, effectiveLoader);
                 case ContentProjectType.DataPack:
                     return string.IsNullOrEmpty(worldDirectory) ? null : Path.Combine(worldDirectory, "datapacks");
+                case ContentProjectType.World:
+                    return ContentDirResolver.GetSavesDir(_repo, _settings, versionId);
                 default:
                     return null;
             }
+        }
+
+        public string GetWorldLevelName(string worldDirectoryPath)
+        {
+            if (string.IsNullOrEmpty(worldDirectoryPath))
+            {
+                return null;
+            }
+
+            string trimmed = worldDirectoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string parent = Path.GetDirectoryName(trimmed);
+            if (parent == null)
+            {
+                return Path.GetFileName(trimmed);
+            }
+
+            List<WorldEntry> worlds = new WorldService().Scan(parent);
+            for (int i = 0; i < worlds.Count; i++)
+            {
+                if (string.Equals(worlds[i].DirectoryPath, trimmed, MoonLauncher.Core.Platform.PlatformInfo.PathComparison))
+                {
+                    return worlds[i].HasLevelDat && !string.IsNullOrEmpty(worlds[i].LevelName)
+                        ? worlds[i].LevelName
+                        : worlds[i].DirectoryName;
+                }
+            }
+
+            return Path.GetFileName(trimmed);
         }
     }
 
@@ -234,7 +269,8 @@ namespace MoonLauncher.ViewModels.Content
                 checkpoint,
                 request.CreateInstanceIfMissing,
                 detailedProgress,
-                request.IconPng);
+                request.IconPng,
+                request.InstanceName);
         }
     }
 

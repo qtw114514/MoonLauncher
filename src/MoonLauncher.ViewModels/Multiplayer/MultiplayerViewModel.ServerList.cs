@@ -14,11 +14,16 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private const int ServerListAutoRefreshMilliseconds = 60000;
         private const int ServerListTimerPeriodMilliseconds = 15000;
 
-        private readonly NetworkServerListService _serverListService = new NetworkServerListService();
-        private readonly CustomServerStore _customServerStore = new CustomServerStore();
+        private readonly NetworkServerListService _serverListService;
+        private readonly CustomServerStore _customServerStore;
         private readonly object _serverListGate = new object();
         private Timer _serverListTimer;
         private List<NetworkServerRow> _networkServers = new List<NetworkServerRow>();
+        private List<NetworkServerRow> _filteredNetworkServers = new List<NetworkServerRow>();
+        private readonly List<string> _serverCategoryValues = new List<string>();
+        private IList<string> _serverCategoryOptions = new List<string> { L.MultiplayerUi.ServerCategoryAll };
+        private string _serverSearchText = string.Empty;
+        private string _selectedServerCategory = L.MultiplayerUi.ServerCategoryAll;
         private bool _isRefreshingServers;
         private bool _isAddingServer;
         private string _serverListNotice = string.Empty;
@@ -32,10 +37,122 @@ namespace MoonLauncher.ViewModels.Multiplayer
             private set
             {
                 _networkServers = value == null ? new List<NetworkServerRow>() : new List<NetworkServerRow>(value);
+                RefreshServerCategories();
                 RaisePropertyChanged("NetworkServers");
                 RaisePropertyChanged("HasNetworkServers");
                 RaisePropertyChanged("ShowsServerListEmpty");
+                RefreshFilteredServers();
             }
+        }
+
+        public IList<NetworkServerRow> FilteredNetworkServers
+        {
+            get { return _filteredNetworkServers; }
+        }
+
+        public bool HasFilteredNetworkServers
+        {
+            get { return _filteredNetworkServers.Count > 0; }
+        }
+
+        public bool ShowsFilteredServerEmpty
+        {
+            get { return _networkServers.Count > 0 && _filteredNetworkServers.Count == 0 && !IsRefreshingServers; }
+        }
+
+        public string ServerSearchText
+        {
+            get { return _serverSearchText; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_serverSearchText == next)
+                {
+                    return;
+                }
+
+                _serverSearchText = next;
+                RaisePropertyChanged("ServerSearchText");
+                RefreshFilteredServers();
+            }
+        }
+
+        public IList<string> ServerCategoryOptions
+        {
+            get { return _serverCategoryOptions; }
+        }
+
+        public string SelectedServerCategory
+        {
+            get { return _selectedServerCategory; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_selectedServerCategory == next)
+                {
+                    return;
+                }
+
+                _selectedServerCategory = next;
+                RaisePropertyChanged("SelectedServerCategory");
+                RefreshFilteredServers();
+            }
+        }
+
+        public RelayCommand CopyServerAddressCommand { get; private set; }
+
+        public RelayCommand OpenServerDetailCommand { get; private set; }
+
+        private void RefreshServerCategories()
+        {
+            string previous = _selectedServerCategory;
+            _serverCategoryValues.Clear();
+            var options = new List<string> { L.MultiplayerUi.ServerCategoryAll };
+            foreach (NetworkServerRow row in _networkServers)
+            {
+                string category = row.Seed.Category;
+                if (string.IsNullOrWhiteSpace(category) || _serverCategoryValues.Contains(category))
+                {
+                    continue;
+                }
+
+                _serverCategoryValues.Add(category);
+                options.Add(category);
+            }
+
+            _serverCategoryOptions = options;
+            _selectedServerCategory = _serverCategoryValues.Contains(previous) ? previous : options[0];
+            RaisePropertyChanged("ServerCategoryOptions");
+            RaisePropertyChanged("SelectedServerCategory");
+        }
+
+        private void RefreshFilteredServers()
+        {
+            string query = _serverSearchText.Trim();
+            bool filterCategory = _serverCategoryValues.Contains(_selectedServerCategory);
+            var rows = new List<NetworkServerRow>();
+            foreach (NetworkServerRow row in _networkServers)
+            {
+                if (filterCategory && !string.Equals(row.Seed.Category, _selectedServerCategory, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (query.Length > 0 &&
+                    (row.Name == null || row.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) &&
+                    (row.AddressDisplay == null || row.AddressDisplay.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) &&
+                    (row.GameplayText == null || row.GameplayText.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0))
+                {
+                    continue;
+                }
+
+                rows.Add(row);
+            }
+
+            _filteredNetworkServers = rows;
+            RaisePropertyChanged("FilteredNetworkServers");
+            RaisePropertyChanged("HasFilteredNetworkServers");
+            RaisePropertyChanged("ShowsFilteredServerEmpty");
         }
 
         public bool HasNetworkServers
@@ -61,6 +178,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 _isRefreshingServers = value;
                 RaisePropertyChanged("IsRefreshingServers");
                 RaisePropertyChanged("ShowsServerListEmpty");
+                RaisePropertyChanged("ShowsFilteredServerEmpty");
                 RefreshServersCommand.RaiseCanExecuteChanged();
             }
         }
@@ -255,6 +373,34 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
         }
 
+        private void CopyServerAddress(NetworkServerRow row)
+        {
+            if (row == null)
+            {
+                return;
+            }
+
+            _clipboard.SetText(row.AddressDisplay);
+            ServerListNotice = string.Format(System.Globalization.CultureInfo.CurrentCulture, L.MultiplayerUi.ServerAddressCopied, row.AddressDisplay);
+        }
+
+        private void OpenServerDetail(NetworkServerRow row)
+        {
+            if (row == null || !row.HasSourceUrl)
+            {
+                return;
+            }
+
+            try
+            {
+                _shell.OpenUrl(row.SourceUrl);
+            }
+            catch (Exception ex)
+            {
+                SetError(ex.Message);
+            }
+        }
+
         private async Task AddCustomServerAsync()
         {
             string address = NewServerAddress.Trim();
@@ -318,30 +464,47 @@ namespace MoonLauncher.ViewModels.Multiplayer
             {
                 InstalledVersion instance = _selectedInstance;
                 string filePath = ResolveServersDatPath(instance);
-                var service = new ServerListService();
-                ServerListDocument document = service.Load(filePath);
-                bool exists = false;
-                for (int i = 0; i < document.Servers.Count; i++)
+                string serverName = row.Name;
+                string address = row.AddressDisplay;
+                await Task.Run(() =>
                 {
-                    if (string.Equals(document.Servers[i].Address, row.AddressDisplay, StringComparison.OrdinalIgnoreCase))
+                    var service = new ServerListService();
+                    ServerListDocument document = service.Load(filePath);
+                    bool exists = false;
+                    for (int i = 0; i < document.Servers.Count; i++)
                     {
-                        exists = true;
-                        break;
+                        if (string.Equals(document.Servers[i].Address, address, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
                     }
-                }
 
-                if (!exists)
-                {
-                    document.Add(ServerEntry.Create(row.Name, row.AddressDisplay));
-                    service.Save(filePath, document);
-                }
+                    if (!exists)
+                    {
+                        document.Add(ServerEntry.Create(serverName, address));
+                        service.Save(filePath, document);
+                    }
+                }).ConfigureAwait(false);
 
-                await _launchGame().ConfigureAwait(false);
                 RunOnUi(() => SetStatus(StatusKind.ServerJoined));
+                _ = ObserveLaunchAsync(_launchGame());
             }
             catch (Exception ex)
             {
                 RunOnUi(() => SetError(ex.Message));
+            }
+        }
+
+        private static async Task ObserveLaunchAsync(Task launchTask)
+        {
+            try
+            {
+                await launchTask.ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                MoonLauncher.Core.Logging.Log.Error("join server launch failed: " + ex);
             }
         }
 
@@ -401,27 +564,76 @@ namespace MoonLauncher.ViewModels.Multiplayer
             get { return GameplayText.Length > 0; }
         }
 
+        public string InitialText
+        {
+            get
+            {
+                string name = Name.Trim();
+                return name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "?";
+            }
+        }
+
+        public string CategoryText
+        {
+            get { return Seed.Category ?? string.Empty; }
+        }
+
+        public bool HasCategoryText
+        {
+            get { return CategoryText.Length > 0; }
+        }
+
+        public string SourceUrl
+        {
+            get { return Seed.SourceUrl ?? string.Empty; }
+        }
+
+        public bool HasSourceUrl
+        {
+            get { return SourceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || SourceUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase); }
+        }
+
+        public int PlayerProgressMaximum
+        {
+            get { return IsOnline && Status.MaxPlayers > 0 ? Status.MaxPlayers : 1; }
+        }
+
+        public int PlayerProgressValue
+        {
+            get { return IsOnline ? Status.OnlinePlayers : 0; }
+        }
+
         public string GameplayText
         {
             get
             {
+                if (!string.IsNullOrEmpty(Seed.Description))
+                {
+                    return MclistsServerSource.StripFormatting(Seed.Description);
+                }
+
                 if (!string.IsNullOrEmpty(Seed.Category))
                 {
                     return Seed.Category;
                 }
 
-                if (!string.IsNullOrEmpty(Seed.Description))
-                {
-                    return Seed.Description;
-                }
-
-                return IsOnline ? Status.Motd ?? string.Empty : string.Empty;
+                return IsOnline ? MclistsServerSource.StripFormatting(Status.Motd) : string.Empty;
             }
         }
 
         public string VersionText
         {
-            get { return IsOnline && !string.IsNullOrEmpty(Status.VersionName) ? Status.VersionName : "-"; }
+            get
+            {
+                string liveVersion = IsOnline ? MclistsServerSource.StripFormatting(Status.VersionName) : string.Empty;
+                if (liveVersion.Length > 0)
+                {
+                    return liveVersion;
+                }
+
+                string listed = MclistsServerSource.StripFormatting(Seed.ListedVersion);
+                return listed.Length > 0 && listed.Length <= 48 ? listed : "-";
+            }
         }
 
         public string PlayersText
@@ -464,7 +676,15 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public string SourceText
         {
-            get { return IsCustom ? L.MultiplayerUi.ServerListSourceCustom : L.MultiplayerUi.ServerListSourceNetwork; }
+            get
+            {
+                if (IsCustom)
+                {
+                    return L.MultiplayerUi.ServerListSourceCustom;
+                }
+
+                return Seed.Source == NetworkServerSource.Mclists ? "McLists" : L.MultiplayerUi.ServerListSourceNetwork;
+            }
         }
     }
 }

@@ -37,6 +37,19 @@ namespace MoonLauncher.Core.Localization
             public static string SizeLarge { get { return Localizer.Get(_culture, "widgets.sizeLarge"); } }
             public static string HideFromHome { get { return Localizer.Get(_culture, "widgets.hideFromHome"); } }
             public static string ResetLayout { get { return Localizer.Get(_culture, "widgets.resetLayout"); } }
+            public static string ErrorSignature { get { return Localizer.Get(_culture, "widgets.errorSignature"); } }
+            public static string ErrorHashMismatch { get { return Localizer.Get(_culture, "widgets.errorHashMismatch"); } }
+            public static string ErrorVersionInstalled { get { return Localizer.Get(_culture, "widgets.errorVersionInstalled"); } }
+            public static string ErrorRuntimeMissing { get { return Localizer.Get(_culture, "widgets.errorRuntimeMissing"); } }
+            public static string ErrorPluginDisabled { get { return Localizer.Get(_culture, "widgets.errorPluginDisabled"); } }
+            public static string ErrorPluginExec { get { return Localizer.Get(_culture, "widgets.errorPluginExec"); } }
+            public static string ConfirmUnsignedRisk { get { return Localizer.Get(_culture, "widgets.confirmUnsignedRisk"); } }
+            public static string TrustedKeysTitle { get { return Localizer.Get(_culture, "widgets.trustedKeysTitle"); } }
+            public static string TrustedKeyIdHint { get { return Localizer.Get(_culture, "widgets.trustedKeyIdHint"); } }
+            public static string TrustedKeySourceHint { get { return Localizer.Get(_culture, "widgets.trustedKeySourceHint"); } }
+            public static string AddTrustedKey { get { return Localizer.Get(_culture, "widgets.addTrustedKey"); } }
+            public static string TrustedKeyAddedFormat { get { return Localizer.Get(_culture, "widgets.trustedKeyAddedFormat"); } }
+            public static string ErrorTrustedKeyInvalid { get { return Localizer.Get(_culture, "widgets.errorTrustedKeyInvalid"); } }
         }
     }
 }

@@ -19,12 +19,20 @@ internal sealed class HostServer
     private const int ProtocolVersion = 1;
     private const int CompatibleLauncherMajor = 0;
 
+    private const long ReverseRequestIdBase = 100000;
+    private static readonly TimeSpan ReverseRequestTimeout = TimeSpan.FromSeconds(30);
+
     private readonly Stream _input;
     private readonly Stream _output;
     private readonly int _announcedProtocol;
+    private readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<long, TaskCompletionSource<string>> _pendingReverse = new();
+    private readonly object _queueGate = new();
+    private Task _requestTail = Task.CompletedTask;
+    private long _reverseNextId = ReverseRequestIdBase;
+    private bool _shutdownSeen;
     private IPlugin? _plugin;
     private string? _pluginId;
-    private HostHttpProxy? _httpProxy;
 
     public HostServer(Stream input, Stream output, int announcedProtocol)
     {
@@ -35,47 +43,191 @@ internal sealed class HostServer
 
     public async Task RunAsync()
     {
-        while (true)
+        try
         {
-            byte[]? frame = await HostFrame.ReadAsync(_input);
+            await ReadLoopAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (_shutdownSeen)
+            {
+                try
+                {
+                    await _requestTail.ConfigureAwait(false);
+                }
+                catch
+                {
+                }
+            }
+
+            FailPendingReverse(new InvalidOperationException("plugin host stdio channel closed"));
+        }
+    }
+
+    private async Task ReadLoopAsync()
+    {
+        while (!_shutdownSeen)
+        {
+            byte[]? frame;
+            try
+            {
+                frame = await HostFrame.ReadAsync(_input).ConfigureAwait(false);
+            }
+            catch
+            {
+                return;
+            }
+
             if (frame == null)
             {
                 return;
             }
 
-            long? id = null;
+            JsonObject root;
             try
             {
-                JsonObject request = ParseRequest(frame, ref id);
-                long requestId = id!.Value;
-                string method = request["method"]!.GetValue<string>();
-                JsonObject parameters = request["params"]!.AsObject();
-                JsonNode? result = await HandleAsync(method, parameters);
-                await WriteAsync(new JsonObject
-                {
-                    ["jsonrpc"] = "2.0",
-                    ["id"] = requestId,
-                    ["result"] = result,
-                });
+                root = JsonNode.Parse(new UTF8Encoding(false, true).GetString(frame)) as JsonObject
+                    ?? throw new InvalidOperationException("message must be an object");
+            }
+            catch (Exception ex) when (ex is JsonException or DecoderFallbackException or InvalidOperationException)
+            {
+                continue;
+            }
 
-                if (method == "plugin.shutdown")
-                {
-                    return;
-                }
-            }
-            catch (RpcException ex)
+            if (root["method"] is JsonValue methodNode && methodNode.TryGetValue(out string? methodName)
+                && !string.IsNullOrEmpty(methodName))
             {
-                await WriteErrorAsync(id, ex.Code, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine(ex);
-                if (id == null)
+                if (methodName == "plugin.shutdown")
                 {
-                    throw;
+                    _shutdownSeen = true;
                 }
 
-                await WriteErrorAsync(id, -32000, ex.Message);
+                lock (_queueGate)
+                {
+                    _requestTail = _requestTail.ContinueWith(
+                        _ => ProcessRequestSafeAsync(root),
+                        CancellationToken.None,
+                        TaskContinuationOptions.None,
+                        TaskScheduler.Default).Unwrap();
+                }
+
+                continue;
+            }
+
+            if (root["id"] != null)
+            {
+                CompleteReverseResponse(root);
+            }
+        }
+    }
+
+    private async Task ProcessRequestSafeAsync(JsonObject request)
+    {
+        long? id = null;
+        try
+        {
+            JsonObject valid = ValidateRequest(request, ref id);
+            long requestId = id!.Value;
+            string method = valid["method"]!.GetValue<string>();
+            JsonObject parameters = valid["params"]!.AsObject();
+            JsonNode? result = await HandleAsync(method, parameters).ConfigureAwait(false);
+            await WriteAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = requestId,
+                ["result"] = result,
+            }).ConfigureAwait(false);
+        }
+        catch (RpcException ex)
+        {
+            await WriteErrorAsync(id, ex.Code, ex.Message).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            if (id != null)
+            {
+                await WriteErrorAsync(id, -32000, ex.Message).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private void CompleteReverseResponse(JsonObject message)
+    {
+        long id;
+        try
+        {
+            id = message["id"]!.GetValue<long>();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        {
+            return;
+        }
+
+        if (!_pendingReverse.TryRemove(id, out TaskCompletionSource<string>? completion))
+        {
+            return;
+        }
+
+        if (message["error"] is JsonObject error)
+        {
+            int code = -32000;
+            try
+            {
+                code = error["code"]?.GetValue<int>() ?? code;
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            string errorMessage = error["message"]?.GetValue<string>() ?? "host.http failed";
+            completion.TrySetException(new RpcException(code, errorMessage));
+            return;
+        }
+
+        string resultJson = message["result"]?["resultJson"]?.GetValue<string>() ?? "null";
+        completion.TrySetResult(resultJson);
+    }
+
+    private async Task<string> SendReverseRequestAsync(string method, string argumentsJson, CancellationToken cancellationToken)
+    {
+        long id = Interlocked.Increment(ref _reverseNextId);
+        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingReverse[id] = completion;
+
+        try
+        {
+            await WriteAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = id,
+                ["method"] = "host.request",
+                ["params"] = new JsonObject
+                {
+                    ["method"] = method,
+                    ["argumentsJson"] = argumentsJson,
+                },
+            }).ConfigureAwait(false);
+
+            return await completion.Task.WaitAsync(ReverseRequestTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new RpcException(-32004, "host.http request timed out");
+        }
+        finally
+        {
+            _pendingReverse.TryRemove(id, out _);
+        }
+    }
+
+    private void FailPendingReverse(Exception exception)
+    {
+        foreach (long key in _pendingReverse.Keys)
+        {
+            if (_pendingReverse.TryRemove(key, out TaskCompletionSource<string>? completion))
+            {
+                completion.TrySetException(exception);
             }
         }
     }
@@ -218,8 +370,7 @@ internal sealed class HostServer
         object instance = Activator.CreateInstance(implementations[0])
             ?? throw new RpcException(-32000, "plugin constructor returned no instance");
         var plugin = (IPlugin)instance;
-        _httpProxy = new HostHttpProxy(domains);
-        await plugin.InitializeAsync(new HostPluginContext(pluginId, privateDirectory, _httpProxy, CancellationToken.None));
+        await plugin.InitializeAsync(new HostPluginContext(pluginId, privateDirectory, null, CancellationToken.None, SendReverseRequestAsync));
         _plugin = plugin;
         _pluginId = pluginId;
     }
@@ -338,19 +489,8 @@ internal sealed class HostServer
         return JsonNode.Parse(result ?? "null");
     }
 
-    private static JsonObject ParseRequest(byte[] frame, ref long? id)
+    private static JsonObject ValidateRequest(JsonObject root, ref long? id)
     {
-        JsonObject root;
-        try
-        {
-            root = JsonNode.Parse(new UTF8Encoding(false, true).GetString(frame))?.AsObject()
-                ?? throw new RpcException(-32600, "request must be an object");
-        }
-        catch (Exception ex) when (ex is JsonException or DecoderFallbackException or InvalidOperationException)
-        {
-            throw new RpcException(-32700, "invalid JSON request");
-        }
-
         if (root["id"] != null)
         {
             try
@@ -426,9 +566,17 @@ internal sealed class HostServer
         });
     }
 
-    private Task WriteAsync(JsonObject response)
+    private async Task WriteAsync(JsonObject response)
     {
         byte[] bytes = new UTF8Encoding(false).GetBytes(response.ToJsonString());
-        return HostFrame.WriteAsync(_output, bytes);
+        await _writeLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await HostFrame.WriteAsync(_output, bytes).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 }

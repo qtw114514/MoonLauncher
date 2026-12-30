@@ -150,7 +150,8 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
     internal sealed class MinecraftLanScanner : IMinecraftLanScanner
     {
         private const int ExpiryMilliseconds = 5000;
-        private const int ReceiveTimeoutMilliseconds = 500;
+        internal const int ReceiveTimeoutMilliseconds = 100;
+        internal const int SocketRetryMilliseconds = 1500;
 
         private readonly string _excludedMotd;
         private readonly object _gate = new object();
@@ -184,6 +185,7 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
         private void RunLoop()
         {
             List<Socket> sockets = CreateScanSockets();
+            long lastSocketAttempt = Environment.TickCount;
             var buffer = new byte[8192];
             try
             {
@@ -191,38 +193,58 @@ namespace MoonLauncher.Core.Multiplayer.Scaffolding
                 {
                     if (sockets.Count == 0)
                     {
-                        Thread.Sleep(250);
+                        long now = Environment.TickCount;
+                        if (unchecked(now - lastSocketAttempt) >= SocketRetryMilliseconds)
+                        {
+                            lastSocketAttempt = now;
+                            sockets = CreateScanSockets();
+                            continue;
+                        }
+
+                        _shutdown.Token.WaitHandle.WaitOne(200);
                         continue;
                     }
 
+                    lastSocketAttempt = Environment.TickCount;
                     for (int i = 0; i < sockets.Count && !_shutdown.IsCancellationRequested; i++)
                     {
-                        try
+                        bool firstRead = true;
+                        while (!_shutdown.IsCancellationRequested)
                         {
-                            EndPoint remote = sockets[i].AddressFamily == AddressFamily.InterNetworkV6
-                                ? (EndPoint)new IPEndPoint(IPAddress.IPv6Any, 0)
-                                : new IPEndPoint(IPAddress.Any, 0);
-                            int received = sockets[i].ReceiveFrom(buffer, ref remote);
-                            if (received <= 0)
+                            try
                             {
-                                continue;
-                            }
+                                if (!firstRead && !sockets[i].Poll(0, SelectMode.SelectRead))
+                                {
+                                    break;
+                                }
 
-                            string text = Encoding.UTF8.GetString(buffer, 0, received);
-                            string motd;
-                            int port;
-                            if (MinecraftLanAnnouncement.TryParse(text, out motd, out port)
-                                && !string.Equals(motd, _excludedMotd, StringComparison.Ordinal))
-                            {
-                                RecordPort(port);
+                                firstRead = false;
+                                EndPoint remote = sockets[i].AddressFamily == AddressFamily.InterNetworkV6
+                                    ? (EndPoint)new IPEndPoint(IPAddress.IPv6Any, 0)
+                                    : new IPEndPoint(IPAddress.Any, 0);
+                                int received = sockets[i].ReceiveFrom(buffer, ref remote);
+                                if (received <= 0)
+                                {
+                                    break;
+                                }
+
+                                string text = Encoding.UTF8.GetString(buffer, 0, received);
+                                string motd;
+                                int port;
+                                if (MinecraftLanAnnouncement.TryParse(text, out motd, out port)
+                                    && !string.Equals(motd, _excludedMotd, StringComparison.Ordinal))
+                                {
+                                    RecordPort(port);
+                                }
                             }
-                        }
-                        catch (SocketException)
-                        {
-                        }
-                        catch (ObjectDisposedException)
-                        {
-                            return;
+                            catch (SocketException)
+                            {
+                                break;
+                            }
+                            catch (ObjectDisposedException)
+                            {
+                                return;
+                            }
                         }
                     }
 

@@ -16,8 +16,10 @@ namespace MoonLauncher.Abstractions.Plugins
             IList<string> permissions = null,
             WidgetContributionDefinition contribution = null,
             string author = "",
-            string minHostVersion = "")
+            string minHostVersion = "",
+            bool hasExecutableEntry = false)
         {
+            HasExecutableEntry = hasExecutableEntry;
             PluginId = pluginId;
             WidgetId = widgetId;
             Version = version;
@@ -33,6 +35,8 @@ namespace MoonLauncher.Abstractions.Plugins
         }
 
         public WidgetContributionDefinition Contribution { get; private set; }
+
+        public bool HasExecutableEntry { get; private set; }
 
         public string PluginId { get; private set; }
 

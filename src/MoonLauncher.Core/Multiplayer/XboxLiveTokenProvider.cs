@@ -33,11 +33,12 @@ namespace MoonLauncher.Core.Multiplayer
         private static readonly TimeSpan ExpirySkew = TimeSpan.FromMinutes(5);
 
         private readonly IHttpClient _http;
+        private readonly Action<MicrosoftAccount> _onRefreshTokenRotated;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private string _cachedAccountId;
         private XboxLiveTokenInfo _cachedToken;
 
-        public XboxLiveTokenProvider(IHttpClient http)
+        public XboxLiveTokenProvider(IHttpClient http, Action<MicrosoftAccount> onRefreshTokenRotated = null)
         {
             if (http == null)
             {
@@ -45,6 +46,7 @@ namespace MoonLauncher.Core.Multiplayer
             }
 
             _http = http;
+            _onRefreshTokenRotated = onRefreshTokenRotated;
         }
 
         public async Task<XboxLiveTokenInfo> GetTokenAsync(MicrosoftAccount account, CancellationToken cancellationToken)
@@ -123,6 +125,16 @@ namespace MoonLauncher.Core.Multiplayer
                 if (!string.IsNullOrEmpty(rotated) && !string.Equals(rotated, account.RefreshToken, StringComparison.Ordinal))
                 {
                     account.RefreshToken = rotated;
+                    if (_onRefreshTokenRotated != null)
+                    {
+                        try
+                        {
+                            _onRefreshTokenRotated(account);
+                        }
+                        catch
+                        {
+                        }
+                    }
                 }
 
                 return token;

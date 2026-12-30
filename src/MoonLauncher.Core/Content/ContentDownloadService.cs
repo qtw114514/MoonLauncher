@@ -11,6 +11,7 @@ using MoonLauncher.Core.Json;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Logging;
 using MoonLauncher.Core.Settings;
+using MoonLauncher.Core.Worlds;
 
 namespace MoonLauncher.Core.Content
 {
@@ -64,7 +65,8 @@ namespace MoonLauncher.Core.Content
             Action checkpoint = null,
             bool createInstanceIfMissing = false,
             IProgress<ContentDownloadProgress> detailedProgress = null,
-            byte[] iconPng = null)
+            byte[] iconPng = null,
+            string instanceName = null)
         {
             if (file == null)
             {
@@ -79,7 +81,12 @@ namespace MoonLauncher.Core.Content
 
             if (type == ContentProjectType.Modpack)
             {
-                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
+                return await InstallModpackAsync(file, fileName, versionId, createInstanceIfMissing, progress, checkpoint, cancellationToken, detailedProgress, iconPng, instanceName).ConfigureAwait(false);
+            }
+
+            if (type == ContentProjectType.World)
+            {
+                return await InstallWorldAsync(file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
             }
 
             VersionLoader targetLoader = string.IsNullOrEmpty(versionId) ? loader : ResolveTargetLoader(versionId, loader);
@@ -189,6 +196,206 @@ namespace MoonLauncher.Core.Content
             }
         }
 
+        private const double WorldDownloadPhaseEnd = 0.8;
+
+        private async Task<string> InstallWorldAsync(
+            ProjectFileEntry file,
+            string fileName,
+            string versionId,
+            IProgress<double> progress,
+            Action checkpoint,
+            CancellationToken cancellationToken,
+            IProgress<ContentDownloadProgress> detailedProgress)
+        {
+            string targetDir = GetTargetDirectory(ContentProjectType.World, versionId, VersionLoader.Vanilla, null);
+            SemaphoreSlim gate = TargetGate(Path.Combine(targetDir, fileName));
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            string tempDir = Path.Combine(_repo.GameDir, ".ml-world-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(tempDir);
+                string temp = Path.Combine(tempDir, fileName);
+                await DownloadToAsync(file, temp, progress, 0.0, WorldDownloadPhaseEnd, checkpoint, cancellationToken, detailedProgress).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!MatchesDownload(temp, file))
+                {
+                    throw new IOException("content checksum mismatch");
+                }
+
+                string extractDir = Path.Combine(tempDir, "extract");
+                Directory.CreateDirectory(extractDir);
+                ExtractWorldArchive(temp, extractDir, cancellationToken);
+                string worldRoot = FindWorldRoot(extractDir);
+                if (worldRoot == null)
+                {
+                    throw new InvalidOperationException(L.Content.World.InvalidArchive);
+                }
+
+                string baseName = worldRoot == extractDir
+                    ? SanitizeWorldName(Path.GetFileNameWithoutExtension(fileName))
+                    : SanitizeWorldName(Path.GetFileName(worldRoot));
+                Directory.CreateDirectory(targetDir);
+                string target = UniqueWorldPath(targetDir, baseName);
+                ReportPhase(progress, detailedProgress, 0.9);
+                Directory.Move(worldRoot, target);
+                ReportPhase(progress, detailedProgress, 0.95);
+
+                string levelName = null;
+                bool valid = false;
+                List<WorldEntry> worlds = new WorldService().Scan(targetDir);
+                for (int i = 0; i < worlds.Count; i++)
+                {
+                    if (string.Equals(worlds[i].DirectoryPath, target, Platform.PlatformInfo.PathComparison))
+                    {
+                        valid = worlds[i].HasLevelDat;
+                        levelName = worlds[i].LevelName;
+                        break;
+                    }
+                }
+
+                if (!valid)
+                {
+                    TryDeleteDirectory(target);
+                    throw new InvalidOperationException(L.Content.World.InvalidArchive);
+                }
+
+                ReportPhase(progress, detailedProgress, 1.0);
+                return target;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (InvalidOperationException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    string.Format(CultureInfo.CurrentCulture, L.Content.DownloadFailed, fileName),
+                    ex);
+            }
+            finally
+            {
+                gate.Release();
+                TryDeleteDirectory(tempDir);
+            }
+        }
+
+        private static void ExtractWorldArchive(string archivePath, string extractDir, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (ZipArchive zip = ZipFile.OpenRead(archivePath))
+                {
+                    if (zip.Entries.Count > MaxWorldEntries)
+                    {
+                        throw new InvalidOperationException(L.Content.World.InvalidArchive);
+                    }
+
+                    long totalLength = 0;
+                    foreach (ZipArchiveEntry entry in zip.Entries)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        string relative = entry.FullName.Replace('\\', '/');
+                        if (relative.Length == 0 || relative.EndsWith("/", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (relative == "__MACOSX" || relative.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        totalLength += Math.Max(0, entry.Length);
+                        if (totalLength > MaxWorldUncompressedBytes)
+                        {
+                            throw new InvalidOperationException(L.Content.World.InvalidArchive);
+                        }
+
+                        string target = LocalContentService.EnsureInsideRoot(extractDir, Path.Combine(extractDir, relative));
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        entry.ExtractToFile(target, true);
+                    }
+                }
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidOperationException(L.Content.World.InvalidArchive, ex);
+            }
+        }
+
+        private static string FindWorldRoot(string extractDir)
+        {
+            var queue = new Queue<string>();
+            queue.Enqueue(extractDir);
+            while (queue.Count > 0)
+            {
+                string dir = queue.Dequeue();
+                if (File.Exists(Path.Combine(dir, "level.dat")))
+                {
+                    return dir;
+                }
+
+                foreach (string subDir in Directory.GetDirectories(dir))
+                {
+                    if (LocalContentService.IsReparsePoint(subDir))
+                    {
+                        continue;
+                    }
+
+                    string name = Path.GetFileName(subDir);
+                    if (string.Equals(name, "__MACOSX", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    queue.Enqueue(subDir);
+                }
+            }
+
+            return null;
+        }
+
+        private static string SanitizeWorldName(string raw)
+        {
+            string name = raw ?? string.Empty;
+            char[] invalid = Path.GetInvalidFileNameChars();
+            var chars = new char[name.Length];
+            for (int i = 0; i < name.Length; i++)
+            {
+                chars[i] = Array.IndexOf(invalid, name[i]) >= 0 ? '_' : name[i];
+            }
+
+            string cleaned = new string(chars).Trim().TrimEnd('.', ' ');
+            return cleaned.Length == 0 ? "world" : cleaned;
+        }
+
+        private static string UniqueWorldPath(string savesDir, string baseName)
+        {
+            string candidate = Path.Combine(savesDir, baseName);
+            if (!Directory.Exists(candidate) && !File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            for (int i = 1; i < 1000; i++)
+            {
+                candidate = Path.Combine(savesDir, baseName + "-" + i.ToString(CultureInfo.InvariantCulture));
+                if (!Directory.Exists(candidate) && !File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            throw new IOException(string.Format(CultureInfo.CurrentCulture, L.Content.Mod.Duplicate, baseName));
+        }
+
+        private const int MaxWorldEntries = 20000;
+        private const long MaxWorldUncompressedBytes = 20L * 1024 * 1024 * 1024;
+
         private async Task<string> InstallModpackAsync(
             ProjectFileEntry file,
             string fileName,
@@ -198,7 +405,8 @@ namespace MoonLauncher.Core.Content
             Action checkpoint,
             CancellationToken cancellationToken,
             IProgress<ContentDownloadProgress> detailedProgress,
-            byte[] iconPng)
+            byte[] iconPng,
+            string instanceName = null)
         {
             if (string.IsNullOrEmpty(versionId) && !createInstanceIfMissing)
             {
@@ -224,7 +432,7 @@ namespace MoonLauncher.Core.Content
                     _settings);
                 if (createInstanceIfMissing && _installService != null)
                 {
-                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress, iconPng).ConfigureAwait(false);
+                    return await ImportAsNewInstanceAsync(importer, temp, file, fileName, versionId, progress, checkpoint, cancellationToken, detailedProgress, iconPng, instanceName).ConfigureAwait(false);
                 }
 
                 ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
@@ -267,23 +475,28 @@ namespace MoonLauncher.Core.Content
             Action checkpoint,
             CancellationToken cancellationToken,
             IProgress<ContentDownloadProgress> detailedProgress,
-            byte[] iconPng)
+            byte[] iconPng,
+            string instanceName = null)
         {
             ModpackInfo info = ModpackImporter.ReadInfo(temp);
-            string desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
+            string seedName = !string.IsNullOrWhiteSpace(instanceName)
+                ? instanceName.Trim()
+                : PreferredInstanceName(info, file, fileName, versionId);
+            string desired = SanitizeInstanceId(seedName);
+            if (string.IsNullOrWhiteSpace(desired))
+            {
+                desired = SanitizeInstanceId(PreferredInstanceName(info, file, fileName, versionId));
+            }
 
             InstalledVersion existing = FindInstalled(desired);
-            if (existing != null && importer.CanImport(existing, info))
+            if (existing != null || Directory.Exists(_repo.VersionDir(desired)))
             {
-                ReportPhase(progress, detailedProgress, ModpackGameInstallPhaseEnd);
-                ImportedPack direct = await importer.ImportAsync(temp, desired, null, cancellationToken, checkpoint, ImportPhaseProgress(progress, detailedProgress)).ConfigureAwait(false);
-                TryWriteRequestIcon(iconPng, direct.VersionId);
-                ReportPhase(progress, detailedProgress, 1.0);
-                return _repo.VersionDir(direct.VersionId);
+                throw new ModpackNameConflictException(desired);
             }
 
             string targetId = null;
-            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion)
+                && (_repo.IsInstalled(info.McVersion) || Directory.Exists(_repo.VersionDir(info.McVersion)));
             try
             {
                 targetId = await CreateModpackInstanceAsync(
@@ -334,7 +547,8 @@ namespace MoonLauncher.Core.Content
                 : (!string.IsNullOrWhiteSpace(info.Name) ? info.Name : Path.GetFileNameWithoutExtension(packPath));
             string desired = SanitizeInstanceId(rawName);
             string targetId = null;
-            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion) && _repo.IsInstalled(info.McVersion);
+            bool baseAlreadyInstalled = !string.IsNullOrEmpty(info.McVersion)
+                && (_repo.IsInstalled(info.McVersion) || Directory.Exists(_repo.VersionDir(info.McVersion)));
             try
             {
                 targetId = await CreateModpackInstanceAsync(
@@ -370,8 +584,17 @@ namespace MoonLauncher.Core.Content
                 throw new InvalidOperationException(L.Content.Pack.McUnknown);
             }
 
-            string targetId = Directory.Exists(_repo.VersionDir(desired)) ? UniqueInstanceId(desired) : desired;
+            if (Directory.Exists(_repo.VersionDir(desired)) || _repo.IsInstalled(desired))
+            {
+                throw new ModpackNameConflictException(desired);
+            }
+            string targetId = desired;
+            bool targetDirectoryExisted = Directory.Exists(_repo.VersionDir(targetId));
             bool baseAlreadyInstalled = _repo.IsInstalled(info.McVersion);
+            bool baseDirectoryExisted = Directory.Exists(_repo.VersionDir(info.McVersion));
+            var preexistingDirectories = new HashSet<string>(
+                Directory.Exists(_repo.VersionsDir) ? Directory.GetDirectories(_repo.VersionsDir) : new string[0],
+                StringComparer.OrdinalIgnoreCase);
             IProgress<InstallProgressInfo> installProgress = progress == null && detailedProgress == null
                 ? null
                 : new ProgressSink<InstallProgressInfo>(p =>
@@ -394,25 +617,54 @@ namespace MoonLauncher.Core.Content
                         });
                     }
                 });
-            string createdId = await _installService.InstallAsync(
-                info.Loader, info.McVersion, info.LoaderVersion, installProgress, cancellationToken, checkpoint).ConfigureAwait(false);
-            if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+            string createdId = null;
+            try
             {
-                _repo.SetInternalDependency(info.McVersion, true);
-            }
+                createdId = await _installService.InstallAsync(
+                    info.Loader, info.McVersion, info.LoaderVersion, targetId, installProgress, cancellationToken, checkpoint, false).ConfigureAwait(false);
+                if (info.Loader != VersionLoader.Vanilla && !baseAlreadyInstalled && _repo.IsInstalled(info.McVersion))
+                {
+                    _repo.SetInternalDependency(info.McVersion, true);
+                }
 
-            if (!string.Equals(createdId, targetId, StringComparison.Ordinal))
+                if (!string.IsNullOrEmpty(createdId) && !string.Equals(createdId, targetId, StringComparison.Ordinal))
+                {
+                    string createdDir = _repo.VersionDir(createdId);
+                    if (!preexistingDirectories.Contains(createdDir)
+                        && !string.Equals(createdId, info.McVersion, StringComparison.Ordinal)
+                        && Directory.Exists(createdDir)
+                        && !Directory.Exists(_repo.VersionDir(targetId)))
+                    {
+                        RenameInstance(createdId, targetId);
+                    }
+                }
+
+                using (var store = new InstanceSettingsStore(_repo, targetId))
+                {
+                    store.Isolation = "all";
+                    store.SaveNow();
+                }
+
+                return targetId;
+            }
+            catch
             {
-                RenameInstance(createdId, targetId);
-            }
+                if (!targetDirectoryExisted)
+                {
+                    CleanupFailedInstance(targetId, info.McVersion, baseAlreadyInstalled || baseDirectoryExisted);
+                }
 
-            using (var store = new InstanceSettingsStore(_repo, targetId))
-            {
-                store.Isolation = "all";
-                store.SaveNow();
-            }
+                if (!string.IsNullOrEmpty(createdId) && !string.Equals(createdId, targetId, StringComparison.Ordinal))
+                {
+                    string createdDir = _repo.VersionDir(createdId);
+                    if (!preexistingDirectories.Contains(createdDir))
+                    {
+                        TryDeleteDirectory(createdDir);
+                    }
+                }
 
-            return targetId;
+                throw;
+            }
         }
 
         private void CleanupFailedInstance(string instanceId, string mcVersion, bool baseAlreadyInstalled)
@@ -617,7 +869,7 @@ namespace MoonLauncher.Core.Content
 
         private string GetCurseForgeKey()
         {
-            return _settings == null ? string.Empty : _settings.GetString("content.curseforgeApiKey", string.Empty);
+            return CurseForgeProvider.BuiltInApiKey;
         }
 
         private async Task DownloadToAsync(
@@ -784,6 +1036,8 @@ namespace MoonLauncher.Core.Content
                     }
 
                     return Path.Combine(fullWorldDir, "datapacks");
+                case ContentProjectType.World:
+                    return ContentDirResolver.GetSavesDir(_repo, _settings, versionId);
                 default:
                     throw new ArgumentOutOfRangeException("type");
             }

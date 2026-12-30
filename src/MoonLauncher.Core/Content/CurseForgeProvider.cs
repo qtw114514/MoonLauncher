@@ -14,6 +14,7 @@ namespace MoonLauncher.Core.Content
     public sealed class CurseForgeProvider : IContentProvider
     {
         public const string ApiBase = "https://api.curseforge.com/v1";
+        public const string BuiltInApiKey = "$2a$10$YwLreKrZ.cUiIteQH1eNU.kKUidi.1SvE5O9a4nj7oMqua84i/MfK";
 
         public const string MirrorBase = "https://mod.mcimirror.top/curseforge/v1";
 
@@ -203,7 +204,7 @@ namespace MoonLauncher.Core.Content
             }
         }
 
-        private const int MaxFilePages = 10;
+        private const int MaxFilePages = 3;
 
         public Task<List<ProjectFileEntry>> ListFilesAsync(string projectId, string mcVersion, CancellationToken cancellationToken)
         {
@@ -485,6 +486,8 @@ namespace MoonLauncher.Core.Content
                     return 6945;
                 case ContentProjectType.Shader:
                     return 6552;
+                case ContentProjectType.World:
+                    return 17;
                 default:
                     return 6;
             }
@@ -564,8 +567,8 @@ namespace MoonLauncher.Core.Content
                 return urls;
             }
 
-            bool officialFirst = _settings != null && string.Equals(
-                _settings.GetString("download.modSource", MirrorRules.ModeMirrorFirst),
+            bool officialFirst = officialAvailable && string.Equals(
+                _settings == null ? MirrorRules.ModeOfficialFirst : _settings.GetString("download.modSource", MirrorRules.ModeOfficialFirst),
                 MirrorRules.ModeOfficialFirst,
                 StringComparison.OrdinalIgnoreCase);
             if (officialFirst && officialAvailable)

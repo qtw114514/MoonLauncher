@@ -9,6 +9,12 @@
     "corruptReset": "设置文件已损坏，已备份为 settings.json.bak 并重新开始",
     "saveFailed": "设置保存失败，本次更改可能不会保留",
     "ui": {
+      "xboxInviteTitle": "Xbox 邀请配置",
+      "xboxInviteHint": "填入 Xbox 好友邀请所需的 SCID、模板名与 Title ID；三项都正确填写后才能向好友发送邀请。",
+      "xboxScidLabel": "邀请 SCID",
+      "xboxTemplateNameLabel": "邀请模板名",
+      "xboxTitleIdLabel": "Title ID（十进制数字）",
+      "backgroundUpdateFailedHint": "上次自动检查更新失败，请检查网络连接后重试。",
       "appearance": {
         "accent": {
           "ender": "强调色·末影",
@@ -137,7 +143,6 @@
       "operationFailed": "操作失败",
       "section": {
         "account": "账户",
-        "api": "API",
         "appearance": "外观",
         "arguments": "JVM / 游戏参数",
         "download": "下载",
@@ -165,9 +170,6 @@
         "notChecked": "尚未检查更新",
         "autoCheckHint": "只检查签名清单，不会自动下载。"
       },
-      "updateAdvanced": {
-        "sources": "更新源"
-      },
       "save": {
         "hint": "更改自动保存",
         "done": "已保存"
@@ -175,18 +177,13 @@
       "commonTitle": "常用设置",
       "commonSubtitle": "日常启动、下载与界面偏好。",
       "advancedTitle": "高级设置",
-      "advancedSubtitle": "Java、启动参数、镜像与更新源。",
+      "advancedSubtitle": "Java、启动参数与镜像。",
       "backToMore": "更多工具",
       "account": {
         "title": "账户管理",
         "manage": "管理账户",
         "lead": "添加、切换或移除微软正版、离线及外置登录账户。切换后启动页会同步显示当前账户。",
         "none": "未登录"
-      },
-      "api": {
-        "curseforgeKeyPlaceholder": "留空则通过 MCIM 镜像访问 CurseForge",
-        "curseforgeKeyHint": "在 console.curseforge.com 免费申请。填写后官方源可用，镜像不可用时也能搜索 CurseForge。",
-        "privacyNote": "这些值只保存在本机配置中，不会上传到任何中心服务器。"
       },
       "mirror": {
         "dialogTitle": "添加自定义镜像",
@@ -627,6 +624,7 @@
       "targetMissing": "目标版本「{0}」还没有安装",
       "gameMissing": "这个整合包需要 Minecraft {0}，请先安装该版本",
       "mcUnknown": "这个整合包的清单没有声明游戏版本，无法自动安装",
+      "nameConflict": "实例名称「{0}」已被占用。请换一个名字后再安装/导入，不会自动改名或覆盖已有实例。",
       "loaderMissing": "这个整合包需要 {0} 加载器，请给目标版本安装对应的加载器",
       "pathUnsafe": "整合包包含非法路径，已停止导入：{0}",
       "noDownloadUrl": "整合包里的 {0} 拿不到下载地址",
@@ -642,6 +640,9 @@
     },
     "datapack": {
       "invalid": "不是有效的数据包：zip 根目录下缺少 pack.mcmeta"
+    },
+    "world": {
+      "invalidArchive": "压缩包里没有有效存档（缺少 level.dat）"
     },
     "mod": {
       "duplicate": "已存在同名文件 {0}，请先处理重复的 Mod",
@@ -677,6 +678,9 @@
       "importSucceeded": "已导入「{0}」",
       "install": "安装",
       "loading": "正在加载资源…",
+      "loadMore": "加载更多",
+      "endOfResults": "已加载全部结果",
+      "openSavesFolder": "打开存档目录",
       "retry": "重试",
       "autoRetrying": "下载失败，正在自动重试（{0}/{1}）…",
       "detailBack": "返回",
@@ -685,6 +689,7 @@
       "detailBodyCollapse": "收起介绍",
       "installFailed": "安装失败",
       "installSucceeded": "已安装",
+      "worldInstallSuccess": "已安装存档「{0}」到 {1}",
       "installing": "正在安装",
       "loader": "加载器",
       "loaderFabric": "Fabric",
@@ -712,7 +717,8 @@
         "mod": "Mod",
         "modpack": "整合包",
         "resourcePack": "资源包",
-        "shader": "光影包"
+        "shader": "光影包",
+        "world": "地图"
       },
       "selectFile": "选择文件",
       "selectTarget": "选择目标版本",
@@ -746,7 +752,13 @@
         "gui": "界面",
         "high_performance": "高负荷",
         "low_performance": "低负荷",
-        "other": "其他"
+        "other": "其他",
+        "creation": "创造",
+        "survival": "生存",
+        "puzzle": "解谜",
+        "parkour": "跑酷",
+        "minigame": "小游戏",
+        "game-map": "地图玩法"
       },
       "sort": {
         "downloads": "下载量",
@@ -781,7 +793,8 @@
         "modpack": "获取一键整合包，或从本地导入 .mrpack / .zip 文件。",
         "resourcePack": "替换材质与界面外观，按游戏版本筛选适配文件。",
         "shader": "为游戏添加光影效果，安装后可在游戏内切换。",
-        "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。"
+        "dataPack": "扩展世界生成、进度与玩法，适用于原版存档。",
+        "world": "下载社区地图存档，解压后安装到所选实例的 saves 目录。"
       },
       "importDialogTitle": "导入整合包文件",
       "importPathLabel": "整合包路径",
@@ -796,6 +809,10 @@
       "detailTitle": "资源详情",
       "detailDownloads": "下载量",
       "detailVersions": "适配版本",
+      "packVersionLabel": "适用游戏版本",
+      "packInstanceNameLabel": "新实例名称",
+      "packInstanceNameHint": "若提示名称已占用，请在这里换一个名字后重新安装（不会自动改名或覆盖旧实例）。",
+      "incompatible": "不适配",
       "detailLoader": "加载器",
       "detailUpdated": "最近更新",
       "typeRelease": "正式版",
@@ -889,7 +906,6 @@
       "download": "下载",
       "threads": "同时下载数",
       "accounts": "账户",
-      "curseforgeKey": "CurseForge API Key",
       "launch": "启动",
       "memory": "游戏内存",
       "javaPath": "Java 路径",
@@ -953,7 +969,19 @@
       "fixMixinVersion": "将「{0}」更新或更换为适配当前游戏版本的版本；1.12.2 及更早的 Forge 可安装 MixinBootstrap 提供新版 Mixin，或暂时移除该 Mod",
       "checkRecentMods": "回想最近安装或更新过哪个 Mod，先把它移出 mods 文件夹再试",
       "shareLog": "如果以上方法都不奏效，把日志文件发给其他人帮忙分析"
-    }
+    },
+    "conciseDialogTitle": "游戏崩溃分析",
+    "conciseMemoryMetaspace": "内存溢出：Metaspace 元空间不足，请调整 MaxMetaspaceSize 参数",
+    "conciseMemoryHeap": "内存不足导致溢出（Java 堆或本机内存），建议调整分配内存后重试",
+    "conciseMemoryReserve": "系统内存不足无法分配 Java 堆，请释放后台内存并降低分配值",
+    "conciseJavaVersion": "Java 版本不匹配：当前模组或核心需要 {0}，请在设置中更换对应 JDK",
+    "conciseMissingDependency": "缺少前置或依赖版本不符：{0}，请安装对应版本的前置模组",
+    "conciseMissingDependencyUnknown": "缺少必需前置模组或核心版本不符，请检查模组列表并补齐依赖",
+    "conciseModConflict": "模组冲突或注入失败：{0}，请移除冲突模组或检查核心兼容性",
+    "conciseGraphicsDriver": "显卡或 OpenGL 驱动不兼容：请更新显卡驱动或关闭光影后再启动",
+    "conciseException": "崩溃异常：{0}（{1}）",
+    "conciseExitCode": "游戏异常退出（退出码 {0}），未生成明确日志，建议检查模组兼容性",
+    "conciseUnknown": "游戏异常退出但未识别具体异常，请导出运行日志查看详细报错"
   },
   "updates": {
     "invalidFeed": "更新清单格式不正确，已拒绝",
@@ -963,7 +991,7 @@
     "fingerprintMismatch": "公钥指纹与预期不符，已拒绝",
     "invalidTrustStore": "可信钥匙文件格式不正确",
     "invalidRevisionStore": "更新版本记录文件格式不正确",
-    "allSourcesFailed": "所有更新源都不可用",
+    "allSourcesFailed": "更新源暂时不可用，请稍后重试",
     "channelMismatch": "更新清单的渠道与当前设置不一致",
     "revisionRollback": "更新清单的版本低于已接受的版本，已拒绝",
     "downloadValidationFailed": "更新文件下载或校验失败",
@@ -1000,6 +1028,13 @@
     "replaceFailed": "无法替换启动器文件，请确认文件未被占用且有写入权限"
   },
   "widgets": {
+    "confirmUnsignedRisk": "该 L1 插件未签名或签名密钥不受信任。安装未受信任的插件可能导致恶意代码运行，确定继续吗？",
+    "trustedKeysTitle": "受信任的插件签名公钥",
+    "trustedKeyIdHint": "密钥 ID（可留空自动生成）",
+    "trustedKeySourceHint": "公钥 XML 内容或公钥 XML 文件路径",
+    "addTrustedKey": "添加信任公钥",
+    "trustedKeyAddedFormat": "已添加信任公钥：{0}",
+    "errorTrustedKeyInvalid": "公钥或密钥 ID 无效，添加失败。",
     "title": "小组件",
     "subtitle": "安装并管理小组件插件",
     "install": "安装小组件…",
@@ -1013,7 +1048,7 @@
     "errorInvalid": "插件文件无效，请检查 JSON 内容。",
     "errorDuplicate": "该插件已安装。",
     "errorFailed": "操作失败，详情请查看日志。",
-    "pickerFilter": "MoonLauncher 小组件包 (*.mlp, *.json)|*.mlp;*.json",
+    "pickerFilter": "MoonLauncher 小组件包 (*.mlp)|*.mlp|小组件描述文件 (*.json)|*.json",
     "entryTitle": "小组件",
     "entryDescription": "安装、启用或卸载小组件插件。",
     "entryButton": "管理",
@@ -1032,7 +1067,13 @@
     "sizeMedium": "中 (2×1)",
     "sizeLarge": "大 (2×2)",
     "hideFromHome": "从启动页隐藏",
-    "resetLayout": "重置布局"
+    "resetLayout": "重置布局",
+    "errorSignature": "插件签名校验未通过或签名者不受信任（编译型 L1 包默认拒绝未签名来源）。",
+    "errorHashMismatch": "插件包校验值不匹配，文件可能损坏或被修改，请重新获取安装包。",
+    "errorVersionInstalled": "该插件的同一版本已经安装过了，如需升级请使用更高版本号的安装包。",
+    "errorRuntimeMissing": "编译型 L1 运行组件（PluginHost）缺失或无法自动获取，请检查网络更新源或运行组件配置。",
+    "errorPluginDisabled": "该小组件已停用，请先启用后再运行。",
+    "errorPluginExec": "插件执行失败，请确认该小组件支持此操作或查看日志详情。"
   },
   "more": {
     "about": {
@@ -1125,7 +1166,10 @@
     "crashAdviceTitle": "建议检查",
     "crashAdviceTag": "自动分析",
     "crashAdviceText": "Java 版本是否匹配 · Mod 依赖是否完整 · 内存分配是否过低",
-    "crashPick": "手动选择"
+    "crashPick": "手动选择",
+    "gameLogTitle": "游戏日志",
+    "viewGameLogButton": "查看游戏日志",
+    "gameLogDescription": "查看最近一次游戏启动的完整运行日志。"
   },
   "tasks": {
     "action": {
@@ -1203,17 +1247,20 @@
     "payloadTooLarge": "联机数据过大，已拒绝",
     "subscriptionRejected": "联机订阅被拒绝",
     "subscriptionTimeout": "等待联机订阅超时",
+    "easyTierHashMissing": "自定义 EasyTier 下载地址需先配置对应的 SHA-256（multiplayer.easyTierDownloadSha256）后才能下载。",
+    "easyTierHashMismatch": "EasyTier 下载包的 SHA-256 校验不一致，已中止安装。请检查下载地址或更换网络。",
+    "coreBinaryInvalid": "所选文件不是 EasyTier 核心，或同目录下缺少 easytier-cli 及运行库文件。请选择完整的 easytier-core 程序。",
     "ui": {
       "title": "联机",
       "taowareTitle": "陶瓦联机",
       "taowareDescription": "陶瓦联机是第三方开源自由软件，使用 P2P 技术让房间内的玩家直接连接。",
       "lanTitle": "网络服务器列表",
-      "lanDescription": "从 minecraft-mp.com 公开榜单获取候选服务器，直连查询实时状态，仅显示在线人数超过 100 的服务器。",
+      "lanDescription": "浏览 McLists 服务器目录与自定义服务器。",
       "lanUnavailable": "局域网联机暂不可用",
-      "serverListHeader": "网络服务器",
-      "serverListAttribution": "榜单与玩法信息来自 minecraft-mp.com 公开页面，仅覆盖其收录的服务器。",
+      "serverListHeader": "服务器目录",
+      "serverListAttribution": "目录数据来自 McLists（mclists.cn）公开 API，延迟与在线人数由本地实时查询。",
       "serverListLoading": "正在查询服务器状态…",
-      "serverListEmpty": "暂无在线人数超过 100 的服务器",
+      "serverListEmpty": "暂无在线服务器，可稍后刷新或手动添加",
       "serverListDegraded": "榜单获取失败且暂无缓存，当前仅显示内置服务器。",
       "serverListSourceUnavailableCached": "榜单来源暂不可用，显示最近缓存的榜单。",
       "serverListSourceNetwork": "网络",
@@ -1319,12 +1366,25 @@
       "friendSearchPlaceholder": "搜索好友……",
       "friendSearchEmpty": "没有找到匹配的好友",
       "friendOnline": "MoonLauncher 在线",
-      "friendOffline": "MoonLauncher 离线",
+      "friendXboxOnline": "Xbox 在线",
+      "friendOffline": "离线",
+      "friendsSummary": "{0} 人在线 · 共 {1} 位好友",
       "addFriend": "添加好友",
+      "myFriendCode": "我的代号",
+      "copyFriendCode": "复制",
+      "friendCodeCopied": "我的玩家代号已复制，发给别人即可添加",
       "addFriendGamertagPlaceholder": "玩家代号",
       "addFriendXuidPlaceholder": "XUID（可选，用于发送邀请）",
       "removeFriend": "删除好友",
       "friendAdded": "已添加好友",
+      "friendRequestSent": "已发送好友申请，等待对方通过",
+      "friendRequestsTitle": "好友申请（{0}）",
+      "friendRequestsLabel": "好友申请",
+      "friendRequestsEmpty": "没有好友申请",
+      "acceptFriendRequest": "接受",
+      "declineFriendRequest": "拒绝",
+      "friendRequestDeclined": "已拒绝好友申请",
+      "friendNotFound": "找不到该玩家代号对应的 Xbox 用户",
       "friendRemoved": "已删除好友",
       "friendExists": "该好友已存在",
       "friendInvalidGamertag": "请输入有效的玩家代号",
@@ -1345,7 +1405,16 @@
       "pullInvite": "获取房间码",
       "inviteCodeLoaded": "已获取房间码并填入加入输入框，确认后可加入",
       "copyInviteHandle": "复制邀请句柄",
-      "inviteHandleCopied": "邀请句柄已复制，可发送给好友"
+      "inviteHandleCopied": "邀请句柄已复制，可发送给好友",
+      "p2pScanHint": "请先进入单人游戏世界，点击「对局域网开放」。检测到局域网世界后会自动生成房间码，把房间码发给好友即可加入。",
+      "p2pFailureWorldClosed": "房主的世界已关闭，或不再对局域网开放",
+      "p2pFailureHostUnreachable": "无法连接到房主，请确认房主世界已开启局域网开放且双方网络可互通",
+      "p2pFailureNetwork": "联机隧道连接异常，请检查 EasyTier 核心状态后重新建房或加入",
+      "serverListSearchPlaceholder": "搜索服务器名称、地址或玩法…",
+      "serverCategoryAll": "全部",
+      "serverCopyAddress": "复制 IP",
+      "serverAddressCopied": "已复制服务器地址：{0}",
+      "serverOpenDetail": "详情"
     }
   }
 }

@@ -19,7 +19,27 @@ namespace MoonLauncher.Avalonia.Services
                 return Task.FromResult<byte[]>(null);
             }
 
+            if (maxWidth > 0 && IsPngWithinWidth(source, maxWidth))
+            {
+                return Task.FromResult(source);
+            }
+
             return Task.Run(() => DecodeCore(source, maxWidth));
+        }
+
+        private static bool IsPngWithinWidth(byte[] source, int maxWidth)
+        {
+            if (source.Length < 33
+                || source[0] != 0x89 || source[1] != 0x50 || source[2] != 0x4E || source[3] != 0x47
+                || source[4] != 0x0D || source[5] != 0x0A || source[6] != 0x1A || source[7] != 0x0A
+                || source[12] != 0x49 || source[13] != 0x48 || source[14] != 0x44 || source[15] != 0x52)
+            {
+                return false;
+            }
+
+            uint width = ((uint)source[16] << 24) | ((uint)source[17] << 16) | ((uint)source[18] << 8) | source[19];
+            uint height = ((uint)source[20] << 24) | ((uint)source[21] << 16) | ((uint)source[22] << 8) | source[23];
+            return width > 0 && height > 0 && width <= (uint)maxWidth;
         }
 
         private static byte[] DecodeCore(byte[] source, int maxWidth)

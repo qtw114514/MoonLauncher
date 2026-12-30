@@ -263,15 +263,108 @@ namespace MoonLauncher.ViewModels.Ui
             _colorAccentSoft2 = isDark
                 ? MixRgb(27, 31, 39, r, g, b, 0.32)
                 : MixRgb(255, 255, 255, r, g, b, 0.19);
-            _colorAccentText = isDark
+            string initialAccentText = isDark
                 ? MixRgb(r, g, b, 255, 255, 255, 0.34)
                 : MixRgb(r, g, b, 11, 18, 32, 0.28);
+            _colorAccentText = EnsureReadableAccentText(initialAccentText, isDark);
             _colorAccentBorder = isDark
                 ? MixRgb(39, 44, 55, r, g, b, 0.52)
                 : MixRgb(223, 228, 237, r, g, b, 0.48);
-            _colorOnAccent = ComputeRelativeLuminance(r, g, b) > 0.42 ? "#FF11151E" : "#FFFFFFFF";
+            _colorOnAccent = ComputeOnAccent(r, g, b);
             _colorSelection = "#38" + rgb;
             _colorFocusHalo = "#33" + rgb;
+        }
+
+        private static string ComputeOnAccent(int r, int g, int b)
+        {
+            const double minimumContrast = 4.55;
+            bool whiteReadable = ContrastRatio(r, g, b, 255, 255, 255) >= minimumContrast;
+            bool inkReadable = ContrastRatio(r, g, b, 17, 21, 30) >= minimumContrast;
+            if (whiteReadable && (ComputeRelativeLuminance(r, g, b) <= 0.42 || !inkReadable))
+            {
+                return "#FFFFFFFF";
+            }
+
+            return inkReadable ? "#FF11151E" : "#FF000000";
+        }
+
+        private static string EnsureReadableAccentText(string initialHex, bool isDark)
+        {
+            const double minimumContrast = 4.55;
+            int r;
+            int g;
+            int b;
+            ParseRgb(initialHex, out r, out g, out b);
+            if (ContrastRatio(r, g, b, BackgroundChannels(ColorSurface)) >= minimumContrast
+                && ContrastRatio(r, g, b, BackgroundChannels(ColorBackground)) >= minimumContrast
+                && ContrastRatio(r, g, b, BackgroundChannels(_colorAccentSoft)) >= minimumContrast)
+            {
+                return initialHex;
+            }
+
+            int target = isDark ? 255 : 0;
+            double low = 0;
+            double high = 1;
+            int bestR = target;
+            int bestG = target;
+            int bestB = target;
+            for (int i = 0; i < 32; i++)
+            {
+                double mid = (low + high) * 0.5;
+                int mr = ClampByte((int)Math.Round(r + (target - r) * mid));
+                int mg = ClampByte((int)Math.Round(g + (target - g) * mid));
+                int mb = ClampByte((int)Math.Round(b + (target - b) * mid));
+                if (ContrastRatio(mr, mg, mb, BackgroundChannels(ColorSurface)) >= minimumContrast
+                    && ContrastRatio(mr, mg, mb, BackgroundChannels(ColorBackground)) >= minimumContrast
+                    && ContrastRatio(mr, mg, mb, BackgroundChannels(_colorAccentSoft)) >= minimumContrast)
+                {
+                    bestR = mr;
+                    bestG = mg;
+                    bestB = mb;
+                    high = mid;
+                }
+                else
+                {
+                    low = mid;
+                }
+            }
+
+            return "#FF"
+                + bestR.ToString("X2", CultureInfo.InvariantCulture)
+                + bestG.ToString("X2", CultureInfo.InvariantCulture)
+                + bestB.ToString("X2", CultureInfo.InvariantCulture);
+        }
+
+        private static int[] BackgroundChannels(string hex)
+        {
+            int r;
+            int g;
+            int b;
+            ParseRgb(hex, out r, out g, out b);
+            return new[] { r, g, b };
+        }
+
+        private static double ContrastRatio(int r, int g, int b, int[] background)
+        {
+            double foregroundLuminance = ComputeRelativeLuminance(r, g, b);
+            double backgroundLuminance = ComputeRelativeLuminance(background[0], background[1], background[2]);
+            return (Math.Max(foregroundLuminance, backgroundLuminance) + 0.05)
+                / (Math.Min(foregroundLuminance, backgroundLuminance) + 0.05);
+        }
+
+        private static double ContrastRatio(int r1, int g1, int b1, int r2, int g2, int b2)
+        {
+            double l1 = ComputeRelativeLuminance(r1, g1, b1);
+            double l2 = ComputeRelativeLuminance(r2, g2, b2);
+            return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+        }
+
+        private static void ParseRgb(string hex, out int r, out int g, out int b)
+        {
+            int offset = hex.Length == 9 ? 3 : 1;
+            r = ParseChannel(hex.Substring(offset, 2));
+            g = ParseChannel(hex.Substring(offset + 2, 2));
+            b = ParseChannel(hex.Substring(offset + 4, 2));
         }
 
         private static double ComputeRelativeLuminance(int r, int g, int b)
@@ -469,23 +562,47 @@ namespace MoonLauncher.ViewModels.Ui
 
         public const double NotificationSeconds = 2.8;
         public const double ToastSeconds = NotificationSeconds;
-        public const double DurationPressSeconds = 0.1;
-        public const double DurationControlSeconds = 0.14;
-        public const double DurationColorSeconds = 0.15;
-        public const double DurationDrawerSeconds = 0.18;
-        public const double DurationTransitionSeconds = 0.16;
-        public const double DurationPanelSeconds = 0.22;
-        public const double DurationTabPillSeconds = 0.18;
-        public const double DurationSearchWidthSeconds = 0.16;
-        public const double DurationMenuSeconds = 0.14;
-        public const double DurationGearSeconds = 0.18;
-        public const double EaseControlX1 = 0.25;
-        public const double EaseControlY1 = 0.9;
-        public const double EaseControlX2 = 0.3;
+        public const double DurationMicroSeconds = 0.12;
+        public const double DurationPressSeconds = 0.3;
+        public const double DurationControlSeconds = 0.16;
+        public const double DurationColorSeconds = 0.12;
+        public const double DurationFeedbackSeconds = 0.34;
+        public const double DurationDialogSeconds = 0.38;
+        public const double DurationDialogExitSeconds = 0.26;
+        public const double DurationDrawerSeconds = 0.42;
+        public const double DurationTransitionSeconds = 0.15;
+        public const double DurationPageExitSeconds = 0.15;
+        public const double DurationPanelSeconds = 0.2;
+        public const double DurationTabPillSeconds = 0.34;
+        public const double DurationSearchWidthSeconds = 0.18;
+        public const double DurationMenuSeconds = 0.16;
+        public const double DurationGearSeconds = 0.34;
+        public const double SpringResponsePressSeconds = 0.28;
+        public const double SpringDampingPress = 0.72;
+        public const double SpringResponseStandardSeconds = 0.42;
+        public const double SpringDampingStandard = 0.86;
+        public const double SpringResponseDrawerSeconds = 0.46;
+        public const double SpringDampingDrawer = 0.86;
+        public const double SpringResponsePageSeconds = 0.38;
+        public const double SpringDampingPage = 0.96;
+        public const double SpringResponseExitSeconds = 0.28;
+        public const double SpringDampingExit = 0.92;
+        public const double SpringResponseScrollSeconds = 0.4;
+        public const double SpringDampingScroll = 0.95;
+        public const double PageParallaxExitFraction = 0.28;
+        public const double PageDimMaxOpacity = 0.18;
+        public const double DialogEnterOffsetY = 16;
+        public const double DialogExitOffsetY = 12;
+        public const double WheelLinePixels = 56;
+        public const double WheelImpulsePixels = 3.2;
+        public const double WheelSmoothTimeConstantSeconds = 0.085;
+        public const double EaseControlX1 = 0.2;
+        public const double EaseControlY1 = 0;
+        public const double EaseControlX2 = 0;
         public const double EaseControlY2 = 1;
-        public const double EaseSpringX1 = 0.25;
-        public const double EaseSpringY1 = 0.9;
-        public const double EaseSpringX2 = 0.3;
+        public const double EaseSpringX1 = 0.34;
+        public const double EaseSpringY1 = 1.45;
+        public const double EaseSpringX2 = 0.64;
         public const double EaseSpringY2 = 1;
     }
 }

@@ -47,6 +47,11 @@ namespace MoonLauncher.Core.Localization
                     get { return Localizer.Get(_culture, "content.pack.mcUnknown"); }
                 }
 
+                public static string NameConflict
+                {
+                    get { return Localizer.Get(_culture, "content.pack.nameConflict"); }
+                }
+
                 public static string LoaderMissing
                 {
                     get { return Localizer.Get(_culture, "content.pack.loaderMissing"); }
@@ -106,6 +111,14 @@ namespace MoonLauncher.Core.Localization
                 public static string Invalid
                 {
                     get { return Localizer.Get(_culture, "content.datapack.invalid"); }
+                }
+            }
+
+            public static class World
+            {
+                public static string InvalidArchive
+                {
+                    get { return Localizer.Get(_culture, "content.world.invalidArchive"); }
                 }
             }
 

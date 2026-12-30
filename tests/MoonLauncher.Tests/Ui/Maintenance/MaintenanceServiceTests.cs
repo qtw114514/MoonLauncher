@@ -66,6 +66,36 @@ namespace MoonLauncher.Tests.Ui.Maintenance
         }
 
         [Fact]
+        public async Task LatestGameLogPicksNewestLaunchLog()
+        {
+            string gameDir = Path.Combine(_dir, "game");
+            string logs = Path.Combine(gameDir, "logs");
+            Directory.CreateDirectory(logs);
+            string oldPath = Path.Combine(logs, "ml-launch-old.log");
+            string newPath = Path.Combine(logs, "ml-launch-new.log");
+            File.WriteAllText(oldPath, "old-launch-line");
+            File.WriteAllText(newPath, "new-launch-line");
+            DateTime now = DateTime.UtcNow;
+            File.SetLastWriteTimeUtc(oldPath, now.AddMinutes(-2));
+            File.SetLastWriteTimeUtc(newPath, now.AddMinutes(-1));
+            var service = new MaintenanceService(new GatedHttpClient(), new CrashAnalyzer(), _dir, gameDir);
+
+            string text = await service.ReadLatestGameLogAsync();
+
+            Assert.Equal("new-launch-line", text);
+        }
+
+        [Fact]
+        public async Task MissingGameLogReturnsEmptyText()
+        {
+            string gameDir = Path.Combine(_dir, "empty-game");
+            Directory.CreateDirectory(gameDir);
+            var service = new MaintenanceService(new GatedHttpClient(), new CrashAnalyzer(), _dir, gameDir);
+
+            Assert.Equal(string.Empty, await service.ReadLatestGameLogAsync());
+        }
+
+        [Fact]
         public async Task SelectedCrashFileUsesCrashAnalyzer()
         {
             string path = Path.Combine(_dir, "crash.txt");

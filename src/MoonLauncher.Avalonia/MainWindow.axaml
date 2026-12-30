@@ -134,11 +134,13 @@
           <Border Classes="dl-drawer">
             <Grid RowDefinitions="54,*">
               <Border Classes="dl-drawer-head">
-                <Grid ColumnDefinitions="*,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                   <TextBlock Classes="dl-drawer-title" Text="{Binding TasksTitle}" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Classes="dl-drawer-clear" Margin="0,0,6,0"
+                          Content="{Binding ViewAllTasksText}" Command="{Binding ViewAllTasksCommand}" />
+                  <Button Grid.Column="2" Classes="dl-drawer-clear" Margin="0,0,6,0"
                           Content="{Binding Tasks.ClearEndedText}" Command="{Binding Tasks.ClearEndedCommand}" />
-                  <Button Grid.Column="2" Classes="dl-x" Command="{Binding CloseTasksCommand}">
+                  <Button Grid.Column="3" Classes="dl-x" Command="{Binding CloseTasksCommand}">
                     <Path Data="{DynamicResource Icon.Close}" />
                   </Button>
                 </Grid>
@@ -146,7 +148,7 @@
               <ScrollViewer Grid.Row="1" Classes="dl-drawer-body" VerticalScrollBarVisibility="Auto"
                             HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="14,12,14,18">
-                  <ItemsControl ItemsSource="{Binding Tasks.ActiveTasks}">
+                  <ItemsControl ItemsSource="{Binding Tasks.DrawerTasks}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <Border Classes="dl-task">
@@ -154,7 +156,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                               <StackPanel Spacing="1">
                                 <TextBlock Classes="dl-task-title" Text="{Binding Title}" />
-                                <TextBlock Classes="dl-task-detail" Text="{Binding Detail}" />
+                                <TextBlock Classes="dl-task-detail" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
                                 <Button IsVisible="{Binding CanViewError}" Command="{Binding ViewErrorCommand}"
                                         Background="Transparent" BorderThickness="0" Padding="0" Margin="0,2,0,0"
                                         HorizontalAlignment="Left" HorizontalContentAlignment="Left" Cursor="Hand"
@@ -170,7 +172,7 @@
                             <TextBlock Classes="dl-task-meta" Text="{Binding BytesText}" IsVisible="{Binding HasBytes}" />
                             <TextBlock Classes="dl-task-meta" Text="{Binding SourceText}" IsVisible="{Binding HasSource}" TextWrapping="Wrap" />
                             <Grid ColumnDefinitions="*,Auto">
-                              <TextBlock Classes="dl-task-meta" Text="{Binding StatusText}" />
+                              <TextBlock Classes="dl-task-meta" Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}" />
                               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                                 <Button Classes="dl-tact" IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}">
                                   <Path Data="{DynamicResource Icon.Pause}" />
@@ -192,7 +194,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <StackPanel Classes="dl-tasks-empty"
-                              IsVisible="{Binding Tasks.ActiveTasks.Count, Converter={StaticResource ZeroToBoolConverter}}">
+                              IsVisible="{Binding Tasks.DrawerTasks.Count, Converter={StaticResource ZeroToBoolConverter}}">
                     <Border Classes="dl-tasks-empty-icon">
                       <Path Data="{DynamicResource Icon.Tasks}" />
                     </Border>
@@ -242,6 +244,15 @@
               <TextBlock Classes="dl-field-error" IsVisible="{Binding Content.HasImportPathError}"
                          Text="{Binding Content.ImportPathRequired}" />
               <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportPathHint}" />
+              <TextBlock Classes="dl-section-title" Text="{Binding Content.PackInstanceNameLabel}" Margin="0,6,0,0" />
+              <Border Classes="input-wrap">
+                <TextBox Classes="dl-input" Height="36" Text="{Binding Content.ImportInstanceName, Mode=TwoWay}"
+                         Watermark="{Binding Content.PackInstanceNameLabel}" />
+              </Border>
+              <TextBlock Classes="dl-field-hint" Text="{Binding Content.ImportDetectedVersionText}"
+                         IsVisible="{Binding Content.HasImportDetectedVersion}" Foreground="{DynamicResource Brush.Accent}" />
+              <TextBlock Classes="dl-field-error" Text="{Binding Content.ImportNameConflictText}"
+                         IsVisible="{Binding Content.HasImportNameConflict}" TextWrapping="Wrap" />
               <CheckBox Margin="0,8,0,0" Content="{Binding Content.UpdateModpackLabel}"
                         IsChecked="{Binding Content.ImportIntoSelectedInstance, Mode=TwoWay}"
                         IsEnabled="{Binding Content.CanImportIntoSelectedInstance}" />
@@ -366,6 +377,11 @@
                           </Grid>
                         </Button>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <Button Classes="acct-opt-del" Width="NaN" Padding="10,0"
+                                  Command="{Binding $parent[Window].DataContext.Accounts.ReloginAccountCommand}"
+                                  CommandParameter="{Binding}"
+                                  Content="{Binding $parent[Window].DataContext.Accounts.ReloginButtonLabel}"
+                                  IsVisible="{Binding NeedsRelogin}" />
                           <Button Classes="acct-opt-del" Width="NaN" Padding="10,0"
                                   Command="{Binding $parent[Window].DataContext.Accounts.OpenSkinCommand}"
                                   CommandParameter="{Binding}"

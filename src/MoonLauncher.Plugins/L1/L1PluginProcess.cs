@@ -32,16 +32,20 @@ namespace MoonLauncher.Plugins.L1
         private bool _loaded;
         private bool _disposed;
 
-        public L1PluginProcess(L1PluginManifest manifest, string assemblyPath, PluginHostOptions options)
+        public L1PluginProcess(L1PluginManifest manifest, string assemblyPath, PluginHostOptions options,
+            Func<string, string, CancellationToken, Task<string>> hostRequestHandler = null)
         {
             _manifest = manifest ?? throw new ArgumentNullException("manifest");
             _assemblyPath = Path.GetFullPath(assemblyPath ?? throw new ArgumentNullException("assemblyPath"));
             _options = options ?? throw new ArgumentNullException("options");
+            HostRequestHandler = hostRequestHandler;
             if (_options.MaximumFrameBytes <= 0 || _options.MaximumFrameBytes > LengthPrefixedFrame.DefaultMaximumBytes)
             {
                 throw new ArgumentOutOfRangeException("options", "maximum frame size must be between 1 and 1048576 bytes");
             }
         }
+
+        public Func<string, string, CancellationToken, Task<string>> HostRequestHandler { get; set; }
 
         public string PluginId
         {
@@ -382,6 +386,17 @@ namespace MoonLauncher.Plugins.L1
                     }
 
                     JNode response = PluginProtocol.Decode(frame);
+                    if (response != null && response.Type == JNodeType.Object
+                        && response["method"] != null && response["method"].Type == JNodeType.String
+                        && !string.IsNullOrEmpty(response["method"].AsString()))
+                    {
+                        JNode incomingRequest = response;
+                        Task reverseTask = Task.Run(() => HandleReverseRequestAsync(incomingRequest, WriteOutgoingFrameAsync));
+                        var ignoredReverse = reverseTask.ContinueWith(task => { var error = task.Exception; },
+                            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                        continue;
+                    }
+
                     long id = PluginProtocol.ResponseId(response);
                     PluginRemoteException remoteError = response["error"] == null ? null : PluginProtocol.RemoteError(response["error"]);
                     TaskCompletionSource<JNode> completion;
@@ -411,6 +426,79 @@ namespace MoonLauncher.Plugins.L1
             }
 
             Fail(failure);
+        }
+
+        private async Task WriteOutgoingFrameAsync(byte[] frame, CancellationToken cancellationToken)
+        {
+            await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                Process process;
+                lock (_gate)
+                {
+                    process = _process;
+                }
+
+                await LengthPrefixedFrame.WriteAsync(_inputStream ?? process.StandardInput.BaseStream,
+                    frame, _options.MaximumFrameBytes, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
+        }
+
+        internal async Task HandleReverseRequestAsync(JNode request,
+            Func<byte[], CancellationToken, Task> writeFrameAsync)
+        {
+            if (request == null || request.Type != JNodeType.Object || request["id"] == null)
+            {
+                return;
+            }
+
+            JNode envelope = JNode.CreateObject();
+            envelope["jsonrpc"] = JNode.CreateString("2.0");
+            envelope["id"] = request["id"];
+            string outerMethod = request["method"] != null && request["method"].Type == JNodeType.String
+                ? request["method"].AsString() : string.Empty;
+            JNode parameters = request["params"];
+            string innerMethod = parameters != null && parameters["method"] != null
+                && parameters["method"].Type == JNodeType.String ? parameters["method"].AsString() : string.Empty;
+            string argumentsJson = parameters != null && parameters["argumentsJson"] != null
+                && parameters["argumentsJson"].Type == JNodeType.String ? parameters["argumentsJson"].AsString() : "null";
+
+            if (outerMethod != "host.request" || innerMethod != "host.http")
+            {
+                SetError(envelope, -32601, "method not found");
+            }
+            else if (HostRequestHandler == null)
+            {
+                SetError(envelope, -32603, "host request handler is not available");
+            }
+            else
+            {
+                try
+                {
+                    string resultJson = await HostRequestHandler(innerMethod, argumentsJson, CancellationToken.None).ConfigureAwait(false);
+                    var result = JNode.CreateObject();
+                    result["resultJson"] = JNode.CreateString(resultJson);
+                    envelope["result"] = result;
+                }
+                catch (Exception ex)
+                {
+                    SetError(envelope, -32603, ex.Message);
+                }
+            }
+
+            await writeFrameAsync(PluginProtocol.Encode(envelope), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        private static void SetError(JNode envelope, int code, string message)
+        {
+            var error = JNode.CreateObject();
+            error["code"] = JNode.CreateNumber(code);
+            error["message"] = JNode.CreateString(string.IsNullOrEmpty(message) ? "host request failed" : message);
+            envelope["error"] = error;
         }
 
         private void ValidateHandshake(JNode result)

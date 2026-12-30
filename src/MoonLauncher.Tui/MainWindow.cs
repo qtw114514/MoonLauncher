@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Input;
+using MoonLauncher.Core.Accounts;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Tui.Themes;
 using MoonLauncher.Tui.Views;
@@ -21,6 +22,7 @@ namespace MoonLauncher.Tui
     internal sealed class MainWindow : Toplevel
     {
         private readonly MainViewModel _viewModel;
+        private readonly AccountStore _accountStore;
         private readonly FrameView _topBar;
         private readonly Label _brandLabel;
         private readonly List<Button> _navButtons = new List<Button>();
@@ -38,6 +40,7 @@ namespace MoonLauncher.Tui
         private PageView _activePage;
         private bool _modalActive;
         private bool _themeUpdateQueued;
+        private bool _applyingTopBarLayout;
 
         private sealed class ModalRequest
         {
@@ -52,9 +55,10 @@ namespace MoonLauncher.Tui
             public ICommand CloseCommand { get; private set; }
         }
 
-        public MainWindow(MainViewModel viewModel)
+        public MainWindow(MainViewModel viewModel, AccountStore accountStore = null)
         {
             _viewModel = viewModel;
+            _accountStore = accountStore;
             Width = Dim.Fill();
             Height = Dim.Fill();
             ColorScheme = TuiTheme.Canvas;
@@ -154,6 +158,7 @@ namespace MoonLauncher.Tui
 
             Add(_topBar, _pageHost, _toastFrame, _statusBar);
 
+            _topBar.ViewportChanged += OnTopBarViewportChanged;
             KeyDown += OnMainKeyDown;
             _viewModel.PropertyChanged += OnMainViewModelChanged;
             ThemeTokens.ThemeChanged += OnThemeTokensChanged;
@@ -344,6 +349,12 @@ namespace MoonLauncher.Tui
             {
                 OpenModal(new AddMirrorDialog(_viewModel.Settings), _viewModel.Settings.CloseMirrorDialogCommand);
             }
+            else if (name == "IsSkinDialogOpen" && _viewModel.Accounts != null && _viewModel.Accounts.IsSkinDialogOpen)
+            {
+                OpenModal(
+                    new SkinDialog(_viewModel.Accounts, _viewModel.Accounts.EditingSkinRow, _accountStore),
+                    _viewModel.Accounts.CloseSkinCommand);
+            }
         }
 
         private void OpenModal(Dialog dialog, ICommand closeCommand)
@@ -479,6 +490,72 @@ namespace MoonLauncher.Tui
 
             _themeButton.Text = _viewModel.IsDarkTheme ? " ☀ " : " ☽ ";
             _themeButton.ColorScheme = TuiTheme.SecondaryButton;
+            ApplyTopBarLayout();
+        }
+
+        private void OnTopBarViewportChanged(object sender, DrawEventArgs args)
+        {
+            ApplyTopBarLayout();
+        }
+
+        private void ApplyTopBarLayout()
+        {
+            if (_applyingTopBarLayout)
+            {
+                return;
+            }
+
+            int contentWidth = _topBar.Viewport.Width - 2;
+            if (contentWidth <= 0)
+            {
+                contentWidth = Viewport.Width - 6;
+            }
+
+            if (contentWidth <= 0)
+            {
+                return;
+            }
+
+            var tabWidths = new List<int>();
+            for (int i = 0; i < _navButtons.Count; i++)
+            {
+                tabWidths.Add(TopBarLayout.MeasureText(_navButtons[i].Text));
+            }
+
+            TopBarLayout layout = TopBarLayout.Compute(
+                contentWidth,
+                TopBarLayout.MeasureText(_brandLabel.Text),
+                tabWidths,
+                TopBarLayout.MeasureText(_searchButton.Text),
+                TopBarLayout.MeasureText(_tasksButton.Text),
+                TopBarLayout.MeasureText(_themeButton.Text));
+
+            _applyingTopBarLayout = true;
+            try
+            {
+                _searchButton.Visible = layout.SearchVisible;
+                _searchButton.X = layout.SearchX;
+                _searchButton.Width = layout.SearchWidth;
+                _tasksButton.X = layout.TasksX;
+                _tasksButton.Width = layout.TasksWidth;
+                _themeButton.X = layout.ThemeX;
+                _themeButton.Width = layout.ThemeWidth;
+
+                for (int i = 0; i < _navButtons.Count; i++)
+                {
+                    TopBarTabSlot slot = i < layout.Tabs.Count ? layout.Tabs[i] : new TopBarTabSlot();
+                    _navButtons[i].Visible = slot.Visible;
+                    if (slot.Visible)
+                    {
+                        _navButtons[i].X = slot.X;
+                        _navButtons[i].Width = slot.Width;
+                    }
+                }
+            }
+            finally
+            {
+                _applyingTopBarLayout = false;
+            }
         }
 
         private void RefreshToast()
@@ -577,6 +654,7 @@ namespace MoonLauncher.Tui
         {
             if (disposing)
             {
+                _topBar.ViewportChanged -= OnTopBarViewportChanged;
                 KeyDown -= OnMainKeyDown;
                 _viewModel.PropertyChanged -= OnMainViewModelChanged;
                 for (int i = 0; i < _viewModel.NavItems.Count; i++)

@@ -155,15 +155,29 @@ namespace MoonLauncher.Core.Platform
                         UseShellExecute = false,
                         CreateNoWindow = true,
                     };
+                    bool taskkillSucceeded = false;
                     using (var killer = System.Diagnostics.Process.Start(startInfo))
                     {
-                        if (killer != null)
+                        if (killer != null && killer.WaitForExit(5000) && killer.ExitCode == 0)
                         {
-                            killer.WaitForExit(5000);
+                            taskkillSucceeded = true;
                         }
                     }
 
-                    return;
+                    bool targetExited;
+                    try
+                    {
+                        targetExited = process.HasExited;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        targetExited = true;
+                    }
+
+                    if (taskkillSucceeded && targetExited)
+                    {
+                        return;
+                    }
                 }
                 catch (Exception)
                 {
@@ -173,6 +187,7 @@ namespace MoonLauncher.Core.Platform
             try
             {
                 process.Kill();
+                process.WaitForExit(3000);
             }
             catch (InvalidOperationException)
             {

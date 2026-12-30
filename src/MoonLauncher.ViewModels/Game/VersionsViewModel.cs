@@ -576,7 +576,7 @@ namespace MoonLauncher.ViewModels.Game
         public void SelectSection(string section)
         {
             if (section == "game" || section == "mod" || section == "pack" ||
-                section == "resource" || section == "shader" || section == "data")
+                section == "resource" || section == "shader" || section == "data" || section == "world")
             {
                 DownloadSection = section;
                 if (Content != null)
@@ -1507,6 +1507,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private void TrackInstallTask(string taskId, string targetKey, Action release)
         {
+            int cleanedUp = 0;
             EventHandler handler = null;
             handler = (sender, args) => RunOnUi(() =>
             {
@@ -1529,6 +1530,11 @@ namespace MoonLauncher.ViewModels.Game
                     }
 
                     _installTaskIds.Remove(taskId);
+                }
+
+                if (Interlocked.CompareExchange(ref cleanedUp, 1, 0) != 0)
+                {
+                    return;
                 }
 
                 release();
@@ -1579,7 +1585,7 @@ namespace MoonLauncher.ViewModels.Game
 
         private void OnContentPropertyChanged(object sender, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName == "Results")
+            if (args.PropertyName == "Results" || args.PropertyName == "HasResults")
             {
                 RaisePropertyChanged("ResourceCountText");
             }
