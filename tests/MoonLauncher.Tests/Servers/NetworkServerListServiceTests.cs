@@ -52,6 +52,24 @@ namespace MoonLauncher.Tests.Servers
         }
 
         [Fact]
+        public async Task RefreshKeepsSmallOnlineMclistsServersAndDropsOffline()
+        {
+            var small = Seed("smallmc.example.cn");
+            small.Source = NetworkServerSource.Mclists;
+            var down = Seed("downmc.example.cn");
+            down.Source = NetworkServerSource.Mclists;
+            _source.Seeds = new List<NetworkServerSeed> { small, down };
+            _pinger.Results["smallmc.example.cn:25565"] = Online(3);
+            var service = CreateService();
+
+            NetworkServerListRefreshResult result = await service.RefreshAsync(CancellationToken.None);
+
+            NetworkServerListItem item = Assert.Single(result.Items);
+            Assert.Equal("smallmc.example.cn", item.Seed.Host);
+            Assert.Equal(3, item.Status.OnlinePlayers);
+        }
+
+        [Fact]
         public async Task RefreshKeepsOfflineCustomServersAndReportsUnavailableSource()
         {
             _source.Origin = ServerLeaderboardOrigin.Embedded;

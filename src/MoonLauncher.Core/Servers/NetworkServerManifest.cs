@@ -8,11 +8,16 @@ namespace MoonLauncher.Core.Servers
     {
         Network = 0,
         Custom = 1,
+        Mclists = 2,
     }
 
     public sealed class NetworkServerSeed
     {
         public string Name { get; set; }
+
+        public string SourceUrl { get; set; }
+
+        public string ListedVersion { get; set; }
 
         public string Host { get; set; }
 

@@ -214,6 +214,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RemoveCustomServerCommand = new AsyncRelayCommand(parameter => RemoveCustomServerAsync(parameter as NetworkServerRow), parameter => !IsBusy);
             JoinServerCommand = new AsyncRelayCommand(parameter => JoinServerAsync(parameter as NetworkServerRow), null);
             ToggleAddServerCommand = new RelayCommand(() => IsAddingServer = !IsAddingServer, null);
+            CopyServerAddressCommand = new RelayCommand(parameter => CopyServerAddress(parameter as NetworkServerRow), null);
+            OpenServerDetailCommand = new RelayCommand(parameter => OpenServerDetail(parameter as NetworkServerRow), null);
 
             IsCoreInstalled = _p2p.IsInstalled;
             ApplyP2pState(_p2p.CurrentState);

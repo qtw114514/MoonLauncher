@@ -1235,12 +1235,12 @@
       "taowareTitle": "陶瓦联机",
       "taowareDescription": "陶瓦联机是第三方开源自由软件，使用 P2P 技术让房间内的玩家直接连接。",
       "lanTitle": "网络服务器列表",
-      "lanDescription": "从 minecraft-mp.com 公开榜单获取候选服务器，直连查询实时状态，仅显示在线人数超过 100 的服务器。",
+      "lanDescription": "浏览 McLists 服务器目录与自定义服务器。",
       "lanUnavailable": "局域网联机暂不可用",
-      "serverListHeader": "网络服务器",
-      "serverListAttribution": "榜单与玩法信息来自 minecraft-mp.com 公开页面，仅覆盖其收录的服务器。",
+      "serverListHeader": "服务器目录",
+      "serverListAttribution": "目录数据来自 McLists（mclists.cn）公开 API，延迟与在线人数由本地实时查询。",
       "serverListLoading": "正在查询服务器状态…",
-      "serverListEmpty": "暂无在线人数超过 100 的服务器",
+      "serverListEmpty": "暂无在线服务器，可稍后刷新或手动添加",
       "serverListDegraded": "榜单获取失败且暂无缓存，当前仅显示内置服务器。",
       "serverListSourceUnavailableCached": "榜单来源暂不可用，显示最近缓存的榜单。",
       "serverListSourceNetwork": "网络",
@@ -1389,7 +1389,12 @@
       "p2pScanHint": "请先进入单人游戏世界，点击「对局域网开放」。检测到局域网世界后会自动生成房间码，把房间码发给好友即可加入。",
       "p2pFailureWorldClosed": "房主的世界已关闭，或不再对局域网开放",
       "p2pFailureHostUnreachable": "无法连接到房主，请确认房主世界已开启局域网开放且双方网络可互通",
-      "p2pFailureNetwork": "联机隧道连接异常，请检查 EasyTier 核心状态后重新建房或加入"
+      "p2pFailureNetwork": "联机隧道连接异常，请检查 EasyTier 核心状态后重新建房或加入",
+      "serverListSearchPlaceholder": "搜索服务器名称、地址或玩法…",
+      "serverCategoryAll": "全部",
+      "serverCopyAddress": "复制 IP",
+      "serverAddressCopied": "已复制服务器地址：{0}",
+      "serverOpenDetail": "详情"
     }
   }
 }

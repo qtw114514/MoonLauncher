@@ -1235,12 +1235,12 @@
       "taowareTitle": "TaoWare multiplayer",
       "taowareDescription": "TaoWare is third-party free software that connects players in a room directly over P2P.",
       "lanTitle": "Network Servers",
-      "lanDescription": "Fetches candidate servers from the public minecraft-mp.com leaderboard and queries them live; only servers with more than 100 players online are shown.",
-      "lanUnavailable": "LAN multiplayer is unavailable",
-      "serverListHeader": "Network Servers",
-      "serverListAttribution": "Leaderboard and gameplay info come from the public pages of minecraft-mp.com and only cover servers listed there.",
+      "lanDescription": "Browse the McLists server directory and your custom servers.",
+      "lanUnavailable": "LAN multiplayer is not available yet",
+      "serverListHeader": "Server Directory",
+      "serverListAttribution": "Directory data comes from the public McLists (mclists.cn) API; latency and player counts are queried live from this device.",
       "serverListLoading": "Querying server status…",
-      "serverListEmpty": "No servers with more than 100 players online",
+      "serverListEmpty": "No online servers right now. Refresh later or add one manually",
       "serverListDegraded": "Failed to reach the leaderboard and no cache is available; showing the built-in server list only.",
       "serverListSourceUnavailableCached": "Leaderboard source unavailable; showing the cached leaderboard.",
       "serverListSourceNetwork": "Network",
@@ -1258,7 +1258,6 @@
       "joinServer": "Join",
       "duplicateServer": "This server already exists",
       "serverJoined": "Added to the in-game server list and launching",
-      "lanUnavailable": "LAN multiplayer is not available yet",
       "serverTitle": "Host a server",
       "serverDescription": "Generate a server, configure the port and launch options in one step.",
       "serverUnavailable": "Hosting a server is not available yet",
@@ -1390,7 +1389,12 @@
       "p2pScanHint": "Enter a single-player world and click Open to LAN first. A room code is generated once the LAN world is detected; share it with friends to let them join.",
       "p2pFailureWorldClosed": "The host's world was closed or is no longer open to LAN",
       "p2pFailureHostUnreachable": "Could not reach the host. Make sure the host's world is open to LAN and both networks can connect",
-      "p2pFailureNetwork": "The multiplayer tunnel encountered an error. Check the EasyTier core and create or join the room again"
+      "p2pFailureNetwork": "The multiplayer tunnel encountered an error. Check the EasyTier core and create or join the room again",
+      "serverListSearchPlaceholder": "Search server name, address or gameplay…",
+      "serverCategoryAll": "All",
+      "serverCopyAddress": "Copy IP",
+      "serverAddressCopied": "Copied server address: {0}",
+      "serverOpenDetail": "Details"
     }
   }
 }

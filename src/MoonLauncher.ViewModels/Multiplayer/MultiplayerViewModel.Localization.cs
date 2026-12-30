@@ -44,6 +44,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string FriendRequestsEmptyLabel { get { return L.MultiplayerUi.FriendRequestsEmpty; } }
         public string AcceptFriendRequestLabel { get { return L.MultiplayerUi.AcceptFriendRequest; } }
         public string DeclineFriendRequestLabel { get { return L.MultiplayerUi.DeclineFriendRequest; } }
+        public string CopyFriendCodeLabel { get { return L.MultiplayerUi.CopyFriendCode; } }
         public string AddFriendGamertagPlaceholder { get { return L.MultiplayerUi.AddFriendGamertagPlaceholder; } }
         public string AddFriendXuidPlaceholder { get { return L.MultiplayerUi.AddFriendXuidPlaceholder; } }
         public string RemoveFriendLabel { get { return L.MultiplayerUi.RemoveFriend; } }
@@ -92,6 +93,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string ServerListEmptyLabel { get { return L.MultiplayerUi.ServerListEmpty; } }
         public string AddServerNamePlaceholder { get { return L.MultiplayerUi.AddServerNamePlaceholder; } }
         public string AddServerAddressPlaceholder { get { return L.MultiplayerUi.AddServerAddressPlaceholder; } }
+        public string ServerSearchPlaceholderLabel { get { return L.MultiplayerUi.ServerListSearchPlaceholder; } }
+        public string CopyServerAddressLabel { get { return L.MultiplayerUi.ServerCopyAddress; } }
+        public string OpenServerDetailLabel { get { return L.MultiplayerUi.ServerOpenDetail; } }
 
         protected override void RefreshLocalized()
         {
@@ -129,6 +133,13 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("FriendOnlineLabel");
             RaisePropertyChanged("FriendOfflineLabel");
             RaisePropertyChanged("AddFriendLabel");
+            RaisePropertyChanged("MyFriendCodeLabel");
+            RaisePropertyChanged("FriendRequestsButtonLabel");
+            RaisePropertyChanged("FriendRequestsEmptyLabel");
+            RaisePropertyChanged("AcceptFriendRequestLabel");
+            RaisePropertyChanged("DeclineFriendRequestLabel");
+            RaisePropertyChanged("FriendRequestsTitle");
+            RaisePropertyChanged("CopyFriendCodeLabel");
             RaisePropertyChanged("AddFriendGamertagPlaceholder");
             RaisePropertyChanged("AddFriendXuidPlaceholder");
             RaisePropertyChanged("RemoveFriendLabel");
@@ -157,6 +168,9 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("ServerListEmptyLabel");
             RaisePropertyChanged("AddServerNamePlaceholder");
             RaisePropertyChanged("AddServerAddressPlaceholder");
+            RaisePropertyChanged("ServerSearchPlaceholderLabel");
+            RaisePropertyChanged("CopyServerAddressLabel");
+            RaisePropertyChanged("OpenServerDetailLabel");
             RaisePropertyChanged("CoreTitleText");
             RaisePropertyChanged("CoreActionText");
             RaisePropertyChanged("P2pStatusText");
@@ -170,12 +184,6 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("PullInviteLabel");
             RaisePropertyChanged("InviteHandlePlaceholder");
             RaisePropertyChanged("XboxInviteConfigHintText");
-            RaisePropertyChanged("MyFriendCodeLabel");
-            RaisePropertyChanged("FriendRequestsButtonLabel");
-            RaisePropertyChanged("FriendRequestsEmptyLabel");
-            RaisePropertyChanged("AcceptFriendRequestLabel");
-            RaisePropertyChanged("DeclineFriendRequestLabel");
-            RaisePropertyChanged("FriendRequestsTitle");
             RaisePropertyChanged("EmptyFriendsText");
             RaisePropertyChanged("FriendsSummaryText");
             RaiseSectionProperties();

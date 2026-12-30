@@ -557,7 +557,7 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="mpPrimarySurface" Background="{TemplateBinding Background}"
+        <Border Name="mpPrimarySurface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                 CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Shadow.MpPrimary}">
           <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
