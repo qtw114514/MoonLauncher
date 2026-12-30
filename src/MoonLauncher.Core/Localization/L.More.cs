@@ -41,6 +41,9 @@ namespace MoonLauncher.Core.Localization
             public static string FaqCrashQuestion { get { return Localizer.Get(_culture, "more.faq.crashOnStart.question"); } }
             public static string FaqCrashAnswer { get { return Localizer.Get(_culture, "more.faq.crashOnStart.answer"); } }
             public static string LauncherLogTitle { get { return Localizer.Get(_culture, "more.launcherLog.title"); } }
+            public static string GameLogTitle { get { return Localizer.Get(_culture, "more.gameLogTitle"); } }
+            public static string ViewGameLogButton { get { return Localizer.Get(_culture, "more.viewGameLogButton"); } }
+            public static string GameLogDescription { get { return Localizer.Get(_culture, "more.gameLogDescription"); } }
             public static string AboutTitle { get { return Localizer.Get(_culture, "more.about.title"); } }
             public static string AboutDescription { get { return Localizer.Get(_culture, "more.about.description"); } }
             public static string VersionFormat { get { return Localizer.Get(_culture, "more.about.versionFormat"); } }

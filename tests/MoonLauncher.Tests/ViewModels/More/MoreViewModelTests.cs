@@ -283,6 +283,11 @@ namespace MoonLauncher.Tests.ViewModels.More
                 return Task.FromResult(LogText ?? string.Empty);
             }
 
+            public Task<string> ReadLatestGameLogAsync()
+            {
+                return Task.FromResult(LogText ?? string.Empty);
+            }
+
             public Task<CrashReport> AnalyzeCrashAsync(string filePath)
             {
                 AnalyzedPath = filePath;

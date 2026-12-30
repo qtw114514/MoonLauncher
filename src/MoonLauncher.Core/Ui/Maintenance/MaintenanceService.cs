@@ -70,6 +70,94 @@ namespace MoonLauncher.Core.Ui.Maintenance
             return Task.Run(() => ReadLauncherLog());
         }
 
+        public Task<string> ReadLatestGameLogAsync()
+        {
+            return Task.Run(() => ReadLatestGameLog());
+        }
+
+        private string ReadLatestGameLog()
+        {
+            var candidates = new List<string>();
+            CollectGameLogCandidates(Path.Combine(_gameDir, "logs"), candidates);
+            string versionsDir = Path.Combine(_gameDir, "versions");
+            try
+            {
+                if (Directory.Exists(versionsDir))
+                {
+                    string[] instanceDirs = Directory.GetDirectories(versionsDir);
+                    for (int i = 0; i < instanceDirs.Length; i++)
+                    {
+                        CollectGameLogCandidates(Path.Combine(instanceDirs[i], "logs"), candidates);
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            candidates.Sort((left, right) => GetLastWriteTimeUtc(right).CompareTo(GetLastWriteTimeUtc(left)));
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                try
+                {
+                    string text = CrashLogExporter.ReadTail(candidates[i], MaxLauncherLogTailBytes);
+                    if (text != null)
+                    {
+                        return text;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static void CollectGameLogCandidates(string logsDir, List<string> candidates)
+        {
+            try
+            {
+                if (!Directory.Exists(logsDir))
+                {
+                    return;
+                }
+
+                string[] launchLogs = Directory.GetFiles(logsDir, "ml-launch-*.log");
+                for (int i = 0; i < launchLogs.Length; i++)
+                {
+                    candidates.Add(launchLogs[i]);
+                }
+
+                string latest = Path.Combine(logsDir, "latest.log");
+                if (File.Exists(latest))
+                {
+                    candidates.Add(latest);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private static DateTime GetLastWriteTimeUtc(string path)
+        {
+            try
+            {
+                return File.GetLastWriteTimeUtc(path);
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
+            }
+        }
+
         public IList<string> ListCrashReports()
         {
             var files = new List<FileInfo>();

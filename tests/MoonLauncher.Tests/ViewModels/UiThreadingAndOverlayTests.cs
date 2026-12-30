@@ -441,6 +441,7 @@ namespace MoonLauncher.Tests.ViewModels
         {
             public string DataDirectory { get { return string.Empty; } }
             public Task<string> ReadLauncherLogAsync() { return Task.FromResult(string.Empty); }
+            public Task<string> ReadLatestGameLogAsync() { return Task.FromResult(string.Empty); }
             public IList<string> ListCrashReports() { return new List<string>(); }
             public Task<CrashReport> AnalyzeCrashAsync(string filePath) { return Task.FromResult<CrashReport>(null); }
             public Task<CacheCleanupResult> CleanCacheAsync() { return Task.FromResult(new CacheCleanupResult()); }

@@ -10,6 +10,8 @@ namespace MoonLauncher.Core.Ui.Maintenance
 
         Task<string> ReadLauncherLogAsync();
 
+        Task<string> ReadLatestGameLogAsync();
+
         IList<string> ListCrashReports();
 
         Task<CrashReport> AnalyzeCrashAsync(string filePath);

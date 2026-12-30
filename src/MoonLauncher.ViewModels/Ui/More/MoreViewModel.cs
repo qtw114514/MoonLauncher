@@ -33,6 +33,7 @@ namespace MoonLauncher.ViewModels.Ui.More
         private object _statusArgument;
         private object _secondStatusArgument;
         private bool _isLogDialogOpen;
+        private bool _viewingGameLog;
         private bool _isCrashDialogOpen;
         private IList<CrashReportOption> _crashReports = new List<CrashReportOption>();
         private CrashReportOption _selectedCrashReport;
@@ -100,6 +101,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             ConfirmCrashAnalysisCommand = new AsyncRelayCommand(ConfirmCrashAnalysisAsync, null);
             PickCrashFileCommand = new AsyncRelayCommand(PickCrashFileAsync, null);
             ViewLauncherLogCommand = new AsyncRelayCommand(ViewLauncherLogAsync, null);
+            ViewGameLogCommand = new AsyncRelayCommand(ViewGameLogAsync, null);
             CleanCacheCommand = new AsyncRelayCommand(CleanCacheAsync, null);
             TestSourcesCommand = new AsyncRelayCommand(TestSourcesAsync, null);
             OpenProjectCommand = new RelayCommand(() => _shell.OpenUrl(ProjectUrl), null);
@@ -193,6 +195,8 @@ namespace MoonLauncher.ViewModels.Ui.More
 
         public AsyncRelayCommand ViewLauncherLogCommand { get; private set; }
 
+        public AsyncRelayCommand ViewGameLogCommand { get; private set; }
+
         public AsyncRelayCommand CleanCacheCommand { get; private set; }
 
         public AsyncRelayCommand TestSourcesCommand { get; private set; }
@@ -246,7 +250,7 @@ namespace MoonLauncher.ViewModels.Ui.More
             }
         }
 
-        public string LogDialogTitle { get { return L.More.LauncherLogTitle; } }
+        public string LogDialogTitle { get { return _viewingGameLog ? L.More.GameLogTitle : L.More.LauncherLogTitle; } }
 
         public string SourcesDialogTitle { get { return L.More.SourcesTitle; } }
 
@@ -279,6 +283,9 @@ namespace MoonLauncher.ViewModels.Ui.More
         public string LauncherLogTitle { get { return L.More.LauncherLogTitle; } }
         public string LauncherLogDescription { get { return L.More.LauncherLogDescription; } }
         public string ViewLogButtonText { get { return L.More.ViewLogButton; } }
+        public string ViewGameLogButtonText { get { return L.More.ViewGameLogButton; } }
+        public string GameLogTitleText { get { return L.More.GameLogTitle; } }
+        public string GameLogDescriptionText { get { return L.More.GameLogDescription; } }
         public string CacheTitle { get { return L.More.CacheTitle; } }
         public string CacheDescription { get { return L.More.CacheDescription; } }
         public string CleanCacheButtonText { get { return L.More.CleanCacheButton; } }
@@ -552,7 +559,28 @@ namespace MoonLauncher.ViewModels.Ui.More
                 string text = await _maintenance.ReadLauncherLogAsync().ConfigureAwait(false);
                 RunOnUi(() =>
                 {
+                    _viewingGameLog = false;
+                    RaisePropertyChanged("LogDialogTitle");
                     LauncherLogText = text.Length == 0 ? L.More.LogEmpty : text;
+                    IsLogDialogOpen = true;
+                });
+            }
+            catch (Exception)
+            {
+                await ShowOperationFailed().ConfigureAwait(false);
+            }
+        }
+
+        private async Task ViewGameLogAsync()
+        {
+            try
+            {
+                string text = await _maintenance.ReadLatestGameLogAsync().ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    _viewingGameLog = true;
+                    LauncherLogText = text.Length == 0 ? L.More.LogEmpty : text;
+                    RaisePropertyChanged("LogDialogTitle");
                     IsLogDialogOpen = true;
                 });
             }
@@ -882,6 +910,10 @@ namespace MoonLauncher.ViewModels.Ui.More
             RaisePropertyChanged("LauncherLogTitle");
             RaisePropertyChanged("LauncherLogDescription");
             RaisePropertyChanged("ViewLogButtonText");
+            RaisePropertyChanged("GameLogTitleText");
+                RaisePropertyChanged("ViewGameLogButtonText");
+            RaisePropertyChanged("GameLogDescriptionText");
+            RaisePropertyChanged("LogDialogTitle");
             RaisePropertyChanged("CacheTitle");
             RaisePropertyChanged("CacheDescription");
             RaisePropertyChanged("CleanCacheButtonText");

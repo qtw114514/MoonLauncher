@@ -1149,7 +1149,10 @@
     "crashAdviceTitle": "建议检查",
     "crashAdviceTag": "自动分析",
     "crashAdviceText": "Java 版本是否匹配 · Mod 依赖是否完整 · 内存分配是否过低",
-    "crashPick": "手动选择"
+    "crashPick": "手动选择",
+    "gameLogTitle": "游戏日志",
+    "viewGameLogButton": "查看游戏日志",
+    "gameLogDescription": "查看最近一次游戏启动的完整运行日志。"
   },
   "tasks": {
     "action": {

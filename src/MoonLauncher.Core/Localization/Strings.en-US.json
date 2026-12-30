@@ -1149,7 +1149,10 @@
     "crashAdviceTitle": "What we check",
     "crashAdviceTag": "Auto analysis",
     "crashAdviceText": "Java version · Mod dependencies · Memory allocation",
-    "crashPick": "Pick file"
+    "crashPick": "Pick file",
+    "gameLogTitle": "Game log",
+    "viewGameLogButton": "View game log",
+    "gameLogDescription": "View the latest game run's full runtime log."
   },
   "tasks": {
     "action": {
