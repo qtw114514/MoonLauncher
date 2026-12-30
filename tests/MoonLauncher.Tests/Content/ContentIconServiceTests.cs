@@ -42,6 +42,35 @@ namespace MoonLauncher.Tests.Content
         }
 
         [Fact]
+        public async Task FailedIconIsRetriedAfterFailureCooldown()
+        {
+            string url = "https://example.test/retry-icon.png";
+            var http = new FakeIconHttp();
+            http.Errors[url] = new System.IO.IOException("boom");
+            var service = new ContentIconService(http);
+
+            Assert.Null(await service.FetchAsync(url, CancellationToken.None));
+            Assert.Null(await service.FetchAsync(url, CancellationToken.None));
+            Assert.Equal(1, http.GetUrlCalls(url));
+
+            TimeSpan previous = MoonLauncher.Core.Content.ContentIconService.FailureCooldown;
+            try
+            {
+                MoonLauncher.Core.Content.ContentIconService.FailureCooldown = TimeSpan.Zero;
+                var http2 = new FakeIconHttp();
+                http2.Errors[url] = new System.IO.IOException("boom");
+                var service2 = new ContentIconService(http2);
+                Assert.Null(await service2.FetchAsync(url, CancellationToken.None));
+                Assert.Null(await service2.FetchAsync(url, CancellationToken.None));
+                Assert.Equal(2, http2.GetUrlCalls(url));
+            }
+            finally
+            {
+                MoonLauncher.Core.Content.ContentIconService.FailureCooldown = previous;
+            }
+        }
+
+        [Fact]
         public async Task EmptyResponseTreatedAsFailure()
         {
             var http = new FakeIconHttp();

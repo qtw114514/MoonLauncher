@@ -32,7 +32,7 @@ namespace MoonLauncher.ViewModels.Content
         private const int SearchPageSize = 50;
 
         private readonly List<ContentFilterOption> _sections;
-        private readonly IList<ContentFilterOption> _resourceSections;
+        private IList<ContentFilterOption> _resourceSections;
         private readonly List<ContentFilterOption> _sources;
         private readonly List<ContentFilterOption> _sorts;
         private readonly List<ContentLoaderOption> _loaders;
@@ -614,7 +614,10 @@ namespace MoonLauncher.ViewModels.Content
         public bool IsModpackSection { get { return SelectedSection == ContentSection.Modpack; } }
         public bool ShowTargetPicker { get { return !IsModpackSection; } }
         public bool ShowLoaderFilter { get { return SelectedSection == ContentSection.Mod || SelectedSection == ContentSection.Modpack; } }
+        public bool ShowGameVersionFilter { get { return true; } }
+        public bool ShowCategoryFilter { get { return true; } }
         public bool IsWorldSection { get { return SelectedSection == ContentSection.World; } }
+
         public bool SupportsLocalContent
         {
             get
@@ -623,6 +626,19 @@ namespace MoonLauncher.ViewModels.Content
                     || SelectedSection == ContentSection.ResourcePack
                     || SelectedSection == ContentSection.Shader
                     || SelectedSection == ContentSection.DataPack;
+            }
+        }
+
+        private void SyncSectionSelection()
+        {
+            for (int i = 0; i < _sections.Count; i++)
+            {
+                _sections[i].IsSelected = _sections[i].Value == SelectedSection;
+            }
+
+            for (int i = 0; i < _resourceSections.Count; i++)
+            {
+                _resourceSections[i].IsSelected = _resourceSections[i].Value == SelectedSection;
             }
         }
 
@@ -683,13 +699,13 @@ namespace MoonLauncher.ViewModels.Content
             _lastAutoSection = section;
             if (section == ContentSection.World && string.Equals(_selectedSource.Value, "modrinth", StringComparison.Ordinal))
             {
-                _selectedSource = _worldSources[1];
-                RaisePropertyChanged("SelectedSource");
+                if (!string.Equals(_selectedSource.Value, "curseforge", StringComparison.Ordinal))
+                {
+                    _selectedSource = _sources[1];
+                    RaisePropertyChanged("SelectedSource");
+                }
             }
-            for (int i = 0; i < _sections.Count; i++)
-            {
-                _sections[i].IsSelected = _sections[i].Value == section;
-            }
+            SyncSectionSelection();
 
             _categories = BuildCategoryOptions(ProjectType, _categories);
             _selectedCategory = _categories[0];
@@ -711,7 +727,7 @@ namespace MoonLauncher.ViewModels.Content
             string source = _selectedSource == null ? string.Empty : _selectedSource.Value;
             string sort = _selectedSort == null ? ContentSort.Downloads : _selectedSort.Value;
             string category = _selectedCategory == null || _selectedCategory.Value == null ? string.Empty : _selectedCategory.Value;
-            return string.Join("\n", SelectedSection, source, mcVersion, loader, sort, category, SearchText);
+            return string.Join("\n", "java", SelectedSection, source, mcVersion, loader, sort, category, SearchText);
         }
 
         private bool TryRestoreCachedSearch()
@@ -1986,7 +2002,6 @@ namespace MoonLauncher.ViewModels.Content
                 : (!string.IsNullOrWhiteSpace(_selectedGameVersion == null ? null : _selectedGameVersion.Value)
                     ? _selectedGameVersion.Value
                     : (ProjectType == ContentProjectType.Mod && SelectedTarget != null ? SelectedTarget.McVersion ?? string.Empty : string.Empty));
-
             try
             {
                 Task<ProjectDetails> detailsTask = provider.GetDetailsAsync(hit.ProjectId, cts.Token);
@@ -2380,6 +2395,7 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("Subtitle");
             RaisePropertyChanged("SectionTitle");
             RaisePropertyChanged("SectionDescription");
+                RaisePropertyChanged("SearchPlaceholder");
             RaisePropertyChanged("SearchLabel");
             RaisePropertyChanged("SearchHint");
             RaisePropertyChanged("SourceLabel");
@@ -2429,7 +2445,9 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("HasSourceError");
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("Sections");
+            RaisePropertyChanged("ResourceSections");
             RaisePropertyChanged("SectionDescription");
+                RaisePropertyChanged("SearchPlaceholder");
             RaisePropertyChanged("Sources");
             RaisePropertyChanged("VisibleSources");
             RaisePropertyChanged("LoadMoreLabel");
@@ -2573,8 +2591,10 @@ namespace MoonLauncher.ViewModels.Content
                     });
                 }
             }
-            catch (Exception)
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
             {
+                MoonLauncher.Core.Logging.Log.Warn("row icon load failed: " + (row == null ? string.Empty : row.IconUrl) + " " + ex.Message);
             }
         }
 
@@ -2706,6 +2726,7 @@ namespace MoonLauncher.ViewModels.Content
         {
             RaisePropertyChanged("SectionTitle");
             RaisePropertyChanged("SectionDescription");
+                RaisePropertyChanged("SearchPlaceholder");
             RaisePropertyChanged("IsGameSection");
             RaisePropertyChanged("IsResourceSection");
             RaisePropertyChanged("IsDataPackSection");
@@ -2713,6 +2734,8 @@ namespace MoonLauncher.ViewModels.Content
             RaisePropertyChanged("ShowTargetPicker");
             RaisePropertyChanged("TargetHint");
             RaisePropertyChanged("ShowLoaderFilter");
+            RaisePropertyChanged("ShowGameVersionFilter");
+            RaisePropertyChanged("ShowCategoryFilter");
             RaisePropertyChanged("SupportsLocalContent");
             RaisePropertyChanged("IsWorldSection");
             RaisePropertyChanged("VisibleSources");
