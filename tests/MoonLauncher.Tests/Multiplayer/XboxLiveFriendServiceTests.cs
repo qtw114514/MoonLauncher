@@ -81,10 +81,12 @@ namespace MoonLauncher.Tests.Multiplayer
 
             Assert.Equal(4, friends.Count);
             Assert.True(friends[0].IsOnline);
+            Assert.True(friends[0].IsMlOnline);
             Assert.True(friends[0].CanInvite);
             for (int i = 1; i < 4; i++)
             {
-                Assert.False(friends[i].IsOnline);
+                Assert.True(friends[i].IsOnline);
+                Assert.False(friends[i].IsMlOnline);
                 Assert.False(friends[i].CanInvite);
             }
 
@@ -96,21 +98,75 @@ namespace MoonLauncher.Tests.Multiplayer
         }
 
         [Fact]
-        public async Task FriendsWithoutValidConfigAreListedButNeverMarkedOnlineOrInvitable()
+        public async Task FriendsWithoutValidConfigFallBackToXboxOnlineState()
         {
             var http = new FakeAccountHttp();
             EnqueueTokenChain(http);
             var transport = new FakeMultiplayerHttp();
-            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"1111\",\"gamertag\":\"Live\",\"presenceState\":\"Online\"}]}");
+            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"1111\",\"gamertag\":\"Live\",\"presenceState\":\"Online\"},{\"xuid\":\"2222\",\"gamertag\":\"Gone\",\"presenceState\":\"Offline\"}]}");
             var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
 
             IList<Friend> friends = await service.GetFriendsAsync(MicrosoftAccount(), new XboxInviteConfig(), CancellationToken.None);
 
-            Friend friend = Assert.Single(friends);
-            Assert.Equal("Live", friend.Gamertag);
-            Assert.False(friend.IsOnline);
-            Assert.False(friend.CanInvite);
+            Assert.Equal(2, friends.Count);
+            Assert.True(friends[0].IsOnline);
+            Assert.False(friends[0].IsMlOnline);
+            Assert.False(friends[0].CanInvite);
+            Assert.False(friends[1].IsOnline);
+            Assert.False(friends[1].IsMlOnline);
             Assert.Single(transport.Requests);
+        }
+
+        [Fact]
+        public async Task TokenRotationInvokesPersistenceCallback()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            MicrosoftAccount saved = null;
+            var provider = new XboxLiveTokenProvider(http, account => saved = account);
+
+            await provider.GetTokenAsync(MicrosoftAccount(), CancellationToken.None);
+
+            Assert.NotNull(saved);
+            Assert.Equal("rt-2", saved.RefreshToken);
+        }
+
+        [Fact]
+        public async Task FriendRequestsAreReadFromPeopleHubWithContractSeven()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(200, "{\"people\":[{\"xuid\":\"5555\",\"gamertag\":\"Requester\",\"presenceState\":\"Online\"}]}");
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            IList<FriendRequest> requests = await service.GetFriendRequestsAsync(MicrosoftAccount(), CancellationToken.None);
+
+            FriendRequest request = Assert.Single(requests);
+            Assert.Equal("5555", request.Xuid);
+            Assert.Equal("Requester", request.Gamertag);
+            Assert.True(request.IsOnline);
+            Assert.Equal("GET", transport.Requests[0].Method);
+            Assert.Equal("https://peoplehub.xboxlive.com/users/me/people/friendrequests(received)", transport.Requests[0].Url);
+            Assert.Equal("7", transport.Requests[0].Headers["x-xbl-contract-version"]);
+        }
+
+        [Fact]
+        public async Task FriendRequestsCanBeAcceptedAndDeclined()
+        {
+            var http = new FakeAccountHttp();
+            EnqueueTokenChain(http);
+            var transport = new FakeMultiplayerHttp();
+            transport.Enqueue(200, "{\"isFriend\":true}");
+            transport.Enqueue(200, "{\"isFriend\":false}");
+            var service = new XboxLiveFriendService(http, transport, "http://mpsd.test", "http://social.test");
+
+            await service.RespondFriendRequestAsync(MicrosoftAccount(), "5555", true, CancellationToken.None);
+            await service.RespondFriendRequestAsync(MicrosoftAccount(), "5555", false, CancellationToken.None);
+
+            Assert.Equal("PUT", transport.Requests[0].Method);
+            Assert.Equal("DELETE", transport.Requests[1].Method);
+            Assert.Equal("http://social.test/users/me/people/friends/v2/xuid(5555)", transport.Requests[1].Url);
         }
 
         private static string PresenceJson(string client, int version, long lastSeen)

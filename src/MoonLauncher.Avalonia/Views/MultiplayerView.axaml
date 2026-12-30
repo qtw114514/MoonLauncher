@@ -5,7 +5,7 @@
     <Grid Classes="mp-page" Classes.leaving="{Binding IsTaowareSection, Converter={StaticResource BoolNotConverter}}"
           IsVisible="{Binding IsTaowareSection}" ColumnDefinitions="320,*">
       <Border Grid.Column="0" Classes="home-rail">
-        <Grid RowDefinitions="Auto,12,Auto,12,28,10,Auto,6,Auto,8,*,12,34">
+        <Grid RowDefinitions="Auto,12,Auto,12,28,Auto,Auto,4,Auto,8,*,12,34">
         <TextBlock Grid.Row="0" Classes="mp-title" Text="{Binding TaowareSectionLabel}" />
 
         <Border Grid.Row="2" Classes="mp-core-card">
@@ -26,17 +26,68 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto">
-          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" />
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto,Auto">
+          <TextBlock Grid.Column="0" Classes="mp-listhead-title" Text="{Binding FriendsLabel}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="mp-core-download" ToolTip.Tip="{Binding RefreshFriendsLabel}"
                   Command="{Binding LoadFriendsCommand}">
             <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.Refresh}" />
           </Button>
-          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0" ToolTip.Tip="{Binding AddFriendLabel}"
+          <Button Grid.Column="2" Classes="mp-core-download" Margin="4,0,0,0" ToolTip.Tip="{Binding FriendRequestsButtonLabel}"
+                  IsVisible="{Binding IsXboxAccount}" Command="{Binding LoadFriendsCommand}">
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel Width="270" Spacing="8">
+                  <TextBlock Classes="mp-listhead-title" FontSize="12" Text="{Binding FriendRequestsTitle}" />
+                  <TextBlock Classes="mp-friend-sub" Text="{Binding FriendRequestsEmptyLabel}"
+                             IsVisible="{Binding HasFriendRequests, Converter={StaticResource BoolNotConverter}}"
+                             HorizontalAlignment="Center" Margin="0,14" />
+                  <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding FriendRequests}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="5" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{DynamicResource Brush.ControlHoverTransparent}" CornerRadius="8" Padding="8,6">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                              <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                              <Button Grid.Column="1" Classes="mp-secondary" Height="26" Padding="9,0" Margin="6,0,0,0" FontSize="11"
+                                      Content="{Binding $parent[ItemsControl].DataContext.AcceptFriendRequestLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.AcceptFriendRequestCommand}"
+                                      CommandParameter="{Binding}" />
+                              <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="9,0" Margin="4,0,0,0" FontSize="11"
+                                      Content="{Binding $parent[ItemsControl].DataContext.DeclineFriendRequestLabel}"
+                                      Command="{Binding $parent[ItemsControl].DataContext.DeclineFriendRequestCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <Grid Width="27" Height="27">
+              <Path Classes="mp-core-download-icon" Data="{DynamicResource Icon.User}" />
+              <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource Brush.Danger}"
+                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                      IsVisible="{Binding HasFriendRequests}" />
+            </Grid>
+          </Button>
+          <Button Grid.Column="3" Classes="mp-core-download" Margin="4,0,0,0" ToolTip.Tip="{Binding AddFriendLabel}"
                   IsVisible="{Binding CanAddXboxFriend}">
             <Button.Flyout>
               <Flyout>
                 <StackPanel Width="240" Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="mp-friend-sub" Text="{Binding MyFriendCodeLabel}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="mp-friend-name" Margin="8,0" Text="{Binding OwnFriendCode}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="10,0" FontSize="11"
+                            Content="{Binding CopyFriendCodeLabel}" Command="{Binding CopyOwnFriendCodeCommand}" />
+                  </Grid>
                   <Border Classes="mp-search">
                     <Grid ColumnDefinitions="Auto,*">
                       <Path Classes="mp-search-icon" Data="{DynamicResource Icon.User}" />
@@ -53,6 +104,9 @@
           </Button>
         </Grid>
 
+        <TextBlock Grid.Row="5" Classes="mp-friend-sub" Margin="2,3,0,5"
+                   Text="{Binding FriendsSummaryText}" IsVisible="{Binding HasFriends}" />
+
         <Border Grid.Row="6" Classes="mp-search">
           <Grid ColumnDefinitions="Auto,*">
             <Path Classes="mp-search-icon" Data="{DynamicResource Icon.Search}" />
@@ -61,9 +115,15 @@
           </Grid>
         </Border>
 
-        <TextBlock Grid.Row="8" Classes="mp-join-hint" TextWrapping="Wrap"
-                   Text="{Binding XboxInviteConfigHintText}"
-                   IsVisible="{Binding IsXboxInviteConfigMissing}" />
+        <Border Grid.Row="8" Background="{DynamicResource Brush.ControlHoverTransparent}" CornerRadius="10"
+                Padding="10,5" IsVisible="{Binding HasOwnFriendCode}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="mp-friend-sub" Text="{Binding MyFriendCodeLabel}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="mp-friend-name" Margin="10,0" Text="{Binding OwnFriendCode}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="mp-secondary" Height="26" Padding="10,0" FontSize="11"
+                    Content="{Binding CopyFriendCodeLabel}" Command="{Binding CopyOwnFriendCodeCommand}" />
+          </Grid>
+        </Border>
 
         <Border Grid.Row="10" Classes="mp-friend-list">
           <Grid>
@@ -83,12 +143,12 @@
                           <Grid>
                             <TextBlock Classes="mp-avatar-letter"
                                        Text="{Binding Gamertag, Converter={StaticResource FriendInitialConverter}}" />
-                            <Border Classes="mp-presence" IsVisible="{Binding IsOnline}" />
+                            <Border Classes="mp-presence" Classes.idle="{Binding IsOnline, Converter={StaticResource BoolNotConverter}}" />
                           </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0,0,0" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Classes="mp-friend-name" Text="{Binding Gamertag}" />
-                          <TextBlock Classes="mp-friend-sub" Text="{Binding IsOnline, Converter={StaticResource FriendPresenceConverter}}" />
+                          <TextBlock Classes="mp-friend-sub" Text="{Binding ., Converter={StaticResource FriendPresenceConverter}}" />
                         </StackPanel>
                         <Button Grid.Column="2" Classes="mp-friend-gear" VerticalAlignment="Center"
                                 ToolTip.Tip="{Binding InviteFriendLabel}"
@@ -105,7 +165,7 @@
               </ItemsControl>
             </ScrollViewer>
             <TextBlock Classes="mp-friends-empty" Text="{Binding EmptyFriendsText}"
-                       IsVisible="{Binding HasFriends, Converter={StaticResource BoolNotConverter}}" />
+                       IsVisible="{Binding ShowEmptyFriendsText}" />
             <TextBlock Classes="mp-friends-empty" Text="{Binding FriendSearchEmptyLabel}"
                        IsVisible="{Binding ShowsFriendSearchEmpty}" />
           </Grid>

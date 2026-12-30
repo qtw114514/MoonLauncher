@@ -38,6 +38,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
         private IAccount _currentAccount;
         private IMultiplayerBackend _backend;
         private IList<Friend> _friends = new List<Friend>();
+        private IList<FriendRequest> _friendRequests = new List<FriendRequest>();
         private IList<Friend> _filteredFriends = new List<Friend>();
         private Friend _selectedFriend;
         private string _friendSearchText = string.Empty;
@@ -198,9 +199,12 @@ namespace MoonLauncher.ViewModels.Multiplayer
             CloseRoomCommand = new AsyncRelayCommand(CloseRoomAsync, () => CanCloseRoom);
             RegisterProtocolCommand = new AsyncRelayCommand(RegisterProtocolAsync, () => !IsBusy);
             InstallCoreCommand = new AsyncRelayCommand(InstallCoreAsync, () => !IsBusy && !IsCoreInstalled);
-            ConfigureCoreCommand = new AsyncRelayCommand(PickCoreBinaryAsync, () => !IsBusy);
+            ConfigureCoreCommand = new AsyncRelayCommand(OpenMultiplayerSettingsAsync, () => !IsBusy);
+            AcceptFriendRequestCommand = new AsyncRelayCommand(parameter => RespondFriendRequestAsync(parameter as FriendRequest, true), parameter => !IsBusy);
+            DeclineFriendRequestCommand = new AsyncRelayCommand(parameter => RespondFriendRequestAsync(parameter as FriendRequest, false), parameter => !IsBusy);
             LaunchGameCommand = new AsyncRelayCommand(LaunchGameAsync, () => !IsBusy && HasSelectedInstance);
             CopyInviteCommand = new RelayCommand(CopyInvite, () => CanCopyInvite);
+            CopyOwnFriendCodeCommand = new RelayCommand(CopyOwnFriendCode, () => HasOwnFriendCode);
             CopyInviteHandleCommand = new RelayCommand(CopyInviteHandle, () => HasInviteHandleId);
             PullInviteCommand = new AsyncRelayCommand(PullInviteAsync, () => CanPullInvite);
             ToggleConnectionLogCommand = new RelayCommand(() => IsConnectionLogExpanded = !IsConnectionLogExpanded, null);
@@ -217,6 +221,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RefreshInstance();
             RefreshAccount();
             _accounts.Store.Changed += OnAccountsChanged;
+            _friendsTimer = new Timer(OnFriendsTimerTick, null, FriendsAutoRefreshMilliseconds, FriendsAutoRefreshMilliseconds);
         }
 
         public AsyncRelayCommand InitializeCommand { get; private set; }
@@ -232,9 +237,26 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public AsyncRelayCommand RegisterProtocolCommand { get; private set; }
         public AsyncRelayCommand InstallCoreCommand { get; private set; }
         public AsyncRelayCommand ConfigureCoreCommand { get; private set; }
+        public AsyncRelayCommand AcceptFriendRequestCommand { get; private set; }
+        public AsyncRelayCommand DeclineFriendRequestCommand { get; private set; }
         public AsyncRelayCommand LaunchGameCommand { get; private set; }
         public RelayCommand CopyInviteCommand { get; private set; }
+        public RelayCommand CopyOwnFriendCodeCommand { get; private set; }
         public RelayCommand CopyInviteHandleCommand { get; private set; }
+
+        public string OwnFriendCode
+        {
+            get
+            {
+                var microsoft = CurrentAccount as MicrosoftAccount;
+                return microsoft == null || string.IsNullOrWhiteSpace(microsoft.UserName) ? string.Empty : microsoft.UserName.Trim();
+            }
+        }
+
+        public bool HasOwnFriendCode
+        {
+            get { return OwnFriendCode.Length > 0; }
+        }
         public AsyncRelayCommand PullInviteCommand { get; private set; }
         public RelayCommand ToggleConnectionLogCommand { get; private set; }
         public RelayCommand SelectSectionCommand { get; private set; }
@@ -259,6 +281,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 RaisePropertyChanged("AccountName");
                 RaisePropertyChanged("HasAccount");
                 RaisePropertyChanged("IsXboxAccount");
+                RaisePropertyChanged("OwnFriendCode");
+                RaisePropertyChanged("HasOwnFriendCode");
                 RaisePropertyChanged("IsXboxInviteConfigMissing");
                 RaisePropertyChanged("EmptyFriendsText");
                 RaisePropertyChanged("CanAddXboxFriend");
@@ -368,6 +392,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 _friends = value ?? new List<Friend>();
                 RaisePropertyChanged("Friends");
                 RaisePropertyChanged("HasFriends");
+                RaisePropertyChanged("ShowEmptyFriendsText");
+                RaisePropertyChanged("FriendsSummaryText");
                 RefreshFilteredFriends();
             }
         }
@@ -376,6 +402,36 @@ namespace MoonLauncher.ViewModels.Multiplayer
         {
             get { return Friends.Count > 0; }
         }
+
+        public bool ShowEmptyFriendsText
+        {
+            get { return !HasFriends && !HasFriendRequests; }
+        }
+
+        public IList<FriendRequest> FriendRequests
+        {
+            get { return _friendRequests; }
+            private set
+            {
+                _friendRequests = value ?? new List<FriendRequest>();
+                RaisePropertyChanged("FriendRequests");
+                RaisePropertyChanged("HasFriendRequests");
+                RaisePropertyChanged("ShowEmptyFriendsText");
+                RaisePropertyChanged("FriendRequestsTitle");
+            }
+        }
+
+        public bool HasFriendRequests
+        {
+            get { return FriendRequests.Count > 0; }
+        }
+
+        public string FriendRequestsTitle
+        {
+            get { return string.Format(L.MultiplayerUi.FriendRequestsTitle, FriendRequests.Count); }
+        }
+
+        public Action OpenMultiplayerSettingsRequested { get; set; }
 
         public IList<Friend> FilteredFriends
         {
@@ -926,6 +982,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             CurrentAccount = _accounts.SelectedAccount;
             Backend = CurrentAccount == null ? null : _backendSelector.Select(CurrentAccount);
             Friends = new List<Friend>();
+            FriendRequests = new List<FriendRequest>();
             SelectedFriend = null;
             CurrentRoom = null;
             LastInvite = null;
@@ -966,7 +1023,16 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         private void OnAccountsChanged()
         {
-            _dispatcher.Post(() => RefreshAccount());
+            _dispatcher.Post(() =>
+            {
+                IAccount selected = _accounts.SelectedAccount;
+                string currentId = CurrentAccount == null ? null : CurrentAccount.Id;
+                string selectedId = selected == null ? null : selected.Id;
+                if (!string.Equals(currentId, selectedId, StringComparison.Ordinal) || ReferenceEquals(CurrentAccount, null) != ReferenceEquals(selected, null))
+                {
+                    RefreshAccount();
+                }
+            });
         }
 
         private void SetInput(ref string field, string value, string propertyName)
@@ -995,6 +1061,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 }
             }
 
+            filtered.Sort((left, right) =>
+            {
+                int onlineOrder = right.IsOnline.CompareTo(left.IsOnline);
+                return onlineOrder != 0 ? onlineOrder : string.Compare(left.Gamertag, right.Gamertag, StringComparison.CurrentCultureIgnoreCase);
+            });
             _filteredFriends = filtered;
             RaisePropertyChanged("FilteredFriends");
             RaisePropertyChanged("HasFilteredFriends");
@@ -1050,6 +1121,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             ConfigureCoreCommand.RaiseCanExecuteChanged();
             LaunchGameCommand.RaiseCanExecuteChanged();
             CopyInviteCommand.RaiseCanExecuteChanged();
+            CopyOwnFriendCodeCommand.RaiseCanExecuteChanged();
             CopyInviteHandleCommand.RaiseCanExecuteChanged();
             PullInviteCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged("CanInviteFriends");

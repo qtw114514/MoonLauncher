@@ -98,8 +98,13 @@ namespace MoonLauncher.Tests.ViewModels.Settings
             Assert.Equal("sec-download", viewModel.SelectedSection);
             Assert.True(viewModel.IsCommonMode);
 
+            viewModel.SelectSection("sec-xbox");
+            Assert.Equal("sec-xbox", viewModel.SelectedSection);
+            Assert.True(viewModel.IsXboxSection);
+            Assert.True(viewModel.IsCommonMode);
+
             viewModel.SelectSection("not-a-section");
-            Assert.Equal("sec-download", viewModel.SelectedSection);
+            Assert.Equal("sec-xbox", viewModel.SelectedSection);
         }
 
         [Fact]

@@ -94,6 +94,54 @@ namespace MoonLauncher.Core.Multiplayer
             };
         }
 
+        public async Task<IList<FriendRequest>> GetFriendRequestsAsync(MicrosoftAccount account, CancellationToken cancellationToken)
+        {
+            XboxLiveTokenInfo token = await _tokenProvider.GetTokenAsync(account, cancellationToken).ConfigureAwait(false);
+            string credential = CreateCredential(token, null).Authorization();
+            string url = _peopleHubBaseUrl + "/users/me/people/friendrequests(received)";
+            JNode result = await SendPeopleRequestAsync("GET", url, credential, "7", cancellationToken).ConfigureAwait(false);
+            var requests = new List<FriendRequest>();
+            JNode people = result == null ? null : result["people"];
+            if (people == null || people.Type != JNodeType.Array)
+            {
+                return requests;
+            }
+
+            for (int i = 0; i < people.Count; i++)
+            {
+                JNode person = people.Get(i);
+                string xuid = person["xuid"] == null ? null : person["xuid"].AsString();
+                if (string.IsNullOrWhiteSpace(xuid))
+                {
+                    continue;
+                }
+
+                string gamertag = person["gamertag"] == null ? null : person["gamertag"].AsString();
+                if (string.IsNullOrWhiteSpace(gamertag) && person["modernGamertag"] != null)
+                {
+                    gamertag = person["modernGamertag"].AsString();
+                }
+
+                requests.Add(new FriendRequest
+                {
+                    Xuid = xuid,
+                    Gamertag = string.IsNullOrWhiteSpace(gamertag) ? xuid : gamertag,
+                    IsOnline = string.Equals(MultiplayerProtocol.String(person["presenceState"]), "Online", StringComparison.OrdinalIgnoreCase),
+                });
+            }
+
+            return requests;
+        }
+
+        public async Task RespondFriendRequestAsync(MicrosoftAccount account, string xuid, bool accept, CancellationToken cancellationToken)
+        {
+            MultiplayerProtocol.ValidateXuid(xuid);
+            XboxLiveTokenInfo token = await _tokenProvider.GetTokenAsync(account, cancellationToken).ConfigureAwait(false);
+            string credential = CreateCredential(token, null).Authorization();
+            string url = _socialBaseUrl + "/users/me/people/friends/v2/xuid(" + xuid + ")";
+            await SendPeopleRequestAsync(accept ? "PUT" : "DELETE", url, credential, null, cancellationToken).ConfigureAwait(false);
+        }
+
         private async Task<JNode> SendPeopleRequestAsync(string method, string url, string authorization, string contractVersion, CancellationToken cancellationToken)
         {
             var headers = new Dictionary<string, string>
@@ -163,7 +211,7 @@ namespace MoonLauncher.Core.Multiplayer
             {
                 foreach (Friend friend in friends)
                 {
-                    friend.IsOnline = false;
+                    friend.IsMlOnline = false;
                     friend.CanInvite = false;
                 }
 
@@ -183,7 +231,8 @@ namespace MoonLauncher.Core.Multiplayer
                 bool[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
                 for (int i = 0; i < friends.Count; i++)
                 {
-                    friends[i].IsOnline = results[i];
+                    friends[i].IsMlOnline = results[i];
+                    friends[i].IsOnline = results[i] || friends[i].IsOnline;
                     friends[i].CanInvite = results[i];
                 }
             }

@@ -55,10 +55,13 @@ namespace MoonLauncher.ViewModels.Settings
                 RaisePropertyChanged("IsArgumentsSection");
                 RaisePropertyChanged("IsMirrorsSection");
                 RaisePropertyChanged("IsWidgetsSection");
+                RaisePropertyChanged("IsXboxSection");
             }
         }
 
         public bool IsWidgetsSection { get { return string.Equals(SelectedSection, "sec-widgets", StringComparison.Ordinal); } }
+        public bool IsXboxSection { get { return string.Equals(SelectedSection, "sec-xbox", StringComparison.Ordinal); } }
+        public string XboxSectionLabel { get { return L.MultiplayerUi.MultiplayerSettings; } }
 
         public string SettingsTitle { get { return L.SettingsUi.Title; } }
         public string SettingsSubtitle { get { return L.SettingsUi.Subtitle; } }
@@ -142,6 +145,10 @@ namespace MoonLauncher.ViewModels.Settings
                 case "widgets":
                 case "sec-widgets":
                     return "sec-widgets";
+                case "xbox":
+                case "multiplayer":
+                case "sec-xbox":
+                    return "sec-xbox";
                 case "java":
                 case "sec-java":
                     return "sec-java";
@@ -182,6 +189,7 @@ namespace MoonLauncher.ViewModels.Settings
             RaisePropertyChanged("MirrorsSectionLabel");
             RaisePropertyChanged("UpdateAdvancedSectionLabel");
             RaisePropertyChanged("WidgetsSectionLabel");
+            RaisePropertyChanged("XboxSectionLabel");
         }
     }
 }

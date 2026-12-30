@@ -58,6 +58,13 @@
                   <TextBlock Text="{Binding UpdateSectionLabel}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
+              <Button Classes="st-nav-item" Classes.active="{Binding IsXboxSection}"
+                      Command="{Binding SelectSectionCommand}" CommandParameter="sec-xbox" Tag="sec-xbox">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                  <Path Classes="st-nav-icon" Data="{DynamicResource Icon.User}" />
+                  <TextBlock Text="{Binding XboxSectionLabel}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
               <Button Classes="st-nav-item" Classes.active="{Binding IsWidgetsSection}"
                       Command="{Binding SelectSectionCommand}" CommandParameter="sec-widgets" Tag="sec-widgets">
                 <StackPanel Orientation="Horizontal" Spacing="9">
@@ -312,7 +319,7 @@
             </StackPanel>
           </Border>
 
-          <Border Classes="st-card">
+          <Border Classes="st-card" Tag="sec-xbox">
             <StackPanel>
               <Border Classes="st-card-head">
                 <TextBlock Classes="card-head-title" Text="{Binding XboxInviteTitle}" />

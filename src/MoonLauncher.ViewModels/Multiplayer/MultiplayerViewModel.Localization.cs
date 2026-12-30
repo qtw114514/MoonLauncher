@@ -1,3 +1,4 @@
+using MoonLauncher.Abstractions.Multiplayer;
 using MoonLauncher.Core.Localization;
 
 namespace MoonLauncher.ViewModels.Multiplayer
@@ -38,6 +39,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string FriendOnlineLabel { get { return L.MultiplayerUi.FriendOnline; } }
         public string FriendOfflineLabel { get { return L.MultiplayerUi.FriendOffline; } }
         public string AddFriendLabel { get { return L.MultiplayerUi.AddFriend; } }
+        public string MyFriendCodeLabel { get { return L.MultiplayerUi.MyFriendCode; } }
+        public string FriendRequestsButtonLabel { get { return L.MultiplayerUi.FriendRequestsLabel; } }
+        public string FriendRequestsEmptyLabel { get { return L.MultiplayerUi.FriendRequestsEmpty; } }
+        public string AcceptFriendRequestLabel { get { return L.MultiplayerUi.AcceptFriendRequest; } }
+        public string DeclineFriendRequestLabel { get { return L.MultiplayerUi.DeclineFriendRequest; } }
         public string AddFriendGamertagPlaceholder { get { return L.MultiplayerUi.AddFriendGamertagPlaceholder; } }
         public string AddFriendXuidPlaceholder { get { return L.MultiplayerUi.AddFriendXuidPlaceholder; } }
         public string RemoveFriendLabel { get { return L.MultiplayerUi.RemoveFriend; } }
@@ -61,6 +67,22 @@ namespace MoonLauncher.ViewModels.Multiplayer
         public string PullInviteLabel { get { return L.MultiplayerUi.PullInvite; } }
         public string InviteHandlePlaceholder { get { return L.MultiplayerUi.InviteHandlePlaceholder; } }
         public string XboxInviteConfigHintText { get { return L.Multiplayer.InviteConfigMissing; } }
+        public string FriendsSummaryText
+        {
+            get
+            {
+                int online = 0;
+                foreach (Friend friend in Friends)
+                {
+                    if (friend.IsOnline)
+                    {
+                        online++;
+                    }
+                }
+
+                return string.Format(L.MultiplayerUi.FriendsSummary, online, Friends.Count);
+            }
+        }
         public string RefreshServersLabel { get { return L.MultiplayerUi.RefreshServers; } }
         public string AddServerLabel { get { return L.MultiplayerUi.AddServer; } }
         public string RemoveServerLabel { get { return L.MultiplayerUi.RemoveServer; } }
@@ -148,7 +170,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             RaisePropertyChanged("PullInviteLabel");
             RaisePropertyChanged("InviteHandlePlaceholder");
             RaisePropertyChanged("XboxInviteConfigHintText");
+            RaisePropertyChanged("MyFriendCodeLabel");
+            RaisePropertyChanged("FriendRequestsButtonLabel");
+            RaisePropertyChanged("FriendRequestsEmptyLabel");
+            RaisePropertyChanged("AcceptFriendRequestLabel");
+            RaisePropertyChanged("DeclineFriendRequestLabel");
+            RaisePropertyChanged("FriendRequestsTitle");
             RaisePropertyChanged("EmptyFriendsText");
+            RaisePropertyChanged("FriendsSummaryText");
             RaiseSectionProperties();
         }
     }

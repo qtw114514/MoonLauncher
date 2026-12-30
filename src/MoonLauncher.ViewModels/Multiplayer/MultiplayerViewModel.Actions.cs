@@ -23,8 +23,46 @@ namespace MoonLauncher.ViewModels.Multiplayer
             await LoadFriendsAsync().ConfigureAwait(false);
         }
 
+        private const int FriendsAutoRefreshMilliseconds = 45000;
         private bool _isLoadingFriends;
         private int _friendsLoadVersion;
+        private Timer _friendsTimer;
+
+        public void RefreshFriendsNow()
+        {
+            if (IsXboxAccount && !_isLoadingFriends)
+            {
+                _ = LoadFriendsAsync();
+            }
+        }
+
+        private void OnFriendsTimerTick(object state)
+        {
+            if (!IsXboxAccount || _isLoadingFriends || IsBusy)
+            {
+                return;
+            }
+
+            _ = LoadFriendsSilentlyAsync();
+        }
+
+        private async Task LoadFriendsSilentlyAsync()
+        {
+            if (_isLoadingFriends)
+            {
+                return;
+            }
+
+            _isLoadingFriends = true;
+            try
+            {
+                await LoadFriendsCoreAsync(CurrentAccount, false).ConfigureAwait(false);
+            }
+            finally
+            {
+                RunOnUi(() => { _isLoadingFriends = false; });
+            }
+        }
 
         private async Task LoadFriendsAsync()
         {
@@ -65,6 +103,17 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 IList<Friend> loaded = isXboxAccount
                     ? await _xboxFriends.GetFriendsAsync(microsoft, config, CancellationToken.None).ConfigureAwait(false)
                     : new List<Friend>();
+                IList<FriendRequest> requests = new List<FriendRequest>();
+                if (isXboxAccount)
+                {
+                    try
+                    {
+                        requests = await _xboxFriends.GetFriendRequestsAsync(microsoft, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                    }
+                }
 
                 bool applied = false;
                 RunOnUi(() =>
@@ -72,10 +121,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
                     if (version == _friendsLoadVersion && ReferenceEquals(CurrentAccount, accountSnapshot))
                     {
                         Friends = loaded ?? new List<Friend>();
-                        if (reportStatus)
-                        {
-                            SetStatus(StatusKind.Ready);
-                        }
+                        FriendRequests = requests ?? new List<FriendRequest>();
+                        SetStatus(StatusKind.Ready);
                         applied = true;
                     }
                 });
@@ -91,6 +138,56 @@ namespace MoonLauncher.ViewModels.Multiplayer
                     }
                 });
                 return false;
+            }
+        }
+
+        private Task OpenMultiplayerSettingsAsync()
+        {
+            RunOnUi(() =>
+            {
+                if (OpenMultiplayerSettingsRequested != null)
+                {
+                    OpenMultiplayerSettingsRequested();
+                }
+            });
+            return Task.CompletedTask;
+        }
+
+        private async Task RespondFriendRequestAsync(FriendRequest request, bool accept)
+        {
+            IAccount accountSnapshot = CurrentAccount;
+            var microsoft = accountSnapshot as MicrosoftAccount;
+            if (IsBusy || request == null || microsoft == null)
+            {
+                return;
+            }
+
+            RunOnUi(() => IsBusy = true);
+            try
+            {
+                await _xboxFriends.RespondFriendRequestAsync(microsoft, request.Xuid, accept, CancellationToken.None).ConfigureAwait(false);
+                await LoadFriendsCoreAsync(accountSnapshot, false).ConfigureAwait(false);
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetStatus(accept ? StatusKind.FriendAdded : StatusKind.Ready);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() =>
+                {
+                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    {
+                        SetError(ex.Message);
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUi(() => IsBusy = false);
             }
         }
 
@@ -443,6 +540,14 @@ namespace MoonLauncher.ViewModels.Multiplayer
             if (HasInviteUri)
             {
                 CopyText(InviteUri, L.MultiplayerUi.CopyInvite, L.MultiplayerUi.InviteCopied);
+            }
+        }
+
+        private void CopyOwnFriendCode()
+        {
+            if (HasOwnFriendCode)
+            {
+                CopyText(OwnFriendCode, L.MultiplayerUi.MyFriendCode, L.MultiplayerUi.FriendCodeCopied);
             }
         }
 

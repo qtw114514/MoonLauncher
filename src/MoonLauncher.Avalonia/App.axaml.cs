@@ -474,7 +474,7 @@ namespace MoonLauncher.Avalonia
                 account => null);
             var easyTierRuntime = new EasyTierProcessRuntime(settings, fileDownloader);
             var scaffoldingP2p = new ScaffoldingP2pService(easyTierRuntime);
-            var xboxTokenProvider = new XboxLiveTokenProvider(http);
+            var xboxTokenProvider = new XboxLiveTokenProvider(http, account => accountService.Store.Save());
             var xboxFriends = new XboxLiveFriendService(http, tokenProvider: xboxTokenProvider);
             var xboxPresence = new XboxLivePresenceRegistrar(http, tokenProvider: xboxTokenProvider);
             var multiplayer = new MultiplayerViewModel(
@@ -497,6 +497,11 @@ namespace MoonLauncher.Avalonia
                 xboxFriends,
                 xboxPresence);
             multiplayer.SelectSection(MultiplayerSection.Taoware);
+            multiplayer.OpenMultiplayerSettingsRequested = () =>
+            {
+                settingsViewModel.SelectSection("sec-xbox");
+                navigation.NavigateTo(PageKeys.Settings);
+            };
             mainViewModel.RegisterPage(PageKeys.Multiplayer, () => multiplayer);
 
             navigation.CurrentPageChanged += () =>
@@ -508,6 +513,7 @@ namespace MoonLauncher.Avalonia
                 else if (navigation.CurrentPageKey == PageKeys.Multiplayer)
                 {
                     multiplayer.RefreshInstance();
+                    multiplayer.RefreshFriendsNow();
                 }
             };
             navigation.NavigateTo(PageKeys.Home);

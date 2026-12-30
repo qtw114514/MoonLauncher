@@ -316,6 +316,12 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public void Dispose()
         {
+            if (_friendsTimer != null)
+            {
+                _friendsTimer.Dispose();
+                _friendsTimer = null;
+            }
+
             _p2p.StateChanged -= OnP2pStateChanged;
             _accounts.Store.Changed -= OnAccountsChanged;
             if (_settings != null)

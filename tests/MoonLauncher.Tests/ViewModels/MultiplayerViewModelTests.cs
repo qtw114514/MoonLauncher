@@ -510,6 +510,16 @@ namespace MoonLauncher.Tests.ViewModels
                 return Task.FromResult(AddFriendResult);
             }
 
+            public Task<IList<FriendRequest>> GetFriendRequestsAsync(MicrosoftAccount account, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<IList<FriendRequest>>(new List<FriendRequest>());
+            }
+
+            public Task RespondFriendRequestAsync(MicrosoftAccount account, string xuid, bool accept, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
             public Task<IList<Friend>> GetFriendsAsync(MicrosoftAccount account, XboxInviteConfig config, CancellationToken cancellationToken)
             {
                 GetFriendsCalls++;
