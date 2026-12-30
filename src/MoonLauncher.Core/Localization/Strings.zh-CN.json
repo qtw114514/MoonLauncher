@@ -969,7 +969,19 @@
       "fixMixinVersion": "将「{0}」更新或更换为适配当前游戏版本的版本；1.12.2 及更早的 Forge 可安装 MixinBootstrap 提供新版 Mixin，或暂时移除该 Mod",
       "checkRecentMods": "回想最近安装或更新过哪个 Mod，先把它移出 mods 文件夹再试",
       "shareLog": "如果以上方法都不奏效，把日志文件发给其他人帮忙分析"
-    }
+    },
+    "conciseDialogTitle": "游戏崩溃分析",
+    "conciseMemoryMetaspace": "内存溢出：Metaspace 元空间不足，请调整 MaxMetaspaceSize 参数",
+    "conciseMemoryHeap": "内存不足导致溢出（Java 堆或本机内存），建议调整分配内存后重试",
+    "conciseMemoryReserve": "系统内存不足无法分配 Java 堆，请释放后台内存并降低分配值",
+    "conciseJavaVersion": "Java 版本不匹配：当前模组或核心需要 {0}，请在设置中更换对应 JDK",
+    "conciseMissingDependency": "缺少前置或依赖版本不符：{0}，请安装对应版本的前置模组",
+    "conciseMissingDependencyUnknown": "缺少必需前置模组或核心版本不符，请检查模组列表并补齐依赖",
+    "conciseModConflict": "模组冲突或注入失败：{0}，请移除冲突模组或检查核心兼容性",
+    "conciseGraphicsDriver": "显卡或 OpenGL 驱动不兼容：请更新显卡驱动或关闭光影后再启动",
+    "conciseException": "崩溃异常：{0}（{1}）",
+    "conciseExitCode": "游戏异常退出（退出码 {0}），未生成明确日志，建议检查模组兼容性",
+    "conciseUnknown": "游戏异常退出但未识别具体异常，请导出运行日志查看详细报错"
   },
   "updates": {
     "invalidFeed": "更新清单格式不正确，已拒绝",

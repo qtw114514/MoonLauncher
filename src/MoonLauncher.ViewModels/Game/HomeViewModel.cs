@@ -852,7 +852,25 @@ namespace MoonLauncher.ViewModels.Game
                 if (code != 0 && !game.UserKilled)
                 {
                     CrashReport report = _crashAnalyzer.AnalyzeLatest(_launcher.ResolveGameDirectory(plan.Info), launchedUtc);
-                    await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
+                    if (!string.IsNullOrEmpty(game.LogPath))
+                    {
+                        CrashReport launchReport = _crashAnalyzer.AnalyzeLaunchFile(game.LogPath);
+                        bool reportUnknown = report.Causes == null || report.Causes.Count == 0 || report.Causes[0].Kind == CrashCauseKind.Unknown;
+                        bool launchKnown = launchReport.Causes != null && launchReport.Causes.Count > 0 && launchReport.Causes[0].Kind != CrashCauseKind.Unknown;
+                        if (reportUnknown && launchKnown)
+                        {
+                            report = launchReport;
+                        }
+                    }
+
+                    string concise = _crashAnalyzer.BuildConciseReason(report, code);
+                    StatusText = concise;
+                    MoonLauncher.Core.Logging.Log.Warn("game crashed: " + concise);
+                    Notify(concise);
+                    if (_dialogs != null)
+                    {
+                        await _dialogs.ShowMessageAsync(L.Crash.ConciseDialogTitle, concise).ConfigureAwait(true);
+                    }
                 }
             }
             catch (OperationCanceledException)

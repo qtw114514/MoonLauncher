@@ -168,6 +168,19 @@ namespace MoonLauncher.Core.Localization
             {
                 get { return Localizer.Get(_culture, "crash.suggestion.shareLog"); }
             }
+
+            public static string ConciseDialogTitle { get { return Localizer.Get(_culture, "crash.conciseDialogTitle"); } }
+            public static string ConciseMemoryMetaspace { get { return Localizer.Get(_culture, "crash.conciseMemoryMetaspace"); } }
+            public static string ConciseMemoryHeap { get { return Localizer.Get(_culture, "crash.conciseMemoryHeap"); } }
+            public static string ConciseMemoryReserve { get { return Localizer.Get(_culture, "crash.conciseMemoryReserve"); } }
+            public static string ConciseJavaVersion { get { return Localizer.Get(_culture, "crash.conciseJavaVersion"); } }
+            public static string ConciseMissingDependency { get { return Localizer.Get(_culture, "crash.conciseMissingDependency"); } }
+            public static string ConciseMissingDependencyUnknown { get { return Localizer.Get(_culture, "crash.conciseMissingDependencyUnknown"); } }
+            public static string ConciseModConflict { get { return Localizer.Get(_culture, "crash.conciseModConflict"); } }
+            public static string ConciseGraphicsDriver { get { return Localizer.Get(_culture, "crash.conciseGraphicsDriver"); } }
+            public static string ConciseException { get { return Localizer.Get(_culture, "crash.conciseException"); } }
+            public static string ConciseExitCode { get { return Localizer.Get(_culture, "crash.conciseExitCode"); } }
+            public static string ConciseUnknown { get { return Localizer.Get(_culture, "crash.conciseUnknown"); } }
         }
     }
 }

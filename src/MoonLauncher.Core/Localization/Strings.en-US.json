@@ -969,7 +969,19 @@
       "fixMixinVersion": "Update or replace \"{0}\" with a build for this game version; on Forge 1.12.2 and earlier, install MixinBootstrap to provide a newer Mixin, or remove the mod",
       "checkRecentMods": "Think about which mod you installed or updated recently, then move it out of the mods folder and try again",
       "shareLog": "If none of the above works, share the log file with someone for help"
-    }
+    },
+    "conciseDialogTitle": "Game crash analysis",
+    "conciseMemoryMetaspace": "Metaspace full: increase MaxMetaspaceSize",
+    "conciseMemoryHeap": "Memory exhausted: increase allocated RAM and retry",
+    "conciseMemoryReserve": "Low system RAM for heap: free memory and retry",
+    "conciseJavaVersion": "Needs {0}: switch JDK in launcher settings",
+    "conciseMissingDependency": "Missing dep {0}: install required version",
+    "conciseMissingDependencyUnknown": "Missing mod dependency; check installed mods",
+    "conciseModConflict": "Mod conflict {0}: remove or update the mod",
+    "conciseGraphicsDriver": "OpenGL error: update GPU driver or disable shaders",
+    "conciseException": "Crash: {0} ({1})",
+    "conciseExitCode": "Game exited (code {0}); check mod compatibility",
+    "conciseUnknown": "Game crashed; check logs for the exception"
   },
   "updates": {
     "invalidFeed": "The update feed is malformed and was rejected",
