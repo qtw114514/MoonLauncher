@@ -274,8 +274,37 @@ namespace MoonLauncher.Avalonia
                 fileDownloader,
                 Path.Combine(AppPaths.ConfigDir, "Widgets", "Cache"));
             var widgetCommands = new MoonLauncher.Plugins.L0.L0CommandDispatcher();
+            widgetCommands.Register("navigation.home", () => { navigation.NavigateTo(PageKeys.Home); return System.Threading.Tasks.Task.CompletedTask; });
+            widgetCommands.Register("navigation.download", () => { navigation.NavigateTo(PageKeys.Download); return System.Threading.Tasks.Task.CompletedTask; });
+            widgetCommands.Register("navigation.multiplayer", () => { navigation.NavigateTo(PageKeys.Multiplayer); return System.Threading.Tasks.Task.CompletedTask; });
+            widgetCommands.Register("navigation.settings", () => { navigation.NavigateTo(PageKeys.Settings); return System.Threading.Tasks.Task.CompletedTask; });
+            widgetCommands.Register("navigation.more", () => { navigation.NavigateTo(PageKeys.More); return System.Threading.Tasks.Task.CompletedTask; });
+            widgetCommands.Register("theme.toggle", () =>
+            {
+                string next = ThemeTokens.CurrentTheme == ThemeTokens.ThemeDarkValue
+                    ? ThemeTokens.ThemeLightValue
+                    : ThemeTokens.ThemeDarkValue;
+                ThemeTokens.SetTheme(next);
+                settings.Set("ui.theme", next);
+                return System.Threading.Tasks.Task.CompletedTask;
+            });
             var widgetLayoutStore = new MoonLauncher.Core.Plugins.HomeWidgetLayoutStore(settings);
-            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher, imageDecoder, widgetCommands, widgetLayoutStore);
+            HomeViewModel homeRef = null;
+            var hostBridge = new LauncherWidgetHostBridge(
+                widgetCommands,
+                () => LauncherWidgetHostBridge.BuildLauncherStateJson(
+                    "avalonia",
+                    ThemeTokens.CurrentTheme,
+                    ThemeTokens.ColorAccent,
+                    L.Culture,
+                    navigation.CurrentPageKey,
+                    homeRef == null || homeRef.SelectedVersion == null ? string.Empty : homeRef.SelectedVersion.Id,
+                    homeRef == null || homeRef.Versions == null ? 0 : homeRef.Versions.Count,
+                    homeRef == null || homeRef.SelectedAccount == null ? string.Empty : homeRef.SelectedAccount.UserName,
+                    homeRef == null || homeRef.SelectedAccount == null ? string.Empty : homeRef.SelectedAccount.Kind.ToString(),
+                    homeRef != null && homeRef.IsLaunching));
+            widgetManager.HostBridge = hostBridge;
+            var pluginUi = new WidgetUiHostViewModel(widgetManager, widgetResources, shell, dispatcher, imageDecoder, widgetCommands, widgetLayoutStore, hostBridge);
             var home = new HomeViewModel(
                 dispatcher,
                 gameRepo,
@@ -295,6 +324,7 @@ namespace MoonLauncher.Avalonia
                 taskService,
                 widgetManager,
                 pluginUi);
+            homeRef = home;
             home.ToastRequested = message => { var ignored = mainViewModel.ShowToastAsync(message); };
             home.OpenAccountManagerRequested = () => accounts.OpenManager();
             home.OpenNewAccountRequested = () => accounts.OpenAddDialog();

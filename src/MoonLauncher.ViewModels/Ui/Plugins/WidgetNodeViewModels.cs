@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using MoonLauncher.Abstractions.Plugins;
 using MoonLauncher.Core.Localization;
 using MoonLauncher.Core.Plugins;
 
@@ -26,12 +27,187 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         }
     }
 
+    public sealed class WidgetEffectViewModel : ViewModelBase
+    {
+        private bool _hasBackdrop;
+        private double _blurRadius;
+        private byte[] _normalMapRgba;
+        private int _normalMapWidth;
+        private int _normalMapHeight;
+        private double _displaceStrength;
+        private double _chromaticOffset;
+        private double _lightX = 0.25;
+        private double _lightY = 0.15;
+        private double _specularIntensity;
+        private double _specularSharpness = 3.0;
+        private string _tintColor = "#FFFFFFFF";
+        private double _tintOpacity;
+        private double _noiseStrength;
+        private int _revision;
+
+        public bool HasBackdrop
+        {
+            get { return _hasBackdrop; }
+            set { _hasBackdrop = value; RaisePropertyChanged("HasBackdrop"); }
+        }
+
+        public double BlurRadius
+        {
+            get { return _blurRadius; }
+            set { _blurRadius = value; RaisePropertyChanged("BlurRadius"); }
+        }
+
+        public byte[] NormalMapRgba
+        {
+            get { return _normalMapRgba; }
+            set { _normalMapRgba = value; RaisePropertyChanged("NormalMapRgba"); RaisePropertyChanged("HasNormalMap"); }
+        }
+
+        public int NormalMapWidth
+        {
+            get { return _normalMapWidth; }
+            set { _normalMapWidth = value; RaisePropertyChanged("NormalMapWidth"); }
+        }
+
+        public int NormalMapHeight
+        {
+            get { return _normalMapHeight; }
+            set { _normalMapHeight = value; RaisePropertyChanged("NormalMapHeight"); }
+        }
+
+        public bool HasNormalMap
+        {
+            get { return _normalMapRgba != null && _normalMapRgba.Length > 0 && _normalMapWidth > 0 && _normalMapHeight > 0; }
+        }
+
+        public double DisplaceStrength
+        {
+            get { return _displaceStrength; }
+            set { _displaceStrength = value; RaisePropertyChanged("DisplaceStrength"); }
+        }
+
+        public double ChromaticOffset
+        {
+            get { return _chromaticOffset; }
+            set { _chromaticOffset = value; RaisePropertyChanged("ChromaticOffset"); }
+        }
+
+        public double LightX
+        {
+            get { return _lightX; }
+            set { _lightX = value; RaisePropertyChanged("LightX"); }
+        }
+
+        public double LightY
+        {
+            get { return _lightY; }
+            set { _lightY = value; RaisePropertyChanged("LightY"); }
+        }
+
+        public double SpecularIntensity
+        {
+            get { return _specularIntensity; }
+            set { _specularIntensity = value; RaisePropertyChanged("SpecularIntensity"); }
+        }
+
+        public double SpecularSharpness
+        {
+            get { return _specularSharpness; }
+            set { _specularSharpness = value; RaisePropertyChanged("SpecularSharpness"); }
+        }
+
+        public string TintColor
+        {
+            get { return _tintColor; }
+            set { _tintColor = value; RaisePropertyChanged("TintColor"); }
+        }
+
+        public double TintOpacity
+        {
+            get { return _tintOpacity; }
+            set { _tintOpacity = value; RaisePropertyChanged("TintOpacity"); }
+        }
+
+        public double NoiseStrength
+        {
+            get { return _noiseStrength; }
+            set { _noiseStrength = value; RaisePropertyChanged("NoiseStrength"); }
+        }
+
+        public int Revision
+        {
+            get { return _revision; }
+            set { _revision = value; RaisePropertyChanged("Revision"); }
+        }
+
+        public static WidgetEffectViewModel FromDefinition(
+            WidgetEffectGraphDefinition graph,
+            IDictionary<string, WidgetNormalMapAsset> assets)
+        {
+            if (graph == null || graph.Nodes == null || graph.Nodes.Count == 0)
+            {
+                return null;
+            }
+
+            var vm = new WidgetEffectViewModel();
+            for (int i = 0; i < graph.Nodes.Count; i++)
+            {
+                WidgetEffectNodeDefinition node = graph.Nodes[i];
+                if (node == null)
+                {
+                    continue;
+                }
+
+                switch (node.Type)
+                {
+                    case "backdrop":
+                        vm.HasBackdrop = true;
+                        break;
+                    case "blur":
+                        vm.BlurRadius = node.Radius;
+                        break;
+                    case "displace":
+                        vm.DisplaceStrength = node.Strength;
+                        WidgetNormalMapAsset asset;
+                        if (assets != null && !string.IsNullOrEmpty(node.NormalMap) && assets.TryGetValue(node.NormalMap, out asset))
+                        {
+                            vm.NormalMapRgba = asset.RgbaBytes;
+                            vm.NormalMapWidth = asset.Width;
+                            vm.NormalMapHeight = asset.Height;
+                        }
+
+                        break;
+                    case "chromaticAberration":
+                        vm.ChromaticOffset = node.Offset;
+                        break;
+                    case "specularRim":
+                        vm.LightX = node.LightX;
+                        vm.LightY = node.LightY;
+                        vm.SpecularIntensity = node.Intensity;
+                        vm.SpecularSharpness = node.Sharpness;
+                        break;
+                    case "tint":
+                        vm.TintColor = node.Color;
+                        vm.TintOpacity = node.Opacity;
+                        break;
+                    case "noise":
+                        vm.NoiseStrength = node.Strength;
+                        break;
+                }
+            }
+
+            vm.Revision = 1;
+            return vm;
+        }
+    }
+
     public sealed class WidgetBoxNodeViewModel : WidgetNodeViewModel
     {
         private WidgetNodeViewModel _child;
         private byte[] _backgroundImageBytes;
         private bool _hasBackgroundImage;
         private bool _showOverlay;
+        private WidgetEffectViewModel _effect;
 
         public WidgetNodeViewModel Child
         {
@@ -87,6 +263,27 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                 _showOverlay = value;
                 RaisePropertyChanged("ShowOverlay");
             }
+        }
+
+        public WidgetEffectViewModel Effect
+        {
+            get { return _effect; }
+            set
+            {
+                if (ReferenceEquals(_effect, value))
+                {
+                    return;
+                }
+
+                _effect = value;
+                RaisePropertyChanged("Effect");
+                RaisePropertyChanged("HasEffect");
+            }
+        }
+
+        public bool HasEffect
+        {
+            get { return _effect != null; }
         }
     }
 

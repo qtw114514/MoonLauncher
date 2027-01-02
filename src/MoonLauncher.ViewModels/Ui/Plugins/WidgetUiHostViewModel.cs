@@ -30,6 +30,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
         private readonly IImageDecoder _imageDecoder;
         private readonly IWidgetCommandDispatcher _commandDispatcher;
         private readonly IWidgetHomeLayoutStore _layoutStore;
+        private readonly IWidgetHostBridge _hostBridge;
         private readonly object _sync = new object();
         private CancellationTokenSource _loadCts;
         private int _version;
@@ -41,7 +42,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             IUiDispatcher dispatcher,
             IImageDecoder imageDecoder = null,
             IWidgetCommandDispatcher commandDispatcher = null,
-            IWidgetHomeLayoutStore layoutStore = null)
+            IWidgetHomeLayoutStore layoutStore = null,
+            IWidgetHostBridge hostBridge = null)
         {
             if (widgetManager == null)
             {
@@ -55,11 +57,18 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             _imageDecoder = imageDecoder;
             _commandDispatcher = commandDispatcher;
             _layoutStore = layoutStore;
+            _hostBridge = hostBridge;
             HomeCards = new ObservableCollection<WidgetCardViewModel>();
             ReorderCommand = new RelayCommand(OnReorderCommand, null);
             ResetLayoutCommand = new RelayCommand(ResetLayout, null);
             LastLoadTask = Task.FromResult(0);
             _widgetManager.Changed += OnWidgetManagerChanged;
+            if (_hostBridge != null)
+            {
+                _hostBridge.WidgetUiUpdated += OnHostWidgetUiUpdated;
+                _hostBridge.WidgetEffectUpdated += OnHostWidgetEffectUpdated;
+            }
+
             L.Changed += OnCultureChanged;
         }
 
@@ -517,19 +526,141 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
         }
 
+        private void OnHostWidgetUiUpdated(object sender, WidgetUiUpdatedEventArgs args)
+        {
+            if (args == null || args.Contribution == null || args.Contribution.Layout == null)
+            {
+                return;
+            }
+
+            Task ignored = ApplyDynamicContributionAsync(args.PluginId, args.WidgetId, args.Contribution, args.Assets);
+        }
+
+        private void OnHostWidgetEffectUpdated(object sender, WidgetEffectUpdatedEventArgs args)
+        {
+            if (args == null)
+            {
+                return;
+            }
+
+            IDictionary<string, WidgetNormalMapAsset> assetMap = ToAssetMap(args.Assets);
+            WidgetEffectViewModel nextEffect = WidgetEffectViewModel.FromDefinition(args.Effect, assetMap);
+            ApplyOnUiImmediate(() =>
+            {
+                WidgetCardViewModel card = FindCard(args.PluginId, args.WidgetId);
+                if (card == null)
+                {
+                    return;
+                }
+
+                WidgetBoxNodeViewModel box = card.Root as WidgetBoxNodeViewModel;
+                if (box != null)
+                {
+                    if (nextEffect != null)
+                    {
+                        nextEffect.Revision = box.Effect == null ? 1 : box.Effect.Revision + 1;
+                    }
+
+                    box.Effect = nextEffect;
+                }
+            });
+        }
+
+        private async Task ApplyDynamicContributionAsync(
+            string pluginId,
+            string widgetId,
+            WidgetContributionDefinition contribution,
+            IList<WidgetNormalMapAsset> assets)
+        {
+            var fake = new InstalledWidget(pluginId, widgetId, "1.0.0", widgetId, string.Empty, string.Empty, true, "l1", null, contribution);
+            int nodeCount = 0;
+            WidgetNodeViewModel root = await BuildNodeAsync(
+                fake,
+                contribution.Layout,
+                new SlotContext(contribution.Slots),
+                null,
+                false,
+                1,
+                false,
+                CancellationToken.None,
+                () => ++nodeCount <= MaxLayoutNodes,
+                ToAssetMap(assets)).ConfigureAwait(false);
+            if (root == null)
+            {
+                return;
+            }
+
+            ApplyOnUiImmediate(() =>
+            {
+                WidgetCardViewModel existing = FindCard(pluginId, widgetId);
+                if (existing != null)
+                {
+                    existing.Root = root;
+                    RaiseHostChanged();
+                }
+            });
+        }
+
         private async Task LoadAsync(int version, CancellationToken ct)
         {
             try
             {
                 IList<InstalledWidget> snapshot = await _widgetManager.GetWidgetsAsync(ct).ConfigureAwait(false);
                 HomeWidgetLayoutSnapshot layoutSnapshot = LoadLayoutSnapshot();
+                IL1WidgetUiProvider l1Provider = _widgetManager as IL1WidgetUiProvider;
                 var homeCards = new List<WidgetCardViewModel>();
                 if (snapshot != null)
                 {
                     for (int i = 0; i < snapshot.Count; i++)
                     {
                         InstalledWidget widget = snapshot[i];
-                        if (widget == null || !widget.IsEnabled || widget.Contribution == null)
+                        if (widget == null || !widget.IsEnabled)
+                        {
+                            continue;
+                        }
+
+                        if (string.Equals(widget.Kind, "l1", StringComparison.Ordinal) && widget.HasExecutableEntry && l1Provider != null)
+                        {
+                            try
+                            {
+                                string stateJson = _hostBridge == null ? "{}" : _hostBridge.GetLauncherStateJson();
+                                L1WidgetRenderSnapshot rendered = await l1Provider.RenderWidgetAsync(widget.PluginId, widget.WidgetId, stateJson, ct).ConfigureAwait(false);
+                                if (rendered != null && rendered.Contribution != null && rendered.Contribution.Layout != null)
+                                {
+                                    var dynamicWidget = new InstalledWidget(
+                                        widget.PluginId,
+                                        widget.WidgetId,
+                                        widget.Version,
+                                        widget.Title,
+                                        widget.Description,
+                                        widget.Icon,
+                                        true,
+                                        "l1",
+                                        widget.Permissions,
+                                        rendered.Contribution,
+                                        widget.Author,
+                                        widget.MinHostVersion,
+                                        true);
+                                    WidgetCardViewModel card = await BuildCardAsync(dynamicWidget, layoutSnapshot, false, ct, ToAssetMap(rendered.Assets)).ConfigureAwait(false);
+                                    if (card != null)
+                                    {
+                                        homeCards.Add(card);
+                                    }
+                                }
+                            }
+                            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                            {
+                                throw;
+                            }
+                            catch (Exception ex)
+                            {
+                                Log.Warn("L1 widget render failed: " + widget.PluginId + "/" + widget.WidgetId + " (" + ex.Message + ")");
+                            }
+
+                            continue;
+                        }
+
+                        if (widget.Contribution == null)
                         {
                             continue;
                         }
@@ -585,7 +716,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             InstalledWidget widget,
             HomeWidgetLayoutSnapshot layoutSnapshot,
             bool bypassCache,
-            CancellationToken ct)
+            CancellationToken ct,
+            IDictionary<string, WidgetNormalMapAsset> assets = null)
         {
             WidgetContributionDefinition contribution = widget.Contribution;
             var context = new SlotContext(contribution.Slots);
@@ -648,7 +780,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                 1,
                 false,
                 ct,
-                () => ++nodeCount <= MaxLayoutNodes).ConfigureAwait(false);
+                () => ++nodeCount <= MaxLayoutNodes,
+                assets).ConfigureAwait(false);
             if (root == null)
             {
                 return null;
@@ -727,7 +860,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             int depth,
             bool onOverlay,
             CancellationToken ct,
-            Func<bool> consumeNodeBudget)
+            Func<bool> consumeNodeBudget,
+            IDictionary<string, WidgetNormalMapAsset> assets = null)
         {
             if (definition == null || depth > MaxLayoutDepth || !consumeNodeBudget())
             {
@@ -754,6 +888,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     {
                         Padding = string.IsNullOrEmpty(definition.Padding) ? "none" : definition.Padding,
                         ShowOverlay = showOverlay,
+                        Effect = WidgetEffectViewModel.FromDefinition(definition.Effect, assets),
                     };
                     if (!string.IsNullOrEmpty(definition.BackgroundImage))
                     {
@@ -766,7 +901,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
 
                     if (definition.Child != null)
                     {
-                        box.Child = await BuildNodeAsync(widget, definition.Child, context, itemValues, bypassCache, depth + 1, childOnOverlay, ct, consumeNodeBudget).ConfigureAwait(false);
+                        box.Child = await BuildNodeAsync(widget, definition.Child, context, itemValues, bypassCache, depth + 1, childOnOverlay, ct, consumeNodeBudget, assets).ConfigureAwait(false);
                     }
 
                     return box;
@@ -784,7 +919,7 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     {
                         for (int i = 0; i < definition.Children.Count; i++)
                         {
-                            WidgetNodeViewModel child = await BuildNodeAsync(widget, definition.Children[i], context, itemValues, bypassCache, depth + 1, onOverlay, ct, consumeNodeBudget).ConfigureAwait(false);
+                            WidgetNodeViewModel child = await BuildNodeAsync(widget, definition.Children[i], context, itemValues, bypassCache, depth + 1, onOverlay, ct, consumeNodeBudget, assets).ConfigureAwait(false);
                             if (child != null)
                             {
                                 stack.Children.Add(child);
@@ -832,6 +967,8 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                     WidgetActionDefinition action = definition.Action;
                     string url = null;
                     string commandId = null;
+                    string eventId = null;
+                    string payloadJson = null;
                     if (action != null)
                     {
                         if (string.Equals(action.Type, "openUrl", StringComparison.Ordinal))
@@ -844,14 +981,21 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
                         {
                             commandId = action.Id;
                         }
+                        else if (string.Equals(action.Type, "emitEvent", StringComparison.Ordinal))
+                        {
+                            eventId = action.EventId;
+                            payloadJson = action.PayloadJson;
+                        }
                     }
 
+                    string capturedPlugin = widget.PluginId;
+                    string capturedWidget = widget.WidgetId;
                     string style = string.IsNullOrEmpty(definition.Style) ? "ghost" : definition.Style;
                     var button = new WidgetButtonNodeViewModel
                     {
                         Label = context.Format(definition.Label, itemValues),
                         Style = style,
-                        ClickCommand = new RelayCommand(() => ExecuteAction(url, commandId), null),
+                        ClickCommand = new RelayCommand(() => ExecuteAction(capturedPlugin, capturedWidget, url, commandId, eventId, payloadJson), null),
                     };
                     return button;
                 }
@@ -929,8 +1073,23 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             }
         }
 
-        private void ExecuteAction(string url, string commandId)
+        private void ExecuteAction(string pluginId, string widgetId, string url, string commandId, string eventId, string payloadJson)
         {
+            if (!string.IsNullOrEmpty(eventId))
+            {
+                IL1WidgetUiProvider l1Provider = _widgetManager as IL1WidgetUiProvider;
+                if (l1Provider == null)
+                {
+                    return;
+                }
+
+                Task eventTask = DispatchEventSafeAsync(l1Provider, pluginId, widgetId, eventId, payloadJson);
+                var ignoredEvent = eventTask.ContinueWith(
+                    t => Log.Warn("widget emitEvent failed: " + t.Exception.GetBaseException().Message),
+                    TaskContinuationOptions.OnlyOnFaulted);
+                return;
+            }
+
             if (!string.IsNullOrEmpty(commandId))
             {
                 if (_commandDispatcher == null)
@@ -969,6 +1128,45 @@ namespace MoonLauncher.ViewModels.Ui.Plugins
             {
                 Log.Warn("widget openUrl failed: " + ex.Message);
             }
+        }
+
+        private async Task DispatchEventSafeAsync(
+            IL1WidgetUiProvider l1Provider,
+            string pluginId,
+            string widgetId,
+            string eventId,
+            string payloadJson)
+        {
+            string stateJson = _hostBridge == null ? "{}" : _hostBridge.GetLauncherStateJson();
+            L1WidgetRenderSnapshot snapshot = await l1Provider.DispatchWidgetEventAsync(
+                pluginId,
+                widgetId,
+                eventId,
+                payloadJson ?? "{}",
+                stateJson,
+                CancellationToken.None).ConfigureAwait(false);
+            if (snapshot != null && snapshot.Contribution != null && snapshot.Contribution.Layout != null)
+            {
+                await ApplyDynamicContributionAsync(pluginId, widgetId, snapshot.Contribution, snapshot.Assets).ConfigureAwait(false);
+            }
+        }
+
+        private static IDictionary<string, WidgetNormalMapAsset> ToAssetMap(IList<WidgetNormalMapAsset> assets)
+        {
+            var map = new Dictionary<string, WidgetNormalMapAsset>(StringComparer.Ordinal);
+            if (assets != null)
+            {
+                for (int i = 0; i < assets.Count; i++)
+                {
+                    WidgetNormalMapAsset asset = assets[i];
+                    if (asset != null && !string.IsNullOrEmpty(asset.Id))
+                    {
+                        map[asset.Id] = asset;
+                    }
+                }
+            }
+
+            return map;
         }
 
         private void ApplyOnUi(int version, Action apply)

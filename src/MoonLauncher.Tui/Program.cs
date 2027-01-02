@@ -9,6 +9,11 @@ namespace MoonLauncher.Tui
         public static int Main(string[] args)
         {
             int exitCode;
+            if (MoonLauncher.Plugins.L1.Wasm.WasmPluginHostCli.TryRun(args, out exitCode))
+            {
+                return exitCode;
+            }
+
             if (SelfUpdateApplier.TryRun(args, out exitCode))
             {
                 return exitCode;

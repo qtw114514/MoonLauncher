@@ -125,8 +125,31 @@ namespace MoonLauncher.ViewModels.Ui
         public const string ThemeDarkValue = "dark";
 
         private static readonly Dictionary<string, string> LightValues = SnapshotOf(typeof(ThemeTokens));
+        private static readonly HashSet<string> AllowedPluginColorKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ColorBackground",
+            "ColorSidebar",
+            "ColorSurface",
+            "ColorSurfaceSubtle",
+            "ColorElevated",
+            "ColorDialog",
+            "ColorBorder",
+            "ColorLine",
+            "ColorLineStrong",
+            "ColorTextPrimary",
+            "ColorTextSecondary",
+            "ColorTextTertiary",
+            "ColorSuccess",
+            "ColorWarning",
+            "ColorDanger",
+        };
+        private static readonly List<KeyValuePair<string, PluginThemeOverride>> PluginOverrides =
+            new List<KeyValuePair<string, PluginThemeOverride>>();
 
+        private static string _baseAccent = AccentMoonlight;
         private static string _colorAccent = AccentMoonlight;
+        private static string _activeMaterial = "solid";
+        private static double _effectiveCornerRadiusWidget = CornerRadiusWidget;
         private static string _colorAccentHover;
         private static string _colorAccentPressed;
         private static string _colorAccentSoft;
@@ -143,6 +166,8 @@ namespace MoonLauncher.ViewModels.Ui
         }
 
         public static string CurrentTheme { get; private set; } = ThemeLightValue;
+        public static string ActiveMaterial { get { return _activeMaterial; } }
+        public static double EffectiveCornerRadiusWidget { get { return _effectiveCornerRadiusWidget; } }
 
         public static string ColorAccent { get { return _colorAccent; } }
         public static string ColorAccentHover { get { return _colorAccentHover; } }
@@ -171,12 +196,8 @@ namespace MoonLauncher.ViewModels.Ui
                 return true;
             }
 
-            Dictionary<string, string> source = theme == ThemeDarkValue
-                ? SnapshotOf(typeof(ClassicDarkTokens))
-                : LightValues;
-            ApplyValues(source);
             CurrentTheme = theme;
-            RecomputeAccentRoles();
+            ReapplyBaseAndOverrides();
             NotifyThemeChanged();
             return true;
         }
@@ -215,14 +236,202 @@ namespace MoonLauncher.ViewModels.Ui
 
             string normalized = accent.Trim().ToUpperInvariant();
             string opaque = "#FF" + normalized.Substring(1);
-            if (string.Equals(_colorAccent, opaque, StringComparison.Ordinal))
+            if (string.Equals(_baseAccent, opaque, StringComparison.Ordinal))
             {
                 return;
             }
 
-            _colorAccent = opaque;
-            RecomputeAccentRoles();
+            _baseAccent = opaque;
+            ReapplyBaseAndOverrides();
             NotifyThemeChanged();
+        }
+
+        public static bool ApplyPluginThemeOverride(
+            string pluginId,
+            string accent,
+            double? cornerRadiusWidget,
+            string material,
+            IDictionary<string, string> colors)
+        {
+            if (string.IsNullOrEmpty(pluginId))
+            {
+                return false;
+            }
+
+            var entry = new PluginThemeOverride();
+            if (!string.IsNullOrEmpty(accent))
+            {
+                if (!IsValidAccent(accent))
+                {
+                    return false;
+                }
+
+                entry.Accent = "#FF" + accent.Trim().ToUpperInvariant().Substring(1);
+            }
+
+            if (cornerRadiusWidget.HasValue)
+            {
+                double radius = cornerRadiusWidget.Value;
+                if (double.IsNaN(radius) || double.IsInfinity(radius) || radius < 4 || radius > 28)
+                {
+                    return false;
+                }
+
+                entry.CornerRadiusWidget = radius;
+            }
+
+            if (!string.IsNullOrEmpty(material))
+            {
+                if (!string.Equals(material, "solid", StringComparison.Ordinal)
+                    && !string.Equals(material, "frosted", StringComparison.Ordinal)
+                    && !string.Equals(material, "liquidGlass", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                entry.Material = material;
+            }
+
+            if (colors != null)
+            {
+                var safeColors = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string> pair in colors)
+                {
+                    if (!AllowedPluginColorKeys.Contains(pair.Key) || !IsValidHexColor(pair.Value))
+                    {
+                        continue;
+                    }
+
+                    safeColors[pair.Key] = NormalizeColorHex(pair.Value);
+                }
+
+                entry.Colors = safeColors;
+            }
+
+            RemovePluginOverrideEntry(pluginId);
+            PluginOverrides.Add(new KeyValuePair<string, PluginThemeOverride>(pluginId, entry));
+            ReapplyBaseAndOverrides();
+            NotifyThemeChanged();
+            return true;
+        }
+
+        public static bool ClearPluginThemeOverride(string pluginId)
+        {
+            if (string.IsNullOrEmpty(pluginId))
+            {
+                return false;
+            }
+
+            if (!RemovePluginOverrideEntry(pluginId))
+            {
+                return false;
+            }
+
+            ReapplyBaseAndOverrides();
+            NotifyThemeChanged();
+            return true;
+        }
+
+        public static void ClearAllPluginThemeOverrides()
+        {
+            if (PluginOverrides.Count == 0)
+            {
+                return;
+            }
+
+            PluginOverrides.Clear();
+            ReapplyBaseAndOverrides();
+            NotifyThemeChanged();
+        }
+
+        private static bool RemovePluginOverrideEntry(string pluginId)
+        {
+            for (int i = PluginOverrides.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(PluginOverrides[i].Key, pluginId, StringComparison.Ordinal))
+                {
+                    PluginOverrides.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void ReapplyBaseAndOverrides()
+        {
+            Dictionary<string, string> source = CurrentTheme == ThemeDarkValue
+                ? SnapshotOf(typeof(ClassicDarkTokens))
+                : LightValues;
+            ApplyValues(source);
+            _colorAccent = _baseAccent;
+            _activeMaterial = "solid";
+            _effectiveCornerRadiusWidget = CornerRadiusWidget;
+
+            for (int i = 0; i < PluginOverrides.Count; i++)
+            {
+                PluginThemeOverride ov = PluginOverrides[i].Value;
+                if (ov.Colors != null && ov.Colors.Count > 0)
+                {
+                    ApplyValues(ov.Colors);
+                }
+
+                if (!string.IsNullOrEmpty(ov.Accent))
+                {
+                    _colorAccent = ov.Accent;
+                }
+
+                if (ov.CornerRadiusWidget.HasValue)
+                {
+                    _effectiveCornerRadiusWidget = ov.CornerRadiusWidget.Value;
+                }
+
+                if (!string.IsNullOrEmpty(ov.Material))
+                {
+                    _activeMaterial = ov.Material;
+                }
+            }
+
+            RecomputeAccentRoles();
+        }
+
+        private static bool IsValidHexColor(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
+            string trimmed = value.Trim();
+            if ((trimmed.Length != 7 && trimmed.Length != 9) || trimmed[0] != '#')
+            {
+                return false;
+            }
+
+            for (int i = 1; i < trimmed.Length; i++)
+            {
+                char c = trimmed[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static string NormalizeColorHex(string value)
+        {
+            string trimmed = value.Trim().ToUpperInvariant();
+            return trimmed.Length == 7 ? "#FF" + trimmed.Substring(1) : trimmed;
+        }
+
+        private sealed class PluginThemeOverride
+        {
+            public string Accent;
+            public double? CornerRadiusWidget;
+            public string Material;
+            public Dictionary<string, string> Colors;
         }
 
         public static bool TrySetAccent(string accent)
