@@ -9,7 +9,7 @@ KEY = re.compile(r'x:Key="([^"]+)"')
 REFERENCE = re.compile(r"\{(?:StaticResource|DynamicResource)\s+([^\s},]+)\s*[},]")
 CS_RESOURCE_KEY = re.compile(
     r'(?:AddBrush|AddColor|AddDouble|AddThickness|AddCornerRadius|AddDuration|AddResource|SetIfChanged)\s*\(\s*[^,]+,\s*"([^"]+)"'
-    r'|\[\s*"([^"]+)"\s*\]\s*='
+    r'|\br\s*\[\s*"([^"]+)"\s*\]\s*='
     r'|\{\s*"((?:Icon|Brush|Color|FontSize|CornerRadius|Thickness|Style|Shadow|Duration)\.[^"]+)"\s*,'
 )
 FRAMEWORK_PREFIXES = (

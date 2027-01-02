@@ -41,6 +41,8 @@ release/private/
 *.pfx
 *.snk
 *.key
+*.private.xml
+*.dmp
 
 # 模板本机开发产物
 plugins/*-widget-template/.dev/
