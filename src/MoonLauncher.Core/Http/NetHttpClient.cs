@@ -15,7 +15,7 @@ namespace MoonLauncher.Core.Http
 {
     public sealed class NetHttpClient : IHttpRawClient
     {
-        public const string UserAgent = "MoonLauncher/0.2.0";
+        public const string UserAgent = "MoonLauncher/0.3.0";
         public const int MaxJsonBytes = 8 * 1024 * 1024;
         public const int MaxTextBytes = 4 * 1024 * 1024;
         public const int MaxImageBytes = 8 * 1024 * 1024;
