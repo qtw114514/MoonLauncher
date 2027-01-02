@@ -1090,9 +1090,11 @@ namespace MoonLauncher.Plugins.L0
                     {
                         try
                         {
+                            string expectedId = Path.GetFileNameWithoutExtension(copyPath);
                             string candidateJson = File.ReadAllText(sourcePath, Encoding.UTF8);
                             L0PluginManifest candidateManifest = ParseAndValidateHostVersion(candidateJson);
-                            if (!IsHostGrantMissing(candidateManifest) && WidgetsOf(candidateManifest).Count > 0)
+                            if (string.Equals(candidateManifest.Id, expectedId, StringComparison.Ordinal)
+                                && !IsHostGrantMissing(candidateManifest) && WidgetsOf(candidateManifest).Count > 0)
                             {
                                 json = candidateJson;
                                 manifest = candidateManifest;

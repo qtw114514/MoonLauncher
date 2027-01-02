@@ -132,11 +132,16 @@ namespace MoonLauncher.Avalonia.Views
                 return;
             }
 
+            string previous = _viewModel.SelectedSection;
             _suppressSectionScrollCount++;
             _syncingScroll = true;
             try
             {
                 _viewModel.SelectSection(active);
+                if (string.Equals(_viewModel.SelectedSection, previous, StringComparison.Ordinal))
+                {
+                    _suppressSectionScrollCount--;
+                }
             }
             finally
             {

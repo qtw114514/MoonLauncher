@@ -857,7 +857,8 @@ namespace MoonLauncher.ViewModels.Game
                         CrashReport launchReport = _crashAnalyzer.AnalyzeLaunchFile(game.LogPath);
                         bool reportUnknown = report.Causes == null || report.Causes.Count == 0 || report.Causes[0].Kind == CrashCauseKind.Unknown;
                         bool launchKnown = launchReport.Causes != null && launchReport.Causes.Count > 0 && launchReport.Causes[0].Kind != CrashCauseKind.Unknown;
-                        if (reportUnknown && launchKnown)
+                        bool reportEmpty = string.IsNullOrWhiteSpace(report.LogText);
+                        if ((reportUnknown && launchKnown) || (reportEmpty && !string.IsNullOrWhiteSpace(launchReport.LogText)))
                         {
                             report = launchReport;
                         }
@@ -869,7 +870,7 @@ namespace MoonLauncher.ViewModels.Game
                     Notify(concise);
                     if (_dialogs != null)
                     {
-                        await _dialogs.ShowMessageAsync(L.Crash.ConciseDialogTitle, concise).ConfigureAwait(true);
+                        await _dialogs.ShowCrashAsync(report).ConfigureAwait(true);
                     }
                 }
             }

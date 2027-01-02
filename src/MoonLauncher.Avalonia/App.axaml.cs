@@ -564,44 +564,50 @@ namespace MoonLauncher.Avalonia
                     scaffoldingP2p.Dispose();
                 }
             };
-            if (settings.GetBool("updates.autoCheck", true))
+            bool autoCheck = settings.GetBool("updates.autoCheck", true);
+            DispatcherTimer.RunOnce(async () =>
             {
-                DispatcherTimer.RunOnce(async () =>
+                try
                 {
-                    try
+                    UpdateCheckResult result = await updateFacade.CheckForUpdateAsync().ConfigureAwait(true);
+                    if (result == null || result.Artifact == null)
                     {
-                        UpdateCheckResult result = await updateFacade.CheckForUpdateAsync().ConfigureAwait(true);
-                        if (result == null || !result.HasUpdate || result.Artifact == null)
-                        {
-                            return;
-                        }
+                        return;
+                    }
 
-                        bool apply = await dialogs.ShowConfirmAsync(
-                            UpdateDialogPrompt.BuildTitle(result),
-                            UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(true);
-                        if (result.IsForced)
+                    if (!result.IsForced && (!autoCheck || !result.HasUpdate))
+                    {
+                        return;
+                    }
+
+                    bool apply = await dialogs.ShowConfirmAsync(
+                        UpdateDialogPrompt.BuildTitle(result),
+                        UpdateDialogPrompt.BuildMessage(result)).ConfigureAwait(true);
+                    if (result.IsForced)
+                    {
+                        if (apply)
                         {
-                            if (apply)
-                            {
-                                await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
-                            }
-                            else
-                            {
-                                requestShutdown();
-                            }
+                            await ApplyForcedUpdate(updateFacade, dialogs, mainViewModel, result, requestShutdown).ConfigureAwait(true);
                         }
-                        else if (apply)
+                        else
                         {
-                            await settingsViewModel.ApplyUpdateConfirmedAsync(result).ConfigureAwait(true);
+                            requestShutdown();
                         }
                     }
-                    catch (Exception ex)
+                    else if (apply)
                     {
-                        Log.Warn("auto update check failed: " + ex);
+                        await settingsViewModel.ApplyUpdateConfirmedAsync(result).ConfigureAwait(true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("auto update check failed: " + ex);
+                    if (autoCheck)
+                    {
                         settingsViewModel.NotifyBackgroundUpdateCheckFailed();
                     }
-                }, TimeSpan.FromSeconds(3));
-            }
+                }
+            }, TimeSpan.FromSeconds(3));
 
             return window;
         }

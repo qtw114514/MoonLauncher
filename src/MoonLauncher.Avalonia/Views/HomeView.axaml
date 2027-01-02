@@ -59,9 +59,17 @@
           </Grid>
         </Button>
 
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto">
           <Button Classes="play-primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchCommand}" />
-          <Button Grid.Column="1" Classes="play-action" Margin="6,0,0,0"
+          <Button Grid.Column="1" Classes="btn-ghost" Margin="6,0,0,0"
+                  Content="{Binding CancelLaunchLabel}"
+                  Command="{Binding CancelLaunchCommand}"
+                  IsVisible="{Binding IsPreparing}" />
+          <Button Grid.Column="1" Classes="btn-ghost" Margin="6,0,0,0"
+                  Content="{Binding KillGameLabel}"
+                  Command="{Binding KillGameCommand}"
+                  IsVisible="{Binding IsGameRunning}" />
+          <Button Grid.Column="2" Classes="play-action" Margin="6,0,0,0"
                   Command="{Binding ExportScriptCommand}"
                   IsVisible="{Binding HasSelectedVersion}"
                   ToolTip.Tip="{Binding ExportScriptLabel}">
