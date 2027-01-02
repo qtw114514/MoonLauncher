@@ -1029,6 +1029,17 @@ namespace MoonLauncher.Core.Http
                 }
             }
 
+            if (result.Count == 0)
+            {
+                foreach (string url in item.Urls)
+                {
+                    if (!string.IsNullOrEmpty(url) && seen.Add(url))
+                    {
+                        result.Add(url);
+                    }
+                }
+            }
+
             return result;
         }
 
@@ -1527,10 +1538,12 @@ namespace MoonLauncher.Core.Http
                 lock (_gate)
                 {
                     long now = Stopwatch.GetTimestamp();
-                    if ((now - _windowStart) * 1000 / Stopwatch.Frequency >= WindowMilliseconds)
+                    long elapsedMs = (now - _windowStart) * 1000 / Stopwatch.Frequency;
+                    if (elapsedMs >= WindowMilliseconds)
                     {
+                        long drained = (elapsedMs * limit) / WindowMilliseconds;
+                        _windowBytes = Math.Max(0, _windowBytes - drained);
                         _windowStart = now;
-                        _windowBytes = 0;
                     }
 
                     _windowBytes += bytes;
@@ -1539,8 +1552,8 @@ namespace MoonLauncher.Core.Http
                         return;
                     }
 
-                    long elapsedMs = (now - _windowStart) * 1000 / Stopwatch.Frequency;
-                    delay = (int)Math.Max(0, WindowMilliseconds - elapsedMs);
+                    long overBytes = _windowBytes - limit;
+                    delay = (int)Math.Max(1, Math.Min(WindowMilliseconds, (overBytes * WindowMilliseconds + limit - 1) / limit));
                 }
 
                 if (delay > 0)

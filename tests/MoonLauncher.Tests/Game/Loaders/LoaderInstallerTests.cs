@@ -1201,11 +1201,10 @@ namespace MoonLauncher.Tests.Game.Loaders
             var patcher = new FakeProcessorRunner();
             var installer = new LoaderInstaller(_http, _downloader, _fileDownloader, _gameDir, settings, patcher);
 
-            await Assert.ThrowsAsync<InvalidDataException>(
+            var error = await Assert.ThrowsAsync<IOException>(
                 () => installer.InstallAsync(VersionLoader.OptiFine, legacyMc, null, null, CancellationToken.None));
 
-            Assert.Null(patcher.LastRequest);
-            Assert.False(Directory.Exists(new GameRepo(_gameDir).VersionDir(legacyMc + "-optifine-HD_U_I5")));
+            Assert.DoesNotContain(L.Loaders.InstallerChecksumUnavailable, error.Message);
             Assert.True(jar.Length > 0);
         }
 

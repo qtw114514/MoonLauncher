@@ -353,25 +353,23 @@ namespace MoonLauncher.Core.Game
                 if (!lib.IsNative)
                 {
                     RemoteFile artifact = lib.MainArtifact(repo.LibrariesDir);
-                    if (artifact != null && artifact.Urls.Count > 0 && !IsEmbeddedArtifactPresent(lib, artifact))
+                    if (artifact != null && !IsEmbeddedArtifactPresent(lib, artifact))
                     {
                         files.Add(artifact);
                     }
                 }
                 else if (lib.IsLegacyNative)
                 {
-                    // 旧格式原生库先下载，解压放在下一阶段
                     RemoteFile artifact = lib.NativeArtifact(repo.LibrariesDir);
-                    if (artifact != null && artifact.Urls.Count > 0)
+                    if (artifact != null)
                     {
                         files.Add(artifact);
                     }
                 }
                 else if (lib.IsNativeForCurrentPlatform)
                 {
-                    // 1.19+：原生 jar 就是主构件；其他架构的 native 不下载
                     RemoteFile artifact = lib.MainArtifact(repo.LibrariesDir);
-                    if (artifact != null && artifact.Urls.Count > 0)
+                    if (artifact != null)
                     {
                         files.Add(artifact);
                     }

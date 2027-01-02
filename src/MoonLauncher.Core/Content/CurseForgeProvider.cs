@@ -822,6 +822,19 @@ namespace MoonLauncher.Core.Content
                 entry.Url = "https://edge.forgecdn.net" + cdnPath;
                 entry.AltUrls.Add("https://mediafilez.forgecdn.net" + cdnPath);
             }
+            else
+            {
+                Uri cdnUri;
+                if (Uri.TryCreate(entry.Url, UriKind.Absolute, out cdnUri)
+                    && string.Equals(cdnUri.Host, "edge.forgecdn.net", StringComparison.OrdinalIgnoreCase))
+                {
+                    string fallback = "https://mediafilez.forgecdn.net" + cdnUri.PathAndQuery;
+                    if (!entry.AltUrls.Contains(fallback))
+                    {
+                        entry.AltUrls.Add(fallback);
+                    }
+                }
+            }
 
             int releaseType = JsonFields.Int(file, "releaseType", 1);
             entry.ReleaseType = releaseType == 2 ? "beta" : releaseType == 3 ? "alpha" : "release";

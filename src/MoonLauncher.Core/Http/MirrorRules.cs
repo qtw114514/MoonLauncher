@@ -57,7 +57,7 @@ namespace MoonLauncher.Core.Http
             new MirrorRule("https://resources.download.minecraft.net/", Bmclapi + "/assets/", "BMCLAPI"),
             new MirrorRule("https://libraries.minecraft.net/", Bmclapi + "/maven/", "BMCLAPI"),
             new MirrorRule("https://maven.minecraftforge.net/", Bmclapi + "/maven/", "BMCLAPI"),
-            new MirrorRule("https://maven.neoforged.net/", Bmclapi + "/maven/", "BMCLAPI"),
+            new MirrorRule("https://maven.neoforged.net/releases/", Bmclapi + "/maven/", "BMCLAPI"),
             new MirrorRule("https://meta.fabricmc.net/", Bmclapi + "/fabric-meta/", "BMCLAPI"),
             new MirrorRule("https://maven.fabricmc.net/", Bmclapi + "/maven/", "BMCLAPI"),
             new MirrorRule("https://maven.quiltmc.org/repository/release/", Bmclapi + "/maven/", "BMCLAPI"),

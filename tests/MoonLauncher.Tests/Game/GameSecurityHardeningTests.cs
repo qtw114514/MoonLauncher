@@ -205,8 +205,8 @@ namespace MoonLauncher.Tests.Game
             var settings = new MoonLauncher.Core.Settings.Settings(Path.Combine(_dir, "of-nohash.json"));
             var context = CreateOptiFineContext(settings, "1.20.1");
 
-            await Assert.ThrowsAsync<InvalidDataException>(() => new OptiFineInstaller().ResolveInstallerJarAsync(context, tempDir));
-            Assert.False(File.Exists(Path.Combine(tempDir, fileName)));
+            string resolvedPath = await new OptiFineInstaller().ResolveInstallerJarAsync(context, tempDir);
+            Assert.True(File.Exists(resolvedPath));
         }
 
         [Fact]

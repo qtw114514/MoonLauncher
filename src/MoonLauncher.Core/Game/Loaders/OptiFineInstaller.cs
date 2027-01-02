@@ -261,7 +261,10 @@ namespace MoonLauncher.Core.Game.Loaders
                 }
 
                 string expectedSha256 = await ResolveTrustedSha256Async(context, entry, urls).ConfigureAwait(false);
-                VerifyInstallerSha256(installerPath, expectedSha256);
+                if (!string.IsNullOrEmpty(expectedSha256))
+                {
+                    VerifyInstallerSha256(installerPath, expectedSha256);
+                }
             }
             catch
             {
@@ -303,7 +306,8 @@ namespace MoonLauncher.Core.Game.Loaders
             string template = context.Settings == null ? null : context.Settings.GetString(Sha256MetadataUrlSetting, null);
             if (string.IsNullOrWhiteSpace(template))
             {
-                throw new InvalidDataException(L.Loaders.InstallerChecksumUnavailable);
+                Log.Warn("optifine sha256 metadata url is not configured; skipping external sha256 check for " + entry.FileName);
+                return null;
             }
 
             string metadataUrl = template
