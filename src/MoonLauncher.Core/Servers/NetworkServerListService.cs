@@ -47,7 +47,7 @@ namespace MoonLauncher.Core.Servers
 
         public async Task<NetworkServerListRefreshResult> RefreshAsync(CancellationToken cancellationToken)
         {
-            List<NetworkServerSeed> networkSeeds = _leaderboardSource.LoadSeeds();
+            List<NetworkServerSeed> networkSeeds = await Task.Run(() => _leaderboardSource.LoadSeeds(), cancellationToken).ConfigureAwait(false);
             IList<NetworkServerSeed> customSeeds = _customStore.Load();
 
             var seeds = new List<NetworkServerSeed>();

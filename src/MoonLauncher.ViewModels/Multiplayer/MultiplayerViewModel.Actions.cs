@@ -56,7 +56,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _isLoadingFriends = true;
             try
             {
-                await LoadFriendsCoreAsync(CurrentAccount, false).ConfigureAwait(false);
+                await LoadFriendsCoreAsync(CurrentAccount, false, false).ConfigureAwait(false);
             }
             finally
             {
@@ -74,7 +74,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             _isLoadingFriends = true;
             try
             {
-                await LoadFriendsCoreAsync(CurrentAccount, true).ConfigureAwait(false);
+                await LoadFriendsCoreAsync(CurrentAccount, true, true).ConfigureAwait(false);
             }
             finally
             {
@@ -86,7 +86,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
         }
 
-        private async Task<bool> LoadFriendsCoreAsync(IAccount accountSnapshot, bool reportStatus)
+        private async Task<bool> LoadFriendsCoreAsync(IAccount accountSnapshot, bool reportStatus, bool reportError = false)
         {
             int version = ++_friendsLoadVersion;
             var microsoft = accountSnapshot as MicrosoftAccount;
@@ -122,7 +122,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
                     {
                         Friends = loaded ?? new List<Friend>();
                         FriendRequests = requests ?? new List<FriendRequest>();
-                        SetStatus(StatusKind.Ready);
+                        if (reportStatus)
+                        {
+                            SetStatus(StatusKind.Ready);
+                        }
+
                         applied = true;
                     }
                 });
@@ -130,13 +134,17 @@ namespace MoonLauncher.ViewModels.Multiplayer
             }
             catch (Exception ex)
             {
-                RunOnUi(() =>
+                if (reportError)
                 {
-                    if (version == _friendsLoadVersion && ReferenceEquals(CurrentAccount, accountSnapshot))
+                    RunOnUi(() =>
                     {
-                        SetError(ex.Message);
-                    }
-                });
+                        if (version == _friendsLoadVersion && ReferenceEquals(CurrentAccount, accountSnapshot))
+                        {
+                            SetError(ex.Message);
+                        }
+                    });
+                }
+
                 return false;
             }
         }
@@ -166,14 +174,17 @@ namespace MoonLauncher.ViewModels.Multiplayer
             try
             {
                 await _xboxFriends.RespondFriendRequestAsync(microsoft, request.Xuid, accept, CancellationToken.None).ConfigureAwait(false);
-                await LoadFriendsCoreAsync(accountSnapshot, false).ConfigureAwait(false);
-                RunOnUi(() =>
+                bool refreshed = await LoadFriendsCoreAsync(accountSnapshot, false, true).ConfigureAwait(false);
+                if (refreshed)
                 {
-                    if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                    RunOnUi(() =>
                     {
-                        SetStatus(accept ? StatusKind.FriendAdded : StatusKind.Ready);
-                    }
-                });
+                        if (ReferenceEquals(CurrentAccount, accountSnapshot))
+                        {
+                            SetStatus(accept ? StatusKind.FriendAdded : StatusKind.Ready);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
@@ -224,7 +235,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
                 });
                 if (stillCurrent)
                 {
-                    refreshed = await LoadFriendsCoreAsync(accountSnapshot, false).ConfigureAwait(false);
+                    refreshed = await LoadFriendsCoreAsync(accountSnapshot, false, true).ConfigureAwait(false);
                     RunOnUi(() =>
                     {
                         if (refreshed && ReferenceEquals(CurrentAccount, accountSnapshot))

@@ -194,7 +194,7 @@
                     <Border Classes="mp-room-dot" />
                     <TextBlock Classes="mp-room-state" Text="{Binding P2pStatusText}" />
                   </StackPanel>
-                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasStatusMessage}" />
                   <TextBlock Classes="mp-room-note" Text="{Binding P2pFailureDetail}" IsVisible="{Binding HasP2pFailureDetail}"
                              TextWrapping="Wrap" HorizontalAlignment="Center" />
                   <TextBlock Classes="mp-room-note" Text="{Binding P2pScanHintText}" IsVisible="{Binding IsP2pHost}"
@@ -261,7 +261,7 @@
                              Watermark="{Binding InviteHandlePlaceholder}" />
                     <Button Classes="mp-secondary" Content="{Binding PullInviteLabel}" Command="{Binding PullInviteCommand}" />
                   </StackPanel>
-                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasError}" HorizontalAlignment="Center" />
+                  <TextBlock Classes="mp-room-note" Text="{Binding StatusText}" IsVisible="{Binding HasStatusMessage}" HorizontalAlignment="Center" />
                   <StackPanel IsVisible="{Binding HasDirectConnectAddress}">
                     <TextBlock Classes="mp-join-hint" Text="{Binding DirectConnectAddressLabel}" HorizontalAlignment="Center" />
                     <TextBlock Classes="mp-room-state" Text="{Binding DirectConnectAddress}" HorizontalAlignment="Center" />
@@ -356,7 +356,11 @@
 
     <Grid Classes="mp-page" Classes.leaving="{Binding IsServerSection, Converter={StaticResource BoolNotConverter}}" IsVisible="{Binding IsServerSection}">
       <Border Classes="mp-card" Margin="24,18,64,20" Padding="24" VerticalAlignment="Top">
-        <TextBlock Classes="mp-room-note" Text="{Binding SectionDescription}" TextWrapping="Wrap" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="mp-cardhead-title" Text="{Binding SectionAvailabilityText}"
+                     IsVisible="{Binding IsServerImplemented, Converter={StaticResource BoolNotConverter}}" />
+          <TextBlock Classes="mp-room-note" Text="{Binding SectionDescription}" TextWrapping="Wrap" />
+        </StackPanel>
       </Border>
     </Grid>
 

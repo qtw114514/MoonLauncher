@@ -68,11 +68,18 @@ namespace MoonLauncher.Core.Multiplayer
                     JNode person = people.Get(i);
                     string candidateGt = person["gamertag"] != null ? person["gamertag"].AsString() : null;
                     string modernGt = person["modernGamertag"] != null ? person["modernGamertag"].AsString() : null;
-                    if (string.Equals(candidateGt, query, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(modernGt, query, StringComparison.OrdinalIgnoreCase))
+                    string uniqueModernGt = person["uniqueModernGamertag"] != null ? person["uniqueModernGamertag"].AsString() : null;
+                    string modernSuffix = person["modernGamertagSuffix"] != null ? person["modernGamertagSuffix"].AsString() : null;
+                    string combinedModernGt = !string.IsNullOrEmpty(modernGt) && !string.IsNullOrEmpty(modernSuffix)
+                        ? modernGt + "#" + modernSuffix
+                        : null;
+                    if (string.Equals(candidateGt, query, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(modernGt, query, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(uniqueModernGt, query, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(combinedModernGt, query, StringComparison.OrdinalIgnoreCase))
                     {
                         xuid = person["xuid"] != null ? person["xuid"].AsString() : null;
-                        resolvedGamertag = candidateGt ?? modernGt;
+                        resolvedGamertag = uniqueModernGt ?? combinedModernGt ?? candidateGt ?? modernGt;
                         break;
                     }
                 }

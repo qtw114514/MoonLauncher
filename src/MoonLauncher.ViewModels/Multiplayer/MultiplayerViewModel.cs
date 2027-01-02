@@ -407,7 +407,7 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
         public bool ShowEmptyFriendsText
         {
-            get { return !HasFriends && !HasFriendRequests; }
+            get { return !HasFriends && !HasFriendRequests && !HasError; }
         }
 
         public IList<FriendRequest> FriendRequests
@@ -979,6 +979,11 @@ namespace MoonLauncher.ViewModels.Multiplayer
             get { return _statusKind == StatusKind.Error; }
         }
 
+        public bool HasStatusMessage
+        {
+            get { return _statusKind != StatusKind.Ready && !string.IsNullOrEmpty(StatusText); }
+        }
+
         public void RefreshAccount()
         {
             CurrentAccount = _accounts.SelectedAccount;
@@ -1084,6 +1089,8 @@ namespace MoonLauncher.ViewModels.Multiplayer
 
             RaisePropertyChanged("StatusText");
             RaisePropertyChanged("HasError");
+            RaisePropertyChanged("HasStatusMessage");
+            RaisePropertyChanged("ShowEmptyFriendsText");
         }
 
         private void SetError(string message)
