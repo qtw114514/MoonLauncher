@@ -46,7 +46,7 @@ namespace MoonLauncher.Tests.Updates
         public void UnknownSchemaIsRejectedEvenWithValidSignature()
         {
             var root = JNode.Parse(UpdateTestData.Envelope(UpdateTestData.Feed()));
-            root["schema"] = JNode.CreateNumber(1);
+            root["schema"] = JNode.CreateNumber(2);
             Assert.Throws<InvalidDataException>(() => FeedCodec.DecodeAndVerify(root.Serialize(), new[] { UpdateTestData.TrustedKey() }));
         }
 

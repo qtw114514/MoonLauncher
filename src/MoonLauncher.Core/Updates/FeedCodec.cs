@@ -22,7 +22,7 @@ namespace MoonLauncher.Core.Updates
 
     public static class FeedCodec
     {
-        public const int Schema = 2;
+        public const int Schema = 1;
 
         public static byte[] CreatePayload(UpdateFeed feed)
         {

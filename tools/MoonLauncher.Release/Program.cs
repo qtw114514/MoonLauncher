@@ -322,7 +322,7 @@ namespace MoonLauncher.Release
 
         private static void PrintUsage()
         {
-            Console.WriteLine("MoonLauncher schema 2 release tool");
+            Console.WriteLine("MoonLauncher schema 1 release tool");
             Console.WriteLine("keygen --private private.xml --public public.xml [--bits 3072]");
             Console.WriteLine("publish --key private.xml --output feed.json --channel stable --revision 1 --notes notes.md");
             Console.WriteLine("  --artifact os,arch,ui,version,package,path,url[|mirror] [--config config.json] [--add-key other-private.xml]");
