@@ -1294,19 +1294,38 @@ namespace MoonLauncher.ViewModels.Accounts
             }
 
             var microsoft = row.Account as MicrosoftAccount;
-            if (microsoft == null || string.IsNullOrEmpty(microsoft.AccessToken) || microsoft.NeedsRefresh)
+            if (microsoft == null || string.IsNullOrEmpty(microsoft.AccessToken))
             {
+                RunOnUi(row.RevertCape);
+                await ShowError(L.AccountsUi.SkinUploadNeedsLogin).ConfigureAwait(false);
                 return;
+            }
+
+            if (microsoft.NeedsRefresh)
+            {
+                try
+                {
+                    await _microsoftAuth.RefreshAsync(microsoft, AccountService.MicrosoftClientId, CancellationToken.None).ConfigureAwait(false);
+                    _accounts.Store.Save();
+                }
+                catch (Exception ex)
+                {
+                    RunOnUi(row.RevertCape);
+                    await ShowError(ex.Message).ConfigureAwait(false);
+                    return;
+                }
             }
 
             try
             {
                 SetSkinBusy(true);
                 await _skinChangeService.SetMicrosoftCapeAsync(microsoft.AccessToken, option.Value, CancellationToken.None).ConfigureAwait(false);
+                row.CommitCape(option);
                 Notify(L.AccountsUi.CapeUpdated);
             }
             catch (Exception ex)
             {
+                RunOnUi(row.RevertCape);
                 await ShowError(ex.Message).ConfigureAwait(false);
             }
             finally
@@ -1398,6 +1417,7 @@ namespace MoonLauncher.ViewModels.Accounts
                 SetSkinBusy(true);
                 bool slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
                 await _offlineSkinStore.ImportAsync(_editingOfflineAccount, path, slim, CancellationToken.None).ConfigureAwait(false);
+                _accounts.Store.Save();
                 await RefreshSkinPreviewAsync().ConfigureAwait(false);
                 Notify(L.AccountsUi.SkinUpdated);
             }
@@ -1419,6 +1439,7 @@ namespace MoonLauncher.ViewModels.Accounts
             }
 
             _offlineSkinStore.ClearCustomSkin(_editingOfflineAccount);
+            _accounts.Store.Save();
             var ignored = RefreshSkinPreviewAsync();
         }
 
@@ -1445,11 +1466,9 @@ namespace MoonLauncher.ViewModels.Accounts
                         source = await _offlineSkinStore.ReadCustomSkinAsync(_editingOfflineAccount, CancellationToken.None).ConfigureAwait(false);
                     }
 
-                    slim = _selectedOfflineSkinModel != null && string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal);
-                    if (!slim && _editingOfflineAccount.CustomSlim)
-                    {
-                        slim = true;
-                    }
+                    slim = _selectedOfflineSkinModel != null
+                        ? string.Equals(_selectedOfflineSkinModel.Value, "slim", StringComparison.Ordinal)
+                        : _editingOfflineAccount.CustomSlim;
                 }
                 else
                 {
@@ -1609,6 +1628,7 @@ namespace MoonLauncher.ViewModels.Accounts
             public bool HasCapes { get { return CapeOptions.Count > 1; } }
 
             private SettingOption _selectedCape;
+            private SettingOption _lastCommittedCape;
 
             public Action<SettingOption> CapeChanged { get; set; }
 
@@ -1628,6 +1648,22 @@ namespace MoonLauncher.ViewModels.Accounts
                 }
             }
 
+            public void CommitCape(SettingOption option)
+            {
+                _lastCommittedCape = option;
+            }
+
+            public void RevertCape()
+            {
+                if (_lastCommittedCape == null || ReferenceEquals(_selectedCape, _lastCommittedCape))
+                {
+                    return;
+                }
+
+                _selectedCape = _lastCommittedCape;
+                RaisePropertyChanged("SelectedCape");
+            }
+
             public void SetCapes(IList<SettingOption> options, string selectedId)
             {
                 CapeOptions = options;
@@ -1645,6 +1681,8 @@ namespace MoonLauncher.ViewModels.Accounts
                 {
                     _selectedCape = options[0];
                 }
+
+                _lastCommittedCape = _selectedCape;
 
                 RaisePropertyChanged("CapeOptions");
                 RaisePropertyChanged("HasCapes");

@@ -193,7 +193,18 @@ namespace MoonLauncher.Core.Accounts
                 return null;
             }
 
-            return baseUrl.Trim().TrimEnd('/');
+            string trimmed = baseUrl.Trim().TrimEnd('/');
+            if (trimmed.Length == 0)
+            {
+                return null;
+            }
+
+            if (trimmed.IndexOf("://", StringComparison.Ordinal) < 0)
+            {
+                trimmed = "https://" + trimmed;
+            }
+
+            return trimmed;
         }
 
         private static string HostOf(string url)
