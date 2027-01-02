@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using MoonLauncher.Core.Platform;
 using MoonLauncher.Core.Settings;
@@ -11,6 +12,30 @@ namespace MoonLauncher.Plugins.L1
         public static string RuntimeCacheDirectory
         {
             get { return Path.Combine(AppPaths.ConfigDir, "plugin-runtime"); }
+        }
+
+        public static string ResolveSelfHostExecutable()
+        {
+            try
+            {
+                Process current = Process.GetCurrentProcess();
+                ProcessModule module = current == null ? null : current.MainModule;
+                string fileName = module == null ? null : module.FileName;
+                if (!string.IsNullOrEmpty(fileName) && File.Exists(fileName))
+                {
+                    string name = Path.GetFileNameWithoutExtension(fileName);
+                    if (!string.Equals(name, "dotnet", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(name, "testhost", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return fileName;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return null;
         }
 
         public static string ResolveDefaultHostPath(Settings settings = null)
@@ -28,6 +53,12 @@ namespace MoonLauncher.Plugins.L1
                 {
                     return configured;
                 }
+            }
+
+            string selfHost = ResolveSelfHostExecutable();
+            if (!string.IsNullOrEmpty(selfHost))
+            {
+                return selfHost;
             }
 
             string local = Path.Combine(AppContext.BaseDirectory, "MoonLauncher.PluginHost.dll");
@@ -107,6 +138,7 @@ namespace MoonLauncher.Plugins.L1
             }
 
             HostPath = hostPath;
+            UseSelfHost = !string.Equals(Path.GetExtension(hostPath), ".dll", StringComparison.OrdinalIgnoreCase);
             DotnetPath = "dotnet";
             LauncherVersion = typeof(PluginHostOptions).Assembly.GetName().Version.ToString(3);
             ProtocolVersion = PluginProtocol.Version;
@@ -117,6 +149,8 @@ namespace MoonLauncher.Plugins.L1
         }
 
         public string HostPath { get; set; }
+
+        public bool UseSelfHost { get; set; }
 
         public string DotnetPath { get; set; }
 

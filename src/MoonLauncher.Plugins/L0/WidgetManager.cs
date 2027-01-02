@@ -15,7 +15,7 @@ using MoonLauncher.Plugins.Packaging;
 
 namespace MoonLauncher.Plugins.L0
 {
-    public sealed class WidgetManager : IWidgetManager, IWidgetPackageManager, IDisposable
+    public sealed class WidgetManager : IWidgetManager, IWidgetPackageManager, IL1WidgetUiProvider, IDisposable
     {
         private const int ReloadDebounceMilliseconds = 300;
         private const int ReloadRetryCount = 3;
@@ -58,6 +58,8 @@ namespace MoonLauncher.Plugins.L0
         {
             get { return _packages; }
         }
+
+        public IWidgetHostBridge HostBridge { get; set; }
 
         public event EventHandler Changed;
 
@@ -258,6 +260,10 @@ namespace MoonLauncher.Plugins.L0
             if (!enabled)
             {
                 await StopL1SessionsAsync(pluginId).ConfigureAwait(false);
+                if (HostBridge != null)
+                {
+                    HostBridge.ClearThemeOverride(pluginId);
+                }
             }
 
             if (changed)
@@ -352,11 +358,55 @@ namespace MoonLauncher.Plugins.L0
                 _gate.Release();
             }
 
+            if (HostBridge != null)
+            {
+                HostBridge.ClearThemeOverride(pluginId);
+            }
+
             DeleteAppContainerProfiles(pluginId, l1Versions);
             RaiseChanged();
         }
 
-        public async Task<string> InvokeL1Async(string pluginId, string widgetId, string method, string argumentsJson, CancellationToken cancellationToken)
+        public async Task<L1WidgetRenderSnapshot> RenderWidgetAsync(
+            string pluginId,
+            string widgetId,
+            string stateJson,
+            CancellationToken cancellationToken)
+        {
+            var payload = JNode.CreateObject();
+            payload["widgetId"] = JNode.CreateString(widgetId);
+            payload["state"] = ParseJsonSafe(stateJson);
+            string json = await InvokeL1RawAsync(pluginId, widgetId, "widget.render", payload.Serialize(), cancellationToken).ConfigureAwait(false);
+            return ParseRenderSnapshot(json, pluginId);
+        }
+
+        public async Task<L1WidgetRenderSnapshot> DispatchWidgetEventAsync(
+            string pluginId,
+            string widgetId,
+            string eventId,
+            string payloadJson,
+            string stateJson,
+            CancellationToken cancellationToken)
+        {
+            var payload = JNode.CreateObject();
+            payload["widgetId"] = JNode.CreateString(widgetId);
+            payload["eventId"] = JNode.CreateString(eventId ?? string.Empty);
+            payload["payload"] = ParseJsonSafe(payloadJson);
+            payload["state"] = ParseJsonSafe(stateJson);
+            string json = await InvokeL1RawAsync(pluginId, widgetId, "widget.event", payload.Serialize(), cancellationToken).ConfigureAwait(false);
+            return ParseRenderSnapshot(json, pluginId);
+        }
+
+        public Task<string> InvokeL1Async(string pluginId, string widgetId, string method, string argumentsJson, CancellationToken cancellationToken)
+        {
+            var payload = JNode.CreateObject();
+            payload["widgetId"] = JNode.CreateString(widgetId);
+            payload["method"] = JNode.CreateString(method);
+            payload["argumentsJson"] = JNode.CreateString(argumentsJson);
+            return InvokeL1RawAsync(pluginId, widgetId, "widget.invoke", payload.Serialize(), cancellationToken);
+        }
+
+        private async Task<string> InvokeL1RawAsync(string pluginId, string widgetId, string rpcMethod, string payloadJson, CancellationToken cancellationToken)
         {
             MlpPackage package = _packages.GetActive(pluginId);
             if (package == null || package.Kind != "l1" || string.IsNullOrEmpty(package.L1.Entry))
@@ -405,6 +455,15 @@ namespace MoonLauncher.Plugins.L0
             }
 
             var options = new L1.PluginHostOptions(hostPath);
+            if (assemblyPath.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase))
+            {
+                string selfExe = L1.PluginHostOptions.ResolveSelfHostExecutable();
+                if (!string.IsNullOrEmpty(selfExe))
+                {
+                    options = new L1.PluginHostOptions(selfExe) { UseSelfHost = true };
+                }
+            }
+
             L1WidgetSession session = GetOrCreateL1Session(pluginId, assemblyPath);
             await session.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -418,8 +477,10 @@ namespace MoonLauncher.Plugins.L0
                 if (process == null || !process.IsRunning)
                 {
                     session.DisposeResourcesCore();
+                    string dataDirectory = Path.Combine(Path.GetDirectoryName(assemblyPath) ?? _installDirectory, "data");
                     var proxy = new L1.MainProcessHttpProxy(domains);
-                    process = new L1.L1PluginProcess(manifest, assemblyPath, options, proxy.HandleAsync);
+                    var bridge = new L1.MainProcessHostBridge(pluginId, dataDirectory, proxy, HostBridge);
+                    process = new L1.L1PluginProcess(manifest, assemblyPath, options, bridge.HandleAsync);
                     try
                     {
                         await process.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -427,20 +488,15 @@ namespace MoonLauncher.Plugins.L0
                     catch
                     {
                         try { process.Dispose(); } catch { }
-                        proxy.Dispose();
+                        bridge.Dispose();
                         throw;
                     }
 
-                    session.Proxy = proxy;
+                    session.Bridge = bridge;
                     session.Process = process;
                 }
 
-                var payload = JNode.CreateObject();
-                payload["widgetId"] = JNode.CreateString(widgetId);
-                payload["method"] = JNode.CreateString(method);
-                payload["argumentsJson"] = JNode.CreateString(argumentsJson);
-                return await process.InvokeAsync("widget.invoke", payload.Serialize(),
-                    cancellationToken).ConfigureAwait(false);
+                return await process.InvokeAsync(rpcMethod, payloadJson, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -455,6 +511,97 @@ namespace MoonLauncher.Plugins.L0
             finally
             {
                 session.Gate.Release();
+            }
+        }
+
+        private L1WidgetRenderSnapshot ParseRenderSnapshot(string json, string pluginId)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+
+            JNode root = JNode.Parse(json);
+            if (root == null || root.Type != JNodeType.Object || root["layout"] == null)
+            {
+                return null;
+            }
+
+            string slot = root["slot"] != null && root["slot"].Type == JNodeType.String ? root["slot"].AsString() : "home.right";
+            if (!string.Equals(slot, "home.right", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string size = root["size"] != null && root["size"].Type == JNodeType.String ? root["size"].AsString() : "md";
+            if (size != "sm" && size != "md" && size != "lg")
+            {
+                size = "md";
+            }
+
+            var supportedSizes = new List<string>();
+            JNode sizesNode = root["sizes"];
+            if (sizesNode != null && sizesNode.Type == JNodeType.Array)
+            {
+                for (int i = 0; i < sizesNode.Count; i++)
+                {
+                    JNode item = sizesNode.Get(i);
+                    if (item != null && item.Type == JNodeType.String)
+                    {
+                        string val = item.AsString();
+                        if ((val == "sm" || val == "md" || val == "lg") && !supportedSizes.Contains(val))
+                        {
+                            supportedSizes.Add(val);
+                        }
+                    }
+                }
+            }
+
+            if (supportedSizes.Count == 0)
+            {
+                supportedSizes.Add(size);
+            }
+
+            var slots = new Dictionary<string, WidgetSlotDefinition>(StringComparer.Ordinal);
+            WidgetLayoutNodeDefinition layout = L0ManifestParser.ParseLayoutJson(root["layout"], slots);
+            var contribution = new WidgetContributionDefinition
+            {
+                Slot = slot,
+                Size = size,
+                SupportedSizes = supportedSizes,
+                CacheSeconds = 60,
+                Slots = slots,
+                StartupActions = new List<WidgetFetchActionDefinition>(),
+                Layout = layout,
+            };
+
+            IList<WidgetNormalMapAsset> assets = new List<WidgetNormalMapAsset>();
+            lock (_l1SessionsLock)
+            {
+                L1WidgetSession session;
+                if (_l1Sessions.TryGetValue(pluginId, out session) && session.Bridge != null)
+                {
+                    assets = session.Bridge.SnapshotAssets();
+                }
+            }
+
+            return new L1WidgetRenderSnapshot(contribution, assets);
+        }
+
+        private static JNode ParseJsonSafe(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return JNode.CreateObject();
+            }
+
+            try
+            {
+                return JNode.Parse(json);
+            }
+            catch
+            {
+                return JNode.CreateObject();
             }
         }
 
@@ -603,7 +750,7 @@ namespace MoonLauncher.Plugins.L0
             public readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
             public string AssemblyPath;
             public L1.L1PluginProcess Process;
-            public L1.MainProcessHttpProxy Proxy;
+            public L1.MainProcessHostBridge Bridge;
 
             public async Task DisposeResourcesAsync()
             {
@@ -622,16 +769,16 @@ namespace MoonLauncher.Plugins.L0
             {
                 L1.L1PluginProcess process = Process;
                 Process = null;
-                L1.MainProcessHttpProxy proxy = Proxy;
-                Proxy = null;
+                L1.MainProcessHostBridge bridge = Bridge;
+                Bridge = null;
                 if (process != null)
                 {
                     try { process.Dispose(); } catch { }
                 }
 
-                if (proxy != null)
+                if (bridge != null)
                 {
-                    try { proxy.Dispose(); } catch { }
+                    try { bridge.Dispose(); } catch { }
                 }
             }
         }

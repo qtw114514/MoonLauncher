@@ -260,7 +260,7 @@ namespace MoonLauncher.Plugins.L1
 
         private void StartProcess()
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && !_options.UseSelfHost)
             {
                 string privateDirectory = Path.Combine(Path.GetDirectoryName(_assemblyPath), "data");
                 _container = WindowsAppContainerLauncher.Start(_manifest.Id, _manifest.Version, _options.HostPath, _assemblyPath, privateDirectory, false);
@@ -272,9 +272,13 @@ namespace MoonLauncher.Plugins.L1
             }
 
             bool isDll = string.Equals(Path.GetExtension(_options.HostPath), ".dll", StringComparison.OrdinalIgnoreCase);
-            string arguments = isDll
-                ? Quote(_options.HostPath) + " --protocol " + _options.ProtocolVersion
-                : "--protocol " + _options.ProtocolVersion;
+            string arguments = _options.UseSelfHost
+                ? (isDll
+                    ? Quote(_options.HostPath) + " --plugin-host --protocol " + _options.ProtocolVersion
+                    : "--plugin-host --protocol " + _options.ProtocolVersion)
+                : (isDll
+                    ? Quote(_options.HostPath) + " --protocol " + _options.ProtocolVersion
+                    : "--protocol " + _options.ProtocolVersion);
             var startInfo = new ProcessStartInfo
             {
                 FileName = isDll ? _options.DotnetPath : _options.HostPath,
@@ -467,7 +471,7 @@ namespace MoonLauncher.Plugins.L1
             string argumentsJson = parameters != null && parameters["argumentsJson"] != null
                 && parameters["argumentsJson"].Type == JNodeType.String ? parameters["argumentsJson"].AsString() : "null";
 
-            if (outerMethod != "host.request" || innerMethod != "host.http")
+            if (outerMethod != "host.request" || !MainProcessHostBridge.IsAllowedMethod(innerMethod))
             {
                 SetError(envelope, -32601, "method not found");
             }

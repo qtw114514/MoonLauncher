@@ -143,7 +143,11 @@ namespace MoonLauncher.Plugins.L0
                     Type = source.Action.Type,
                     Url = source.Action.Url,
                     Id = source.Action.Id,
+                    EventId = source.Action.EventId,
+                    PayloadJson = source.Action.PayloadJson,
                 };
+
+            WidgetEffectGraphDefinition effect = CopyEffect(source.Effect);
 
             var children = new List<WidgetLayoutNodeDefinition>();
             if (source.Children != null)
@@ -173,11 +177,47 @@ namespace MoonLauncher.Plugins.L0
                 Tone = source.Tone,
                 MaxItems = source.MaxItems,
                 VisibleWhen = source.VisibleWhen,
+                Effect = effect,
                 Action = action,
                 Child = CopyNode(source.Child, localize),
                 Children = children,
                 ItemTemplate = CopyNode(source.ItemTemplate, localize),
             };
+        }
+
+        private static WidgetEffectGraphDefinition CopyEffect(WidgetEffectGraphDefinition source)
+        {
+            if (source == null || source.Nodes == null || source.Nodes.Count == 0)
+            {
+                return null;
+            }
+
+            var nodes = new List<WidgetEffectNodeDefinition>(source.Nodes.Count);
+            for (int i = 0; i < source.Nodes.Count; i++)
+            {
+                WidgetEffectNodeDefinition node = source.Nodes[i];
+                if (node == null)
+                {
+                    continue;
+                }
+
+                nodes.Add(new WidgetEffectNodeDefinition
+                {
+                    Type = node.Type,
+                    Radius = node.Radius,
+                    NormalMap = node.NormalMap,
+                    Strength = node.Strength,
+                    Offset = node.Offset,
+                    LightX = node.LightX,
+                    LightY = node.LightY,
+                    Intensity = node.Intensity,
+                    Sharpness = node.Sharpness,
+                    Color = node.Color,
+                    Opacity = node.Opacity,
+                });
+            }
+
+            return new WidgetEffectGraphDefinition { Nodes = nodes };
         }
     }
 }

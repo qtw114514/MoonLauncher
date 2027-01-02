@@ -47,6 +47,44 @@ namespace MoonLauncher.Abstractions.Plugins
         public string Type { get; set; }
         public string Url { get; set; }
         public string Id { get; set; }
+        public string EventId { get; set; }
+        public string PayloadJson { get; set; }
+    }
+
+    public sealed class WidgetEffectGraphDefinition
+    {
+        public IList<WidgetEffectNodeDefinition> Nodes { get; set; }
+    }
+
+    public sealed class WidgetEffectNodeDefinition
+    {
+        public string Type { get; set; }
+        public double Radius { get; set; }
+        public string NormalMap { get; set; }
+        public double Strength { get; set; }
+        public double Offset { get; set; }
+        public double LightX { get; set; }
+        public double LightY { get; set; }
+        public double Intensity { get; set; }
+        public double Sharpness { get; set; }
+        public string Color { get; set; }
+        public double Opacity { get; set; }
+    }
+
+    public sealed class WidgetNormalMapAsset
+    {
+        public string Id { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public byte[] RgbaBytes { get; set; }
+    }
+
+    public sealed class WidgetThemeOverrideDefinition
+    {
+        public string Accent { get; set; }
+        public double? CornerRadiusWidget { get; set; }
+        public string Material { get; set; }
+        public IDictionary<string, string> Colors { get; set; }
     }
 
     public sealed class WidgetLayoutNodeDefinition
@@ -68,6 +106,7 @@ namespace MoonLauncher.Abstractions.Plugins
         public string Tone { get; set; }
         public int MaxItems { get; set; }
         public string VisibleWhen { get; set; }
+        public WidgetEffectGraphDefinition Effect { get; set; }
         public WidgetActionDefinition Action { get; set; }
         public WidgetLayoutNodeDefinition Child { get; set; }
         public IList<WidgetLayoutNodeDefinition> Children { get; set; }

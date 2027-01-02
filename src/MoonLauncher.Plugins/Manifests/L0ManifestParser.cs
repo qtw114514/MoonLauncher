@@ -419,6 +419,12 @@ namespace MoonLauncher.Plugins.Manifests
             };
         }
 
+        public static WidgetLayoutNodeDefinition ParseLayoutJson(JNode node, Dictionary<string, WidgetSlotDefinition> slots)
+        {
+            int nodeCount = 0;
+            return ParseLayoutNode(node, "layout", 1, false, slots ?? new Dictionary<string, WidgetSlotDefinition>(StringComparer.Ordinal), ref nodeCount);
+        }
+
         private static WidgetLayoutNodeDefinition ParseLayoutNode(
             JNode node,
             string path,
@@ -444,13 +450,16 @@ namespace MoonLauncher.Plugins.Manifests
             {
                 case "box":
                 {
-                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "backgroundImage", "overlay", "padding", "child" });
+                    ManifestJson.Fields(node, path, new[] { "type" }, new[] { "backgroundImage", "overlay", "padding", "effect", "child" });
                     string background = node["backgroundImage"] == null
                         ? null
                         : ValidateSlotRef(ManifestJson.String(node["backgroundImage"], path + ".backgroundImage", 128), path + ".backgroundImage", slots, insideList, "image");
-                    if (node["child"] == null && background == null)
+                    WidgetEffectGraphDefinition effect = node["effect"] == null
+                        ? null
+                        : WidgetEffectParser.Parse(node["effect"], path + ".effect");
+                    if (node["child"] == null && background == null && effect == null)
                     {
-                        throw new PluginManifestException(path + ".child is required without backgroundImage");
+                        throw new PluginManifestException(path + ".child is required without backgroundImage or effect");
                     }
 
                     string overlay = node["overlay"] == null
@@ -466,6 +475,7 @@ namespace MoonLauncher.Plugins.Manifests
                         BackgroundImage = background,
                         Overlay = overlay,
                         Padding = padding,
+                        Effect = effect,
                         Child = node["child"] == null ? null : ParseLayoutNode(node["child"], path + ".child", depth + 1, insideList, slots, ref nodeCount),
                         Children = new List<WidgetLayoutNodeDefinition>(),
                     };
@@ -642,7 +652,15 @@ namespace MoonLauncher.Plugins.Manifests
                 return new WidgetActionDefinition { Type = type, Id = id };
             }
 
-            throw new PluginManifestException(path + ".type must be openUrl or runCommand");
+            if (type == "emitEvent")
+            {
+                ManifestJson.Fields(node, path, new[] { "type", "id" }, new[] { "payload" });
+                string id = ManifestValidation.KeyName(ManifestJson.String(node["id"], path + ".id", 128), path + ".id");
+                string payloadJson = node["payload"] == null ? "{}" : node["payload"].Serialize();
+                return new WidgetActionDefinition { Type = type, EventId = id, PayloadJson = payloadJson };
+            }
+
+            throw new PluginManifestException(path + ".type must be openUrl, runCommand, or emitEvent");
         }
 
         private static string ParseVisibleWhen(

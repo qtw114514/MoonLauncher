@@ -103,10 +103,11 @@ namespace MoonLauncher.Plugins.Manifests
         {
             if (Path.IsPathRooted(value) || value.IndexOf('/') >= 0 || value.IndexOf('\\') >= 0
                 || value.IndexOf("..", StringComparison.Ordinal) >= 0
-                || !value.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                || (!value.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase)
+                    && !value.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 || value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                throw new PluginManifestException("entry must be a DLL file name in the plugin directory");
+                throw new PluginManifestException("entry must be a WASM or DLL file name in the plugin directory");
             }
 
             return value;
