@@ -110,16 +110,6 @@ namespace MoonLauncher.Core.Updates
                             continue;
                         }
 
-                        try
-                        {
-                            _revisions.Commit(item.Feed);
-                        }
-                        catch (Exception ex)
-                        {
-                            MoonLauncher.Core.Logging.Log.Warn("update revision persistence failed: " + ex.Message);
-                        }
-
-                        if (item.Feed.Revision > acceptedRevision) acceptedRevision = item.Feed.Revision;
                         candidates.Add(item);
                         if (graceTask == null && pending.Count > 0)
                         {
@@ -156,6 +146,18 @@ namespace MoonLauncher.Core.Updates
             {
                 candidates.Sort(delegate(SourceResult left, SourceResult right) { return right.Feed.Revision.CompareTo(left.Feed.Revision); });
                 best = candidates[0];
+            }
+
+            if (best.BestArtifact != null && best.Feed != null && best.Feed.Revision > acceptedRevision)
+            {
+                try
+                {
+                    _revisions.Commit(best.Feed);
+                }
+                catch (Exception ex)
+                {
+                    MoonLauncher.Core.Logging.Log.Warn("update revision persistence failed: " + ex.Message);
+                }
             }
 
             bool forced = best.BestArtifact != null && !string.IsNullOrEmpty(best.Feed.MinSupported) && current < SemanticVersion.Parse(best.Feed.MinSupported);

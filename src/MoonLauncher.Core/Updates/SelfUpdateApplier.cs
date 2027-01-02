@@ -282,7 +282,10 @@ namespace MoonLauncher.Core.Updates
             }
 
             ValidateAndConsumeRequest(request);
-            WaitForParentExit(request.ParentProcessId, ParentExitTimeoutMs);
+            if (!WaitForParentExit(request.ParentProcessId, ParentExitTimeoutMs))
+            {
+                throw new InvalidOperationException("parent process did not exit before timeout");
+            }
             OpenLog(request.LogPath);
             Log.Info("self-update apply started: mode=" + request.Mode + ", target=" + request.TargetPath);
 
@@ -659,20 +662,22 @@ namespace MoonLauncher.Core.Updates
             }
         }
 
-        private static void WaitForParentExit(int parentPid, int timeoutMs)
+        private static bool WaitForParentExit(int parentPid, int timeoutMs)
         {
             try
             {
                 using (Process parent = Process.GetProcessById(parentPid))
                 {
-                    parent.WaitForExit(timeoutMs);
+                    return parent.WaitForExit(timeoutMs);
                 }
             }
             catch (ArgumentException)
             {
+                return true;
             }
             catch (InvalidOperationException)
             {
+                return true;
             }
             catch (System.ComponentModel.Win32Exception)
             {
@@ -685,18 +690,20 @@ namespace MoonLauncher.Core.Updates
                         {
                             if (check.HasExited)
                             {
-                                return;
+                                return true;
                             }
                         }
                     }
                     catch
                     {
-                        return;
+                        return true;
                     }
 
                     Thread.Sleep(FileRetryDelayMs);
                     waited += FileRetryDelayMs;
                 }
+
+                return false;
             }
         }
 
@@ -815,10 +822,42 @@ namespace MoonLauncher.Core.Updates
             {
                 if (string.IsNullOrEmpty(request.PackagePath) || !File.Exists(request.PackagePath))
                 {
+                    TryRelaunchTargetOnPreApplyFailure(request);
                     throw new InvalidDataException("self-update package is missing");
                 }
 
-                UpdateDownloader.VerifyFile(Path.GetFullPath(request.PackagePath), request.PackageSize, request.PackageSha256);
+                try
+                {
+                    UpdateDownloader.VerifyFile(Path.GetFullPath(request.PackagePath), request.PackageSize, request.PackageSha256);
+                }
+                catch
+                {
+                    TryRelaunchTargetOnPreApplyFailure(request);
+                    throw;
+                }
+            }
+        }
+
+        private static void TryRelaunchTargetOnPreApplyFailure(SelfUpdateRequest request)
+        {
+            if (request == null || string.IsNullOrEmpty(request.TargetPath) || !File.Exists(request.TargetPath))
+            {
+                return;
+            }
+
+            try
+            {
+                if (!WaitForParentExit(request.ParentProcessId, ParentExitTimeoutMs))
+                {
+                    return;
+                }
+
+                using (Process restored = StartLauncher(request, null, "update package verification failed"))
+                {
+                }
+            }
+            catch
+            {
             }
         }
 
